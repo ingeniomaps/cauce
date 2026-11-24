@@ -34,6 +34,17 @@ diseño — eso vive en el commit y en el código.
   cuida un paso, se intenta antes de preguntar, porque un sí dado antes no aprueba nada. Vale sólo donde se sabe que un
   guard frena esa forma del comando; donde no, se sigue preguntando antes. El bloque de reglas pasa a pesar 48,0 KB por agente.
 
+- **Si `organization/people.json` existe, `check` lo valida** (caso 566). Es el registro de personas que va a usar el
+  modo de tareas compartido: la clave de cada persona, sus emails o identidades, sus equipos, quién lidera cada alcance
+  y los roles. Una clave con mayúsculas o puntos, o un email que apunta a dos personas, frenan. Sin el archivo no
+  cambia nada.
+
+- **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (caso 567). Con la clave `tasks` en
+  `ops.config.json`, el motor lee además un árbol de tareas montado al lado de la instancia: la cola propia, la de los
+  equipos y la global, lo hecho y las acciones humanas. Esta versión **sólo lo lee**: `context` cuenta sus tareas sin
+  ofrecerlas, y `claim`, `worktree` y `done` se niegan con ellas. No conviene prenderla todavía; sin la clave, la
+  salida de cada comando es la de siempre.
+
 ### Corregido
 
 - **Los guards ya no dejan pasar todo cuando el motor no carga** (caso 557). Un `require` roto —un paquete a medio

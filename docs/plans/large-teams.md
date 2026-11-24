@@ -215,9 +215,10 @@ archive/<fecha>/                   ← lo cerrado
 
 ## 6. La vista compuesta
 
-Todos los comandos, `check` y los workflows dejan de recibir un `root` y reciben una vista que junta ops y el árbol de
-tareas, con sus alcances y la unión de `done/`. Es el primer punto de la fase 1 y un caso propio: antes se mide cuántos
-consumidores tiene `snapshot` y cuáles de los 43 `root/..` dejan de valer.
+Los comandos, `check` y los workflows leen una vista que junta ops y el árbol de tareas, con sus alcances y la unión de
+`done/` (caso 567). **`root` sigue siendo el `planning/` de ops** y el árbol se suma como fuentes: medido el
+2026-11-24, `snapshot` tiene 10 llamadas en 7 archivos y los 47 `root/..` del motor suben todos a la instancia, así que
+ninguno deja de valer. Sin la clave `tasks`, cada lector devuelve exactamente lo de antes.
 
 | Hoy en `planning/` | En la vista compuesta |
 |---|---|
@@ -580,10 +581,15 @@ cargar su registro de personas.
 publican, con trabajo que se queda sin publicar, con un hito que nadie puede soltar, o con la clave sin proteger, es
 justo lo que el plan existe para evitar. Son tres tandas, cada una con sus casos:
 
-*1a — leer el árbol.*
+*1a — leer el árbol.* Se construye en otro orden que el de la lista: el registro primero (caso 566), porque la vista
+decide qué carpetas leer según la persona y sus equipos; la vista después (caso 567); y el cambio de `owner` va con los
+comandos que escriben (caso 568), que son los únicos que lo usan.
 
-1. **La vista compuesta** (sección 6), primero y como caso propio, con el filtro de `ops lines`, la clave nueva de
-   `ops.config.local.json` y la unión de `done/` que lee también `archive/`.
+1. **La vista compuesta** (sección 6), como caso propio, con el filtro de `ops lines`, la clave nueva de
+   `ops.config.local.json` y la unión de `done/` que lee también `archive/`. La clave `tasks` entra ya acá, validada y
+   clasificada como llave que afloja, porque es lo que prende la vista; su protección por `keysOf` y la función de
+   destino siguen en el punto 4. `check` sobre los archivos del árbol pasa al punto 5, donde se parte lo propio de lo
+   ajeno.
 2. El registro `organization/people.json` con `leads` y `roles`, la resolución de la persona y el cambio de significado
    de `owner`.
 3. Que `context`, `claim`, `release`, `done`, `human`, `inbox`, `lines` y `autobuild`, y los workflows que escriben inbox y
