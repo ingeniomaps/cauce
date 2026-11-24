@@ -10,9 +10,9 @@ const os = require('node:os')
 const path = require('node:path')
 
 // Las rutas de una sola máquina —la memoria del runner de una persona, un proyecto suyo— no van en el archivo
-// que se versiona y viaja a todo el equipo (caso 209). De éste se lee sólo `writableOutsideRoots`: es una
-// exención del límite de escritura y nada más, así que nada de lo que decide una persona —el push— se puede
-// declarar desde un archivo que nadie revisa.
+// que se versiona y viaja a todo el equipo (caso 209). De éste se leen sólo `writableOutsideRoots`, una exención del
+// límite de escritura, y `tasksPath`, dónde está montado el árbol de tareas: nada de lo que decide una persona —el
+// push— se puede declarar desde un archivo que nadie revisa.
 const LOCAL_CONFIG = 'ops.config.local.json'
 
 // `~` se expande sólo cuando es el prefijo entero. `~datos` es un nombre de directorio válido y no la
@@ -41,4 +41,4 @@ function readLocal(root) {
   try { return JSON.parse(fs.readFileSync(path.join(root, LOCAL_CONFIG), 'utf8')) } catch { return null }
 }
 
-module.exports = { writableOutsideRoots, resolvePath, LOCAL_CONFIG }
+module.exports = { writableOutsideRoots, resolvePath, readLocal, LOCAL_CONFIG }

@@ -13,6 +13,7 @@ const CS = require('../planning/close')
 const DE = require('../planning/done-entry')
 const LN = require('../planning/lines')
 const ST = require('../planning/state')
+const V = require('../planning/view')
 const VA = require('./validate')
 const R = require('../core/repos')
 const { fail, planningRoot, TODAY, USAGE, REFUSED } = require('./io')
@@ -69,6 +70,7 @@ function done(dir, slug, cli) {
   const from = CL.runner(asked.id, path.join(root, '..'))
   const already = state.done.set.has(slug)
   if (!task && !already) return fail(`${slug} no está en la cola ni en done/: no hay qué cerrar.`, USAGE)
+  if (V.fromTree(milestone)) return fail(V.NOT_YET(slug, milestone), REFUSED)
   // Lo mismo que `claim` (caso 239): la tarea de otra línea se cierra desde su sesión.
   if (task && LN.scope([milestone], asked.line).hidden.length) {
     return fail(`${slug} ${LN.whereToTake(milestone)}.`, REFUSED)

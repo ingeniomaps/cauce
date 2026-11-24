@@ -42,6 +42,8 @@ const LN = require('../planning/lines')
 const EM = require('../planning/epic-milestones')
 const CK = require('../planning/checkpoints')
 const HA = require('../planning/human-actions')
+const PE = require('../planning/people')
+const V = require('../planning/view')
 const OW = require('../automation/own-workflows')
 const CT = require('./contract')
 const { fail, planningRoot, TODAY, REFUSED } = require('./io')
@@ -268,6 +270,11 @@ function check(dir, cli) {
 
   warnings.push(...OB.missingSections(path.resolve(root, '..')))
   warnings.push(...OB.orphanCredentials(path.resolve(root, '..')))
+  // Lo que impide leer el árbol de tareas: sin él, la cola se arma sólo con ops y nadie lo nota.
+  errors.push(...V.errors(V.of(root)))
+  // El registro de personas no lo exige nadie todavía; si está, se valida, porque el árbol de tareas decide con él.
+  const people = PE.read(path.resolve(root, '..'))
+  if (people) errors.push(...(people.error ? [people.error] : PE.errors(people.registry)))
 
   if (cli.has('--json')) {
     console.log(JSON.stringify({

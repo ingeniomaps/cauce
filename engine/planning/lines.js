@@ -15,6 +15,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const C = require('./claims')
+const V = require('./view')
 const LT = require('../core/line-trees')
 const { shellWord } = require('../core/files')
 
@@ -185,7 +186,12 @@ function worktrees(root) {
       trees[trees.length - 1].branch = entry.slice('branch refs/heads/'.length)
     }
   }
-  return trees.filter((one) => fs.existsSync(one.tree))
+  // El árbol de tareas es un worktree más del repositorio de ops en sidecar, y no es una línea: listado, salía como
+  // una sin planning y con miles de commits de distancia a la base.
+  // Unos llamadores pasan la raíz de la instancia y otros su `planning/`.
+  const tasks = V.treeOf(fs.existsSync(path.join(root, 'ops.config.json')) ? path.join(root, 'planning') : root)
+  const skip = tasks ? real(tasks.dir) : ''
+  return trees.filter((one) => fs.existsSync(one.tree) && real(one.tree) !== skip)
 }
 
 // Dónde está la instancia dentro de su repositorio, para encontrar el mismo planning en cada árbol.

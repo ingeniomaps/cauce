@@ -529,6 +529,11 @@
     "branches": 93,
     "functions": 100
   },
+  "engine/planning/people.js": {
+    "lines": 96,
+    "branches": 91,
+    "functions": 100
+  },
   "engine/planning/promote.js": {
     "lines": 100,
     "branches": 70,
@@ -767,6 +772,11 @@
   "engine/planning/critical-surface.js": {
     "lines": 100,
     "branches": 75,
+    "functions": 100
+  },
+  "engine/planning/view.js": {
+    "lines": 100,
+    "branches": 96,
     "functions": 100
   }
 }

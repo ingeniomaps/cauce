@@ -59,7 +59,7 @@ const exemptsAll = (pattern) => {
 // salió la instancia. `test/hooks/ops-config-keys.test.js` exige que cada una diga si afloja un guard (caso 498).
 const CONFIG_KEYS = ['$schema', 'cauceVersion', 'project', 'mode', 'workspaceRoots', 'writableOutsideRoots', 'runner',
   'migrations', 'inbox', 'deployCommands', 'boundedCommands', 'comments', 'timeZone', 'lines', 'guards', 'reviewExempt',
-  'mcpSandbox', 'mcpReads']
+  'mcpSandbox', 'mcpReads', 'tasks']
 const RUNNER_BOOLEANS = ['humanCheckpointBetweenMilestones', 'commitPerTask', 'allowPush']
 const RUNNER_KEYS = ['maxTaskHours', 'pushToLiveBranches', 'liveBranches', 'gateTimeoutMinutes', 'gateMinFreeMb',
   'commitToLiveBranch', 'allowAiSignature', ...RUNNER_BOOLEANS]
@@ -78,6 +78,7 @@ function validateOpsConfig(config) {
     errors.push('ops.config.json: project debe ser un string no vacío')
   }
   if (!MODES.includes(config.mode)) errors.push('ops.config.json: mode inválido')
+  if (config.tasks !== undefined) validateTasks(config.tasks, errors)
   validateWorkspaces(config.workspaceRoots, errors)
   validateWritable(config.writableOutsideRoots, errors)
   // Un comando vacío no frenaría nada y uno que no es texto no se puede comparar: los dos dejarían un deploy
@@ -366,6 +367,27 @@ function validateRunner(runner, errors) {
   }
 }
 
+// El árbol de tareas compartido (el plan de equipos grandes): a qué repositorio y rama publica su sincronización, y
+// la hora de cierre del día. La ruta del árbol en cada máquina no va acá, sino en el archivo local.
+const CLOSING = /^([01]\d|2[0-3]):[0-5]\d$/
+function validateTasks(tasks, errors) {
+  if (!tasks || typeof tasks !== 'object' || Array.isArray(tasks)) {
+    errors.push('ops.config.json: tasks debe ser un objeto con repo y branch')
+    return
+  }
+  for (const key of Object.keys(tasks)) {
+    if (!['repo', 'branch', 'closing'].includes(key)) errors.push(`ops.config.json: tasks.${key} no está permitido`)
+  }
+  for (const key of ['repo', 'branch']) {
+    if (typeof tasks[key] !== 'string' || !tasks[key].trim()) {
+      errors.push(`ops.config.json: tasks.${key} debe ser un string no vacío`)
+    }
+  }
+  if (tasks.closing !== undefined && !(typeof tasks.closing === 'string' && CLOSING.test(tasks.closing))) {
+    errors.push('ops.config.json: tasks.closing debe ser una hora HH:MM')
+  }
+}
+
 // El archivo de una persona (caso 209). Se avisa y no falla: el guard ya lo lee de la forma segura —lo que no
 // entiende no exenta nada—, así que no hay riesgo que frenar, sólo una ruta que alguien cree declarada y no
 // lo está, o una llave que cree que rige.
@@ -381,10 +403,14 @@ function localConfigWarnings(dir) {
   }
   const shape = []
   validateWritable(local.writableOutsideRoots, shape)
-  const other = Object.keys(local).filter((key) => key !== 'writableOutsideRoots')
+  // `tasksPath` no autoriza nada: dice dónde está montado el árbol de tareas en esta máquina.
+  if (local.tasksPath !== undefined && !(typeof local.tasksPath === 'string' && local.tasksPath.trim())) {
+    shape.push(`${LOCAL_CONFIG}: tasksPath debe ser una ruta`)
+  }
+  const other = Object.keys(local).filter((key) => !['writableOutsideRoots', 'tasksPath'].includes(key))
   return [
     ...shape.map((one) => one.replace('ops.config.json', LOCAL_CONFIG)),
-    ...(other.length ? [`${LOCAL_CONFIG}: de este archivo sólo se lee writableOutsideRoots; `
+    ...(other.length ? [`${LOCAL_CONFIG}: de este archivo sólo se leen writableOutsideRoots y tasksPath; `
       + `${other.join(', ')} no rige acá`] : []),
   ]
 }

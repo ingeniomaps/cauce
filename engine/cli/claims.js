@@ -13,6 +13,7 @@ const ST = require('../planning/state')
 const LN = require('../planning/lines')
 const LT = require('../core/line-trees')
 const P = require('../planning/parser')
+const V = require('../planning/view')
 const { fail, planningRoot, shellWord, TODAY, USAGE, REFUSED } = require('./io')
 
 function claim(dir, slug, cli) {
@@ -23,6 +24,7 @@ function claim(dir, slug, cli) {
   if (!task) return fail(`${slug} no está en BACKLOG: sólo se toma trabajo ya promovido.`, USAGE)
   // Lo mismo que contesta `context` (caso 239): si uno la ofreciera y el otro no, sólo se vería al reclamar.
   const milestone = state.milestones.find((one) => one.tasks.includes(task))
+  if (V.fromTree(milestone)) return fail(V.NOT_YET(slug, milestone), REFUSED)
   const asked = LN.sessionLine(root, cli.value('--line'))
   if (asked.error) return fail(asked.error, USAGE)
   if (LN.scope([milestone], asked.line).hidden.length) {

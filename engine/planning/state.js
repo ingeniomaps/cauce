@@ -5,19 +5,19 @@
 // que fija el protocolo. Vivía en el CLI, donde nadie podía ejercitarlo sin lanzar un proceso.
 
 const P = require('./parser')
-const HA = require('./human-actions')
-const BK = require('./backlog')
-const C = require('./claims')
+const V = require('./view')
 
+// Con árbol de tareas, la cola, lo hecho, los reclamos y el inbox salen de la vista compuesta; lo demás es de ops.
 function snapshot(root) {
-  const milestones = BK.readBacklog(root)
+  const view = V.of(root)
+  const milestones = V.backlog(view)
   return {
     epics: P.readEpics(root),
     milestones,
-    done: P.readDone(root),
+    done: V.done(view),
     wips: P.readWips(root),
-    inbox: P.readInbox(root),
-    claims: C.read(root),
+    inbox: V.inbox(view),
+    claims: V.claims(view),
     queued: new Set(milestones.flatMap((m) => m.tasks.map((t) => t.slug))),
   }
 }
@@ -26,7 +26,7 @@ function snapshot(root) {
 // Acciones humanas que todavía bloquean: las pendientes y también las mal escritas, porque una fila
 // cuyo estado no se entiende no se puede dar por resuelta. `check` es quien las nombra.
 function pendingHumanActions(root) {
-  return HA.read(root).filter((row) => !row.resolved)
+  return V.human(V.of(root)).filter((row) => !row.resolved)
     .map((row) => ({ task: row.task, state: row.state, action: row.action }))
 }
 
@@ -121,8 +121,8 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
 // `automation check`, para poder decir que ese guard está inerte. Vive acá y no en el guard porque con
 // dos copias una se pudre y el reporte anuncia una condición distinta de la que el guard aplica.
 function hasTasks(root) {
-  return BK.readBacklog(root).some((milestone) => milestone.tasks.length > 0)
-    || P.readDone(root).entries.length > 0
+  const view = V.of(root)
+  return V.backlog(view).some((milestone) => milestone.tasks.length > 0) || V.done(view).entries.length > 0
 }
 
 

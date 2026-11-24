@@ -21,6 +21,7 @@ const LN = require('../planning/lines')
 const CK = require('../planning/checkpoints')
 const HA = require('../planning/human-actions')
 const O = require('../core/ownership')
+const V = require('../planning/view')
 const { fail, planningRoot, REFUSED, TODAY, USAGE } = require('./io')
 
 // Estado observable de planning sin mutar nada; base común de `tree` y de sus salidas.
@@ -95,6 +96,8 @@ function tree(dir, cli) {
 function context(dir, cli) {
   const root = planningRoot(dir)
   const state = ST.snapshot(root)
+  const { offered, fromTree, treeMilestones } = V.offerable(state)
+  state.milestones = offered
   // Acotar la cola a un hito es como un equipo se reparte trabajo sin coordinarse: dos personas en hitos
   // distintos casi nunca dependen entre sí ni tocan los mismos archivos. Lo que se acota es qué se
   // ofrece, no qué se sabe: `done` sigue siendo global, así que una dependencia que vive en otro hito se
@@ -117,6 +120,8 @@ function context(dir, cli) {
   if (milestoneArg) {
     const exists = state.milestones.find((one) => one.slug === milestoneArg)
     // Un hito mal escrito devolvería «sin tarea disponible», que es indistinguible de un hito terminado.
+    const inTree = !exists && treeMilestones.find((one) => one.slug === milestoneArg)
+    if (inTree) return fail(V.NOT_YET(milestoneArg, inTree), REFUSED)
     if (!exists) {
       const available = state.milestones.map((one) => one.slug).join(', ') || '(ninguno)'
       return fail(`el hito ${milestoneArg} no existe. Hay: ${available}`, USAGE)
@@ -179,6 +184,7 @@ function context(dir, cli) {
     line,
     ...(asked.legacy ? { lineWarning: LN.LEGACY(line) } : {}),
     otherLines: lined.hidden.map((one) => one.slug),
+    ...(fromTree.length ? { fromTree } : {}),
     claimed,
     taken,
     waiting,
@@ -255,6 +261,9 @@ function context(dir, cli) {
     }
   }
   const lines = () => {
+    if (report.fromTree) {
+      console.log(`TREE   ${report.fromTree.length} tarea(s) del árbol de tareas: esta versión las lee y no las ofrece`)
+    }
     if (!report.line && !report.otherLines.length) return
     console.log(`LINE   ${report.line || '(ninguna)'}${report.otherLines.length
       ? ` — de otras líneas, no se ofrecen: ${report.otherLines.join(', ')}` : ''}`)

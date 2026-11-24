@@ -1,0 +1,148 @@
+'use strict'
+
+// La vista compuesta: lo que el motor lee de un planning cuando la instancia trabaja con un árbol de tareas
+// compartido (el plan de equipos grandes, sección 6). `root` sigue siendo el `planning/` de ops —todo lo que sube a
+// la instancia con `root/..` sigue valiendo— y el árbol se suma como fuentes: la carpeta de la persona, la de cada
+// equipo suyo y la global, más su `done/` y lo archivado.
+//
+// Sin la clave `tasks` en `ops.config.json` no hay árbol, la única fuente es `root` y cada lector devuelve
+// exactamente lo de siempre, sin campos nuevos: es lo que permite comparar la salida de antes y la de después.
+
+const fs = require('node:fs')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+const P = require('./parser')
+const BK = require('./backlog')
+const HA = require('./human-actions')
+const C = require('./claims')
+const PE = require('./people')
+const { LOCAL_CONFIG, resolvePath, readLocal } = require('../config/paths')
+
+const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
+// Dónde está el árbol en esta máquina. Una ruta de una máquina no va en el archivo versionado (caso 209): se
+// declara en el local, y si no, va por convención al lado de la carpeta del repositorio de la instancia, con `-tasks`.
+function treeDir(instance) {
+  const local = readLocal(instance)
+  if (isObject(local) && typeof local.tasksPath === 'string' && local.tasksPath.trim()) {
+    return { dir: resolvePath(instance, local.tasksPath), from: LOCAL_CONFIG }
+  }
+  const top = spawnSync('git', ['-C', instance, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' })
+  const repo = top.status === 0 ? top.stdout.trim() : instance
+  return { dir: `${repo}-tasks`, from: 'convención' }
+}
+
+// Dónde está el árbol de la instancia de `root`, o null sin modo de tareas. No lee el registro: le alcanza a quien
+// sólo necesita reconocer el worktree, como `ops lines`.
+function treeOf(root) {
+  const instance = path.resolve(root, '..')
+  const config = readJson(path.join(instance, 'ops.config.json'))
+  return isObject(config) && isObject(config.tasks) ? treeDir(instance) : null
+}
+
+// La vista de `root`: sin modo de tareas, `tree` es null. Con él, quién es «yo» según el registro, y lo que impide
+// leer el árbol —sin registro, sin la persona, sin el árbol montado— como errores que `check` muestra; los
+// lectores siguen con lo que haya, para que el error se pueda leer y corregir desde un comando que funciona.
+function of(root) {
+  const instance = path.resolve(root, '..')
+  const where = treeOf(root)
+  if (!where) return { root, tree: null }
+  const errors = []
+  const { dir, from } = where
+  if (!fs.existsSync(dir)) {
+    errors.push(`modo de tareas: el árbol no está en ${dir} (${from}); montalo ahí o declará tasksPath `
+      + `en ${LOCAL_CONFIG}`)
+  }
+  const read = PE.read(instance)
+  let me = null
+  if (!read) errors.push(`modo de tareas sin ${PE.FILE}: sin registro no se sabe de quién es cada carpeta del árbol`)
+  else if (read.error) errors.push(read.error)
+  else {
+    const who = C.owner(root)
+    const key = PE.resolve(read.registry, who)
+    me = key ? PE.person(read.registry, key) : null
+    if (!me) {
+      errors.push(`modo de tareas: «${who || 'sin identidad'}» no está en ${PE.FILE}; sumá ese valor a los ids `
+        + 'de tu entrada')
+    }
+  }
+  return { root, tree: { dir, me, errors } }
+}
+
+// Las carpetas que se leen como un planning, en el orden en que se ofrecen: ops, lo propio, cada equipo y lo global.
+function scopes(view) {
+  const own = [{ base: view.root, scope: 'ops' }]
+  if (!view.tree) return own
+  const { dir, me } = view.tree
+  if (!me) return own
+  return [
+    ...own,
+    { base: path.join(dir, 'people', me.key), scope: `people/${me.key}` },
+    ...me.teams.map((team) => ({ base: path.join(dir, 'teams', team), scope: `teams/${team}` })),
+    { base: path.join(dir, PE.GLOBAL), scope: PE.GLOBAL },
+  ]
+}
+
+// Con árbol, cada elemento dice de qué carpeta salió: sus rutas (`file`, `source`, `at`) son relativas a ella.
+const tag = (view, items, base, scope) => (view.tree ? items.map((one) => ({ ...one, base, scope })) : items)
+
+function backlog(view) {
+  return scopes(view).flatMap(({ base, scope }) => tag(view, BK.readBacklog(base), base, scope))
+}
+
+// Hecho es estar en cualquier `done/`: el de ops, el del árbol o uno archivado. Que una entrada esté en ops y en el
+// árbol es lo esperado —es la consolidada—: cuenta una vez, la de ops, y un duplicado se busca dentro de cada fuente.
+function done(view) {
+  if (!view.tree) return P.readDone(view.root)
+  const { dir } = view.tree
+  let dates = []
+  try { dates = fs.readdirSync(path.join(dir, 'archive')).sort() } catch { dates = [] }
+  const sources = [{ base: view.root, scope: 'ops' }, { base: dir, scope: 'tree' },
+    ...dates.map((date) => ({ base: path.join(dir, 'archive', date), scope: `archive/${date}` }))]
+  const read = sources.map(({ base, scope }) => ({ ...P.readDone(base), base, scope }))
+  const seen = new Set()
+  const entries = read.flatMap((one) => tag(view, one.entries, one.base, one.scope))
+    .filter((one) => !seen.has(one.slug) && seen.add(one.slug))
+  const duplicates = [...new Set(read.flatMap((one) => one.duplicates))]
+  return { entries, set: new Set(entries.map((one) => one.slug)), duplicates }
+}
+
+// La reserva de una tarea vive en la carpeta de la persona (`people/<yo>/claims/`), con el formato de siempre.
+function claims(view) {
+  const own = tag(view, C.read(view.root), view.root, 'ops')
+  if (!view.tree || !view.tree.me) return own
+  const base = path.join(view.tree.dir, 'people', view.tree.me.key)
+  return [...own, ...tag(view, C.read(base), base, `people/${view.tree.me.key}`)]
+}
+
+function human(view) {
+  return scopes(view).flatMap(({ base, scope }) => tag(view, HA.read(base), base, scope))
+}
+
+// El conteo por sección se suma entre alcances; lo que no se pudo leer, también.
+function inbox(view) {
+  return scopes(view).map(({ base }) => P.readInbox(base)).reduce((sum, one) => {
+    for (const [key, value] of Object.entries(one)) sum[key] = (sum[key] || 0) + value
+    return sum
+  })
+}
+
+const errors = (view) => (view.tree ? view.tree.errors : [])
+
+// Escribir en el árbol —reclamar, preparar, cerrar— todavía no existe: un hito del árbol se lee y no se ofrece, y
+// quien lo nombre recibe esto en vez de una escritura en ops que deja el estado a medias.
+const fromTree = (milestone) => Boolean(milestone && milestone.scope && milestone.scope !== 'ops')
+const NOT_YET = (slug, milestone) => `${slug} es del árbol de tareas (${milestone.scope}), y esta versión sólo lo `
+  + 'lee: reclamarla, prepararla y cerrarla desde el árbol todavía no se puede.'
+
+// Lo que `context` ofrece, que es lo que `claim` puede tomar (caso 239): hasta que reclamar y cerrar escriban en el
+// árbol, sus hitos se apartan y sus tareas pendientes se cuentan.
+function offerable(state) {
+  const treeMilestones = state.milestones.filter(fromTree)
+  const fromTreeSlugs = treeMilestones.flatMap((one) => one.tasks.map((task) => task.slug))
+    .filter((slug) => !state.done.set.has(slug))
+  return { offered: state.milestones.filter((one) => !fromTree(one)), fromTree: fromTreeSlugs, treeMilestones }
+}
+
+module.exports = { of, treeOf, scopes, backlog, done, claims, human, inbox, errors, fromTree, NOT_YET, offerable }

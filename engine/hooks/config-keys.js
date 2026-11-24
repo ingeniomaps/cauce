@@ -48,6 +48,13 @@ const comments = (before, after) => {
       ? [`inlineMax ${now.inlineMax ?? 'sin tope'}`] : []),
   ]
 }
+// A dónde publica la sincronización del árbol de tareas: prenderlo o cambiar de repositorio o de rama es elegir
+// un destino de push.
+const target = (before, after) => {
+  const [was, now] = [object(before), object(after)]
+  if (!after || (was.repo === now.repo && was.branch === now.branch)) return []
+  return [`${now.repo}#${now.branch}`]
+}
 const toolkit = (before, after) => (after === 'toolkit' && before !== 'toolkit' ? ['toolkit'] : [])
 
 // La llave, qué frena, y con qué cambio deja de frenarlo. `null` es que no frena nada, o que lo cuida este mismo guard.
@@ -67,6 +74,7 @@ const KEYS = {
   comments, // comments: quitarlo apaga el guard; subir `inlineMax` lo afloja
   migrations: uncovered, // migrations
   mode: toolkit, // en `toolkit` no corre engine-writes
+  tasks: target, // el destino del push del árbol de tareas
   // Los cuida este mismo guard: el permiso de push (caso 114) y las raíces (caso 373).
   'runner.allowPush': null,
   'runner.pushToLiveBranches': null,
