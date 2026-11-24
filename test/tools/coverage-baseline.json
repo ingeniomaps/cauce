@@ -144,6 +144,11 @@
     "branches": 69,
     "functions": 100
   },
+  "engine/cli/evidence.js": {
+    "lines": 100,
+    "branches": 92,
+    "functions": 100
+  },
   "engine/cli/governed.js": {
     "lines": 94,
     "branches": 64,

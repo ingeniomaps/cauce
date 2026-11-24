@@ -1,7 +1,7 @@
 'use strict'
 
-// Los comandos que leen un planning y contestan sobre él: qué hay, qué toca ahora, qué vence y con qué
-// se cerró una tarea. Todos trabajan sobre el mismo estado, que `planning/state.js` compone una vez.
+// Los comandos que leen un planning y contestan sobre él: qué hay, qué toca ahora y qué vence. Todos trabajan
+// sobre el mismo estado, que `planning/state.js` compone una vez; con qué se cerró una tarea está en `evidence.js`.
 //
 // La puerta no está acá: vive en `validate.js` porque decide en vez de informar, y con ella se fueron
 // quince de los veintiún módulos que este archivo importaba.
@@ -21,83 +21,7 @@ const LN = require('../planning/lines')
 const CK = require('../planning/checkpoints')
 const HA = require('../planning/human-actions')
 const O = require('../core/ownership')
-const EV = require('../core/evidence')
-const R = require('../core/repos')
-const { citedCommits } = require('../planning/done-commits')
 const { fail, planningRoot, REFUSED, TODAY, USAGE } = require('./io')
-
-// Qué dimensiones enumera el molde de `organization/` y cuáles dejaron de estar. Un agente que reescribe
-// esos archivos tiende a quedarse con el contenido y perder la estructura: el resultado se lee entero y
-// completo, y nadie va a pedir después la dimensión que falta porque nada indica que faltaba.
-//
-// Va como advertencia y no como error: la empresa es dueña de esos archivos y puede reestructurarlos a
-// propósito. Lo que no puede pasar es que una dimensión desaparezca sin que se vea.
-// El contraste de la evidencia de una entrada de DONE contra lo que no lo escribió su autor. No es una
-// puerta y por eso no vive en `check`: `check` juzga todo DONE, y el registro de gates es rodante —una
-// entrada de hace tres meses no tiene con qué cruzarse—. Acá se pregunta por una entrada, que es como
-// se cierra una tarea: se escribe la evidencia y se la mira contra el árbol y contra lo que corrió.
-// Qué se buscó en el archivo y qué de lo citado no apareció: sin eso un `encontrado` esconde que la traza
-// nombraba dos cosas y estaba una, o que sólo se comprobó el archivo.
-function found(trace) {
-  const seen = [...trace.names, ...trace.cited, ...trace.code].filter((one) => !trace.absent.includes(one))
-  return (seen.length ? `en el archivo: ${seen.join(', ')}` : 'se comprobó sólo el archivo')
-    + (trace.absent.length ? `; cita y no aparece: ${trace.absent.join(', ')}` : '')
-}
-
-function evidence(dir, cli) {
-  const root = planningRoot(dir)
-  const opsDir = path.join(root, '..')
-  const entries = P.readDone(root).entries
-  const slug = cli.value('--task')
-  // Sin `--task`, la más reciente, y la decide `fecha:` — por qué ese campo existe lo dice el contrato.
-  const latest = [...entries].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).pop()
-  const entry = slug ? entries.find((one) => one.slug === slug) : latest
-  if (!entry && slug) return fail(`DONE no tiene la entrada ${slug}`, USAGE)
-  if (!entry) return fail('DONE no tiene ninguna entrada', REFUSED)
-
-  let config = {}
-  try { config = JSON.parse(fs.readFileSync(path.join(opsDir, 'ops.config.json'), 'utf8')) } catch { /* sin raíces */ }
-  const roots = (Array.isArray(config.workspaceRoots) ? config.workspaceRoots : [])
-    .filter((workspace) => workspace && workspace.path)
-    .map((workspace) => path.resolve(opsDir, workspace.path))
-    .filter((one) => fs.existsSync(one))
-  const stats = {}
-  const traces = EV.contrastCommits(entry.tests, EV.contrast(entry.tests, roots, [path.resolve(root)], stats),
-    R.commitSources(opsDir, citedCommits(entry.commit), [fs.realpathSync(path.resolve(root))], stats))
-  const runs = EV.runs(opsDir)
-  const report = { task: entry.slug, epic: entry.epic, traces, runs, skipped: stats.skipped }
-  if (cli.has('--json')) return console.log(JSON.stringify(report))
-
-  console.log(`TAREA  ${entry.slug}${entry.epic ? ` (epic: ${entry.epic})` : ''}`)
-  if (!traces.length) console.log('TESTS  (la entrada no rastrea ningún criterio)')
-  for (const trace of traces) {
-    const note = trace.verdict === 'inbuscable'
-      ? (roots.length ? 'describe la prueba en vez de nombrarla' : 'el proyecto no declara raíces de código')
-      : trace.verdict === 'parcial' ? `el archivo existe; no aparece en él: ${trace.missing.join(', ')}`
-        : trace.verdict === 'encontrado' && trace.files?.length ? found(trace) : ''
-    // De dónde salió, en todo veredicto que no vio el disco: sin eso, «el archivo existe» se lee como en disco.
-    const origin = trace.commit ? ` (en el commit ${trace.commit}, no en disco)` : ''
-    console.log(`  ${trace.criterion} → ${trace.artifact}  [${trace.verdict}]${note ? ` — ${note}` : ''}${origin}`)
-  }
-  if (!runs.length) console.log('GATES  (sin corridas registradas; `verify` todavía no corrió acá)')
-  else console.log(`GATES  ${runs.length === 1 ? 'la última corrida' : `las últimas ${runs.length} corridas`} `
-    + 'de `verify` en esta instancia:')
-  for (const run of runs) console.log(`GATES  ${run.at}  ${run.gate} (exit ${run.status})`)
-  const last = EV.lastBefore(runs, entry.fecha)
-  if (last) {
-    console.log(`GATES  todas son anteriores al cierre de esta tarea: la más reciente es del ${last} y la `
-      + `tarea se cerró el ${entry.fecha}. Si la puerta de su commit no fue \`verify\`, acá no figura.`)
-  }
-  const { binary, large } = stats.skipped
-  if (binary + large) {
-    console.log(`LEÍDO  ${binary + large} archivo(s) no se leyeron: ${binary} binario(s) y ${large} de más de 5 MB. `
-      + 'Lo que una traza cite sólo ahí no se encuentra.')
-  }
-  // Un contraste que no dice qué no puede ver se lee como si lo hubiera visto todo.
-  console.log('Este contraste dice si el artefacto existe y qué corrió `verify` en esta instancia: el registro '
-    + 'no dice de qué tarea ni de qué repositorio fue cada corrida. No dice que la prueba nombrada haya '
-    + 'corrido: eso depende del runner, y varios no la nombran al pasar.')
-}
 
 // Estado observable de planning sin mutar nada; base común de `tree` y de sus salidas.
 function treeJson({ epics, milestones, done, wips, inbox, queued, claims }) {
@@ -496,4 +420,4 @@ function splitBacklog(dir) {
   console.log(`${files.length} hito(s) pasaron a backlog/. Corré "ops check" y commiteá el cambio.`)
 }
 
-module.exports = { evidence, tree, context, recurring, lessons, inbox, human, renumberEpic, splitBacklog }
+module.exports = { tree, context, recurring, lessons, inbox, human, renumberEpic, splitBacklog }
