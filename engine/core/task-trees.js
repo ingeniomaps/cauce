@@ -26,13 +26,15 @@
 // la carpeta de trabajo detrás de un enlace, la real y la que se escribe no coinciden.
 //
 // Abre lo mismo que se puede escribir en el árbol principal: cada carpeta que se le pasa —la instancia,
-// cada raíz— se abre en el árbol en su mismo lugar. Y no lanza procesos: corre antes de cada escritura.
+// cada raíz— se abre en el árbol en su mismo lugar. Y no lanza procesos, porque corre antes de cada escritura: la
+// excepción es el modo de tareas, donde saber quién es «yo» puede pedirle a git el email y la raíz (caso 568).
 
 const fs = require('node:fs')
 const path = require('node:path')
 const { DIR: CLAIMS } = require('../planning/claims')
 const { BRANCH: LINE } = require('../planning/lines')
 const LT = require('./line-trees')
+const V = require('../planning/view')
 
 const read = (file) => {
   try { return fs.readFileSync(file, 'utf8').trim() } catch { return '' }
@@ -97,12 +99,20 @@ function isLine(common, slug) {
 // quien lo arma y quien decide si se puede escribir ahí.
 const treeOf = (top, slug) => path.join(path.dirname(top), `${path.basename(top)}-${slug}`)
 
-// Las tareas con reclamo, por el nombre de su archivo: es lo único que hace falta saber de cada una.
-function claimed(planning) {
+const names = (dir) => {
   try {
-    return fs.readdirSync(path.join(planning, CLAIMS))
-      .filter((name) => name.endsWith('.md') && name !== 'README.md').map((name) => name.slice(0, -3))
+    return fs.readdirSync(dir).filter((name) => name.endsWith('.md') && name !== 'README.md')
+      .map((name) => name.slice(0, -3))
   } catch { return [] }
+}
+
+// Las tareas con reclamo, por el nombre de su archivo: es lo único que hace falta saber de cada una. En modo de tareas
+// suman las reservas de la carpeta de la persona en el árbol (caso 568); sin la clave no se lee nada más.
+function claimed(planning) {
+  const own = names(path.join(planning, CLAIMS))
+  if (!V.treeOf(planning)) return own
+  const { tree } = V.of(planning)
+  return tree && tree.me ? [...own, ...names(path.join(tree.dir, 'people', tree.me.key, CLAIMS))] : own
 }
 
 function taskTrees(planning, folders) {
@@ -139,4 +149,4 @@ function lineTrees(root) {
 const withTaskTrees = (root, declared) => [root, ...declared,
   ...taskTrees(path.join(root, 'planning'), [root, ...declared]), ...lineTrees(root)]
 
-module.exports = { taskTrees, treeOf, withTaskTrees }
+module.exports = { taskTrees, treeOf, withTaskTrees, claimed }

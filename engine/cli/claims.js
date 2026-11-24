@@ -24,7 +24,9 @@ function claim(dir, slug, cli) {
   if (!task) return fail(`${slug} no está en BACKLOG: sólo se toma trabajo ya promovido.`, USAGE)
   // Lo mismo que contesta `context` (caso 239): si uno la ofreciera y el otro no, sólo se vería al reclamar.
   const milestone = state.milestones.find((one) => one.tasks.includes(task))
-  if (V.fromTree(milestone)) return fail(V.NOT_YET(slug, milestone), REFUSED)
+  if (V.shared(milestone)) return fail(V.NOT_YET(slug, milestone), REFUSED)
+  // Cerrada en el árbol, la tarea se queda en su hito hasta que se archive: no hay nada que tomar (caso 568).
+  if (V.personal(milestone) && state.done.set.has(slug)) return fail(V.CLOSED(slug), REFUSED)
   const asked = LN.sessionLine(root, cli.value('--line'))
   if (asked.error) return fail(asked.error, USAGE)
   if (LN.scope([milestone], asked.line).hidden.length) {
@@ -50,7 +52,8 @@ function claim(dir, slug, cli) {
       REFUSED)
   }
 
-  const me = CL.owner(root)
+  // En un hito propio del árbol el dueño es la clave de la persona (caso 566), que es lo que dice la carpeta.
+  const me = V.ownerOf(milestone) || CL.owner(root)
   if (!me) {
     return fail('No sé quién sos. Configurá `git config user.email` o exportá CAUCE_OWNER: '
       + 'un reclamo anónimo no dice a quién preguntarle.', USAGE)
@@ -67,7 +70,8 @@ function claim(dir, slug, cli) {
       + 'en la misma máquina, exportá CAUCE_RUNNER con un valor propio.', REFUSED)
   }
 
-  const target = CL.file(root, slug)
+  const home = V.claimsHome(milestone, root)
+  const target = CL.file(home, slug)
   fs.mkdirSync(path.dirname(target), { recursive: true })
   const body = CL.content({ task: slug, owner: me, runner: from, started: TODAY(), service: task.service })
   try {
@@ -81,7 +85,7 @@ function claim(dir, slug, cli) {
     fs.writeFileSync(target, body, { flag: 'wx' })
   } catch (error) {
     if (error.code !== 'EEXIST') throw error
-    const holder = CL.read(root).find((one) => one.slug === slug)
+    const holder = CL.read(home).find((one) => one.slug === slug)
     // Existía al crear y ya no está: alguien la soltó entre las dos operaciones. Es una ventana de
     // microsegundos y aun así tiene respuesta, porque la alternativa es reventar con un TypeError.
     if (!holder) return fail(`${slug} cambió de manos mientras la pedías; volvé a intentarlo.`, REFUSED)
@@ -96,15 +100,18 @@ function claim(dir, slug, cli) {
         + `paralelo, que toma otra tarea. \`ops runners ${shellWord(path.relative(process.cwd(), root) || '.')}\` `
         + 'lista lo que hay abierto.', REFUSED)
     }
+    const at = V.personal(milestone) ? path.relative(process.cwd(), target) : `${CL.DIR}/${slug}.md`
     return fail(`${slug} la tomó ${holder.owner} el ${holder.started}. Si se abandonó, borrá `
-      + `${CL.DIR}/${slug}.md a mano: soltar lo de otro es una decisión, no un comando.`, REFUSED)
+      + `${at} a mano: soltar lo de otro es una decisión, no un comando.`, REFUSED)
   }
   console.log(`✓ ${slug} tomada por ${me}`)
   if (!cli.has('--json')) {
     // Un reclamo sin empujar no protege de nada: el otro runner lee lo que hay en su copia. Decirlo acá
     // es lo único que separa «tomé la tarea» de «creí que la había tomado». Lo de una sesión delegada lo publica quien
     // la lanzó: su rol le prohíbe empujar, y la orden contraria cada una la anotaba como desvío (caso 471).
-    if (process.env.CAUCE_DELEGATED !== '1') console.log(`  ${publishAdvice(root, `${CL.DIR}/${slug}.md`)}`)
+    if (process.env.CAUCE_DELEGATED !== '1') {
+      console.log(`  ${V.personal(milestone) ? TREE_ADVICE : publishAdvice(root, `${CL.DIR}/${slug}.md`)}`)
+    }
     // Y con qué id volver. Este dato lo imprimía `ops worktree` al crear el árbol; en sidecar no se crea
     // ninguno, así que ese comando no corre nunca y el id no quedaba escrito en el único momento en que
     // alguien lo tiene delante: ahora, que se acaba de guardar en el reclamo.
@@ -115,6 +122,10 @@ function claim(dir, slug, cli) {
     console.log(`  plan: ${path.relative(process.cwd(), plan) || plan}`)
   }
 }
+
+// La reserva de un hito propio la ven los runners de esta máquina; publicarla es de la sincronización del árbol.
+const TREE_ADVICE = 'reservada en tu carpeta del árbol de tareas: la ven tus runners de esta máquina, y publicarla '
+  + 'todavía no se puede'
 
 // Qué hacer con el reclamo para que el equipo lo vea. Sin remoto no hay a dónde empujarlo, y con
 // `runner.allowPush` apagado el push lo pide una persona: decirle al agente «empujá» lo mandaba contra un guard.
@@ -136,22 +147,25 @@ function release(dir, slug, cli) {
   const asked = LN.sessionLine(root, cli.value('--line'))
   if (asked.error) return fail(asked.error, USAGE)
   const from = CL.runner(asked.id, path.join(root, '..'))
-  const taken = CL.read(root).find((one) => one.slug === slug)
+  const state = ST.snapshot(root)
+  const taken = state.claims.find((one) => one.slug === slug)
   if (!taken) return fail(`${slug} no está tomada por nadie.`, USAGE)
   // Una tarea en DONE ya no tiene trabajo que liberar: el reclamo no reserva nada, y quien la cierra suele ser otra
   // sesión que la de quien la tomó —el revisor que cierra lo que construyó otro—. Negárselo dejaba el reclamo que
   // `check` manda a soltar con este mismo comando (caso 412). La de una tarea en curso sigue siendo del que la tomó.
-  const closed = P.readDone(root).set.has(slug)
+  const closed = state.done.set.has(slug)
   if (taken.runner !== from && !closed) {
     // La misma persona desde otro id no es «de otro»: es la forma en que `claim` la nombra, y la salida es su id, no
     // borrar el archivo (caso 432). Sin `--line`, que le volvería a agregar la línea al id viejo.
     // Un dueño vacío no es nadie: sin identidad de git los dos lados son '', y eso no hace tuya la tarea de otra
     // sesión.
-    if (taken.owner && taken.owner === CL.owner(root)) {
+    const view = V.of(root)
+    const mine = [CL.owner(root), view.tree && view.tree.me ? view.tree.me.key : ''].filter(Boolean)
+    if (taken.owner && mine.includes(taken.owner)) {
       // Salvo que la tenga la sesión de otra línea, o la principal: se suelta desde ella, y darle su id a ésta saltaría
       // la separación entre sesiones. Un id sin marca sobre una tarea de una línea es de esa línea, tomado antes de que
       // el id la llevara (caso 429): ésa sí se suelta con su id.
-      const milestone = ST.snapshot(root).milestones.find((one) => one.tasks.some((task) => task.slug === slug))
+      const milestone = state.milestones.find((one) => one.tasks.some((task) => task.slug === slug))
       const held = LT.lineOfRunner(taken.runner) || (milestone && milestone.line) || ''
       if (held !== asked.line) {
         return fail(`${slug} la tomó la sesión ${held ? `de la línea ${held}` : 'principal'}: se suelta desde ella, `
@@ -160,9 +174,11 @@ function release(dir, slug, cli) {
       return fail(`${slug} la tenés vos, tomada el ${taken.started} desde el runner ${taken.runner}. Si esa sesión no `
         + `la retoma, soltala con su id: ${CL.releaseCommand(taken.runner, root, slug)}`, REFUSED)
     }
-    return fail(`${slug} es de ${taken.owner}. Si se abandonó, borrá ${taken.at} a mano.`, REFUSED)
+    const inTree = taken.base && taken.scope !== 'ops'
+    const at = inTree ? path.relative(process.cwd(), path.join(taken.base, taken.at)) : taken.at
+    return fail(`${slug} es de ${taken.owner}. Si se abandonó, borrá ${at} a mano.`, REFUSED)
   }
-  fs.rmSync(CL.file(root, slug))
+  fs.rmSync(path.join(taken.base || root, taken.at))
   console.log(closed ? `✓ ${slug} soltada: ya estaba en DONE, el reclamo no reservaba nada`
     : `✓ ${slug} soltada; volvió a la cola`)
 }
@@ -177,8 +193,8 @@ function release(dir, slug, cli) {
 // retomar su propio trabajo es hacerle hacer de intérprete.
 function runners(dir, cli) {
   const root = planningRoot(dir)
-  const done = ST.snapshot(root).done
-  const open = CL.read(root).filter((one) => !done.set.has(one.slug))
+  const { done, claims } = ST.snapshot(root)
+  const open = claims.filter((one) => !done.set.has(one.slug))
   const today = TODAY()
   const rows = open.map((one) => {
     const commit = R.lastCommit(R.repoOf(path.join(root, '..'), one.service), CL.branchOf(one.slug))

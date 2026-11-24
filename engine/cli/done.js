@@ -70,7 +70,10 @@ function done(dir, slug, cli) {
   const from = CL.runner(asked.id, path.join(root, '..'))
   const already = state.done.set.has(slug)
   if (!task && !already) return fail(`${slug} no está en la cola ni en done/: no hay qué cerrar.`, USAGE)
-  if (V.fromTree(milestone)) return fail(V.NOT_YET(slug, milestone), REFUSED)
+  if (V.shared(milestone)) return fail(V.NOT_YET(slug, milestone), REFUSED)
+  // Un hito propio del árbol: la entrada va a la raíz del árbol con su dueño, y el hito y la épica no se tocan (abajo).
+  const tree = V.personal(milestone)
+  const home = V.doneHome(milestone, root)
   // Lo mismo que `claim` (caso 239): la tarea de otra línea se cierra desde su sesión.
   if (task && LN.scope([milestone], asked.line).hidden.length) {
     return fail(`${slug} ${LN.whereToTake(milestone)}.`, REFUSED)
@@ -92,17 +95,20 @@ function done(dir, slug, cli) {
       acceptance: resolved.acceptance, fecha: TODAY(), lane }
     const errors = entryErrors(entry, epics, parsed, R.commitFiles(path.join(root, '..')))
     if (errors.length) return fail(`No se escribió nada:\n${errors.map((one) => `  ✗ ${one}`).join('\n')}`, REFUSED)
-    const target = path.join(root, 'done', `${slug}.md`)
+    const target = path.join(home, 'done', `${slug}.md`)
     // Un archivo con ese nombre y sin esa viñeta es la entrada de otra tarea: pisarla borraría evidencia ajena.
     if (fs.existsSync(target)) {
       return fail(`${path.relative(process.cwd(), target)} existe y no cierra ${slug}.`, REFUSED)
     }
     fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, CS.entryText({ task: resolved, fecha: entry.fecha, lane, fields: parsed.fields }))
-    touched.push(`done/${slug}.md`)
+    const fields = tree ? { ...parsed.fields, owner: V.ownerOf(milestone) } : parsed.fields
+    fs.writeFileSync(target, CS.entryText({ task: resolved, fecha: entry.fecha, lane, fields }))
+    touched.push(tree ? path.relative(process.cwd(), target) : `done/${slug}.md`)
   }
 
-  if (task) {
+  // En el árbol, cerrar no edita el hito (plan, secciones 7 y 11): lo edita sólo quien lo tiene en ese momento. La
+  // tarea deja de ofrecerse por estar en `done/`.
+  if (task && !tree) {
     const file = path.join(root, task.file)
     fs.writeFileSync(file, CS.withoutTask(fs.readFileSync(file, 'utf8'), slug))
     const left = BK.readBacklog(root).filter((one) => one.file === task.file).flatMap((one) => one.tasks)
@@ -117,6 +123,8 @@ function done(dir, slug, cli) {
     }
   }
 
+  // Sólo lo hecho de ops, también en modo de tareas: la épica se cierra en el PR que lleva su evidencia a ops (plan,
+  // sección 7), así que una tarea cerrada en el árbol no la cierra.
   const closed = P.readDone(root).set
   const epic = P.readEpics(root).find((one) => one.stories.some((story) => story.slug === slug)
     || (task && task.epic && one.num === task.epic))
@@ -137,13 +145,17 @@ function done(dir, slug, cli) {
       + 'la tuya, quién sos sale de la carpeta: corré ops done desde la de esa sesión')
   }
 
-  if (fs.existsSync(CL.file(root, slug))) {
-    fs.rmSync(CL.file(root, slug))
-    touched.push(`${CL.DIR}/${slug}.md (reclamo soltado)`)
+  const claim = CL.file(V.claimsHome(milestone, root), slug)
+  if (fs.existsSync(claim)) {
+    fs.rmSync(claim)
+    touched.push(`${tree ? path.relative(process.cwd(), claim) : `${CL.DIR}/${slug}.md`} (reclamo soltado)`)
   }
 
   for (const one of touched) console.log(`✓ ${one}`)
-  if (touched.length) console.log('Commitealo con el estado de planning, en su rama de trabajo.')
+  if (touched.length) {
+    console.log(tree ? 'Queda en el árbol de tareas de esta máquina: publicarlo todavía no se puede.'
+      : 'Commitealo con el estado de planning, en su rama de trabajo.')
+  }
   VA.check(dir, { has: (flag) => flag === '--skip-roots' && cli.has('--skip-roots'),
     value: (flag) => (flag === '--closed' ? slug : '') })
 }

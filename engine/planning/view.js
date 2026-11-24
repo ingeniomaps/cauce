@@ -130,19 +130,34 @@ function inbox(view) {
 
 const errors = (view) => (view.tree ? view.tree.errors : [])
 
-// Escribir en el árbol —reclamar, preparar, cerrar— todavía no existe: un hito del árbol se lee y no se ofrece, y
-// quien lo nombre recibe esto en vez de una escritura en ops que deja el estado a medias.
+// Un hito del árbol es propio (`people/<yo>/`, la única carpeta de persona que la vista lee) o compartido (un equipo
+// o lo global). El propio se trabaja como uno de ops; el compartido pide reclamar el hito entero, que todavía no
+// existe, así que se lee y no se ofrece, y quien lo nombre recibe esto en vez de una escritura que lo dejaría a medias.
 const fromTree = (milestone) => Boolean(milestone && milestone.scope && milestone.scope !== 'ops')
-const NOT_YET = (slug, milestone) => `${slug} es del árbol de tareas (${milestone.scope}), y esta versión sólo lo `
-  + 'lee: reclamarla, prepararla y cerrarla desde el árbol todavía no se puede.'
+const personal = (milestone) => fromTree(milestone) && milestone.scope.startsWith('people/')
+const shared = (milestone) => fromTree(milestone) && !personal(milestone)
+const NOT_YET = (slug, milestone) => `${slug} es de un hito compartido del árbol de tareas (${milestone.scope}): `
+  + 'tomarla, prepararla y cerrarla pide reclamar el hito entero, y esta versión todavía no lo hace.'
 
-// Lo que `context` ofrece, que es lo que `claim` puede tomar (caso 239): hasta que reclamar y cerrar escriban en el
-// árbol, sus hitos se apartan y sus tareas pendientes se cuentan.
+const CLOSED = (slug) => `${slug} ya está cerrada en el árbol de tareas: sigue en su hito hasta que se archive, y no `
+  + 'hay nada que tomar ni preparar.'
+
+// Dónde vive lo que se escribe por una tarea: la reserva, en la carpeta de la persona si el hito es propio; la entrada
+// de `done/`, en la raíz del árbol. Para una tarea de ops, el `planning/` de siempre.
+const claimsHome = (milestone, root) => (personal(milestone) ? milestone.base : root)
+const doneHome = (milestone, root) => (personal(milestone) ? path.resolve(milestone.base, '..', '..') : root)
+const ownerOf = (milestone) => (personal(milestone) ? milestone.scope.slice('people/'.length) : '')
+
+// Lo que `context` ofrece, que es lo que `claim` puede tomar (caso 239): los hitos compartidos se apartan y sus
+// tareas pendientes se cuentan.
 function offerable(state) {
-  const treeMilestones = state.milestones.filter(fromTree)
-  const fromTreeSlugs = treeMilestones.flatMap((one) => one.tasks.map((task) => task.slug))
+  const treeMilestones = state.milestones.filter(shared)
+  const sharedSlugs = treeMilestones.flatMap((one) => one.tasks.map((task) => task.slug))
     .filter((slug) => !state.done.set.has(slug))
-  return { offered: state.milestones.filter((one) => !fromTree(one)), fromTree: fromTreeSlugs, treeMilestones }
+  return { offered: state.milestones.filter((one) => !shared(one)), shared: sharedSlugs, treeMilestones }
 }
 
-module.exports = { of, treeOf, scopes, backlog, done, claims, human, inbox, errors, fromTree, NOT_YET, offerable }
+module.exports = {
+  of, treeOf, scopes, backlog, done, claims, human, inbox, errors, fromTree, personal, shared, NOT_YET, offerable,
+  claimsHome, doneHome, ownerOf, CLOSED,
+}

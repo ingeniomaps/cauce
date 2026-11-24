@@ -96,7 +96,7 @@ function tree(dir, cli) {
 function context(dir, cli) {
   const root = planningRoot(dir)
   const state = ST.snapshot(root)
-  const { offered, fromTree, treeMilestones } = V.offerable(state)
+  const { offered, shared, treeMilestones } = V.offerable(state)
   state.milestones = offered
   // Acotar la cola a un hito es como un equipo se reparte trabajo sin coordinarse: dos personas en hitos
   // distintos casi nunca dependen entre sí ni tocan los mismos archivos. Lo que se acota es qué se
@@ -137,6 +137,9 @@ function context(dir, cli) {
   const [held] = holding
   const humanActions = ST.pendingHumanActions(root)
   const me = CL.owner(root)
+  // En modo de tareas lo propio del árbol lleva la clave de la persona y lo de ops el email: las dos son «vos».
+  const self = V.of(root).tree
+  const selves = [me, self && self.me ? self.me.key : ''].filter(Boolean)
   const { task, skipped, claimed, taken, waiting, manual, manualHeld } = ST.currentTask(state, humanActions, from)
   const epic = task ? state.epics.find((candidate) => candidate.num === task.epic) : null
   const criteria = epic ? epic.criteria.filter((criterion) => task.criteria.includes(criterion.id)) : []
@@ -184,7 +187,7 @@ function context(dir, cli) {
     line,
     ...(asked.legacy ? { lineWarning: LN.LEGACY(line) } : {}),
     otherLines: lined.hidden.map((one) => one.slug),
-    ...(fromTree.length ? { fromTree } : {}),
+    ...(shared.length ? { shared } : {}),
     claimed,
     taken,
     waiting,
@@ -229,7 +232,7 @@ function context(dir, cli) {
   // Tu propio nombre en una tarea «ajena» es la señal de que sos vos desde otro runner, y sin decirlo se
   // lee como que alguien te ganó la tarea.
   // El dueño vacío no cuenta como tuyo, por lo mismo que en `engine/cli/claims.js`.
-  const mine = (one) => Boolean(one.owner) && one.owner === report.owner
+  const mine = (one) => Boolean(one.owner) && selves.includes(one.owner)
   const ownerLabel = (one) => (mine(one) ? `${one.owner} — vos, desde otro runner` : one.owner)
   // Que el reclamo sea tuyo desde otro id ya se decía; que además haya un **plan escrito** bajo ese id, no.
   // Esa es la mitad que cuesta la sesión: los pasos ya hechos están en un archivo que nadie nombra, y el id
@@ -261,8 +264,9 @@ function context(dir, cli) {
     }
   }
   const lines = () => {
-    if (report.fromTree) {
-      console.log(`TREE   ${report.fromTree.length} tarea(s) del árbol de tareas: esta versión las lee y no las ofrece`)
+    if (report.shared) {
+      console.log(`TREE   ${report.shared.length} tarea(s) de hitos compartidos del árbol: se toman reclamando el `
+        + 'hito, y esta versión todavía no lo hace')
     }
     if (!report.line && !report.otherLines.length) return
     console.log(`LINE   ${report.line || '(ninguna)'}${report.otherLines.length

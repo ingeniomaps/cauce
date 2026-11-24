@@ -171,8 +171,10 @@ function check(dir, cli) {
     epics, milestones, done, wips, roles, adopted: new Set(adopted),
     humanActions: humanActions.filter((row) => !row.file || row.valid),
   }))
+  // Lo que `done` acaba de cerrar puede estar en el árbol de tareas: se busca en la unión, que sin árbol es lo de ops.
+  const view = V.of(root)
   errors.push(...PC.closedErrors(cli.value('--closed').split(',').map((one) => one.trim()).filter(Boolean),
-    { milestones, done }))
+    { milestones: V.backlog(view), done: V.done(view) }))
   warnings.push(...AD.report({ done, epics, adopted }))
   warnings.push(...DE.doneCeremonyWarnings(done, new Set(adopted)))
   warnings.push(...DE.unprovenWarnings(done, new Set(adopted)))
@@ -271,7 +273,7 @@ function check(dir, cli) {
   warnings.push(...OB.missingSections(path.resolve(root, '..')))
   warnings.push(...OB.orphanCredentials(path.resolve(root, '..')))
   // Lo que impide leer el árbol de tareas: sin él, la cola se arma sólo con ops y nadie lo nota.
-  errors.push(...V.errors(V.of(root)))
+  errors.push(...V.errors(view))
   // El registro de personas no lo exige nadie todavía; si está, se valida, porque el árbol de tareas decide con él.
   const people = PE.read(path.resolve(root, '..'))
   if (people) errors.push(...(people.error ? [people.error] : PE.errors(people.registry)))

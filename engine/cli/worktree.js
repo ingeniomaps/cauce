@@ -56,7 +56,8 @@ function worktree(dir, slug, cli) {
   // armar el árbol le suma el repositorio de la tarea (caso 421), y con una tarea ajena eso le ensanchaba al agente
   // dónde puede escribir (caso 422) sin que nadie lo aprobara.
   const milestone = state.milestones.find((one) => one.tasks.includes(task))
-  if (V.fromTree(milestone)) return fail(V.NOT_YET(slug, milestone), REFUSED)
+  if (V.shared(milestone)) return fail(V.NOT_YET(slug, milestone), REFUSED)
+  if (V.personal(milestone) && state.done.set.has(slug)) return fail(V.CLOSED(slug), REFUSED)
   if (LN.scope([milestone], asked.line).hidden.length) {
     return fail(`${slug} ${LN.whereToTake(milestone)}.`, REFUSED)
   }

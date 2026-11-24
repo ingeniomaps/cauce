@@ -113,35 +113,22 @@ test('la clave tasks pide repo y rama, y una hora de cierre con forma de hora', 
   ])
 })
 
-test('reclamar o cerrar una tarea del árbol se niega sin escribir nada en ops', () => {
-  const { planning } = instance('view-writes')
-  const before = fs.readdirSync(path.join(planning, 'done')).sort()
-  for (const args of [['claim', planning, 'tarea-pagos'], ['done', planning, 'tarea-ana-2']]) {
-    const refused = run(args, undefined, ANA)
-    assert.equal(refused.status, 1, `${args[0]}: ${refused.stderr}`)
-    assert.match(refused.stderr, /es del árbol de tareas \((teams\/pagos|people\/ana)\), y esta versión sólo lo lee/)
-  }
-  assert.deepEqual(fs.readdirSync(path.join(planning, 'done')).sort(), before)
-  assert.deepEqual(fs.readdirSync(path.join(planning, 'claims')).filter((one) => one !== 'README.md'), [])
-})
-
-test('context no ofrece lo que claim no puede tomar: las tareas del árbol se cuentan y no se dan', () => {
+test('context no ofrece lo que claim no puede tomar: las tareas de hitos compartidos se cuentan y no se dan', () => {
   const { planning } = instance('view-context')
   const offered = JSON.parse(run(['context', planning, '--json'], undefined, ANA).stdout)
   assert.equal(offered.task.slug, 'tarea-ops')
-  assert.deepEqual(offered.fromTree, ['tarea-ana-2', 'tarea-pagos'], 'sólo lo pendiente')
+  assert.deepEqual(offered.shared, ['tarea-pagos'], 'sólo lo pendiente, y lo propio no cuenta: se ofrece')
   write(path.join(planning, 'done', 'tarea-ops.md'), doneEntry('tarea-ops'))
-  const empty = run(['context', planning], undefined, ANA)
-  assert.match(empty.stdout, /TASK {3}\(sin tarea disponible\)/)
-  assert.match(empty.stdout, /TREE {3}2 tarea\(s\) del árbol de tareas: esta versión las lee y no las ofrece/)
-  const named = run(['context', planning, '--hito', 'propio'], undefined, ANA)
+  const next = JSON.parse(run(['context', planning, '--json'], undefined, ANA).stdout)
+  assert.deepEqual(next.blockedTasks, ['tarea-ana-2'], 'la propia se ofrece, y la frena su acción humana')
+  const named = run(['context', planning, '--hito', 'ana.cobros'], undefined, ANA)
   assert.equal(named.status, 1)
-  assert.match(named.stderr, /propio es del árbol de tareas \(people\/ana\)/)
+  assert.match(named.stderr, /ana\.cobros es de un hito compartido del árbol de tareas \(teams\/pagos\)/)
   const mounted = run(['worktree', planning, 'tarea-pagos'], undefined, ANA)
   assert.equal(mounted.status, 1)
-  assert.match(mounted.stderr, /tarea-pagos es del árbol de tareas \(teams\/pagos\)/)
+  assert.match(mounted.stderr, /tarea-pagos es de un hito compartido del árbol de tareas \(teams\/pagos\)/)
   const off = instance('view-context-off', { tasks: false })
-  assert.equal(JSON.parse(run(['context', off.planning, '--json'], undefined, ANA).stdout).fromTree, undefined)
+  assert.equal(JSON.parse(run(['context', off.planning, '--json'], undefined, ANA).stdout).shared, undefined)
 })
 
 test('una entrada consolidada, en ops y en el árbol, cuenta una vez', () => {

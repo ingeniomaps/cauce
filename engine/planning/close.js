@@ -8,9 +8,10 @@ const P = require('./parser')
 // Lo que juzga quien cierra. El resto de la entrada —acept, fecha, lane— sale del disco y no se pide.
 const JUDGED = ['done', 'qa', 'tests', 'decisions', 'commit', 'review', 'critique']
 // El PROTOCOL la deja opcional; exigida, la primera sesión real la llenó con evidencia que no era una decisión.
-const OPTIONAL = ['decisions']
+// `owner` lo escribe el motor sólo en el árbol de tareas, donde dice de quién es la entrada.
+const OPTIONAL = ['decisions', 'owner']
 // El orden de la plantilla de `done/README.md`, que es el que se lee.
-const ORDER = ['acept', 'fecha', 'done', 'qa', 'tests', 'decisions', 'commit', 'lane', 'review', 'critique']
+const ORDER = ['acept', 'fecha', 'done', 'qa', 'tests', 'decisions', 'commit', 'lane', 'review', 'critique', 'owner']
 
 // Una línea `campo: valor` por campo; un renglón indentado sigue al campo anterior y `#` es un comentario. Lo que no
 // encaja vuelve en `stray`: el archivo lo escribe una persona, y descartarlo callado perdía parte de lo que juzgó.
