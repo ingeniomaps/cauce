@@ -39,11 +39,13 @@ diseño — eso vive en el commit y en el código.
   y los roles. Una clave con mayúsculas o puntos, o un email que apunta a dos personas, frenan. Sin el archivo no
   cambia nada.
 
-- **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (caso 567). Con la clave `tasks` en
+- **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (casos 567 y 568). Con la clave `tasks` en
   `ops.config.json`, el motor lee además un árbol de tareas montado al lado de la instancia: la cola propia, la de los
-  equipos y la global, lo hecho y las acciones humanas. Esta versión **sólo lo lee**: `context` cuenta sus tareas sin
-  ofrecerlas, y `claim`, `worktree` y `done` se niegan con ellas. No conviene prenderla todavía; sin la clave, la
-  salida de cada comando es la de siempre.
+  equipos y la global, lo hecho y las acciones humanas. Las tareas de los hitos propios se toman, se sueltan y se
+  cierran en el árbol —la reserva en la carpeta de la persona, la entrada de `done/` con su `owner`, sin editar el hito
+  ni cerrar la épica—; las de hitos de equipo o globales se cuentan y no se ofrecen, porque tomarlas pide reclamar el
+  hito entero. Nada de esto se publica todavía, así que no conviene prenderla; sin la clave, la salida de cada comando
+  es la de siempre.
 
 ### Corregido
 

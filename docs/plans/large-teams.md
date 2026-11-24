@@ -594,7 +594,10 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    de `owner`.
 3. Que `context`, `claim`, `release`, `done`, `human`, `inbox`, `lines` y `autobuild`, y los workflows que escriben inbox y
    acciones humanas (`automatization/shared/inbox.js:19`, `shared/human.js`, usados por `flow`, `onboard` y
-   `autobuild`), usen la vista compuesta, con la reserva de tarea en `people/<yo>/claims/`.
+   `autobuild`), usen la vista compuesta, con la reserva de tarea en `people/<yo>/claims/`. Se partió al construir: los
+   comandos del CLI sobre los hitos propios (caso 568) y los workflows que escriben inbox y acciones humanas (caso
+   569). Las tareas de un hito de equipo o global no se toman hasta el punto 7, porque sin el reclamo del hito dos
+   personas reservarían tareas del mismo sin verse; el `owner` de lo que vive en ops sigue siendo el email.
 
 *1b — publicar.*
 
