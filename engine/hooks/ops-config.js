@@ -33,6 +33,8 @@ const { confirmedOnly, real } = require('./boundary')
 const { instanceTreeOf } = require('./instance-tree')
 const { writableOutsideRoots, resolvePath, LOCAL_CONFIG } = require('../config/paths')
 const { loosened } = require('./config-keys')
+const PR = require('./people-registry')
+const PE = require('../planning/people')
 
 const INSTANCE_CONFIG = 'ops.config.json'
 const PROTECTED = ['allowPush', 'pushToLiveBranches', 'liveBranches']
@@ -89,6 +91,11 @@ function unreadableMessage(root, file) {
 // queda el archivo, y el bloqueo se lo dice; la herramienta de edición, donde la hay, sigue siendo la que muestra la
 // entrada.
 function commandMessage(root, file) {
+  if (file === path.join(root, PE.FILE)) {
+    return `el comando escribe en ${file}, que dice de quién es cada carpeta del árbol de tareas, y un comando no `
+      + 'dice con qué va a quedar el archivo. Escribilo entero con la herramienta de edición, que el guard compara; '
+      + 'si la persona quiere que pase igual por comando, puede confirmarlo sabiendo que no va a ver cómo queda:\n'
+  }
   return `el comando escribe en ${file}, donde viven ${guards(root, file)}. Un comando no dice con qué va a `
     + 'quedar el archivo, así que acá se frena toda escritura. Si el cambio es de cualquier otro campo, '
     + 'escribí el archivo entero con la herramienta de edición, que el guard sí puede comparar; si es el '
@@ -187,6 +194,25 @@ function judgeWrite(input, root, file) {
   if (loose.length) block(loosensMessage(file, loose) + AP.HOW(null, loose, input, loose, { turn: true }))
 }
 
+// El registro de personas (caso 571): lo que ensancha quién es quién lo confirma una persona, con la entrada a la
+// vista. Qué cuenta como ensanchar, en `people-registry.js`.
+function judgeRegistry(input, root) {
+  const file = path.join(root, PE.FILE)
+  if (!filesOf(input).some((raw) => hits(file, path.resolve(cwdOf(input), raw)))) return
+  const incoming = wholeFile(input)
+  if (!incoming) {
+    block(`${file} no llega como un JSON completo, así que no hay cómo saber a quién abre. Un guard que no puede `
+      + 'verificar no autoriza: mandá el archivo entero en una sola escritura y el guard compara lo que cambia.')
+  }
+  const read = PE.read(root)
+  const held = confirmedOnly(input, PR.opened(read && read.registry, incoming).map((one) => `registra ${one}`))
+  if (held.length) {
+    block(`${file} cambia quién es quién en el árbol de tareas: ${held.map((one) => one.slice(9)).join(', ')}. El `
+      + 'guard de límites abre la carpeta de quien la máquina dice ser, así que lo decide una persona (R10), con la '
+      + `entrada a la vista; lo que angosta no se pregunta.\n${AP.HOW(null, held, input, held, { turn: true })}`)
+  }
+}
+
 function judgeCommand(input, root, file) {
   for (const { raw, base } of writes(rawCommandOf(input), cwdOf(input))) {
     // Una ruta relativa sin base contra la que resolverla no se puede juzgar, y esa pregunta es de
@@ -219,11 +245,21 @@ function inWorktrees(root, paths) {
   })
 }
 
+// Lo mismo que `inWorktrees`, para el registro de personas.
+function peopleFilesIn(root, paths) {
+  return paths.filter((one) => real(one).endsWith(`${path.sep}${PE.FILE}`)).flatMap((file) => {
+    const tree = instanceTreeOf(root, real(file), { inside: true })
+    return tree ? [tree] : []
+  })
+}
+
 function opsConfig(input) {
   const found = targets(input)
   const paths = filesOf(input).map((raw) => path.resolve(cwdOf(input), raw))
   const all = found.length ? [...found, ...inWorktrees(found[0].root, paths)] : found
   for (const { root, file } of all) judgeWrite(input, root, file)
+  if (!found.length) return
+  for (const root of new Set([found[0].root, ...peopleFilesIn(found[0].root, paths)])) judgeRegistry(input, root)
 }
 
 function opsConfigShell(input) {
@@ -233,6 +269,10 @@ function opsConfigShell(input) {
     .map(({ raw, base }) => path.resolve(base || '/', raw))
   const all = found.length ? [...found, ...inWorktrees(found[0].root, paths)] : found
   for (const { root, file } of all) judgeCommand(input, root, file)
+  if (!found.length) return
+  for (const root of new Set([found[0].root, ...peopleFilesIn(found[0].root, paths)])) {
+    judgeCommand(input, root, path.join(root, PE.FILE))
+  }
 }
 
 // Con `ops.config.json` ilegible ningún guard decide, y frenar todo dejaba la sesión sin herramientas, también sin la

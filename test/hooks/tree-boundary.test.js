@@ -77,9 +77,9 @@ test('context --json dice dónde va el archivo de la tarea, su cierre y lo que a
   assert.deepEqual([report.task.slug, report.task.file, report.task.base, report.task.doneFile, report.writeTo],
     ['ordenar', 'backlog/propio.md', path.join(tree, 'people', 'ana'), path.join(tree, 'done', 'ordenar.md'),
       path.join(tree, 'people', 'ana')])
-  const beto = JSON.parse(run(['context', path.join(ops, 'planning'), '--json'], undefined,
+  const second = JSON.parse(run(['context', path.join(ops, 'planning'), '--json'], undefined,
     { CAUCE_OWNER: 'beto@example.com' }).stdout)
-  assert.equal(beto.writeTo, path.join(tree, 'people', 'beto'), 'cada persona, su carpeta')
+  assert.equal(second.writeTo, path.join(tree, 'people', 'beto'), 'cada persona, su carpeta')
   const off = instance('tree-context-off', { tasks: false })
   write(path.join(off.ops, 'planning', 'backlog', 'de-ops.md'), '---\norder: 1\n---\n\n## Hito h — H\n\n'
     + '- [ ] **en-ops** [lite] — En ops. _Aceptación: anda._ (service: api)\n')

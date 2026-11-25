@@ -369,6 +369,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/hooks/people-registry.js": {
+    "lines": 100,
+    "branches": 97,
+    "functions": 100
+  },
   "engine/hooks/project-guards.js": {
     "lines": 100,
     "branches": 97,
