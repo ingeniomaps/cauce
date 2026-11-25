@@ -55,7 +55,10 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
   // El plan de otro runner no es asunto de éste: leerlo como propio era lo que le entregaba a un agente
   // la tarea que otro estaba construyendo, con el WIP ajeno adentro y diciéndole que estaba libre.
   const { wip } = ownWip({ wips, done }, runner)
-  const queue = milestones.flatMap((milestone) => milestone.tasks.map((task) => ({ ...task, hito: milestone.slug })))
+  // Con árbol de tareas, cada tarea dice de qué carpeta salió (caso 569); sin él, la tarea de siempre.
+  const origin = (milestone) => (milestone.base ? { base: milestone.base, scope: milestone.scope } : {})
+  const queue = milestones.flatMap((milestone) => milestone.tasks
+    .map((task) => ({ ...task, hito: milestone.slug, ...origin(milestone) })))
   const mine = new Set(claims.filter((one) => runner && one.runner === runner).map((one) => one.slug))
   // El reclamo entero y no sólo su dueño: quién lo tomó alcanza para decir que la tarea está ocupada, y
   // no para decir cómo volver a ella. Eso lo dice el id desde el que se tomó, que vive en el mismo archivo.

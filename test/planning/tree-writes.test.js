@@ -141,6 +141,7 @@ test('cerrar una tarea propia escribe la entrada en el árbol y no toca el hito 
 
   const next = JSON.parse(run(['context', planning, '--json'], undefined, ANA).stdout)
   assert.equal(next.task, null, 'cerrada, deja de ofrecerse aunque siga en su hito')
+  assert.equal(next.queued, 0, 'ni se cuenta en la cola')
   for (const command of ['claim', 'worktree']) {
     const again = run([command, planning, 'sumar'], undefined, ANA)
     assert.equal(again.status, 1, `${command}: ${again.stderr}`)

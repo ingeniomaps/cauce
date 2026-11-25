@@ -65,7 +65,7 @@ async function runFlow(changes = {}, intent = 'quiero que el alta no duplique ve
   const agent = async (prompt, options = {}) => {
     const key = options.label || (options.schema && options.schema.required || []).join(',')
     asked.push(key)
-    prompts.push({ key, prompt })
+    prompts.push({ key, prompt, schema: options.schema })
     if (!options.schema) { written.push(prompt); return { ok: true } }
     if (!(key in script)) throw new Error(`el guion no cubre ${key}`)
     const answer = script[key]
@@ -480,4 +480,20 @@ test('la épica propone hitos, y línea sólo entre las que existen', async () =
   assert.match(draft2, /líneas de trabajo: admin, auth/)
   assert.match(draft2, /propuesta que una persona confirma al promover/)
   assert.equal(draft2.includes('no tiene líneas de trabajo'), false)
+})
+
+test('con árbol de tareas, la acción humana y la lección van a la carpeta de la persona', async () => {
+  const own = '/w/acme-ops-tasks/people/ana'
+  const contract = { ...baseScript()['flow-contract'], writeTo: own }
+  const blocked = await runFlow({ 'flow-contract': contract, 'stage:encuadre': { gate: 'no-cumplido', summary: 'x',
+    analysis: '/w/planning/reports/x-analisis.md', missing: 'a quién le pasa', humanAction: 'preguntarle a soporte' } })
+  const row = blocked.prompts.find((one) => one.prompt.includes('una fila por cada bloqueo')).prompt
+  assert.ok(row.includes(`${own}/human/`) && !row.includes('/planning/human/'), row.slice(0, 300))
+  const lesson = await runFlow({ 'flow-contract': contract,
+    'epic-draft': { outcome: 'no-hacer', title: 'x', reason: 'no hay usuarios que lo pidan' } })
+  const text = lesson.prompts.find((one) => one.key === 'inbox-lesson').prompt
+  assert.ok(text.includes(`${own}/inbox/lecciones/`) && !text.includes('/planning/inbox/'), text.slice(0, 300))
+  assert.ok(lesson.prompts.find((one) => one.key === 'flow-contract').schema.properties.writeTo)
+  const off = await runFlow({ 'epic-draft': { outcome: 'no-hacer', title: 'x', reason: 'no' } })
+  assert.ok(off.prompts.find((one) => one.key === 'inbox-lesson').prompt.includes('/planning/inbox/lecciones/'))
 })

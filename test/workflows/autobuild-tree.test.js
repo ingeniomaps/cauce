@@ -1,0 +1,44 @@
+'use strict'
+
+// Con árbol de tareas, `autobuild` escribe donde `ops context` dice (caso 569): el archivo de la tarea contra su
+// carpeta del árbol, la entrada de `done/` en la raíz del árbol, y el inbox y las acciones humanas en la carpeta de
+// la persona. Sin esos campos dicta el planning de siempre.
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { KEY, baseScript, runFlow } = require('../support/autobuild-harness')
+
+const OWN = '/w/acme-ops-tasks/people/ana'
+const TREE = {
+  file: 'backlog/propio.md', base: OWN, doneFile: '/w/acme-ops-tasks/done/T-1.md', writeTo: OWN,
+}
+const DISCOVERED = {
+  ...baseScript()[KEY.build], discovered: [{ kind: 'debt', detail: 'algo que no es de esta tarea' }],
+}
+
+const after = (prompts) => prompts.slice(prompts.findIndex((one) => one.key === KEY.context) + 1)
+
+test('con árbol, las acciones humanas, el inbox, la cola y el cierre van a donde context dice', async () => {
+  const context = { ...baseScript()[KEY.context], ...TREE }
+  const { prompts } = await runFlow({ [KEY.context]: context, [KEY.build]: DISCOVERED }, { lane: 'lite',
+    vouched: true, contexts: [{ ...context, lane: '' }, { ...context, lane: 'lite' }] })
+  const later = after(prompts).map((one) => one.prompt).join('\n')
+  assert.match(later, new RegExp(`registrá los bloqueos externos en ${OWN}/human/`), 'el preámbulo, rehecho')
+  assert.match(later, new RegExp(`Clasificá en ${OWN}/backlog/propio\\.md`), 'la cola, contra su carpeta')
+  assert.match(later, new RegExp(`Registrá en ${OWN}/inbox/deuda/`), 'el inbox de la persona')
+  const closing = prompts.find((one) => one.key.startsWith('Done|')).prompt
+  assert.match(closing, /escribe \/w\/acme-ops-tasks\/done\/T-1\.md, deja la tarea en su hito del árbol de tareas/)
+  assert.doesNotMatch(later, /planning\/human\/|planning\/inbox\//, 'nada al planning de ops')
+  // El arnés no aplica el esquema; una corrida real sí, y un campo sin declarar no llega (`additionalProperties`).
+  const schema = prompts.find((one) => one.key === KEY.context).schema
+  assert.deepEqual(['base', 'doneFile', 'writeTo'].filter((one) => !schema.properties[one]), [])
+})
+
+test('sin árbol, dicta el planning de siempre', async () => {
+  const { prompts } = await runFlow({ [KEY.build]: DISCOVERED }, { lane: 'lite', vouched: true })
+  const later = after(prompts).map((one) => one.prompt).join('\n')
+  assert.match(later, /registrá los bloqueos externos en \S+\/planning\/human\//)
+  assert.match(later, /Registrá en \S+\/planning\/inbox\/deuda\//)
+  const closing = prompts.find((one) => one.key.startsWith('Done|')).prompt
+  assert.match(closing, /escribe \S+\/planning\/done\/T-1\.md, saca la tarea de la cola/)
+})

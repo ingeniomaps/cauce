@@ -38,11 +38,14 @@ const BACKLOG = `${P}/BACKLOG.md`
 // clasifica, se parte o se cierra es el archivo de la tarea, que `context` dice cuál es. Clasificar toda la cola
 // escribía en los hitos de otra línea de trabajo (caso 239).
 const QUEUE = `${BACKLOG} y los archivos de ${P}/backlog/`
-const queueFile = () => `${P}/${(planning && planning.file) || 'BACKLOG.md'}`
+// Con árbol de tareas, la tarea de un hito propio vive en la carpeta de la persona y `context` dice cuál (caso 569).
+const queueFile = () => `${(planning && planning.base) || P}/${(planning && planning.file) || 'BACKLOG.md'}`
 // Una tarea cerrada escribe su propio archivo, así que dos corridas en paralelo no comparten ninguno.
-const doneFile = (slug) => `${P}/done/${slug}.md`
-const HUMAN = humanWhere(P)
-const HUMAN_FORM = humanForm(P)
+const doneFile = (slug) => (planning && planning.doneFile) || `${P}/done/${slug}.md`
+// `writeTo` de `context` (caso 569); `HUMAN`, `HUMAN_FORM` y `BASE` se rehacen con él en `readContext`.
+const notes = () => (planning && planning.writeTo) || P
+let HUMAN = humanWhere(P)
+let HUMAN_FORM = humanForm(P)
 // El checkpoint de un hito vive en su propio archivo; `GATE` es el de las instancias anteriores, que el motor
 // sigue leyendo y que frena a todas las líneas. Por qué uno por hito está en `engine/planning/checkpoints.js`.
 const GATE = `${P}/AWAITING_REVIEW.md`
@@ -90,6 +93,8 @@ const CONTEXT = {
     service: { type: 'string' }, acceptance: { type: 'string' }, epic: { type: 'string' },
     // El archivo de la cola donde vive la tarea, relativo al planning: `BACKLOG.md` o `backlog/<hito>.md`.
     file: { type: 'string' },
+    // Sólo con árbol de tareas (caso 569).
+    base: { type: 'string' }, doneFile: { type: 'string' }, writeTo: { type: 'string' },
     // Sin declararlo acá no llega, igual que le pasó a `epicContext`: `additionalProperties: false` lo
     // descarta y las fases lo reciben vacío para siempre.
     description: { type: 'string' },
@@ -581,11 +586,12 @@ const joined = (first, second) => ({ ...first,
 // Lo que R8 permite: corregir el commit propio que no salió de la máquina, nunca otro ni lo publicado (caso 481).
 const NO_REWRITE = 'Nunca push; un amend, sólo para corregir el commit que acabás de crear en esta fase.'
 // Preámbulo invariante: no depende del proyecto y nunca obliga a leer un archivo.
-const BASE = `Nunca inventes credenciales ni decisiones; registrá los bloqueos externos en ${HUMAN}, un ` +
+const baseText = () => `Nunca inventes credenciales ni decisiones; registrá los bloqueos externos en ${HUMAN}, un ` +
   `archivo por bloqueo. Nunca ` +
   `ejecutes INBOX por tu cuenta. Nunca hagas push, deploy, force, amend de lo publicado ni git add -A. ` +
   `No edites la gobernanza del proceso, y no toques la contabilidad de planning salvo que este recorrido te lo ` +
   `pida explícitamente.`
+let BASE = baseText()
 // Lo que quien lanza la corrida le pide a la corrida: el texto de `args`, o su campo `note`. Hasta 0.100.0
 // este recorrido no leía `args`, así que una instrucción dada ahí no llegaba a ninguna fase y nada lo decía
 // (caso 252). Va a las tres fases que deciden cómo se hace el trabajo, y por debajo de la aceptación y de
@@ -978,7 +984,15 @@ const halt = async (reason, detail = '', subject = '') => {
 
 // Gate, mutex de WIP y selección de tarea salen de un comando determinista: AWAITING_REVIEW, BACKLOG,
 // WIP y HUMAN_ACTIONS nunca entran al contexto de un modelo, y su tamaño deja de costar tokens.
-const readContext = () => clerk(
+const readContext = () => readPlanning().then((read) => {
+  if (read && read.writeTo) {
+    HUMAN = humanWhere(read.writeTo)
+    HUMAN_FORM = humanForm(read.writeTo)
+    BASE = baseText()
+  }
+  return read
+})
+const readPlanning = () => clerk(
   `Corré "node tools/ops.js context ${P}${ON_LINE} --json" desde ${ROOT} y reportá sólo lo que imprimió. ` +
   // Sin nombrarlos, un agente los dedujo: con el WIP en phase: Review contestó `awaiting-review` sobre un comando que
   // había dicho `""`, y la corrida paró buscando un checkpoint que no existía (caso 430).
@@ -989,7 +1003,8 @@ const readContext = () => clerk(
   `omitilo entero si wip es null, sin inventar ceros—, y lane ` +
   `de task.tier; copiá slug, ` +
   `hito, service, acceptance, ` +
-  `epic, cast, description y file de task, epicContext de epic.context —vacío si no hay épica—, waiting con `
+  `epic, cast, description, file, base y doneFile de task —base y doneFile vacíos si no vienen—, writeTo tal cual ` +
+  `—vacío si no viene—, epicContext de epic.context —vacío si no hay épica—, waiting con `
   + `slug, dep y owner de cada entrada, manual, manualHeld e inbox tal `
   + `cual. surfaces sale de surfaces.declared, una entrada por fila con la forma "<surface> (<lives>)", y `
   + `surfacesPending de surfaces.pending. El comando es ` +
@@ -1895,7 +1910,7 @@ while (rounds++ < MAX_TASKS) {
   const buildFact = build.summary + (spilled.length ? ` · ${spilled.join(' · ')}` : '')
   if (kept('debt').length) {
     const origin = inboxOrigin('autobuild', task.id, planning.today)
-    await write(`Registrá en ${inboxWhere(P, 'Deuda')} el trabajo que el build de ${task.id} identificó y ` +
+    await write(`Registrá en ${inboxWhere(notes(), 'Deuda')} el trabajo que el build de ${task.id} identificó y ` +
       `no es de esta tarea, sin promover ninguno. ${INBOX_FILES} ` +
       `${inboxAsk(['Deuda'], planning.inbox, origin)} ` +
       // Entero y no recortado, a diferencia de lo que anota Review: aquello sigue completo en `done/`, y
@@ -2254,7 +2269,7 @@ while (rounds++ < MAX_TASKS) {
       reviewFact += ` · ${noted.length - kept.length} anotado(s) sin volcar al INBOX`
     }
     if (kept.length) {
-      await write(`Registrá en ${inboxWhere(P, 'Propuestas')} lo que la revisión de ${task.id} dejó ` +
+      await write(`Registrá en ${inboxWhere(notes(), 'Propuestas')} lo que la revisión de ${task.id} dejó ` +
         `anotado sin frenar la entrega, sin promover ninguna. ${INBOX_FILES} ` +
         `${inboxAsk(['Propuestas'], planning.inbox, origin)} ` +
         `Lo anotado: ${JSON.stringify(kept)}`, { label: 'review-noted' })
@@ -2534,8 +2549,9 @@ while (rounds++ < MAX_TASKS) {
     'con las trazas de tests y las entradas de decisions separadas por «; ». Los campos son ' +
     'done, qa, tests, commit, review y critique, más decisions si corresponde; acept, fecha y lane no van, porque ' +
     `ops done los saca del disco. Después corré "cd ${ROOT} && node tools/ops.js done ${P} ${task.id} --fields <ruta ` +
-    `de ${fieldsFile}>${ON_LINE}", tal cual y en un solo comando: escribe ${doneFile(task.id)}, saca la tarea de ` +
-    `la cola, cierra el hito y la épica si corresponde, deja ${P}/${planning.wipFile} en status IDLE, suelta la ` +
+    `de ${fieldsFile}>${ON_LINE}", tal cual y en un solo comando: escribe ${doneFile(task.id)}, ` +
+    `${planning.base ? 'deja la tarea en su hito del árbol de tareas sin tocar la épica' : 'saca la tarea de la cola, '
+      + 'cierra el hito y la épica si corresponde'}, deja ${P}/${planning.wipFile} en status IDLE, suelta la ` +
     'reserva y ' +
     // El WIP que deja en IDLE es el de quien lo corre, y quién es sale de la carpeta: corrido desde otra, en una
     // corrida real cerró la tarea y dejó el WIP de esta sesión apuntándola, como de otra (caso 538).
@@ -2746,7 +2762,7 @@ if (learned.length) {
   const entries = learned.map((one) => withOrigin(`${one.name}: la revisión corrigió ${one.ref} en `
     + `${one.tasks.length} tareas${one.reopened ? ', con tareas nuevas desde que se rechazó' : ''}; ¿le falta `
     + `a la regla un ejemplo, claridad o visibilidad? (${one.tasks.join(', ')})`, origin))
-  await write(`Registrá en ${inboxWhere(P, 'Lecciones')} una entrada por cada una de éstas, con el `
+  await write(`Registrá en ${inboxWhere(notes(), 'Lecciones')} una entrada por cada una de éstas, con el `
     + `nombre que trae antes de los dos puntos, sin promover ninguna. ${INBOX_FILES} `
     + `${inboxAsk(['Lecciones'], planning.inbox, origin)} `
     + `Y por cada una, una fila en la tabla de la sección Registro de ${P}/LESSONS.md —actualizando la que ya `

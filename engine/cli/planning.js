@@ -157,6 +157,9 @@ function context(dir, cli) {
       slug: task.slug, hito: task.hito, tier: task.tier, cast: task.cast, service: task.service,
       // En qué archivo de la cola vive, que es donde se clasifica, se parte y se cierra (caso 212).
       file: task.file,
+      // De un hito propio del árbol, `file` es relativo a su carpeta y la entrada va a la raíz del árbol (caso 569).
+      ...(V.personal(task) ? { base: task.base, doneFile: path.join(V.doneHome(task, root), 'done', `${task.slug}.md`) }
+        : {}),
       // Una tarea puede heredar su aceptación del criterio citado; el runner necesita el texto, no la cita.
       acceptance: task.acceptance || criteria.map((criterion) => criterion.text).join(' '),
       // Las decisiones que la línea ya tomó. Viaja con la tarea y no aparte porque es de ella: quien la
@@ -174,7 +177,10 @@ function context(dir, cli) {
     // Dónde va su plan. Lo dice el motor porque el nombre sale del id del runner, y quien escribe el
     // plan —un workflow— no tiene por qué saber cómo se deriva.
     wipFile: `wip/${P.wipName(from)}.md`, staleWip,
-    queued: state.milestones.reduce((total, milestone) => total + milestone.tasks.length, 0),
+    // Una tarea cerrada en el árbol sigue en su hito hasta que se archive (caso 568): contada, la cola parecía tener
+    // trabajo que nadie podía tomar, y `autobuild` paraba en `queue-unavailable` (caso 569, corrida real).
+    queued: state.milestones.reduce((total, milestone) => total + milestone.tasks
+      .filter((one) => !(V.fromTree(milestone) && state.done.set.has(one.slug))).length, 0),
     blockedTasks: skipped,
     humanActions,
     owner: me,
@@ -187,6 +193,8 @@ function context(dir, cli) {
     line,
     ...(asked.legacy ? { lineWarning: LN.LEGACY(line) } : {}),
     otherLines: lined.hidden.map((one) => one.slug),
+    // Dónde anota la persona su inbox y sus acciones humanas en modo de tareas: su carpeta del árbol (caso 569).
+    ...(self && self.me ? { writeTo: path.join(self.dir, 'people', self.me.key) } : {}),
     ...(shared.length ? { shared } : {}),
     claimed,
     taken,

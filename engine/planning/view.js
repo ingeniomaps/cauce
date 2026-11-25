@@ -62,12 +62,21 @@ function of(root) {
     const who = C.owner(root)
     const key = PE.resolve(read.registry, who)
     me = key ? PE.person(read.registry, key) : null
-    if (!me) {
+    // Lo que vuelve insegura una ruta apaga el árbol: una clave como `..` abriría todo al guard, y una identidad de dos
+    // personas haría a esta máquina una u otra. Lo demás del registro lo avisa `check` sin apagar nada.
+    const unsafe = me && (PE.matches(read.registry, who).length > 1
+      || ![me.key, ...me.teams].every((one) => PE.KEY.test(one)))
+    if (unsafe) {
+      errors.push(`modo de tareas: tu entrada de ${PE.FILE} no sirve para armar rutas (clave, equipos o un id `
+        + 'repetido); hasta corregirla, el árbol no se lee')
+      me = null
+    } else if (!me) {
       errors.push(`modo de tareas: «${who || 'sin identidad'}» no está en ${PE.FILE}; sumá ese valor a los ids `
         + 'de tu entrada')
     }
   }
-  return { root, tree: { dir, me, errors } }
+  // Sin el árbol montado tampoco hay «yo»: escribir en su carpeta crearía una suelta y callaría el error (caso 570).
+  return { root, tree: { dir, me: fs.existsSync(dir) ? me : null, errors } }
 }
 
 // Las carpetas que se leen como un planning, en el orden en que se ofrecen: ops, lo propio, cada equipo y lo global.

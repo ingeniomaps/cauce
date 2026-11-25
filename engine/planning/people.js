@@ -95,14 +95,16 @@ function identities(key, person) {
     .filter((one) => typeof one === 'string' && one.trim()).map((one) => one.trim().toLowerCase())
 }
 
-// La clave de la persona que `value` identifica, o '' si el registro no la conoce.
-function resolve(registry, value) {
+// Las claves de todas las personas que `value` identifica; más de una es un registro roto.
+function matches(registry, value) {
   const wanted = String(value || '').trim().toLowerCase()
-  if (!wanted || !registry || !isObject(registry.people)) return ''
-  const hit = Object.entries(registry.people)
-    .find(([key, person]) => isObject(person) && identities(key, person).includes(wanted))
-  return hit ? hit[0] : ''
+  if (!wanted || !registry || !isObject(registry.people)) return []
+  return Object.entries(registry.people)
+    .filter(([key, person]) => isObject(person) && identities(key, person).includes(wanted)).map(([key]) => key)
 }
+
+// La clave de la persona que `value` identifica, o '' si el registro no la conoce.
+const resolve = (registry, value) => matches(registry, value)[0] || ''
 
 // Quién es `key` para el árbol: sus equipos, qué alcances lidera y qué roles cumple.
 function person(registry, key) {
@@ -115,4 +117,4 @@ function person(registry, key) {
   return { key, name: entry.name || key, github: entry.github || '', teams: listOf(entry.teams), leads, roles }
 }
 
-module.exports = { FILE, GLOBAL, KEY, read, errors, resolve, person }
+module.exports = { FILE, GLOBAL, KEY, read, errors, resolve, matches, person }

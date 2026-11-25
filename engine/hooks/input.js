@@ -13,6 +13,7 @@ const { MKTEMP, madeUnder } = require('./mktemp')
 const { spawnSync } = require('node:child_process')
 const { writableOutsideRoots } = require('../config/paths')
 const { withTaskTrees } = require('../core/task-trees')
+const V = require('../planning/view')
 const LT = require('../core/line-trees')
 const { unreadableConfig } = require('./unreadable-config')
 const { shellWord, unquoted, withoutContinuations, withoutHeredocBodies } = require('./quoting')
@@ -363,9 +364,16 @@ function writableRoots(input) {
   return [
     ...withTaskTrees(root, declared),
     ...writableOutsideRoots(root, config).map((entry) => entry.path),
+    ...ownTreeFolder(root),
     ...sessionScratch(input),
     ...runnerScratch(input),
   ]
+}
+
+// Caso 570: sólo la carpeta de la persona; lo de otra, de un equipo o lo global lo escriben los comandos o su dueño.
+function ownTreeFolder(root) {
+  const { tree } = V.of(path.join(root, 'planning'))
+  return tree && tree.me ? [path.join(tree.dir, 'people', tree.me.key)] : []
 }
 
 // El scratchpad que el runner le da a la sesión para sus archivos de paso. Claude Code lo manda en cada

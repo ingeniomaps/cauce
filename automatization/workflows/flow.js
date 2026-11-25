@@ -37,8 +37,10 @@ const ARGS = (() => {
 const WORKDIR = String((typeof ARGS === 'string' ? '' : (ARGS || {}).root) || ROOT).replace(/\/+$/, '')
 const P = `${WORKDIR}/planning`
 const ROADMAP = `${P}/roadmap`
-const HUMAN = humanWhere(P)
-const INBOX = `${P}/inbox/`
+// Los rehace el contrato si `context` trae `writeTo` (caso 569).
+let NOTES = P
+let HUMAN = humanWhere(P)
+let INBOX = `${P}/inbox/`
 const REPORTS = `${P}/reports`
 
 // Tres formas de invocarlo, porque escribir JSON en un slash command no es razonable:
@@ -91,6 +93,8 @@ const MANIFEST = {
     inbox: INBOX_HEADS,
     // La fecha, del mismo comando que trae los nombres (caso 115).
     today: { type: 'string' },
+    // La carpeta de la persona en el árbol de tareas, si `context` la nombra (caso 569).
+    writeTo: { type: 'string' },
     // Las líneas de trabajo que la instancia tiene, para que la épica proponga un reparto entre ellas y no
     // entre nombres inventados. Las sabe `ops lines`: las declaradas y las de antes, que mira en los árboles.
     lines: { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 60 } },
@@ -236,8 +240,9 @@ const contract = await agent(
   `only ran on failure the destination came out of memory.\n` +
   `   If command 1 failed, set exists=false, report flows, and stop.\n` +
   `3. "node tools/ops.js agents list --json", which gives each role its resolved path.\n` +
-  `4. "node tools/ops.js context planning --json" — copy its inbox field into inbox and its today field ` +
-  `into today, both verbatim, and nothing else it printed.\n` +
+  `4. "node tools/ops.js context planning --json" — copy its inbox field into inbox, its today field into ` +
+  `today and its writeTo field into writeTo —leave writeTo out if it did not print one—, all verbatim, and ` +
+  `nothing else it printed.\n` +
   `5. "node tools/ops.js lines ${WORKDIR} --json" — copy into lines every non-empty line field under ` +
   `trees and every name field under declared, verbatim. If it refuses —the instance is not in git—, ` +
   `lines is [].\n` +
@@ -254,6 +259,11 @@ const contract = await agent(
   { schema: MANIFEST, label: 'flow-contract' },
 )
 if (!contract) return stop('contract-unavailable', `no se pudo leer el manifiesto de ${CANDIDATE}`)
+if (contract.writeTo) {
+  NOTES = contract.writeTo
+  HUMAN = humanWhere(NOTES)
+  INBOX = `${NOTES}/inbox/`
+}
 if (contract.exists === false) {
   if (input.flow) {
     return stop('equipo-inexistente', `${CANDIDATE} no existe. Disponibles: ${(contract.flows || []).join(', ')}`)
@@ -437,7 +447,7 @@ if (blocked.length) {
       .join('\n')}`
     : 'Ninguna etapa anterior cerró: el bloqueo es de la primera.'
   await agent(
-    `${RULES}\n\n${humanForm(P)}\n\n` +
+    `${RULES}\n\n${humanForm(NOTES)}\n\n` +
     `Registrá en ${HUMAN} una fila por cada bloqueo, con la tarea, el estado pendiente, el ` +
     `origen (etapa ${blocked[0].stage}) y la acción humana exacta que lo desbloquea. No inventes ` +
     `responsables ni fechas. Bloqueos: ${JSON.stringify(blocked)}\n\n${established}\n\nIncluí en la fila un ` +
@@ -528,7 +538,7 @@ const CONDITIONS = pending.length
   : ''
 if (pending.length) {
   await agent(
-    `${RULES}\n\n${humanForm(P)}\n\n` +
+    `${RULES}\n\n${humanForm(NOTES)}\n\n` +
     `Registrá en ${HUMAN} una fila por cada condición que las etapas dejaron abierta, con la ` +
     `etapa que la levantó y qué decisión la cierra. No inventes responsables ni fechas, y no las des por ` +
     `resueltas: ${JSON.stringify(pending)}`,
@@ -552,7 +562,7 @@ if (contract.outcome === 'report') {
     `va en lo que queda abierto del informe y además en followUps, del más al menos importante, con la ` +
     `sección que le toca por su sujeto: un cambio del producto va a Propuestas, lo aprendido sobre cómo ` +
     `trabajamos va a Lecciones. No escribas en ${P}/INBOX.md ni en ${INBOX}: eso lo hace el paso siguiente. ` +
-    `Toda acción que requiera una persona, en ${HUMAN}. ${humanForm(P)}`,
+    `Toda acción que requiera una persona, en ${HUMAN}. ${humanForm(NOTES)}`,
     { schema: { type: 'object', required: ['file', 'followUps'], properties: {
       file: { type: 'string' }, summary: { type: 'string' },
       followUps: { type: 'array', items: { type: 'object', additionalProperties: false,
@@ -571,7 +581,7 @@ if (contract.outcome === 'report') {
   if (listed.length) {
     await agent(
       `${RULES}\n\nRegistrá estos seguimientos del informe ${report.file}, cada uno en la carpeta de su ` +
-      `sección —${inboxWhere(P, 'Propuestas')} o ${inboxWhere(P, 'Lecciones')}— y sin promover ninguno. ` +
+      `sección —${inboxWhere(NOTES, 'Propuestas')} o ${inboxWhere(NOTES, 'Lecciones')}— y sin promover ninguno. ` +
       `${INBOX_FILES} ${inboxAsk(['Propuestas', 'Lecciones'], contract.inbox, reportOrigin)} ` +
       `Seguimientos: ${JSON.stringify(listed)}`,
       { label: 'report-inbox' },
@@ -612,7 +622,7 @@ if (!epic) return stop('draft-unavailable', 'la propuesta de épica no devolvió
 // Cada salida va donde el contrato del equipo dice que va, y ninguna escribe una épica que nadie pidió.
 if (epic.outcome === 'no-hacer') {
   await agent(
-    `${RULES}\n\nRegistrá la conclusión en ${inboxWhere(P, 'Lecciones')}: por qué esta intención no ` +
+    `${RULES}\n\nRegistrá la conclusión en ${inboxWhere(NOTES, 'Lecciones')}: por qué esta intención no ` +
     `es viable hoy y qué la haría viable. ${INBOX_FILES} ${inboxAsk(['Lecciones'], contract.inbox, ORIGIN)} ` +
     `Motivo: ${withOrigin(epic.reason, ORIGIN)}`,
     { label: 'inbox-lesson' },
@@ -623,10 +633,10 @@ if (epic.outcome === 'no-hacer') {
 // presupuestar sobre lo que nadie sabe todavía. Lo que no puede es salir disfrazado de épica.
 if (epic.outcome === 'investigar') {
   await agent(
-    `${RULES}\n\n${humanForm(P)}\n\n` +
+    `${RULES}\n\n${humanForm(NOTES)}\n\n` +
     `Registrá en ${HUMAN} qué hay que averiguar antes de poder decidir esta intención y quién ` +
     `puede hacerlo, sin inventar responsables ni fechas, y dejá la conclusión en ` +
-    `${inboxWhere(P, 'Ideas')} sin promoverla. ${INBOX_FILES} ${inboxAsk(['Ideas'], contract.inbox, ORIGIN)} ` +
+    `${inboxWhere(NOTES, 'Ideas')} sin promoverla. ${INBOX_FILES} ${inboxAsk(['Ideas'], contract.inbox, ORIGIN)} ` +
     `Qué falta averiguar: ${withOrigin(epic.reason, ORIGIN)}`,
     { label: 'investigar' },
   )
