@@ -1,14 +1,15 @@
 ---
 caso: 569
 titulo: autobuild y flow escriben la tarea, el inbox y las acciones humanas sólo contra el planning de ops
-estado: abierto
+estado: resuelto
+resuelto-en: 0.125.0
 prioridad: alta
 version-detectada: 0.124.0
 ---
 
 # 569 — `autobuild` y `flow` le dictan al agente rutas de ops para lo que vive en el árbol
 
-**🔴 abierto** · detectado en 0.124.0 · prioridad **alta**: es la parte de los workflows del punto 3 de la fase 1a del
+**🟢 resuelto en 0.125.0** · detectado en 0.124.0 · prioridad **alta**: es la parte de los workflows del punto 3 de la fase 1a del
 plan de equipos grandes (`docs/plans/large-teams.md`, sección 5). Subió de media al medirlo: desde el 568, `autobuild`
 puede tomar una tarea de un hito propio y escribiría el archivo de su hito contra ops.
 
@@ -108,8 +109,14 @@ Lo corrido:
   sobre una tarea nueva, y el guard por el shim instalado.
 - `test/workflows/autobuild-tree.test.js` y la prueba nueva de `flow.test.js`, con el arnés, que ahora guarda el
   esquema de cada llamada; `test/hooks/tree-boundary.test.js` para los campos de `context`, con dos personas.
-- **`flow` no corrió con modelo**: sólo con el arnés. Lo que le dicta al agente cambió, y el caso dice que eso se
-  prueba con una corrida real.
+- **`flow` real** (decidido por la persona el 2026-11-24): `claude -p "/flow banco-569: quiero una página para
+  exportar las ventas a CSV"` en el mismo banco, con un recorrido propio de una etapa cuyo gate pide cliente y fecha
+  comprometida. USD 2,90. El gate no se cumplió y la acción humana quedó en
+  `ops-tasks/people/ana/human/encuadre-exportar-ventas-csv.md`, con su frontmatter de tres campos; en
+  `ops/planning/human/` no quedó nada, y `context` la lee como pendiente. La ruta de `ana` va en los prompts de los
+  dos agentes que podían registrar una acción (el informe parcial y el de acciones humanas), y la de ops en ninguno;
+  el que pidió la fila dijo `Registrá en …/ops-tasks/people/ana/human/ una fila`. Los
+  informes del recorrido fueron a `ops/planning/reports/`, que es lo durable que el plan deja en ops.
 - Mutaciones en una copia, sobre el código final: 14, las 14 rojas (dónde lee cada ruta de `autobuild` y `flow`, los
   campos de los dos esquemas, el texto del cierre, los tres campos de `context`, `origin` en la cola y `queued`). Sobrevivieron primero los campos del esquema —el arnés no aplica
   esquemas—, y se les sumó su caso.
@@ -122,7 +129,7 @@ ops, y la partición reescribe dependencias sólo en la cola de ops (`autobuild.
 la tarea es del árbol y se resuelven con el reclamo de hito de la fase 1b, que es cuando el árbol tiene más de una cola
 por persona. Y el checkpoint entre hitos sigue en `planning/checkpoints/` de ops.
 
-**Sin probar:** `flow` con modelo; lo dice el punto 7, que queda pendiente.
+**Sin probar:** nada.
 
 ### Lista de cierre
 
@@ -135,7 +142,7 @@ por persona. Y el checkpoint entre hitos sigue en `planning/checkpoints/` de ops
 5. hecho: sin la clave, el JSON de `context` no cambia (afirmado en `tree-boundary.test.js`) y los prompts tampoco (las
    390 pruebas de workflows y recorridos siguen verdes, y `autobuild-tree.test.js` afirma el camino sin árbol).
 6. hecho: la corrida real y el motor final re-ejercido sobre el mismo banco, sin dobles.
-7. pendiente: el modelo corrió con `autobuild` (USD 7,51); con `flow`, no, y el caso lo pide.
+7. hecho: el modelo corrió con `autobuild` (USD 7,51) y con `flow` (USD 2,90).
 8. hecho: la corrida real fue anterior a los últimos cambios del motor; el workflow que corrió es idéntico byte a byte
    al final, y lo del motor se repitió sobre el banco real con el motor final.
 9. hecho: dos personas con su `writeTo` cada una, y dos workflows (`autobuild`, `flow`), con y sin árbol.

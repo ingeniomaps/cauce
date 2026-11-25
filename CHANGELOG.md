@@ -37,7 +37,8 @@ diseño — eso vive en el commit y en el código.
 - **Si `organization/people.json` existe, `check` lo valida** (caso 566). Es el registro de personas que va a usar el
   modo de tareas compartido: la clave de cada persona, sus emails o identidades, sus equipos, quién lidera cada alcance
   y los roles. Una clave con mayúsculas o puntos, o un email que apunta a dos personas, frenan. Sin el archivo no
-  cambia nada.
+  cambia nada. Y un agente que lo escribe frena hasta que una persona lo confirme cuando ensancha quién es quién —una
+  persona nueva, un id, un equipo, un rol— (caso 571), como las llaves de `ops.config.json`; lo que angosta pasa.
 
 - **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (casos 567 a 570). Con la clave `tasks` en
   `ops.config.json`, el motor lee además un árbol de tareas montado al lado de la instancia: la cola propia, la de los
