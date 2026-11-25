@@ -605,7 +605,8 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    función pura de destino** compartida por el guard de push y `sync`.
 5. El árbol de tareas: su creación según el modo, con commit inicial y su `.gitignore`, y la comprobación de ramas
    `tasks/*` en el remoto y en cada clon; la ruta por máquina reconocida como raíz por el guard de límites; y las reglas
-   de `check` de la sección 10, con lo ajeno como aviso.
+   de `check` de la sección 10, con lo ajeno como aviso. Del guard ya está la carpeta de la persona (caso 570), y sin el árbol
+   montado o con una entrada del registro que no sirve para armar rutas no abre nada.
 6. `ops tasks sync` completo, con los siete pasos de la sección 8 —comprobación del remoto, `check` sobre lo propio,
    **escaneo de secretos por contenido**, índice aparte, firma, integración por plumbing, actualización de lo que llegó
    (ajeno y propio), nombres únicos, reclamo duplicado y push sin hooks—, el `fetch` de ops, y el candado por worktree.
