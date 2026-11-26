@@ -87,6 +87,27 @@ Las secciones del molde, en este orden. La que no aplique se saca; ninguna se de
   si el caso es un borde raro o el camino principal.
 - **Relacionados** — otros casos que comparten causa.
 
+## Si lo escribís desde otra sesión
+
+Una sesión que trabaja en una instancia y encuentra algo de Cauce escribe acá sólo el `.md`, en el checkout como está:
+sin rama, commit ni PR. Numerarlo de nuevo si choca, priorizarlo, unirlo con otro o descartarlo lo hace la sesión de
+Cauce, y el número puede cambiar mientras el caso no esté commiteado. Antes de escribirlo, cuatro cosas:
+
+1. **Sin nombres de la instancia.** El repositorio es público. Nada de empresa, repos, rutas de sesión, ramas, hashes de
+   commits ni claves de ticket: se escribe «una instancia sidecar», «el repo `api`», y el home como `$HOME`. La puerta
+   que lo comprueba (`test/repo/foreign-names.test.js`) mira sólo lo trackeado, así que un caso sin commitear no la
+   dispara.
+2. **Buscá si ya se decidió.** Un caso `descartado` y el `## Cierre` de uno `resuelto` guardan decisiones de no hacer
+   algo, con su razón: `grep -ril '<tema>' docs/issues/` antes de escribir. Si lo que encontrás ya está decidido y traés
+   un hecho nuevo, el caso es ese hecho, y nombra al anterior en **Relacionados**.
+3. **Defecto o necesidad.** Un caso es algo de Cauce que no hace lo que dice: un comando, un guard o un documento que
+   promete lo que el motor no cumple. Lo que tu proceso necesita y Cauce no ofrece es otra cosa. Antes, preguntá dónde lo
+   pone Cauce (el cierre de un hito va en `checkpoints/<hito>.md`, una exención en su archivo declarado). Si de verdad no
+   tiene dónde, escribilo diciendo que es un pedido, con qué hace hoy tu instancia en su lugar.
+4. **Comprobá lo que afirmás del motor.** «Es interna», «no existe», «nadie lo lee»: se abre el archivo y se cita la
+   línea, en la versión que está instalada. `docs/public-api.md` dice qué es API, y una decisión posterior puede estar en
+   el cierre de un caso: el punto 2 cubre las dos cosas.
+
 ## Contra qué se recorre el cierre
 
 `AGENTS.md` dice por qué cerrar es un acto con su propio contraste; acá está contra qué. **El recorrido
