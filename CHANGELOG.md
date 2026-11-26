@@ -51,6 +51,17 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **Un comodín `.env.*` ya no lee los `.env` sin frenar** (caso 577). Un `Grep` con `glob: '.env.*'`, un `rg -g
+  '.env.*'` o un `grep --include='.env.*'` pasaban `secrets-read` y `secrets-shell` y metían en la sesión el contenido
+  de `.env.local`, `.env.production` y los demás, mientras `.env*` sí frenaba. Ahora frenan igual, y también
+  `.env.example*`, que encuentra `.env.example.local`. Sobre los 1.112 patrones reales de comodín medidos, `.env.*` es el
+  único que cambia de veredicto.
+
+- **Una plantilla `.env` con guion ya no frena como credencial** (caso 565). `.env.local-template` o
+  `.env.production-example` se trataban como un `.env` real, al editarlos y por el shell, porque el sufijo de plantilla
+  sólo valía después de un punto. Ahora vale también después de un guion, con la misma confianza que ya tenía
+  `.env.template`; `.env.local` y `.env.production` siguen frenando.
+
 - **Los guards ya no dejan pasar todo cuando el motor no carga** (caso 557). Un `require` roto —un paquete a medio
   actualizar— hacía salir a `run-hook.sh` con 1, y Claude Code sólo frena con 2. Ahora frena y dice por qué, salvo en
   `stop` y `prompt`, que no frenan por un defecto propio.

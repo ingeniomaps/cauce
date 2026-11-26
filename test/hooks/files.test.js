@@ -84,6 +84,36 @@ test('guards de archivos protegen secretos y snapshots, pero permiten plantillas
   assert.doesNotThrow(() => execute('generated', { tool_input: { file_path: '/project/src/client.go' } }))
 })
 
+// Caso 565: el sufijo de plantilla detrás de un guion frenaba como un `.env` real, al editarla y por el shell.
+test('una plantilla .env con el sufijo tras un guion pasa, y el .env real sigue frenando', () => {
+  const runs = (command) => ({ cwd: '/project', tool_input: { command } })
+  const templates = ['.env.local-template', '.env.production-template', '.env.production-example', '.env.local-sample']
+  for (const name of templates) {
+    assert.doesNotThrow(() => execute('secrets', { tool_input: { file_path: `/project/${name}` } }), name)
+    assert.doesNotThrow(() => execute('secrets-shell', runs(`sed -i '/JWT/d' ${name}`)), name)
+  }
+  for (const name of ['.env.local', '.env.production', '.env.local-templates', '.env.template-local']) {
+    blocked('secrets', { tool_input: { file_path: `/project/${name}` } }, /parece contener secretos/)
+  }
+  blocked('secrets-shell', runs('sed -i /JWT/d .env.production'), /parece contener secretos/)
+})
+
+// Caso 577.
+test('un comodín .env.* frena la lectura, por Grep y por el shell, y una plantilla con comodín sigue pasando', () => {
+  const root = tempRoot('ops-hook-secretos-comodin-')
+  fs.writeFileSync(path.join(root, 'ops.config.json'), JSON.stringify({ project: 'x', mode: 'embedded' }))
+  const search = (glob) => ({ cwd: root, tool_name: 'Grep', tool_input: { pattern: '.', glob } })
+  const runs = (command) => ({ cwd: root, tool_input: { command } })
+  for (const glob of ['.env.*', '**/.env.*']) blocked('secrets-read', search(glob), /es una credencial/)
+  for (const command of ["rg -g '.env.*' SECRET", "grep -r SECRET --include='.env.*' ."]) {
+    blocked('secrets-shell', runs(command), /credencial/)
+  }
+  for (const glob of ['.env.*.example', '*.md', '*']) {
+    assert.doesNotThrow(() => execute('secrets-read', search(glob)), glob)
+  }
+  assert.doesNotThrow(() => execute('secrets-shell', runs("rg -g '*.md' SECRET")))
+})
+
 // Los tres tenían la misma forma que `secrets-read` y ninguna de sus salidas: `secrets-read` consultaba la
 // aprobación desde 0.80.0 y estos frenaban sin ofrecer nada, así que escribir una credencial no se podía
 // autorizar ni pidiéndolo, mientras que leerla sí (caso 117).

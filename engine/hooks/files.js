@@ -37,7 +37,8 @@ const approved = (input, file) => !AP.pending(opsRoot(input), [AP.at(input, file
 // `secrets-read`, que frena leerla. Devuelve el motivo, o vacío.
 function credential(input, raw) {
   const base = path.basename(raw)
-  if (/^(?:\.env|\.env\..+)$/.test(base) && !/\.(?:example|sample|template|schema|dist|tpl)$/.test(base)) {
+  // El sufijo va tras un punto o un guion: `.env.local-template` es la misma plantilla que `.env.local.template`.
+  if (/^(?:\.env|\.env\..+)$/.test(base) && !/[.-](?:example|sample|template|schema|dist|tpl)$/.test(base)) {
     return 'parece contener secretos. Edita una plantilla o registra una acción humana.'
   }
   if (/^(?:accesos\.md|credenciales.*|credentials.*\.json|.*service-account.*\.json|.*\.(?:pem|key))$/i.test(base)) {
@@ -79,9 +80,10 @@ function secrets(input) {
 // grupo porque los guards de escritura frenarían leer fuera de las raíces o con el WIP vacío.
 // Un comodín también nombra: `rg -g '.env*'`, el `glob` del Grep de Claude o el `include_pattern` del
 // `grep_search` de Gemini recorren la carpeta buscando justo eso, y así leyeron el `.env` dos agentes en
-// sesiones reales (caso 104). Se prueba el nombre con el comodín vacío, la forma más corta que el patrón
-// acepta.
-const patternNames = (token) => (/[*?]/.test(token) ? [token.replace(/[*?]/g, '')] : [token]).filter(Boolean)
+// sesiones reales (caso 104). Se prueba el nombre con el comodín vacío y con un carácter en su lugar: el vacío
+// solo dejaba `.env.*` en `.env.`, que no es credencial, y el glob leía todos los `.env.<algo>` (caso 577).
+const patternNames = (token) => (/[*?]/.test(token)
+  ? [token.replace(/[*?]/g, ''), token.replace(/[*?]/g, 'x')] : [token]).filter(Boolean)
 
 function secretsRead(input) {
   if (process.env.OPS_SECRETS_READ_OVERRIDE === '1') return
