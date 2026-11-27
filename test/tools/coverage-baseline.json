@@ -199,6 +199,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/cli/tasks.js": {
+    "lines": 94,
+    "branches": 58,
+    "functions": 100
+  },
   "engine/cli/upgrade-report.js": {
     "lines": 95,
     "branches": 78,

@@ -181,6 +181,7 @@ function usage() {
   ops promote <planning-dir> <epic-NNN-slug>
   ops renumber-epic <planning-dir> <epic-NNN-slug> <NNN>
   ops line <ops-root> <nombre> [<repo>...] [--env] [--json]
+  ops tasks init <ops-root>
   ops lines <ops-root> [--json]
   ops lines join <ops-root> <nombre> [--apply] [--json]
   ops lines migrate <ops-root> <nombre> <repo>... [--apply] [--json]
@@ -283,6 +284,7 @@ async function run(cli) {
   else if (command === 'review-read') require('./review-read').reviewRead(arg[1], cli)
   else if (command === 'governed') GOV.governed(arg[1], arg.slice(2), cli)
   else if (command === 'worktree') WT.worktree(arg[1], arg[2], cli)
+  else if (command === 'tasks') require('./tasks').tasks(arg[1], arg[2], cli)
   else if (command === 'evidence') EVC.evidence(arg[1], cli)
   else if (command === 'upgrade') IN.upgrade(arg[1], cli)
   else if (command === 'destroy') require('./destroy').destroy(arg[1], cli)

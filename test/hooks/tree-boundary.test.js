@@ -101,7 +101,7 @@ test('sin el árbol montado no se abre ni se nombra la carpeta propia, y check s
     { CAUCE_OWNER: 'ana@example.com' }).stdout)
   assert.equal('writeTo' in report, false)
   const check = run(['check', path.join(ops, 'planning')], undefined, { CAUCE_OWNER: 'ana@example.com' })
-  assert.match(check.stderr, /✗ modo de tareas: el árbol no está en/)
+  assert.match(check.stderr, /✗ modo de tareas: el árbol no está en .*montalo ahí con ops tasks init/)
 })
 
 test('una clave inválida en el registro no abre nada del árbol', () => {
@@ -196,6 +196,7 @@ test('lo montado que no es el árbol se lee como sin montar', () => {
     const said = run(['check', path.join(ops, 'planning')], undefined, { CAUCE_OWNER: 'ana@example.com' })
     assert.equal(said.status, 1, where)
     assert.match(said.stderr, why, where)
+    assert.match(said.stderr, /movelo o declará otra tasksPath, y ops tasks init lo crea o lo monta/, where)
     const report = JSON.parse(run(['context', path.join(ops, 'planning'), '--json'], undefined,
       { CAUCE_OWNER: 'ana@example.com' }).stdout)
     assert.equal('writeTo' in report, false, `${where}: no manda a escribir ahí`)

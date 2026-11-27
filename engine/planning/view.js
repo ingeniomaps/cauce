@@ -88,12 +88,12 @@ function of(root) {
   const { dir, from } = where
   let mounted = fs.existsSync(dir)
   if (!mounted) {
-    errors.push(`modo de tareas: el árbol no está en ${dir} (${from}); montalo ahí o declará tasksPath `
-      + `en ${LOCAL_CONFIG}`)
+    errors.push(`modo de tareas: el árbol no está en ${dir} (${from}); montalo ahí con ops tasks init o declará `
+      + `tasksPath en ${LOCAL_CONFIG}`)
   } else {
     const why = notTheTree(instance, dir, readJson(path.join(instance, 'ops.config.json')))
     if (why) errors.push(`modo de tareas: ${dir} (${from}) no es el árbol de tareas: ${why}; hasta montarlo, el árbol `
-      + 'no se lee')
+      + 'no se lee (movelo o declará otra tasksPath, y ops tasks init lo crea o lo monta)')
     mounted = !why
   }
   const read = PE.read(instance)
@@ -209,6 +209,7 @@ function offerable(state) {
 }
 
 module.exports = {
-  of, treeOf, scopes, backlog, done, claims, human, inbox, errors, fromTree, personal, shared, NOT_YET, offerable,
+  of, treeOf, local, scopes, backlog, done, claims, human, inbox, errors, fromTree, personal, shared, NOT_YET,
+  offerable,
   claimsHome, doneHome, ownerOf, CLOSED,
 }
