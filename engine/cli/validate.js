@@ -145,7 +145,9 @@ function check(dir, cli) {
   const epics = P.readEpics(root)
   const milestones = BK.readBacklog(root)
   const done = P.readDone(root)
-  errors.push(...B.validate(path.join(root, 'business-rules')))
+  const overrides = O.overrides(path.resolve(root, '..'))
+  const replacedRules = overrides.filter((one) => one.collection === 'planning/business-rules').map((one) => one.system)
+  errors.push(...B.validate(path.join(root, 'business-rules'), replacedRules))
   const lineage = B.lineage(path.join(root, 'business-rules'))
   errors.push(...lineage.errors)
   warnings.push(...lineage.warnings)
@@ -247,7 +249,8 @@ function check(dir, cli) {
   warnings.push(...SR.looseRuleHeadings(root))
   // Sobrescribir una entrada de system/ es legítimo y esperado; lo que no puede pasar es que
   // ocurra en silencio, porque esa entrada deja de recibir las mejoras del toolkit.
-  for (const override of O.overrides(path.resolve(root, '..'))) {
+  // Una ADR no se reemplaza por nombre, y el error de su nombre ya dice el camino: avisar «override» lo contradiría.
+  for (const override of overrides.filter((one) => one.collection !== 'planning/adr')) {
     // Y con qué se queda el proyecto: un override sano redefine lo que reemplaza, y el que deja IDs
     // afuera los retira sin decirlo. Nombrarlos es lo único que separa una decisión de un descuido.
     const retired = override.collection === 'planning/rules'

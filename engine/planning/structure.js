@@ -244,8 +244,8 @@ function validateAdrFile(at, text) {
   return errors
 }
 
-// El nombre lleva el id porque de ahí sale la identidad con que se detecta un override, y porque una
-// decisión se cita por número. Sin él, el archivo existe y no lo alcanza ninguna referencia.
+// El nombre lleva el id porque una decisión se cita por número. Sin él, el archivo existe y no lo alcanza ninguna
+// referencia.
 function validateAdr(dir) {
   const adr = path.join(dir, 'adr')
   const errors = []
@@ -259,8 +259,11 @@ function validateAdr(dir) {
       const at = `adr/${sub ? `${sub}/` : ''}${entry.name}`
       const id = entry.name.match(pattern)
       if (!id) {
+        // Con la forma de una del sistema fuera de `system/`, es una copia para reemplazarla, y eso no se ofrece.
+        const copied = !sub && /^[A-Z][A-Z0-9]*-\d{3}-/.test(entry.name)
+          ? ' Para apartarte de una del sistema, escribí una ADR propia que documente la excepción.' : ''
         errors.push(`${at}: nadie lo lee como decisión. Una ADR se nombra NNN-<slug>.md, `
-          + 'y la del sistema <ID>-NNN-<slug>.md en system/.')
+          + `y la del sistema <ID>-NNN-<slug>.md en system/.${copied}`)
         continue
       }
       if (numbers.has(id[1])) errors.push(`${at}: ${id[1]} ya lo usa ${numbers.get(id[1])}`)

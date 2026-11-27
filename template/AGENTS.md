@@ -92,7 +92,9 @@ Para cambiar algo del sistema hay dos operaciones, las dos junto a `system/`, nu
 - **Reemplazar**: un archivo con el mismo nombre o ID que uno de `system/`. El del proyecto manda y
   `check` lo reporta como override explícito en vez de fallar.
 
-Aplica a `planning/business-rules/`, `planning/adr/`, `planning/rules/`, `flows/` y `agents/`.
+Aplica a `planning/business-rules/`, `planning/rules/`, `flows/` y `agents/`. Una ADR de `system/` no se reemplaza:
+pisarla borraría el registro de que se decidió. Para apartarte de una, escribí una ADR propia que documente la
+excepción (`planning/adr/README.md`).
 
 Del resto de `planning/`, lo que lleva tu contenido es tuyo y no se toca al actualizar: roadmap, backlog,
 WIP, done, inbox, acciones humanas, informes y `delivery/project.md`. Lo que es guía del toolkit se

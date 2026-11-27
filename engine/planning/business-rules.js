@@ -29,9 +29,12 @@ function markdownFiles(root) {
   return files.sort()
 }
 
-function validate(root) {
+// `replaced` son los nombres de `system/` que un archivo del proyecto reemplaza: sus IDs dejan de contar, porque el
+// del proyecto manda y los declara de nuevo (caso 573). Entre dos archivos que no se reemplazan, el repetido es error.
+function validate(root, replaced = []) {
   const errors = []
   const ids = new Map()
+  const skipped = new Set(replaced.map((name) => path.join(root, 'system', name)))
   for (const file of markdownFiles(root)) {
     const relative = path.relative(path.dirname(root), file)
     const source = fs.readFileSync(file, 'utf8')
@@ -45,7 +48,7 @@ function validate(root) {
     }
     const found = [...source.matchAll(ID_PATTERN)].map((match) => match[1])
     if (!found.length) errors.push(`${relative}: no declara reglas BR-DOM-NNN`)
-    for (const id of found) {
+    for (const id of skipped.has(file) ? [] : found) {
       if (ids.has(id)) errors.push(`${relative}: ${id} duplicado en ${ids.get(id)}`)
       else ids.set(id, relative)
     }

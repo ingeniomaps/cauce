@@ -49,7 +49,12 @@ diseño — eso vive en el commit y en el código.
   límites deja escribir ahí y en nada más del árbol. Nada de esto se publica todavía, así que no conviene prenderla;
   sin la clave, la salida de cada comando y lo que se le dicta a un agente son los de siempre.
 
-### Corregido
+- **Reemplazar una regla de negocio del sistema ya no deja `check` en rojo** (caso 573). Un archivo de
+  `planning/business-rules/` con el nombre o el ID de uno de `system/` salía como override explícito y, en la misma
+  corrida, como «duplicado», con exit 1: el único camino que `AGENTS.md` ofrecía para cambiar una regla del sistema no
+  pasaba la puerta. Ahora el reemplazado deja de contar, y un ID repetido entre archivos que no se reemplazan sigue
+  siendo error. `planning/adr/` sale de esa lista: una ADR del sistema no se reemplaza por nombre (ya fallaba por el
+  nombre), y `check` dice el camino, una ADR propia que documente la excepción.
 
 - **Un comodín `.env.*` ya no lee los `.env` sin frenar** (caso 577). Un `Grep` con `glob: '.env.*'`, un `rg -g
   '.env.*'` o un `grep --include='.env.*'` pasaban `secrets-read` y `secrets-shell` y metían en la sesión el contenido
