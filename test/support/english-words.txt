@@ -284,6 +284,7 @@ changed
 changelog
 changes
 changing
+channel
 characters
 chars
 chat
@@ -534,6 +535,7 @@ design
 desired
 despite
 destination
+destinations
 destroy
 destructive
 destructure
@@ -1396,6 +1398,7 @@ passes
 passing
 past
 paste
+pasteable
 patch
 patched
 patches

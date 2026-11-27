@@ -139,7 +139,19 @@ En `engine/cli/tasks.js` (el mismo archivo del 590), `ops tasks sync --now`, y l
    `merge-tree`) se resuelve soltando el propio y diciendo quién lo tiene.
 5. **El push** — `git push --no-verify --porcelain origin <rama de la clave>`, con `GIT_TERMINAL_PROMPT=0` y el tope del
    590; con `[rejected] (fetch first)` o `(non-fast-forward)` vuelve al `fetch` hasta un número de intentos; con otro
-   rechazo, para y lo dice. El commit queda local y lo lleva el sync siguiente.
+   rechazo, para y lo dice. El commit queda local y lo lleva el sync siguiente. Antes de empujar, el destino lo decide
+   `decide(destinations, { channel: 'sync', tasks })` de `engine/hooks/push-destination.js` (caso 587), y eso trae tres
+   cosas que el 587 dejó para acá:
+   - la `url` de cada destino es la de `git remote get-url --push origin` en el worktree, y una `tasks.repo` relativa
+     —sin esquema ni forma `host:ruta`— se resuelve contra el checkout de ops antes de pasarla (decisión 1 del 587);
+   - con `fuera-de-la-clave`, el mensaje nombra las dos: la URL y la rama de `off` y las de la clave, para que la persona
+     las iguale;
+   - `sync` no escribe el rastro de push (`engine/core/trails.js`, `PUSH`): su autorización es la clave, como la de
+     `allowPush`, que tampoco lo escribe.
+   Prueba de cada una: una clave `../ops.git` contra un `get-url` absoluto que apunta al mismo repositorio pasa, y otra
+   ruta se rechaza; el mensaje del rechazo trae las dos URL; después de un `sync` que publica, `planning/.push-log` no
+   tiene entrada nueva. Mutaciones: comparar la clave sin resolver, el mensaje sin la URL de la clave, y escribir el
+   rastro, cada una pone roja la suya.
 
 **La función que llaman `claim` y `done`** (casos 592, 593, 601 y 602, del punto 7, que la piden): los cinco pasos
 viven en `publishOwn(root, { atomic, reason })`, y `--now` es sólo quien la invoca a mano. `reason` es
