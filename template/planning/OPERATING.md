@@ -130,10 +130,12 @@ decidió, en `docs/issues/` del repositorio de Cauce, que no viaja en el paquete
 ### Aprobar por el chat
 
 - El chat lee números de PR, no verbos: «mergeá el #69» también deja cerrar o reabrir el 69, y «cerrá el #69» deja
-  mergearlo (caso 520).
+  mergearlo. Un mensaje de la persona que no nombra ningún PR, no pregunta ni niega («revisá el repo») deja mergear,
+  cerrar o reabrir cualquiera; nombrar otro número, preguntar o negar lo frena (casos 280 y 520).
 - En una enumeración, el verbo vale sólo para su frase; después del bloqueo, un «dale» alcanza (caso 521).
-- Una negación en cualquier parte del mensaje frena la orden de push («subí feat/x a origin, no main»). Si está en otra
-  frase, un «dale» lo destraba; si está en la misma, se repite la orden sin ella (caso 522).
+- Una negación en cualquier parte del mensaje frena la orden de push. Si está en otra frase —una coma alcanza: «subí
+  feat/x a origin, no main»—, un «dale» lo destraba; si está en la misma («subí feat/x a origin sin esperar al ci»), se
+  repite la orden sin ella (caso 522).
 - Un deploy, un workflow o una release concedidos valen para el turno de la orden y no pasan al mensaje siguiente: se
   vuelven a pedir. «ok, pará» no revoca nada, y un mensaje que empieza con «Para…» sí (caso 527).
 
