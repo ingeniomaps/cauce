@@ -126,8 +126,34 @@ Lo que el enunciado no preveía, anotado:
 - Las lecturas de las tandas no vieron la reversión del 255 porque los casos no se citan entre sí. Para una tanda así,
   el contraste contra el código de hoy es lo que la encuentra.
 
-**Sin probar:** las entradas del chat (520, 521, 522 y 527) se contrastaron leyendo el código y el cierre de cada caso,
-no por la entrada real de un guard.
+Las entradas del chat, por la entrada real de los hooks (`run-hook.sh prompt` y `pre-shell`, `permission_mode:
+dontAsk`), en el banco `suelto` con un repo y un `origin` propios, una sesión con id único por secuencia (2026-11-26,
+después del cierre; scripts y salidas en `582/real-chat*.sh` del scratchpad):
+
+```
+C1  «mergeá el #69 de o/api» → close 69 pasa, reopen 69 pasa ; «cerrá el #69 de o/api» → merge 69 pasa
+    «revisá el estado del repo» → merge 69 pasa, close 69 pasa ; «¿cómo va el CI?» → merge 69 frena
+    «mergeá el #70 de o/api» → merge 69 frena, close 69 frena
+C2  «borrá test/a.test.js, test/b.test.js y test/c.test.js» → rm a pasa, rm b frena, rm c frena ; «dale» → b y c pasan
+    «borrá test/a.test.js y test/c.test.js» → rm c pasa
+C3  «subí feat/x a origin» → push pasa
+    «subí feat/x a origin, no main» → frena ; «dale» → pasa
+    «subí feat/x a origin sin esperar al ci» → frena ; «dale» → frena
+C4  «corré terraform apply» → pasa ; «gracias, seguí con lo otro» → frena
+    «corré gh workflow run deploy.yml --repo o/api» → pasa ; «gracias» → frena
+    «corré gh release create v1 --repo o/api» → pasa ; «Para, no publiques nada» → frena
+    «corré docker compose down» → pasa ; «ok, pará» → pasa ; en otra sesión, «Para, esperá» → frena
+    «mergeá el #69 de o/api» → pasa ; «gracias» → pasa ; «Para, no sigas» → frena
+```
+
+Las cuatro se sostienen, y dos se precisaron. A la del 520 le faltaba lo más ancho: un mensaje que no nombra ningún PR,
+no pregunta ni niega deja mergear o cerrar cualquiera (`ordersPull`, `engine/hooks/orders.js:71`, el modelo del 280); la
+entrada lo dice ahora y cita el 280. Y el ejemplo de la del 522, «…, no main», era el de otra frase —la coma ya la
+separa—, no el de la misma; la entrada lleva ahora un ejemplo de cada una. La primera tanda usó `rm` de archivos
+commiteados para el 521, y ahí no frena nada: la segunda usó pruebas commiteadas, que es lo que el guard cuida.
+
+**Sin probar:** nada de lo que pedía el caso. Las sondas del chat son por la entrada real de los hooks y sin modelo, que
+es donde se decide.
 
 ### Lista de cierre
 
@@ -138,8 +164,8 @@ no por la entrada real de un guard.
 4. hecho: la mutación de la cita, roja en una copia.
 5. no aplica: agrega entradas; no quita ni reemplaza nada.
 6. hecho: cada entrada contrastada contra su caso y contra el código de hoy, con sondas del guard de shell y de
-   `ops claim` en un banco.
-7. no aplica: el contenido no depende de un modelo; las del chat, en `Sin probar`.
+   `ops claim` en un banco, y las cuatro del chat por la entrada real de los hooks.
+7. no aplica: el contenido no depende de un modelo; las del chat corrieron por la entrada real de los hooks.
 8. hecho: se contrastaron las 33 del borrador; la revisión final, 13 contra el código y las salidas de todas.
 9. no aplica: es documentación; no coordina nada.
 10. hecho: dependen la prueba de la sección (extendida a varios casos) y la de subcomandos, que marcó un `ops index`

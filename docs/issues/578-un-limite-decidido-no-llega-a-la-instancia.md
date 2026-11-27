@@ -161,8 +161,26 @@ raíces con git propio»). Un repo con git que cuelga de una raíz declarada sin
 `init --mode sidecar`, con `..`— no avisa en `doctor`, aunque `install` imprime igual su línea. El banco sidecar de la
 prueba real declara su repo `app`. Lo midió el segundo contraste del cierre.
 
-**Sin probar:** `doctor` con los otros runners de hooks nativos, en banco. `hookGapWarnings` se probó con el manifiesto
-de Antigravity (con `addDir`) y sin hooks nativos, en `operating.test.js`.
+Con los cuatro runners (2026-11-26, después del cierre; `578/runners.sh` del scratchpad): por cada uno, un sidecar en
+`/var/tmp` con un repo `app` con git propio al lado, `init --mode sidecar --runner <runner>`, el motor enlazado,
+`automation install` y `automation doctor`, con `HOME` y las carpetas de los runners falsas. Con `app` declarado y sin
+declarar, con el motor de hoy y con el de `57f9cfac`:
+
+```
+                 motor anterior                    motor de hoy, app declarado         app sin declarar
+claude       install 0 · doctor 0 advertencias     install 1 · doctor ⚠ el límite      install 1 · doctor sin aviso
+codex        install 0 · doctor sin aviso          install 1 · doctor ⚠ el límite      install 1 · doctor sin aviso
+gemini       install 0 · doctor 0 advertencias     install 1 · doctor ⚠ el límite      install 1 · doctor sin aviso
+antigravity  install 0 · doctor 1 advertencia      install 1 · doctor ⚠ el límite,     install 1 · doctor sin aviso
+                                                   con «o desde ahí con agy --add-dir»
+```
+
+`install` cuenta las líneas que nombran «Lo que Cauce no cubre». En Codex, `doctor` da además un error que no es de este
+caso: los hooks sin confiar en el `config.toml` del home falso (caso 434), igual con los dos motores. La advertencia de
+más de Antigravity, también con los dos, es `agy` 1.5.14 contra el 1.4 con que se midieron sus herramientas
+(`toolsMeasuredWith`).
+
+**Sin probar:** nada de lo que pedía el caso.
 
 ### Lista de cierre
 
@@ -174,8 +192,8 @@ de Antigravity (con `addDir`) y sin hooks nativos, en `operating.test.js`.
 5. hecho: no quita nada. La aserción de que no se repita se vio roja devolviendo la repetición. Antes y después, lado
    a lado en el banco.
 6. hecho: banco sidecar con el adaptador instalado y un repo con git propio, sin dobles, después del último cambio.
-7. hecho: lo que depende del runner (`install` y `doctor` de Claude) corrió en el banco; los otros runners, en `Sin
-   probar`.
+7. hecho: lo que depende del runner (`install` y `doctor`) corrió en banco con los cuatro: Claude, Codex, Gemini y
+   Antigravity, con el motor de hoy y con el anterior.
 8. hecho: corrieron `install` y `doctor` solos, sin git propio y con él, y una instancia de `HEAD` actualizada.
 9. hecho: dos motores sobre el mismo banco, y la instancia de `HEAD` contra la actualizada.
 10. hecho: dependen el aviso de `install`, `doctor` y los avisos de `done/` que remiten al documento; los tres nombran la
