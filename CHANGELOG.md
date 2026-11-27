@@ -49,6 +49,12 @@ diseño — eso vive en el commit y en el código.
   límites deja escribir ahí y en nada más del árbol. Nada de esto se publica todavía, así que no conviene prenderla;
   sin la clave, la salida de cada comando y lo que se le dicta a un agente son los de siempre.
 
+- **Lo que un guard del proyecto le puede pedir al motor está escrito** (caso 575). Que `said()`, `wordsOf()` y
+  `unauthorizedNow()` de `chat.js`, `HOW` de `approval.js` y `native()` de `confirm.js` son API para esos guards se decidió en el 556 y quedó sólo en su
+  cierre: quien escribía un guard no lo encontraba y terminaba frenando también lo que pedía la persona. Ahora lo dicen
+  `AGENTS.md`, el encabezado de `engine/hooks/project-guards.js` —qué devuelve cada uno, cómo se carga desde la
+  instancia y cómo frenar algo que la persona apruebe con un «sí»— y `docs/public-api.md`.
+
 - **Reemplazar una regla de negocio del sistema ya no deja `check` en rojo** (caso 573). Un archivo de
   `planning/business-rules/` con el nombre o el ID de uno de `system/` salía como override explícito y, en la misma
   corrida, como «duplicado», con exit 1: el único camino que `AGENTS.md` ofrecía para cambiar una regla del sistema no

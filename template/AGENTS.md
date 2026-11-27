@@ -109,7 +109,9 @@ siquiera están acá — los lee el motor desde el paquete.
   `ops.config.json`, en su evento (`pre-shell`, `pre-files`, `pre-read`, `pre-mcp` o `stop`). El motor lo corre en
   todos los runners; registrado en la configuración de uno solo, corre sólo en ése, y en Antigravity no hay dónde.
   Sobrevive a cada actualización, porque el toolkit no lo conoce. Sale en 2 para frenar, y en 0 con algo en stderr para
-  avisar sin frenar.
+  avisar sin frenar. Para no frenar lo que pediste vos, puede preguntarle al motor si la llamada salió de tu mensaje:
+  `said()` de `engine/hooks/chat.js`, que es API para estos guards junto con lo que nombra el encabezado de
+  `engine/hooks/project-guards.js`, donde también está cómo cargarlo.
 - **Desactivar un guard**: quitalo de esa configuración, que es del proyecto. El archivo sigue ahí.
 - **Cambiar un comportamiento**: agregá el tuyo, no edites el del toolkit.
 

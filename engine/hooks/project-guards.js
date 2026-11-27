@@ -19,6 +19,24 @@
 // o que no termina a tiempo no dijo que sí, y dejarlo pasar apagaría la defensa sin que nadie se entere (R27). Claude
 // Code, en cambio, sigue de largo ante un error que no es 2; un guard que dependía de eso cambia de conducta al pasar
 // acá, y es a propósito.
+//
+// Un guard en Node puede pedirle al motor lo mismo que usan los de Cauce, y eso es API (decidido en el caso 556). En
+// ESM se carga con `(await import('@ingeniomaps/cauce/engine/hooks/chat.js')).default`, como `tools/ops.js`; en
+// CommonJS, con `require(require.resolve(…, { paths: [process.env.OPS_ROOT] }))`.
+//
+// `chat.said(input)` devuelve el registro del mensaje de la persona que originó la llamada, o `null` si no lo hay, si
+// la hace un subagente, en una sesión delegada, en CI o dentro de un recorrido: es lo que separa «lo pidió» de «decidió
+// solo». Lo que dijo se lee con `chat.wordsOf(registro)` y no con `.text`, que puede ser un aviso del runner (R19).
+//
+// Para frenar algo que la persona apruebe con un «sí», el guard hace dos cosas. Antes de frenar pregunta
+// `chat.unauthorizedNow(input, items)` —de `items`, los que el mensaje en curso no nombra ni confirma— y sale en 0 si
+// viene vacío. Si no, frena en 2 con `approval.HOW(null, items, input, [], { turn: true, unpasteable: '<por qué>' })`,
+// que arma el texto para el agente y deja anotado lo frenado, así el «sí» siguiente pasa. La lista vacía y la razón son
+// porque `unauthorizedNow` no lee `.ops-approval`, y sin ellas el texto ofrecería pegar ahí; `turn`, porque esa
+// aprobación vale para el turno. Cuando nadie está en el chat —en Antigravity, en CI, mientras corre un recorrido— ese
+// freno no tiene salida, y la razón tiene que decirlo. Un guard que contesta `ask` no se aprueba así: no deja nada
+// anotado. En `confirm.js`, `native()` da siempre falso acá: el diálogo de Claude Code no sale del proceso del guard
+// (caso 556).
 
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
