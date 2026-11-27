@@ -120,6 +120,12 @@ test('una clave inválida en el registro no abre nada del árbol', () => {
     JSON.stringify({ people: { ana: { ids: ['ana@example.com'], teams: ['../..'] } } }))
   assert.match(run(['check', path.join(ops, 'planning')], undefined, { CAUCE_OWNER: 'ana@example.com' }).stderr,
     /✗ modo de tareas: tu entrada de organization\/people\.json no sirve para armar rutas/)
+  // Ni un equipo que no es texto: el regex lo convertía a texto y lo daba por bueno, y `context` caía con un TypeError.
+  write(path.join(ops, 'organization', 'people.json'),
+    JSON.stringify({ people: { ana: { ids: ['ana@example.com'], teams: [null] } } }))
+  const nullTeam = run(['check', path.join(ops, 'planning')], undefined, { CAUCE_OWNER: 'ana@example.com' }).stderr
+  assert.match(nullTeam, /✗ modo de tareas: tu entrada de organization\/people\.json no sirve para armar rutas/)
+  assert.doesNotMatch(nullTeam, /TypeError/)
   // Un id de dos personas tampoco: la máquina sería una u otra según el orden del archivo.
   write(path.join(ops, 'organization', 'people.json'), JSON.stringify({ people: { ana: { ids: ['ana@example.com'] },
     beto: { ids: ['ana@example.com'] } } }))
@@ -132,4 +138,33 @@ test('una clave inválida en el registro no abre nada del árbol', () => {
   const offered = JSON.parse(run(['context', path.join(ops, 'planning'), '--json'], undefined,
     { CAUCE_OWNER: 'ana@example.com' }).stdout)
   assert.equal(offered.task.slug, 'ordenar')
+})
+
+test('la carpeta propia no se abre si un enlace la saca del árbol, y sí con el árbol entero enlazado', () => {
+  // Hacia afuera, por la carpeta propia o por `people/`; colgado, que es donde escribir crea el archivo afuera; y hacia
+  // la carpeta de otra persona, que no sale del árbol pero no es la propia.
+  const shapes = [[['people', 'ana'], 'afuera', true], [['people'], 'afuera', true],
+    [['people', 'ana'], 'colgado', false], [['people', 'ana'], 'acme-ops-tasks/people/beto', true]]
+  for (const [linkedAt, target, made] of shapes) {
+    const { root, ops } = instance(`tree-own-link-${linkedAt.length}`)
+    const place = path.join(root, 'acme-ops-tasks', ...linkedAt)
+    const elsewhere = path.join(root, target)
+    if (made) fs.mkdirSync(elsewhere, { recursive: true })
+    discard(place)
+    fs.symlinkSync(elsewhere, place)
+    withOwner('ana@example.com', () => {
+      for (const file of ['../acme-ops-tasks/people/ana/x.md', '../acme-ops-tasks/people/ana']) {
+        blocked('workspace-boundary', at(ops, file), /fuera de las raíces/)
+      }
+    })
+  }
+  const { root, ops } = instance('tree-whole-link')
+  fs.renameSync(path.join(root, 'acme-ops-tasks'), path.join(root, 'real-tasks'))
+  fs.symlinkSync(path.join(root, 'real-tasks'), path.join(root, 'acme-ops-tasks'))
+  // También con la carpeta propia todavía sin crear.
+  discard(path.join(root, 'real-tasks', 'people', 'ana'))
+  withOwner('ana@example.com', () => {
+    assert.doesNotThrow(() => execute('workspace-boundary', at(ops, '../acme-ops-tasks/people/ana/x.md')))
+    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/people/beto/x.md'), /fuera de las raíces/)
+  })
 })

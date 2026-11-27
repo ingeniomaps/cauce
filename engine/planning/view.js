@@ -65,7 +65,7 @@ function of(root) {
     // Lo que vuelve insegura una ruta apaga el árbol: una clave como `..` abriría todo al guard, y una identidad de dos
     // personas haría a esta máquina una u otra. Lo demás del registro lo avisa `check` sin apagar nada.
     const unsafe = me && (PE.matches(read.registry, who).length > 1
-      || ![me.key, ...me.teams].every((one) => PE.KEY.test(one)))
+      || ![me.key, ...me.teams].every((one) => typeof one === 'string' && PE.KEY.test(one)))
     if (unsafe) {
       errors.push(`modo de tareas: tu entrada de ${PE.FILE} no sirve para armar rutas (clave, equipos o un id `
         + 'repetido); hasta corregirla, el árbol no se lee')

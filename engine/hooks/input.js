@@ -13,6 +13,7 @@ const { MKTEMP, madeUnder } = require('./mktemp')
 const { spawnSync } = require('node:child_process')
 const { writableOutsideRoots } = require('../config/paths')
 const { withTaskTrees } = require('../core/task-trees')
+const { landing } = require('../core/files')
 const V = require('../planning/view')
 const LT = require('../core/line-trees')
 const { unreadableConfig } = require('./unreadable-config')
@@ -371,9 +372,14 @@ function writableRoots(input) {
 }
 
 // Caso 570: sólo la carpeta de la persona; lo de otra, de un equipo o lo global lo escriben los comandos o su dueño.
+// Y sólo si cae donde dice: el árbol es un repositorio compartido, git guarda enlaces, y un `people/` o una carpeta
+// propia enlazados —también colgados, o hacia la de otra persona— abrirían lo de detrás. Se compara con `landing`,
+// que es como el guard juzga la escritura; el árbol entero enlazado (`tasksPath`) sigue valiendo.
 function ownTreeFolder(root) {
   const { tree } = V.of(path.join(root, 'planning'))
-  return tree && tree.me ? [path.join(tree.dir, 'people', tree.me.key)] : []
+  if (!tree || !tree.me) return []
+  const own = path.join(tree.dir, 'people', tree.me.key)
+  return landing(path.sep, own) === path.join(landing(path.sep, tree.dir), 'people', tree.me.key) ? [own] : []
 }
 
 // El scratchpad que el runner le da a la sesión para sus archivos de paso. Claude Code lo manda en cada
