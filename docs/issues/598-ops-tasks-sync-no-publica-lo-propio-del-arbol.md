@@ -152,6 +152,8 @@ En `engine/cli/tasks.js` (el mismo archivo del 590), `ops tasks sync --now`, y l
    ruta se rechaza; el mensaje del rechazo trae las dos URL; después de un `sync` que publica, `planning/.push-log` no
    tiene entrada nueva. Mutaciones: comparar la clave sin resolver, el mensaje sin la URL de la clave, y escribir el
    rastro, cada una pone roja la suya.
+   El árbol que monta `ops tasks init` (caso 588) queda sin upstream: `sync` empuja a la rama de la clave por nombre y no
+   depende de `@{u}`, pero si algo lo necesita, lo configura acá.
 
 **La función que llaman `claim` y `done`** (casos 592, 593, 601 y 602, del punto 7, que la piden): los cinco pasos
 viven en `publishOwn(root, { atomic, reason })`, y `--now` es sólo quien la invoca a mano. `reason` es

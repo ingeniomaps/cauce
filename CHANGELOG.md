@@ -40,7 +40,7 @@ diseño — eso vive en el commit y en el código.
   cambia nada. Y un agente que lo escribe frena hasta que una persona lo confirme cuando ensancha quién es quién —una
   persona nueva, un id, un equipo, un rol— (caso 571), como las llaves de `ops.config.json`; lo que angosta pasa.
 
-- **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (casos 567 a 570, 586, 587, 596, 600 y 603).
+- **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (casos 567 a 570, 586 a 588, 596, 600 y 603).
   Con la clave `tasks` en `ops.config.json`, el motor lee además un árbol de tareas montado al lado de la instancia: la
   cola propia, la de los equipos y la global, lo hecho y las acciones humanas. Las tareas de los hitos propios se toman,
   se sueltan y se cierran en el árbol —la reserva en la carpeta de la persona, la entrada de `done/` con su `owner`, sin
@@ -50,8 +50,9 @@ diseño — eso vive en el commit y en el código.
   montado que no es el de la clave —otra rama, otro repositorio, una carpeta suelta— se lee como sin montar. Prenderla
   lo confirma una persona, también sin destino, y la línea que ofrece el bloqueo para el archivo de aprobación ahora se
   puede pegar. A dónde puede publicar un push lo decide una función aparte del guard, que va a usar también la
-  sincronización del árbol; lo que el guard frena no cambió. Nada de esto se publica todavía, así que no conviene
-  prenderla; sin la clave, la salida de cada comando y lo que se le dicta a un agente son los de siempre.
+  sincronización del árbol; lo que el guard frena no cambió. `ops tasks init` crea el árbol, o lo monta si el remoto ya
+  lo tiene, sin empujar. Nada de esto se publica todavía, así que no conviene prenderla; sin la clave, la salida de cada
+  comando y lo que se le dicta a un agente son los de siempre.
 
 - **Lo que un guard del proyecto le puede pedir al motor está escrito** (caso 575). Que `said()`, `wordsOf()` y
   `unauthorizedNow()` de `chat.js`, `HOW` de `approval.js` y `native()` de `confirm.js` son API para esos guards se decidió en el 556 y quedó sólo en su
