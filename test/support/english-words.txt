@@ -119,6 +119,7 @@ article
 artifact
 artifacts
 ask
+asking
 asks
 assembly
 assert
@@ -202,6 +203,7 @@ blocks
 bodies
 body
 bogota
+boolean
 border
 borders
 borrowed
@@ -1146,6 +1148,7 @@ look
 looking
 looks
 loop
+loosened
 loses
 loss
 lost
@@ -2169,6 +2172,7 @@ versioning
 versions
 via
 view
+views
 visible
 visit
 vitest
