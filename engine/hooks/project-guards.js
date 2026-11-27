@@ -8,12 +8,12 @@
 // el motor la corre después de los suyos.
 //
 // El contrato es el de un hook de Claude Code: la llamada entra por stdin como JSON —la misma que reciben los guards de
-// Cauce, ya normalizada en Antigravity—, 0 deja pasar y 2 frena con lo que el guard escribió en stderr. Un 0 que trae
-// en stdout la decisión en JSON de un hook de Claude Code —`decision: block`, `continue: false`, o
-// `permissionDecision` en `deny` o `ask`— también frena: un guard traído así desde `.claude/settings.json` dejaba
-// pasar todo. El `ask` frena porque acá no hay diálogo que abrir en los cuatro runners, y dejarlo pasar sería tomar la
-// pregunta por un sí. Un 0 con algo en stderr deja pasar y eso le llega a la sesión como aviso (caso 466), que es más
-// de lo que da Claude Code, donde ese stderr no lo ve nadie.
+// Cauce, ya normalizada en Antigravity, y un parche de Codex una vez por archivo, con su `file_path`—, 0 deja pasar y
+// 2 frena con lo que el guard escribió en stderr. Un 0 que trae en stdout la decisión en JSON de un hook de Claude
+// Code —`decision: block`, `continue: false`, o `permissionDecision` en `deny` o `ask`— también frena: un guard traído
+// así desde `.claude/settings.json` dejaba pasar todo. El `ask` frena porque acá no hay diálogo que abrir en los cuatro
+// runners, y dejarlo pasar sería tomar la pregunta por un sí. Un 0 con algo en stderr deja pasar y eso le llega a la
+// sesión como aviso (caso 466), que es más de lo que da Claude Code, donde ese stderr no lo ve nadie.
 //
 // Lo demás frena también: un guard que no está, que no se puede ejecutar, que sale con otro código
 // o que no termina a tiempo no dijo que sí, y dejarlo pasar apagaría la defensa sin que nadie se entere (R27). Claude
@@ -40,7 +40,7 @@
 
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { block, configOf, cwdOf, filesOf, opsRoot } = require('./input')
+const { block, configOf, cwdOf, filesOf, opsRoot, patchOf } = require('./input')
 const { GUARD_EVENTS, validateGuards } = require('../config/validate')
 
 // Cuánto esperan, entre todos, los guards de un evento. Es un plazo del evento y no de cada guard: el tope del hook de
@@ -164,9 +164,24 @@ function runProjectGuards(names, input, groups) {
   const notices = []
   for (const event of events) {
     const deadline = Date.now() + limits.timeoutMs
-    for (const file of declaredFor(root, event, input)) notices.push(judge(file, event, input, root, deadline))
+    for (const file of declaredFor(root, event, input)) {
+      for (const call of callsOf(event, input)) notices.push(judge(file, event, call, root, deadline))
+    }
   }
-  return notices.filter(Boolean)
+  // Un aviso idéntico se dice una vez, venga de donde venga: el reparto de un parche lo repetía por archivo.
+  return [...new Set(notices.filter(Boolean))]
+}
+
+// Codex escribe con `apply_patch`, que trae el parche en `command` y ningún `file_path` (caso 584): un guard escrito
+// como hook de Claude Code no veía el archivo. Un parche se juzga una vez por archivo que toca, con su ruta absoluta
+// como la manda Claude; un solo `file_path` dejaba sin ver los demás. Sólo en `pre-files`, que es por donde llega:
+// `patchOf` también lee `input` y `patch` sin encabezado, y una llamada MCP con esos campos no es un parche.
+function callsOf(event, input) {
+  const fields = input.tool_input || {}
+  const patched = event === 'pre-files' && patchOf(input)
+  const files = patched ? filesOf(input).map((one) => path.resolve(cwdOf(input), one)) : []
+  // Un parche sin encabezados también va como llegó: cero llamadas no correrían el guard.
+  return files.length ? files.map((file) => ({ ...input, tool_input: { ...fields, file_path: file } })) : [input]
 }
 
 module.exports = { limits, eventsOf, failureOf, runProjectGuards }

@@ -72,6 +72,12 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **Un guard del proyecto ve el archivo que edita Codex** (caso 584). Codex escribe con `apply_patch`, que llega con el
+  parche en `command` y sin `file_path`, así que un guard de `guards.pre-files` escrito como un hook de Claude Code no
+  veía ningún archivo y dejaba pasar. Ahora el motor lo corre una vez por cada archivo del parche, con su `file_path` y
+  el parche entero en `command`, y basta un freno para frenar el parche. Medido en una sesión real de Codex 0.169.0: un
+  parche de tres archivos con un guard que cuida el tercero se creaba entero, y ahora frena sin escribir ninguno.
+
 - **Reemplazar una regla de negocio del sistema ya no deja `check` en rojo** (caso 573). Un archivo de
   `planning/business-rules/` con el nombre o el ID de uno de `system/` salía como override explícito y, en la misma
   corrida, como «duplicado», con exit 1: el único camino que `AGENTS.md` ofrecía para cambiar una regla del sistema no
