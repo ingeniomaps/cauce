@@ -261,7 +261,8 @@ local lo que la sección 14 da por comprobado.
   601 (el cierre de quien revisa, que pide la excepción `done-reviewer`): el punto 7, que llama a `publishOwn`.
 - 600, el cierre de la épica que `done` deja de hacer: no llama a `publishOwn`, es un cierre que deja de tocar
   `roadmap/`.
-- 604, la unicidad de slugs: el paso 4 compara los nombres propios contra todo el árbol y el `done/` de ops, y si la
-  medición del 604 lleva la regla sólo a `sync`, es este paso.
+- 604, la unicidad de slugs: la regla corre en cada `check` (medida en el 604, lejos del segundo), pero un nombre
+  repetido entre dos personas ahí sólo avisa (decisión del 2026-11-27). Frenarlo es del paso 4: los nombres propios que
+  se van a publicar, contra todo el árbol y el `done/` de ops, y el error para el que todavía no publicó.
 - 566 (el registro), 567 (la vista), 568 (los comandos que escriben y el cambio de `owner`), 571 (la identidad que un
   agente no se puede dar): `publishable` lee el `owner` y la persona que esos casos fijaron.
