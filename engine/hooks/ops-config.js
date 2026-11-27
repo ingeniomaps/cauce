@@ -181,6 +181,12 @@ const asked = (input, file) => !CHAT.unauthorizedNow(input, [file]).length
 // juzgaba (tercera revisión del 373).
 const hits = (file, at) => real(at) === real(file)
 
+// Un ítem con `#` o un salto de línea no se ofrece para pegar: el archivo de aprobación corta en el `#` y lee cada
+// línea aparte, así que la línea pegada abriría otro valor (caso 586).
+const pasteable = (item) => !/[#\r\n]/.test(item)
+const UNPASTEABLE = { turn: true, unpasteable: 'el valor trae «#» o un salto de línea, que el archivo de aprobación no '
+  + 'lee entero; se confirma en el chat, o sin chat lo escribe una persona a mano en ops.config.json.' }
+
 function judgeWrite(input, root, file) {
   if (!filesOf(input).some((raw) => hits(file, path.resolve(cwdOf(input), raw)))) return
   const incoming = wholeFile(input)
@@ -188,10 +194,12 @@ function judgeWrite(input, root, file) {
   if (file === path.join(root, INSTANCE_CONFIG) && !asked(input, file)
     && keysOf(configOf(root)) !== keysOf(incoming)) block(changeMessage(file))
   const held = confirmedOnly(input, widened(root, incoming, file).map((one) => `declara ${one}`))
-  if (held.length) block(widensMessage(file, held) + AP.HOW(null, held, input, held, { turn: true }))
+  if (held.length) block(widensMessage(file, held) + AP.HOW(null, held, input, held.filter(pasteable), UNPASTEABLE))
   if (file !== path.join(root, INSTANCE_CONFIG)) return
   const loose = confirmedOnly(input, loosened(configOf(root), incoming).map((key) => `afloja ${key}`))
-  if (loose.length) block(loosensMessage(file, loose) + AP.HOW(null, loose, input, loose, { turn: true }))
+  if (loose.length) {
+    block(loosensMessage(file, loose) + AP.HOW(null, loose, input, loose.filter(pasteable), UNPASTEABLE))
+  }
 }
 
 // El registro de personas (caso 571): lo que ensancha quién es quién lo confirma una persona, con la entrada a la
