@@ -127,6 +127,9 @@ Lo que el caso pedía, ítem por ítem:
 - **Tradeoff, `plansDirectory`**: le tocaba a otro y salió como el caso **581**. Una sonda mostró que frena en un
   sidecar, y arreglarlo pide leer los ajustes de Claude Code desde el guard, que es otra superficie.
 
+En «Lo corrido» y en los scripts de `572/`, «motor de `HEAD`» es `57f9cfac`, el de antes de la tanda: cuando se
+corrieron el arreglo no estaba commiteado. `review-1.md` y `ci-final.txt` están en la raíz del scratchpad.
+
 Lo corrido:
 
 - La reproducción del caso, con el motor de `HEAD` y con el árbol:
@@ -177,7 +180,9 @@ línea.
 1. hecho: la reproducción con el motor de `HEAD` (`found:false`), pegada en «Síntoma» y repetida en el antes y
    después, más la línea de `doctor` en «0 del usuario» (`572/doctor.txt`).
 2. hecho: rama `feat/large-teams`, la que está en uso.
-3. hecho: `claude-config-dir.test.js`, roja con el motor de `HEAD` en los tres y verde después.
+3. hecho: `claude-config-dir.test.js` contra el motor de antes (`57f9cfac`): fallan 4 de sus 5 casos, los de los tres
+   llamadores. El quinto, el `CLAUDE.md` enlazado a `~/.claude`, pasa también con el motor viejo porque es de no
+   regresión. Contra el actual, 5 de 5.
 4. hecho: seis mutaciones en copias, todas rojas.
 5. hecho: cambia de dónde se lee. Antes y después lado a lado en `review-read`, en `doctor` y en la sesión real; sin
    la variable, la salida es la misma.

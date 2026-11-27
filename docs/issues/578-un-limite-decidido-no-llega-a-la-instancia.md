@@ -156,6 +156,11 @@ Lo que el enunciado no preveía, anotado:
 - `docs/issues/` no viaja en el paquete, así que la sección dice dónde está el caso en vez de suponer que la instancia
   lo tiene.
 
+`doctor` avisa por los repos declarados en `workspaceRoots`, que es lo que pedía el caso («mientras la instancia declare
+raíces con git propio»). Un repo con git que cuelga de una raíz declarada sin declararse él mismo —la config que deja
+`init --mode sidecar`, con `..`— no avisa en `doctor`, aunque `install` imprime igual su línea. El banco sidecar de la
+prueba real declara su repo `app`. Lo midió el segundo contraste del cierre.
+
 **Sin probar:** `doctor` con los otros runners de hooks nativos, en banco. `hookGapWarnings` se probó con el manifiesto
 de Antigravity (con `addDir`) y sin hooks nativos, en `operating.test.js`.
 

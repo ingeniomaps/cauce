@@ -113,7 +113,8 @@ Lo que el caso pedía, ítem por ítem:
   En ESM con `import()`, que es lo que usa `tools/ops.js`, y en CommonJS con `require.resolve(…, { paths:
   [OPS_ROOT] })`. Las dos se probaron desde un banco instalado, también con el proceso en otra carpeta.
 
-Lo que las revisiones encontraron en el texto, y se corrigió. Tres pasadas hasta una sin nada que impida entregar:
+Lo que las revisiones encontraron en el texto, y se corrigió. Cuatro pasadas; la tercera y la cuarta, sin nada que impida
+entregar:
 
 - La primera versión decía que `said()` devuelve el mensaje. Devuelve el registro, y lo que dijo la persona se lee con
   `wordsOf()`: `.text` puede ser un aviso del runner. `wordsOf` entró en la lista.

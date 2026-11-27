@@ -114,6 +114,9 @@ Lo que el caso pedía, ítem por ítem:
 - **Tradeoff, quitar `adr/` no rompe a nadie**: se comprobó. Una ADR con el nombre de una del sistema ya fallaba
   `check` antes (salida de antes, abajo).
 
+Las citas `archivo:línea` del enunciado son del motor de antes de la tanda (`57f9cfac`); en el código de hoy
+`template/AGENTS.md:95` y `:92` están en la 97 y la 94, y `ownership.js:188` en la 189.
+
 Lo corrido:
 
 - La reproducción del caso, con el motor de `HEAD` y con el árbol, en cuatro escenarios:
@@ -130,7 +133,7 @@ Lo corrido:
   - devolver el aviso de ADR;
   - quitar el camino del error;
   - no contar ningún duplicado (la pone roja la prueba de colisión).
-- Tres revisiones independientes, que siguieron hasta una pasada sin nada que impida entregar. La primera encontró
+- Revisiones independientes hasta una pasada sin nada que impida entregar: dos del diff entero y una de `adviceFor`. La primera encontró
   dos lugares que seguían ofreciendo el override de ADR, y se corrigieron:
   - el `README.md` de la raíz;
   - el informe de `upgrade` (`engine/cli/upgrade-report.js`, que ahora filtra `planning/adr`).
@@ -167,9 +170,10 @@ Lo que el enunciado no preveía, anotado:
 10. hecho: `B.validate` tiene un solo llamador. Lo que afirmaba el override de ADR —`AGENTS.md`, el `README.md` de la
     raíz, el de `adr/`, el comentario de `structure.js`, `upgrade-report.js` (el listado y `adviceFor`) y la prueba de
     `planning.test.js`— se corrigió. `adviceFor` lo encontró el contraste del cierre.
-11. hecho: cuatro revisiones independientes; las dos últimas, sin nada que impida entregar. Sus hallazgos están en el
-    scratchpad de la sesión (`review-1.md`); los de la tercera y la cuarta se escribieron al contrastar el cierre, no
-    al volver, que es cuando R16 pide escribirlos. `adviceFor` cambió después: es un consejo nuevo con su prueba, sin otra pasada.
+11. hecho: la primera y la segunda revisión del diff entero no encontraron nada que impida entregar en este caso; la
+    tercera y la cuarta miraron otros casos. `adviceFor` cambió después, y tuvo su propia revisión, la quinta, sin
+    nada que impida entregar. Todas están en `review-1.md` del scratchpad; la quinta se escribió tarde, al segundo
+    contraste del cierre.
 12. hecho: pasada de comentarios sobre el diff entero.
 13. hecho: `npm run ci` en verde, con los archivos nuevos stageados.
 14. hecho: este cierre recorre Fix propuesto, la decisión, los tres tradeoffs y lo que agregó la revisión.

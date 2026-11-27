@@ -115,7 +115,7 @@ Lo corrido:
 - Tres mutaciones en una copia que antes corrió verde. Dos se pusieron rojas: no saltear las raíces, y comparar sin
   ruta real (la ve la prueba del enlace). La tercera sobrevivió: quitar `Boolean(relative)`. Era una condición que
   sobraba, porque `services()` compara sólo carpetas hijas y una raíz nunca se saltea a sí misma, así que se quitó.
-- Tres revisiones independientes, la última sin nada que impida entregar en este caso.
+- Dos revisiones independientes del diff entero, sin nada que impida entregar en este caso.
 
 Lo que el enunciado no preveía, anotado:
 
@@ -144,9 +144,8 @@ Lo que el enunciado no preveía, anotado:
 9. hecho: dos repos anidados, más la raíz de arriba.
 10. hecho: `inventory()` tiene tres consumidores y los tres están en la prueba. `services()` y `candidates()` aceptan
     también una ruta sola, como antes.
-11. hecho: cuatro revisiones independientes; las dos últimas, sin nada que impida entregar. Sus hallazgos están en el
-    scratchpad de la sesión (`review-1.md`); los de la tercera y la cuarta se escribieron al contrastar el cierre, no
-    al volver, que es cuando R16 pide escribirlos.
+11. hecho: la primera revisión del diff entero miró este caso sin nada que impida entregar, y el código del caso no
+    cambió después; la segunda no encontró nada en él. Están en `review-1.md` del scratchpad.
 12. hecho: pasada de comentarios sobre el diff entero.
 13. hecho: `npm run ci` en verde, con los archivos nuevos stageados.
 14. hecho: este cierre recorre Fix propuesto, los tres tradeoffs y lo que agregó la revisión.
