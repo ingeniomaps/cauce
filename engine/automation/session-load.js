@@ -14,6 +14,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { SYSTEM_FILES } = require('../core/ownership')
 const M = require('../core/manifest')
+const { claudeHome } = require('../core/claude-home')
 
 const FLOOR = 120000
 const FILE_FLOOR = 40000
@@ -53,8 +54,11 @@ function startupRules(dir) {
 // resto, que es del proyecto. Un archivo de la empresa con un bloque `cauce:<nombre>` adentro se parte: el bloque es
 // de Cauce y lo de alrededor, de ella. Que haya un bloque no dice quién escribió lo de alrededor: `install` mete el
 // suyo también en el `AGENTS.md` que Cauce entregó, y vuelve a anotarlo.
-function parts(file, text, { home, opsRoot, delivered }) {
-  if (file === MANAGED || file.startsWith(path.join(home, '.claude') + path.sep)) return { user: shown(text).length }
+// Lo del usuario es lo de su carpeta de Claude, por la ruta dada o la real, y lo de `~/.claude` aunque la variable
+// mande a otra: un perfil puede enlazar su `CLAUDE.md` con el de ahí, y la ruta real cae en `~/.claude` (caso 572).
+function parts(file, text, { home, claude, opsRoot, delivered }) {
+  const user = [claude, realOf(claude), path.join(home, '.claude')].some((dir) => file.startsWith(dir + path.sep))
+  if (file === MANAGED || user) return { user: shown(text).length }
   const rel = opsRoot ? path.relative(opsRoot, file).split(path.sep).join('/') : ''
   const untouched = SYSTEM_FILES.includes(rel) && !M.editedPaths(opsRoot, [rel]).length && Boolean(M.read(opsRoot)[rel])
   const fromCauce = untouched || /^planning\/rules\/(?:system|adopted)\//.test(rel)
@@ -69,8 +73,10 @@ function parts(file, text, { home, opsRoot, delivered }) {
 // política de la organización, el `CLAUDE.md` y las reglas del usuario, el `CLAUDE.md`, el `CLAUDE.local.md` y las
 // reglas sin `paths:` de la carpeta y de cada ancestro, y sus `@` hasta «a maximum depth of four hops». Se recorre por
 // saltos, así que cada archivo cuenta una vez, por su ruta real y en el salto más corto que lo alcanza.
-function loadedFiles(dir, { home = os.homedir(), opsRoot = '', delivered = new Set() } = {}) {
-  const roots = [MANAGED, path.join(home, '.claude', 'CLAUDE.md'), ...startupRules(path.join(home, '.claude', 'rules'))]
+function loadedFiles(dir, {
+  home = os.homedir(), claude = claudeHome(home), opsRoot = '', delivered = new Set(),
+} = {}) {
+  const roots = [MANAGED, path.join(claude, 'CLAUDE.md'), ...startupRules(path.join(claude, 'rules'))]
   const levels = []
   for (let at = path.resolve(dir); ; at = path.dirname(at)) {
     levels.unshift(at)
@@ -89,7 +95,7 @@ function loadedFiles(dir, { home = os.homedir(), opsRoot = '', delivered = new S
       if (seen.has(real)) continue
       const text = read(file)
       if (text === null || !fs.statSync(file).isFile()) continue
-      seen.set(real, { file: real, ...parts(real, text, { home, opsRoot, delivered }) })
+      seen.set(real, { file: real, ...parts(real, text, { home, claude, opsRoot, delivered }) })
       if (depth < MAX_DEPTH) for (const one of imports(text, file, home)) next.push({ file: one, depth: depth + 1 })
     }
     hop = next

@@ -56,6 +56,11 @@ diseño — eso vive en el commit y en el código.
   siendo error. `planning/adr/` sale de esa lista: una ADR del sistema no se reemplaza por nombre (ya fallaba por el
   nombre), y `check` dice el camino, una ADR propia que documente la excepción.
 
+- **El motor busca lo de Claude Code en `CLAUDE_CONFIG_DIR` cuando está puesta** (caso 572). Armaba `~/.claude` fijo en
+  tres lugares: `ops review-read` no encontraba la transcripción del revisor y salía con `found: false`, el límite de
+  escritura frenaba el plan del modo plan, y la línea de `automation doctor` no contaba el `CLAUDE.md` ni las reglas del
+  usuario. Ahora los tres usan la carpeta de la variable, y sin ella siguen en `~/.claude`.
+
 - **Una raíz declarada dentro de otra ya no sale dos veces** (caso 574). Un sidecar que declara la raíz del workspace y
   además cada repo listaba cada servicio como `main/bff` y como `bff`, en `scan`, en `onboard` y en el aviso de
   credenciales sin dueño de `check`, que contaba el doble. Ahora la raíz de arriba saltea el subárbol de las que

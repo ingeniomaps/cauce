@@ -12,6 +12,7 @@ const {
   patchOf, filesOf, contentOf, cwdOf, block, configOf, opsRoot,
   writableRoots, outsideRoots, DECLARE_IT, runnerScratch,
 } = require('./input')
+const { claudeHome } = require('../core/claude-home')
 const { landing } = require('../core/files')
 const { patchMoves } = require('../core/migrations')
 const { beyond, reached, refusal, inTemp } = require('./boundary')
@@ -321,12 +322,11 @@ function planFirst(input) {
   }
 }
 
-// Lo que el runner escribe para sí y no es del proyecto. Claude Code guarda el plan de su modo plan en
-// `~/.claude/plans/`: sin esto el límite de escritura frenaba ese archivo, y en modo plan es lo único que el
-// runner escribe (caso 269). Angosto a propósito: esa carpeta y un `.md`, no `~/.claude` entero, que guarda
-// también la configuración y la memoria.
-const RUNNER_PLANS = path.join(os.homedir(), '.claude', 'plans') + path.sep
-const runnerOwn = (file) => file.startsWith(RUNNER_PLANS) && file.endsWith('.md')
+// Lo que el runner escribe para sí y no es del proyecto. Claude Code guarda el plan de su modo plan en `plans/` de su
+// carpeta, `~/.claude` o `CLAUDE_CONFIG_DIR` (caso 572): sin esto el límite de escritura frenaba ese archivo, y en
+// modo plan es lo único que el runner escribe (caso 269). Angosto a propósito: esa carpeta y un `.md`, no la carpeta
+// entera, que guarda también la configuración y la memoria.
+const runnerOwn = (file) => file.startsWith(path.join(claudeHome(), 'plans') + path.sep) && file.endsWith('.md')
 
 function workspaceBoundary(input) {
   const allowed = writableRoots(input)

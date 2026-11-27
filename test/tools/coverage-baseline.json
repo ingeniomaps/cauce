@@ -229,6 +229,11 @@
     "branches": 88,
     "functions": 100
   },
+  "engine/core/claude-home.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/core/evidence.js": {
     "lines": 100,
     "branches": 75,

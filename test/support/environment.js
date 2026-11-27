@@ -16,6 +16,8 @@ const { spawnSync } = require('node:child_process')
 // que cualquier prueba se registre, y el resto del entorno llega intacto.
 delete process.env.OPS_ROOT
 delete process.env.CLAUDE_PROJECT_DIR
+// Y la carpeta de Claude Code: puesta, manda sobre el `HOME` con que estas pruebas aíslan lo de Claude (caso 572).
+delete process.env.CLAUDE_CONFIG_DIR
 
 // Todo lo temporal de la suite cuelga de un solo directorio por corrida, por dos razones distintas.
 //
