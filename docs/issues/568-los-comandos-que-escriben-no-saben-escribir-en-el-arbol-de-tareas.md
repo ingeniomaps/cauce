@@ -147,6 +147,12 @@ Lo que el enunciado no preveía, y salió al probar:
 - El contraste del cierre encontró sin prueba `release` desde otro runner sobre una reserva propia, la ruta que imprime
   `done` y el invariante con reservas en ops y en el árbol a la vez; los tres la tienen.
 
+- **Corregido después por el 600** (resuelto en 0.125.0): «`done` … sin editar el hito ni cerrar la épica» y «la épica
+  no se cierra porque `done` mira sólo lo hecho de ops» valían sólo para una tarea del árbol que es una historia todavía
+  no consolidada en ops. Con las historias ya consolidadas, una tarea del árbol que cita la épica sin ser una de sus
+  historias —o volver a cerrar una historia ya consolidada— la cerraba desde el árbol. La mutación del guard sobrevivía
+  por falta de ese caso, no porque el guard sobrara. El 600 suma `!tree` a la condición, con su prueba.
+
 Queda anotado, sin peso para un caso propio: en `worktree`, una reserva ajena sobre una tarea propia cerrada responde
 «la tomó X» antes que «ya está cerrada»; `runners` muestra el dueño como clave en lo del árbol y como email en lo de
 ops; `context` dice `CLAIM tuya desde el reclamo (<email>)` aunque la reserva guarde la clave; y `check` todavía no

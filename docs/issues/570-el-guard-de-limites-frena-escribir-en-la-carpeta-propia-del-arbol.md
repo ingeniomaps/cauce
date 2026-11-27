@@ -116,6 +116,11 @@ Lo corrido:
   carpeta propia creada) y sus dos mutaciones, rojas: sin el chequeo, y con la versión de `realpathSync`. Esta última
   es una reconstrucción, porque el código exacto no quedó.
 
+Corregido después por el 596 (resuelto en 0.125.0): «lo de otra persona, de un equipo, lo global, `claims/` y `done/`
+del árbol siguen frenados» valía sólo con raíces declaradas por repositorio. En una sidecar de raíz `..`, la que siembra
+`ops init --mode sidecar`, esa raíz contiene el árbol y el guard dejaba escribirlo entero. El 596 cierra el árbol salvo la
+carpeta propia aunque una raíz lo contenga. Lo que este caso construyó —abrir la carpeta propia y nada más— no cambió.
+
 Queda anotado: la reserva de una tarea vive en la carpeta propia (`people/<yo>/claims/`), así que un agente puede
 escribirla o borrarla sin pasar por `ops claim`; es de su dueño y la lee la cola igual, y el guard por ruta y dueño de
 la fase 2 es el que decide si eso se cierra.
