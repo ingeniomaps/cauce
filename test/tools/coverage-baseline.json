@@ -49,6 +49,11 @@
     "branches": 87,
     "functions": 100
   },
+  "engine/automation/hook-gap.js": {
+    "lines": 100,
+    "branches": 85,
+    "functions": 100
+  },
   "engine/automation/hooks.js": {
     "lines": 98,
     "branches": 88,

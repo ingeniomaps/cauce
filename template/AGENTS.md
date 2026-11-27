@@ -6,6 +6,8 @@ mal. Este archivo, el protocolo y `planning/rules/system/` los mantiene Cauce y 
 proyecto; las reglas propias viven junto a `system/`, y donde una de ellas sobrescribe, contradice o
 restringe una del sistema, rige la del proyecto. Lo que este proyecto tiene de propio
 —su mapa, sus integraciones, hasta dónde llega la autonomía acá— vive en `organization/workspace.md`.
+Cómo se acota cada mecanismo en vez de apagarlo, y lo que Cauce decidió no cubrir, está en `planning/OPERATING.md`: no se
+carga en cada sesión, se abre cuando hace falta.
 
 ## Contenido
 

@@ -55,6 +55,18 @@ diseño — eso vive en el commit y en el código.
   `AGENTS.md`, el encabezado de `engine/hooks/project-guards.js` —qué devuelve cada uno, cómo se carga desde la
   instancia y cómo frenar algo que la persona apruebe con un «sí»— y `docs/public-api.md`.
 
+- **`planning/OPERATING.md`, para quien opera la instancia** (casos 580 y 578). Cómo se acota `verify` en vez de apagarlo, el
+  rojo conocido y su vencimiento, los guards propios, el checkpoint entre hitos, `ops promote` y `ops adopt`, qué hacer
+  con los avisos de `check` que cuentan deuda, y una sección «Lo que Cauce no cubre» con cada límite decidido y su
+  salida. No se carga en cada sesión: `AGENTS.md` lo nombra en una línea. Los avisos de `done/` que cuentan entradas
+  viejas remiten a él, y `upgrade` lo reemplaza como al resto de las guías.
+
+- **`automation doctor` repite el límite de los repos de producto con git propio** (caso 578). Lo decía sólo `install`,
+  una vez: abierta en un repo así, una sesión no corre los guards de Cauce. Ahora `doctor` lo avisa mientras la
+  instancia declare uno, con la salida y dónde está escrito el límite, y el aviso de `install` remite ahí.
+
+### Corregido
+
 - **Reemplazar una regla de negocio del sistema ya no deja `check` en rojo** (caso 573). Un archivo de
   `planning/business-rules/` con el nombre o el ID de uno de `system/` salía como override explícito y, en la misma
   corrida, como «duplicado», con exit 1: el único camino que `AGENTS.md` ofrecía para cambiar una regla del sistema no

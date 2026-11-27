@@ -15,6 +15,7 @@ const PACKAGE_ROOT = path.resolve(__dirname, '..', '..')
 // edita: agrega una regla propia junto a las de `system/`, que sí sobrevive al upgrade.
 const SYSTEM_FILES = [
   'planning/PROTOCOL.md',
+  'planning/OPERATING.md',
   'planning/FLOW.md',
   'planning/METHODOLOGY.md',
   'planning/README.md',
