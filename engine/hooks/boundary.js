@@ -16,7 +16,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { landing } = require('../core/files')
-const { outsideRoots, opsRoot, configOf, DECLARE_IT } = require('./input')
+const { outsideRoots, opsRoot, configOf, treeZone, DECLARE_IT } = require('./input')
 const AP = require('./approval')
 
 const real = (file) => landing(path.sep, file)
@@ -54,6 +54,9 @@ const removed = (base, raw) => (raw.endsWith('/') ? landing(base, raw)
 // Por qué una escritura a `raw` desde `base` queda afuera, o null si no queda. `lands` es dónde cae.
 function beyond(input, base, raw, allowed, lands = landing(base, raw)) {
   const file = path.resolve(base, raw)
+  const zone = treeZone(input)
+  const under = (dir, at) => at === dir || at.startsWith(`${dir}${path.sep}`)
+  if (zone && under(zone.dir, lands) && !(zone.own && under(zone.own, lands))) return { file, lands, tree: true }
   if (outsideRoots(file, allowed)) return { file, lands: file }
   if (lands === file || !outsideRoots(lands, allowed.map(real))) return null
   return outsideRoots(lands, sourceRoots(input)) ? { file, lands } : null
@@ -87,8 +90,11 @@ const unconfirmed = (input, found) => confirmedOnly(input, [...new Set(found.map
 function refusal(input, found, where) {
   const held = unconfirmed(input, found)
   if (!held.length) return ''
-  return `${where(found)}, fuera de las raíces declaradas en ops.config.json. ${DECLARE_IT}\n`
-    + AP.HOW(null, held, input, held, { turn: true })
+  // Declarar una raíz no abre el árbol, así que ahí mandar a declararla sería mandar a nada.
+  const why = found.every((one) => one.out.tree) ? `${where(found)} dentro del árbol de tareas y fuera de tu carpeta: `
+    + 'lo ajeno lo escribe su dueño o un comando (ops claim, ops done), y para sumar algo a un hito ajeno se anota '
+    + 'en el inbox de su alcance.' : `${where(found)}, fuera de las raíces declaradas en ops.config.json. ${DECLARE_IT}`
+  return `${why}\n${AP.HOW(null, held, input, held, { turn: true })}`
 }
 
 module.exports = { beyond, reached, real, removed, refusal, confirmedOnly, inTemp }

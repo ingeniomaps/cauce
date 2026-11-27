@@ -3,7 +3,7 @@
 // Lo que `claim`, `release`, `runners`, `done` y `worktree` escriben y leen cuando la tarea es de un hito propio del
 // árbol de tareas (caso 568). Los hitos compartidos siguen sin tomarse.
 
-const { tempRoot, run, opsConfig } = require('../support/environment')
+const { tempRoot, run, opsConfig, mountTaskTree } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -69,6 +69,7 @@ function instance(label) {
   write(path.join(tree, 'people', 'ana', 'backlog', 'propio.md'), OWN_MILESTONE)
   write(path.join(tree, 'teams', 'pagos', 'backlog', 'ana.cobros.md'), '---\norder: 1\n---\n\n'
     + '## Hito ana.cobros — Cobros\n\n- [ ] **cobrar** [lite] — Cobra. _Aceptación: devuelve 200._ (service: api)\n')
+  mountTaskTree(tree, 'https://example.com/acme-ops.git')
   const fields = path.join(root, 'campos.txt')
   fs.writeFileSync(fields, FIELDS)
   return { planning, tree, fields }
@@ -148,6 +149,42 @@ test('cerrar una tarea propia escribe la entrada en el árbol y no toca el hito 
     assert.match(again.stderr, /sumar ya está cerrada en el árbol de tareas/)
   }
   assert.equal(fs.existsSync(path.join(tree, 'people', 'ana', 'claims', 'sumar.md')), false, 'y no se reserva')
+})
+
+// Caso 600.
+test('cerrar en el árbol no cierra la épica, aunque sus historias ya estén hechas en ops', () => {
+  const indented = FIELDS.replace(/^/gm, '  ').trimEnd()
+  const consolidated = (planning) => write(path.join(planning, 'done', 'sumar.md'), '- [x] **sumar** (epic: 001) — '
+    + `Exportar sum\n  acept: sum(2, 3) da 5.\n  fecha: 2026-11-27\n  lane: lite\n${indented}\n`)
+  const citing = instance('tree-done-epic-cite')
+  consolidated(citing.planning)
+  const milestone = path.join(citing.tree, 'people', 'ana', 'backlog', 'propio.md')
+  write(milestone, `${OWN_MILESTONE}- [ ] **restar** [lite] — Exportar sub. _Aceptación: sub(3, 2) da 1._ (epic: 001) `
+    + '(service: api)\n')
+  const again = instance('tree-done-epic-again')
+  consolidated(again.planning)
+  for (const [{ planning, fields }, slug] of [[citing, 'restar'], [again, 'sumar']]) {
+    const epic = path.join(planning, 'roadmap', 'epic-001-sumas.md')
+    const before = fs.readFileSync(epic, 'utf8')
+    const closed = run(['done', planning, slug, '--fields', fields], path.dirname(planning), ANA)
+    const said = `${closed.stdout}\n${closed.stderr}`
+    assert.doesNotMatch(said, /roadmap\/.*\(cerrada\)/, slug)
+    assert.equal(fs.readFileSync(epic, 'utf8'), before, `${slug}: la épica queda igual`)
+    // El `check` del final queda en rojo, como ya estaba antes: la épica espera su PR de consolidación.
+    assert.equal(closed.status, 1, said)
+    assert.match(said, /✗ roadmap\/epic-001-sumas\.md: active sin historias pendientes; debe cerrar/)
+  }
+  const fromOps = instance('tree-done-epic-ops')
+  write(path.join(fromOps.planning, 'BACKLOG.md'), '# Backlog\n\n## Hito de-ops — De ops\n\n'
+    + '- [ ] **pulir** [lite] — Pule. _Aceptación: queda pulido._ (epic: 001) (service: api)\n')
+  write(path.join(fromOps.tree, 'done', 'sumar.md'), '- [x] **sumar** (epic: 001) — Exportar sum\n'
+    + `  acept: sum(2, 3) da 5.\n  fecha: 2026-11-27\n  lane: lite\n${indented}\n`)
+  const epic = path.join(fromOps.planning, 'roadmap', 'epic-001-sumas.md')
+  const before = fs.readFileSync(epic, 'utf8')
+  const closed = run(['done', fromOps.planning, 'pulir', '--fields', fromOps.fields], path.dirname(fromOps.planning),
+    ANA)
+  assert.doesNotMatch(`${closed.stdout}\n${closed.stderr}`, /roadmap\/.*\(cerrada\)/)
+  assert.equal(fs.readFileSync(epic, 'utf8'), before, 'la épica sigue abierta')
 })
 
 test('un runner lleva una tarea a la vez, aunque una reserva esté en ops y la otra en el árbol', () => {

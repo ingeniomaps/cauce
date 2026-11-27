@@ -365,7 +365,7 @@ function writableRoots(input) {
   return [
     ...withTaskTrees(root, declared),
     ...writableOutsideRoots(root, config).map((entry) => entry.path),
-    ...ownTreeFolder(root),
+    ...ownTreeFolder(input, root),
     ...sessionScratch(input),
     ...runnerScratch(input),
   ]
@@ -375,11 +375,30 @@ function writableRoots(input) {
 // Y sólo si cae donde dice: el árbol es un repositorio compartido, git guarda enlaces, y un `people/` o una carpeta
 // propia enlazados —también colgados, o hacia la de otra persona— abrirían lo de detrás. Se compara con `landing`,
 // que es como el guard juzga la escritura; el árbol entero enlazado (`tasksPath`) sigue valiendo.
-function ownTreeFolder(root) {
-  const { tree } = V.of(path.join(root, 'planning'))
+function ownTreeFolder(input, root) {
+  const { tree } = viewOf(input, root)
   if (!tree || !tree.me) return []
   const own = path.join(tree.dir, 'people', tree.me.key)
   return landing(path.sep, own) === path.join(landing(path.sep, tree.dir), 'people', tree.me.key) ? [own] : []
+}
+
+// Una vez por llamada del hook: cada guard la pide por cada archivo, y armarla lanza git.
+const views = new WeakMap()
+const viewOf = (input, root) => {
+  const key = input && typeof input === 'object' ? input : null
+  if (!key) return V.of(path.join(root, 'planning'))
+  if (!views.has(key)) views.set(key, V.of(path.join(root, 'planning')))
+  return views.get(key)
+}
+
+// El árbol de tareas montado, por dónde cae de verdad, y la carpeta propia si se abre: una raíz declarada que lo
+// contiene —la `..` que siembra una sidecar— no lo vuelve escribible entero (caso 596). Null sin árbol.
+function treeZone(input) {
+  const root = opsRoot(input)
+  const { tree } = root ? viewOf(input, root) : {}
+  if (!tree || !tree.mounted) return null
+  const [own] = ownTreeFolder(input, root)
+  return { dir: landing(path.sep, tree.dir), own: own ? landing(path.sep, own) : '' }
 }
 
 // El scratchpad que el runner le da a la sesión para sus archivos de paso. Claude Code lo manda en cada
@@ -445,5 +464,5 @@ module.exports = {
   assignedValues,
   runnerScratch,
   findOpsRoot, opsRoot, within, realPath, toplevel,
-  writableRoots, outsideRoots, DECLARE_IT, unquoted,
+  writableRoots, outsideRoots, treeZone, DECLARE_IT, unquoted,
 }

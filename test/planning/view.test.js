@@ -4,7 +4,7 @@
 // humanas y las reservas salen de ops y del árbol de tareas —lo propio, cada equipo, lo global, `done/` y lo
 // archivado—; sin la clave, cada lector devuelve exactamente lo de siempre.
 
-const { tempRoot, run, discard } = require('../support/environment')
+const { tempRoot, run, discard, mountTaskTree } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -52,6 +52,7 @@ function instance(label, { tasks = true } = {}) {
   write(path.join(tree, 'archive', '2026-11-01', 'done', 'tarea-global.md'), doneEntry('tarea-global'))
   write(path.join(tree, 'people', 'ana', 'human', 'cuenta.md'),
     '---\ntask: tarea-ana-2\nstatus: pendiente\norigin: Ready\n---\n\nAbrir la cuenta.\n')
+  mountTaskTree(tree, 'https://example.com/acme-ops.git')
   return { ops, planning: path.join(ops, 'planning'), tree }
 }
 

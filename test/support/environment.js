@@ -274,8 +274,17 @@ function sourceFiles() {
   return ['engine', 'automatization', 'test', 'template'].flatMap((dir) => below(path.join(root, dir)))
 }
 
+// Un árbol de tareas montado como lo pide el modo embebido; qué cuenta como árbol, en `notTheTree` de `view.js`.
+function mountTaskTree(dir, repo, branch = 'tasks') {
+  fs.mkdirSync(dir, { recursive: true })
+  for (const args of [['init', '-q', '-b', branch], ['remote', 'add', 'origin', repo]]) {
+    const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+  }
+}
+
 module.exports = {
-  TEST_RUNNER,
+  TEST_RUNNER, mountTaskTree,
   wipPath,
   writeWip,
   MIN_ROLES, opsConfig, filesBelow, tempRoot, outsideTempRoot, undeletable, discard, CLI, run,

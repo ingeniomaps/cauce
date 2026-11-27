@@ -123,10 +123,10 @@ function done(dir, slug, cli) {
     }
   }
 
-  // Sólo lo hecho de ops, también en modo de tareas: la épica se cierra en el PR que lleva su evidencia a ops (plan,
-  // sección 7), así que una tarea cerrada en el árbol no la cierra.
+  // La épica se cierra en el PR que lleva su evidencia a ops (plan, sección 7): una tarea cerrada en el árbol no la
+  // cierra, tampoco con sus historias ya consolidadas (caso 600), y lo hecho que cuenta es sólo el de ops.
   const closed = P.readDone(root).set
-  const epic = P.readEpics(root).find((one) => one.stories.some((story) => story.slug === slug)
+  const epic = !tree && P.readEpics(root).find((one) => one.stories.some((story) => story.slug === slug)
     || (task && task.epic && one.num === task.epic))
   if (epic && ['open', 'active'].includes(epic.status) && epic.stories.length
     && epic.stories.every((story) => closed.has(story.slug))) {

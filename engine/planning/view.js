@@ -41,6 +41,42 @@ function treeOf(root) {
   return isObject(config) && isObject(config.tasks) ? treeDir(instance) : null
 }
 
+// Sin las `GIT_*` del entorno, por lo mismo que `sourceRoots` en `boundary.js`.
+const gitEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+const git = (dir, ...args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', env: gitEnv() })
+const realOf = (where) => { try { return fs.realpathSync(where) } catch { return path.resolve(where) } }
+// Una URL o la forma `host:ruta` se compara tal cual; una ruta local, resuelta contra la carpeta que la declara.
+const local = (url) => !/^[a-z][a-z0-9+.-]*:\/\//i.test(url) && !/^[^/]+:/.test(url)
+const sameRepo = (url, from, repo, base) => (local(url) && local(repo)
+  ? realOf(path.resolve(from, url)) === realOf(path.resolve(base, repo)) : url === repo)
+// Qué no cumple lo montado en `dir` para ser el árbol de tareas, o '' si lo es (caso 603): un worktree de git en la
+// rama de la clave, y del repositorio que corresponde: en sidecar, el de la instancia; en embebido, el de `tasks.repo`.
+function notTheTree(instance, dir, config) {
+  const { repo, branch: wanted } = config.tasks
+  if (typeof repo !== 'string' || typeof wanted !== 'string') return 'la clave tasks no dice repo y branch'
+  if (!fs.statSync(dir).isDirectory()) return 'no es una carpeta'
+  const shown = git(dir, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir')
+  if (shown.status !== 0) return 'no es un repositorio git'
+  const [top, common] = shown.stdout.trim().split('\n')
+  if (realOf(top) !== realOf(dir)) return `es una carpeta dentro de ${top}, no la raíz de un worktree`
+  const branch = git(dir, 'symbolic-ref', '--quiet', '--short', 'HEAD').stdout.trim()
+  if (branch !== wanted) return `está en ${branch ? `la rama ${branch}` : 'un HEAD suelto'} y la clave dice ${wanted}`
+  if (config.mode === 'sidecar') {
+    const own = git(instance, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+    if (own.status !== 0 || realOf(own.stdout.trim()) !== realOf(common)) {
+      return 'es de otro repositorio: en sidecar el árbol es un worktree del repositorio de la instancia'
+    }
+    return ''
+  }
+  // La URL como está escrita: `get-url` aplica `insteadOf`, que suele estar en la configuración global. Con más de una
+  // no se elige: `--get` daría la última y el fetch usa la primera.
+  const urls = git(dir, 'config', '--get-all', 'remote.origin.url').stdout.trim().split('\n').filter(Boolean)
+  if (urls.length > 1) return `su origin declara ${urls.length} url y el árbol tiene que tener una`
+  const [url] = urls
+  return url && sameRepo(url, dir, repo, instance) ? ''
+    : `su origin (${url || 'ninguno'}) no es ${repo}, el de la clave`
+}
+
 // La vista de `root`: sin modo de tareas, `tree` es null. Con él, quién es «yo» según el registro, y lo que impide
 // leer el árbol —sin registro, sin la persona, sin el árbol montado— como errores que `check` muestra; los
 // lectores siguen con lo que haya, para que el error se pueda leer y corregir desde un comando que funciona.
@@ -50,9 +86,15 @@ function of(root) {
   if (!where) return { root, tree: null }
   const errors = []
   const { dir, from } = where
-  if (!fs.existsSync(dir)) {
+  let mounted = fs.existsSync(dir)
+  if (!mounted) {
     errors.push(`modo de tareas: el árbol no está en ${dir} (${from}); montalo ahí o declará tasksPath `
       + `en ${LOCAL_CONFIG}`)
+  } else {
+    const why = notTheTree(instance, dir, readJson(path.join(instance, 'ops.config.json')))
+    if (why) errors.push(`modo de tareas: ${dir} (${from}) no es el árbol de tareas: ${why}; hasta montarlo, el árbol `
+      + 'no se lee')
+    mounted = !why
   }
   const read = PE.read(instance)
   let me = null
@@ -76,7 +118,7 @@ function of(root) {
     }
   }
   // Sin el árbol montado tampoco hay «yo»: escribir en su carpeta crearía una suelta y callaría el error (caso 570).
-  return { root, tree: { dir, me: fs.existsSync(dir) ? me : null, errors } }
+  return { root, tree: { dir, mounted, me: mounted ? me : null, errors } }
 }
 
 // Las carpetas que se leen como un planning, en el orden en que se ofrecen: ops, lo propio, cada equipo y lo global.
@@ -103,7 +145,7 @@ function backlog(view) {
 // Hecho es estar en cualquier `done/`: el de ops, el del árbol o uno archivado. Que una entrada esté en ops y en el
 // árbol es lo esperado —es la consolidada—: cuenta una vez, la de ops, y un duplicado se busca dentro de cada fuente.
 function done(view) {
-  if (!view.tree) return P.readDone(view.root)
+  if (!view.tree || !view.tree.mounted) return P.readDone(view.root)
   const { dir } = view.tree
   let dates = []
   try { dates = fs.readdirSync(path.join(dir, 'archive')).sort() } catch { dates = [] }
