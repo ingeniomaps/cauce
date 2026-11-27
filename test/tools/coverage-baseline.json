@@ -794,6 +794,11 @@
     "branches": 96,
     "functions": 100
   },
+  "engine/core/secret-scan.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/planning/critical-surface.js": {
     "lines": 100,
     "branches": 75,

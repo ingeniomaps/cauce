@@ -154,6 +154,7 @@ available
 awaited
 away
 awk
+aws
 axis
 back
 backend
@@ -838,12 +839,14 @@ gate
 gated
 gates
 gemini
+generate
 generated
 get
 gets
 git
 github
 gitignore
+gitlab
 give
 given
 gives
@@ -1413,6 +1416,7 @@ paying
 payload
 pcaob
 pecr
+pem
 pending
 people
 per
@@ -1563,6 +1567,7 @@ race
 raid
 rails
 ran
+random
 range
 rank
 raw

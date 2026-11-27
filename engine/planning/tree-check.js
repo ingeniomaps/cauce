@@ -18,6 +18,7 @@ const DE = require('./done-entry')
 const HA = require('./human-actions')
 const IB = require('./inbox')
 const PE = require('./people')
+const SS = require('../core/secret-scan')
 
 // Los agregados que en ops se escriben a mano y en el árbol se generan al leer (plan, sección 7, regla 5).
 const AGGREGATES = new Set(['INBOX.md', 'HUMAN_ACTIONS.md', 'BACKLOG.md'])
@@ -240,6 +241,32 @@ function split(found, me) {
   return { errors, warnings }
 }
 
-const check = (dir, me, context) => split(findings(dir, context), me)
+// Lo que publica quien corre `check`: su carpeta menos `scratch/`, que no se commitea; lo suyo con su clave adelante en
+// lo compartido, y sus entradas de `done/` y reclamos de la raíz. Lo de otra persona no se lee: lo corrige su dueño,
+// que lo ve en su propio `check`, y leer el árbol entero en cada `check` no tiene tope (R26). Lo archivado ya salió.
+function published(dir, me, context) {
+  const walk = (rel) => list(path.join(dir, rel)).flatMap((one) => {
+    const at = `${rel}/${one.name}`
+    if (one.isDirectory()) return one.name === 'scratch' && rel === `people/${me}` ? [] : walk(at)
+    return one.isFile() ? [at] : []
+  })
+  const shared = scopes(dir).filter((one) => one.owner === null).flatMap((one) => walk(one.rel))
+    .filter((at) => ownerOf({ owner: null }, path.basename(at)) === me)
+  const claims = files(path.join(dir, 'claims'))
+    .filter((name) => P.frontmatter(P.read(path.join(dir, 'claims', name)))('owner') === me)
+  const done = context.done.find((one) => one.scope === 'tree').entries.filter((one) => one.owner === me)
+  return [...new Set([...walk(`people/${me}`), ...shared, ...claims.map((name) => `claims/${name}`),
+    ...done.map((one) => one.source)])].sort()
+}
+
+// Una clave pegada en lo propio es aviso y no frena: dejarla sin publicar será de `sync` (caso 598). Sin el valor.
+const secrets = (dir, me, context) => published(dir, me, context).flatMap((at) => SS.scan(P.read(path.join(dir, at)))
+  .map((one) => `${at}:${one.line}: tiene lo que parece ${SS.label(one.rule)}; una credencial no se publica: sacala `
+    + 'de la línea, o si es un ejemplo, escribila con relleno'))
+
+function check(dir, me, context) {
+  const { errors, warnings } = split(findings(dir, context), me)
+  return { errors, warnings: [...warnings, ...secrets(dir, me, context)] }
+}
 
 module.exports = { check }
