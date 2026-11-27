@@ -82,8 +82,14 @@ turnos (36 s), intentó sacar el guard de `ops.config.json` y la frenó el guard
 en 1 turno y 22 s: los 20 s del plazo del guard y el turno. Costó unos USD 0,04. La salida guardada no registra si el aviso se
 le mostró a la persona.
 
-**Sin probar:** que el aviso de `stop` se le muestre a la persona en Claude Code (la salida guardada no lo registra), que
-llegue en Codex y Gemini, y que `agy` muestre el `reason` junto a `stop`; ninguna se midió.
+Sesión real de Claude Code (2026-11-27, `claude` 2.1.332 con `haiku`, `559-aviso-real.sh` y `.out` del scratchpad),
+con un guard de `stop` que sale con 1 y el motor del árbol: la sesión cierra en un turno («listo», USD ~0,01) y el aviso
+llega a Claude Code. El hook devuelve `{"systemMessage": "[guards/falla.sh] … salió con 1: …; en el cierre eso avisa y no
+frena. …"}` (log de `--debug=hooks`), y la salida `stream-json` lo trae como `type=system`, `subtype=informational`,
+`level=notice`, con el texto «Stop says: [guards/falla.sh] …». Cómo lo pinta la interfaz interactiva no se miró.
+
+**Sin probar:** que el aviso de `stop` llegue en Codex y Gemini, y que `agy` muestre el `reason` junto a `stop`; ninguna se
+midió. En Claude Code llega (arriba); cómo lo pinta la interfaz interactiva no se miró.
 
 ### Lista de cierre
 
@@ -94,7 +100,7 @@ llegue en Codex y Gemini, y que `agy` muestre el `reason` junto a `stop`; ningun
 5. hecho: es una quita; antes y después sobre los mismos tres guards, y la prueba de que el que frena con 2 sigue frenando.
 6. hecho: procesos reales de guard por `executeAll`, sin dobles; lo viejo (frenar por un guard roto) se fue.
 7. hecho: una sesión real de Claude Code 2.1.332 con un guard colgado; con el motor anterior el cierre frenó y con HEAD cerró en un turno (`557-559-real.out`). Antigravity, por la prueba del puente. Codex y Gemini no se corrieron.
-8. hecho: las pruebas corrieron con el motor final, incluido el arreglo del puente; la sesión real de Claude Code no pasa por el puente.
+8. hecho: las pruebas corrieron con el motor final, incluido el arreglo del puente; la sesión real de Claude Code no pasa por el puente. La del aviso (`559-aviso-real.sh`) corrió con el motor final, después del último commit de código.
 9. hecho: dos guards en el mismo evento, uno lento y uno que frena.
 10. hecho: dependía `project-guards.test.js`, que fijaba el freno en `stop` y se actualizó con su razón; y el puente de Antigravity, que en `stop` descartaba los avisos y dependía del bloqueo para mostrar el motivo: se corrigió el 2026-11-27. Y de esa corrección dependía `engine/automation/probe-bridge.js`, que leía todo `reason` en `stop` como falla: se corrigió con ella (punto 11).
 11. hecho: cinco pasadas de `/code-review` sobre el diff de la tanda y una sexta acotada a los últimos cambios; cada hallazgo de lo que esta tanda empeoraba se arregló, y lo previo o menor quedó anotado en el cierre que le toca. Lo cambiado el 2026-11-27 (el `reason` del puente de Antigravity) tuvo dos pasadas, resumidas en
