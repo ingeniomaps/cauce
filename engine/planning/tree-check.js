@@ -58,9 +58,8 @@ function aggregates(dir, rel = '') {
   })
 }
 
-function backlog(scope, context) {
+function backlog(scope, milestones, context) {
   const found = []
-  const milestones = BK.readBacklog(scope.base)
   for (const name of files(path.join(scope.base, 'backlog'))) {
     const file = `backlog/${name}`
     const at = `${scope.rel}/${file}`
@@ -83,7 +82,10 @@ function backlog(scope, context) {
     const shared = scope.owner === null
     const contents = PC.milestoneErrors(own, { epics: context.epics, roles: context.roles, done: NOTHING_DONE, shared })
     for (const text of contents) add('error', `${at} — ${text}`)
-    for (const task of own.flatMap((one) => one.tasks).filter((one) => context.closed.has(one.slug))) {
+    // La que reusa el nombre de una consolidada ya tiene su error en `unique`: no es ella la que está cerrada.
+    const closed = (one, slug) => context.closed.has(slug) && !context.reused(slug, holders(scope, one, context))
+    for (const task of own.flatMap((one) => one.tasks.map((item) => ({ ...item, milestone: one })))
+      .filter((one) => closed(one.milestone, one.slug))) {
       add('warning', `${at}: ${task.slug} está en su hito y en done/${task.slug}.md: cerrada, pendiente de archivar`)
     }
   }
@@ -135,7 +137,7 @@ function root(dir, context) {
     const owner = P.frontmatter(P.read(path.join(dir, 'claims', name)))('owner')
     if (!owner) found.push({ owner, level: 'error', text: `claims/${name}: falta owner, la clave de quien lo tomó` })
   }
-  const done = P.readDone(dir)
+  const done = context.tree
   for (const source of [...new Set(done.entries.map((one) => one.source))]) {
     const entries = done.entries.filter((one) => one.source === source)
     const owner = entries[0].owner
@@ -153,18 +155,66 @@ const prefixes = (all) => all.filter((one) => one.owner === null).flatMap((scope
   ...folders(path.join(scope.base, 'inbox')).flatMap((section) => files(path.join(scope.base, 'inbox', section))),
 ].map((name) => ownerOf(scope, name)))
 
-// Lo cerrado en el árbol, activo o archivado: es contra lo que se mira la tarea pendiente de archivar.
-function closedIn(dir) {
-  const dates = folders(path.join(dir, 'archive'))
-  return new Set([dir, ...dates.map((date) => path.join(dir, 'archive', date))]
-    .flatMap((base) => P.readDone(base).entries.map((one) => one.slug)))
+// Quienes pueden haber cerrado una tarea de este hito: su dueño y quien lo tiene reclamado, que es el `owner` de su
+// entrada de `done/` (plan, sección 7).
+const holders = (scope, milestone, context) => [ownerOf(scope, path.basename(milestone.file)),
+  context.claimed.get(milestone.slug)].filter(Boolean)
+
+// Los nombres son únicos en todo el árbol, tareas e hitos entre sí, y contra el `done/` de ops (plan, secciones 5 y 7):
+// una tarea con el slug de una consolidada nace hecha (`state.js:69`). El repetido entre dos personas es aviso para las
+// dos; frenarlo es de `sync` (caso 598), que sabrá cuál no se publicó todavía (decisión del 2026-11-27). El de una sola
+// persona es error suyo.
+function unique(read, context) {
+  const seen = new Map()
+  for (const { scope, milestones } of read) {
+    for (const one of milestones) {
+      const at = `${scope.rel}/${one.file}`
+      const owner = ownerOf(scope, path.basename(one.file))
+      const holder = holders(scope, one, context)
+      for (const [kind, name] of [['hito', one.slug], ...one.tasks.map((task) => ['BACKLOG', task.slug])]) {
+        seen.set(name, [...(seen.get(name) || []), { kind, at, owner, holder }])
+      }
+    }
+  }
+  const found = []
+  for (const [name, all] of seen) {
+    const where = all.map((one) => (one.kind === 'hito' ? `${one.at} (hito)` : one.at)).join(', ')
+    const level = new Set(all.map((one) => one.owner)).size > 1 ? 'warning' : 'error'
+    for (const one of all) {
+      const add = (text, as = 'error') => found.push({ owner: one.owner, level: as,
+        text: `${one.at} — ${one.kind} ${text}` })
+      if (all.length > 1) add(`${name}: ${one.kind === 'hito' ? 'repetido' : 'repetida'} en la cola (${where})`, level)
+      if (context.reused(name, one.holder)) {
+        add(`${name}: ya está cerrada en ops (planning/${context.consolidated.get(name)}) y con ese nombre nace hecha; `
+          + `${one.kind === 'hito' ? 'renombralo' : 'renombrala'}`)
+      }
+    }
+  }
+  return found
 }
 
-function findings(dir, { epics = [], roles = new Set(), registry = {} } = {}) {
-  const context = { epics, roles, closed: closedIn(dir) }
+// `done` son las lecturas de `V.doneSources` que `check` ya hizo para la vista.
+function findings(dir, { epics = [], roles = new Set(), registry = {}, done } = {}) {
+  const tree = done.find((one) => one.scope === 'tree')
+  // Lo cerrado en el árbol, activo o archivado, es contra lo que se mira la tarea pendiente de archivar.
+  const closed = new Set(done.filter((one) => one.scope !== 'ops').flatMap((one) => [...one.set]))
+  const consolidated = new Map(done.find((one) => one.scope === 'ops').entries.map((one) => [one.slug, one.source]))
+  // Una consolidada en ops es la misma tarea viva sólo si el árbol tiene su entrada, activa o archivada, de quien tiene
+  // el hito: archivar la entrada antes que el hito no la vuelve otra, y la de otra persona es otra tarea con el nombre.
+  const closers = new Map()
+  for (const one of done.filter((source) => source.scope !== 'ops').flatMap((source) => source.entries)) {
+    closers.set(one.slug, [...(closers.get(one.slug) || []), one.owner])
+  }
+  const reused = (slug, holder) => consolidated.has(slug)
+    && !(closers.get(slug) || []).some((owner) => owner && holder.includes(owner))
+  const claimed = new Map(files(path.join(dir, 'claims'))
+    .map((name) => [path.basename(name, '.md'), P.frontmatter(P.read(path.join(dir, 'claims', name)))('owner')]))
+  const context = { epics, roles, closed, tree, consolidated, reused, claimed }
   const all = scopes(dir)
-  const found = [...aggregates(dir), ...root(dir, context),
-    ...all.flatMap((scope) => [...backlog(scope, context), ...inbox(scope), ...human(scope)])]
+  const read = all.map((scope) => ({ scope, milestones: BK.readBacklog(scope.base) }))
+  const found = [...aggregates(dir), ...root(dir, context), ...unique(read, context),
+    ...read.flatMap(({ scope, milestones }) => [...backlog(scope, milestones, context), ...inbox(scope),
+      ...human(scope)])]
   // Una clave que el registro no conoce es aviso, no error (plan, sección 10), también si lo suyo está sano.
   const people = registry && typeof registry.people === 'object' && registry.people ? registry.people : {}
   const owners = [...found.map((one) => one.owner), ...all.map((one) => one.owner), ...prefixes(all)]

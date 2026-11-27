@@ -176,8 +176,9 @@ function check(dir, cli) {
   }))
   // Lo que `done` acaba de cerrar puede estar en el árbol de tareas: se busca en la unión, que sin árbol es lo de ops.
   const view = V.of(root)
+  const doneRead = V.doneSources(view, done)
   errors.push(...PC.closedErrors(cli.value('--closed').split(',').map((one) => one.trim()).filter(Boolean),
-    { milestones: V.backlog(view), done: V.done(view) }))
+    { milestones: V.backlog(view), done: V.done(view, doneRead) }))
   warnings.push(...AD.report({ done, epics, adopted }))
   warnings.push(...DE.doneCeremonyWarnings(done, new Set(adopted)))
   warnings.push(...DE.unprovenWarnings(done, new Set(adopted)))
@@ -283,7 +284,7 @@ function check(dir, cli) {
   if (people) errors.push(...(people.error ? [people.error] : PE.errors(people.registry)))
   // Sin «yo» no hay reparto entre lo propio y lo ajeno, y lo que lo impide ya es un error de arriba.
   if (view.tree && view.tree.mounted && view.tree.me) {
-    const tree = TC.check(view.tree.dir, view.tree.me.key, { epics, roles, registry: people.registry })
+    const tree = TC.check(view.tree.dir, view.tree.me.key, { epics, roles, registry: people.registry, done: doneRead })
     errors.push(...tree.errors)
     warnings.push(...tree.warnings)
   }

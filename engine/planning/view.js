@@ -142,16 +142,28 @@ function backlog(view) {
   return scopes(view).flatMap(({ base, scope }) => tag(view, BK.readBacklog(base), base, scope))
 }
 
-// Hecho es estar en cualquier `done/`: el de ops, el del árbol o uno archivado. Que una entrada esté en ops y en el
-// árbol es lo esperado —es la consolidada—: cuenta una vez, la de ops, y un duplicado se busca dentro de cada fuente.
-function done(view) {
-  if (!view.tree || !view.tree.mounted) return P.readDone(view.root)
+// Cada `done/` leído por separado, con su origen: el de ops, el del árbol y cada archivado. El origen lo necesita el
+// validador del árbol; y `check` lo lee una sola vez para él y para la vista, porque `archive/` crece sin tope (caso
+// 604).
+// `ops` es lo de ops, si quien llama ya lo leyó.
+function doneSources(view, ops = P.readDone(view.root)) {
+  const own = [{ ...ops, base: view.root, scope: 'ops' }]
+  if (!view.tree || !view.tree.mounted) return own
   const { dir } = view.tree
   let dates = []
   try { dates = fs.readdirSync(path.join(dir, 'archive')).sort() } catch { dates = [] }
-  const sources = [{ base: view.root, scope: 'ops' }, { base: dir, scope: 'tree' },
+  return [...own, ...[{ base: dir, scope: 'tree' },
     ...dates.map((date) => ({ base: path.join(dir, 'archive', date), scope: `archive/${date}` }))]
-  const read = sources.map(({ base, scope }) => ({ ...P.readDone(base), base, scope }))
+    .map(({ base, scope }) => ({ ...P.readDone(base), base, scope }))]
+}
+
+// Hecho es estar en cualquier `done/`: el de ops, el del árbol o uno archivado. Que una entrada esté en ops y en el
+// árbol es lo esperado —es la consolidada—: cuenta una vez, la de ops, y un duplicado se busca dentro de cada fuente.
+function done(view, read = doneSources(view)) {
+  if (!view.tree || !view.tree.mounted) {
+    const [{ entries, set, duplicates }] = read
+    return { entries, set, duplicates }
+  }
   const seen = new Set()
   const entries = read.flatMap((one) => tag(view, one.entries, one.base, one.scope))
     .filter((one) => !seen.has(one.slug) && seen.add(one.slug))
@@ -209,7 +221,7 @@ function offerable(state) {
 }
 
 module.exports = {
-  of, treeOf, local, scopes, backlog, done, claims, human, inbox, errors, fromTree, personal, shared, NOT_YET,
-  offerable,
+  of, treeOf, local, scopes, backlog, doneSources, done, claims, human, inbox, errors, fromTree, personal, shared,
+  NOT_YET, offerable,
   claimsHome, doneHome, ownerOf, CLOSED,
 }

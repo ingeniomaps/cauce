@@ -4,7 +4,7 @@
 // `✗` y exit 1; lo de otra persona sale como un aviso por dueño y no frena, ni a `check` ni a `planning-drift`. Va
 // fuera del temporal del sistema, como `tree-boundary.test.js`, con el árbol montado como repositorio en su rama.
 
-const { outsideTempRoot, opsConfig, run, linkEngine, mountTaskTree } = require('../support/environment')
+const { outsideTempRoot, opsConfig, run, linkEngine, mountTaskTree, discard } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -248,4 +248,115 @@ test('planning-drift frena por lo propio y no por lo ajeno, y el consejo de done
       else process.env[key] = value
     }
   }
+})
+
+// Caso 604: los nombres son únicos en todo el árbol y contra el `done/` de ops.
+test('un slug repetido entre dos personas es aviso para las dos, y no frena a ninguna', () => {
+  const { planning, tree } = instance('tree-check-unique')
+  write(path.join(tree, 'teams', 'pagos', 'backlog', 'beto.cobros.md'),
+    milestone('beto.cobros', GOOD('ordenar'), 'beto'))
+  const where = '(people/ana/backlog/propio.md, teams/pagos/backlog/beto.cobros.md)'
+  const ana = check(planning, ANA)
+  assert.equal(ana.status, 0, ana.said)
+  assert.deepEqual(lines(ana.said, '⚠ people/ana'),
+    [`⚠ people/ana/backlog/propio.md — BACKLOG ordenar: repetida en la cola ${where}`])
+  assert.deepEqual(lines(ana.said, '⚠ beto'),
+    [`⚠ beto: teams/pagos/backlog/beto.cobros.md — BACKLOG ordenar: repetida en la cola ${where}`])
+  const other = check(planning, OTHER)
+  assert.equal(other.status, 0, other.said)
+  assert.deepEqual(lines(other.said, '⚠ teams'),
+    [`⚠ teams/pagos/backlog/beto.cobros.md — BACKLOG ordenar: repetida en la cola ${where}`])
+  // Un hito con el id de una tarea también choca: el plan (sección 5) hace que `ops claim` reciba los dos.
+  discard(path.join(tree, 'teams'))
+  write(path.join(tree, 'people', 'beto', 'backlog', 'ordenar.md'), milestone('ordenar', GOOD('acomodar')))
+  assert.deepEqual(lines(check(planning, OTHER).said, '⚠ people/beto'), ['⚠ people/beto/backlog/ordenar.md — hito '
+    + 'ordenar: repetido en la cola (people/ana/backlog/propio.md, people/beto/backlog/ordenar.md (hito))'])
+})
+
+test('un slug repetido entre dos hitos de la misma persona es error suyo y aviso para el resto', () => {
+  const { planning, tree } = instance('tree-check-unique-own')
+  write(path.join(tree, 'people', 'ana', 'backlog', 'otro.md'), milestone('otro', GOOD('ordenar')))
+  const where = '(people/ana/backlog/otro.md, people/ana/backlog/propio.md)'
+  const ana = check(planning, ANA)
+  assert.equal(ana.status, 1, ana.said)
+  assert.deepEqual(lines(ana.said, '✗'), ['otro', 'propio']
+    .map((one) => `✗ people/ana/backlog/${one}.md — BACKLOG ordenar: repetida en la cola ${where}`))
+  const other = check(planning, OTHER)
+  assert.equal(other.status, 0, other.said)
+  assert.match(other.said, /⚠ ana: people\/ana\/backlog\/otro\.md — BACKLOG ordenar: repetida en la cola/)
+})
+
+// La vista de ana no lee `people/beto/`: una regla que recorriera la vista no vería el repetido.
+test('el repetido en la carpeta de otra persona, que la vista no lee, sale en el check propio', () => {
+  const { planning, tree } = instance('tree-check-unique-unseen')
+  write(path.join(tree, 'people', 'beto', 'backlog', 'otro.md'), milestone('otro', GOOD('ordenar')))
+  const ana = check(planning, ANA)
+  assert.equal(ana.status, 0, ana.said)
+  assert.deepEqual(lines(ana.said, '⚠ beto'), ['⚠ beto: people/beto/backlog/otro.md — BACKLOG ordenar: repetida en la '
+    + 'cola (people/ana/backlog/propio.md, people/beto/backlog/otro.md)'])
+})
+
+const REUSED = '✗ people/ana/backlog/propio.md — BACKLOG ordenar: ya está cerrada en ops '
+  + '(planning/done/ordenar.md) y con ese nombre nace hecha; renombrala'
+const PENDING = /⚠ people\/ana\/backlog\/propio\.md: ordenar está en su hito y en done\//
+
+test('el slug consolidado en ops es error para el dueño de la tarea: con él nace hecha', () => {
+  const { planning, tree } = instance('tree-check-unique-ops')
+  write(path.join(planning, 'done', 'ordenar.md'), done('ordenar', ''))
+  const ana = check(planning, ANA)
+  assert.equal(ana.status, 1, ana.said)
+  assert.deepEqual(lines(ana.said, '✗'), [REUSED])
+  assert.match(check(planning, OTHER).said, /⚠ ana: people\/ana\/backlog\/propio\.md — BACKLOG ordenar: ya está /)
+  // La entrada del árbol de otra persona es otra tarea, archivada o no: la de ana reusa el nombre y no está pendiente.
+  for (const at of [['archive', '2026-11-01', 'done'], ['done']]) {
+    write(path.join(tree, ...at, 'ordenar.md'), done('ordenar', 'beto'))
+    const other = check(planning, ANA)
+    assert.deepEqual(lines(other.said, '✗'), [REUSED], at.join('/'))
+    assert.doesNotMatch(other.said, /pendiente de archivar/)
+    discard(path.join(tree, at[0]))
+  }
+  // La de ana, todavía activa en el `done/` del árbol, es la misma tarea consolidada: queda el aviso del 589, sólo.
+  write(path.join(tree, 'done', 'ordenar.md'), done('ordenar', 'ana'))
+  const active = check(planning, ANA)
+  assert.equal(active.status, 0, active.said)
+  assert.match(active.said, PENDING)
+})
+
+// La entrada se archiva antes que el hito: sigue siendo la misma tarea, cerrada, y no un nombre reusado.
+test('la tarea consolidada cuya entrada ya se archivó en el árbol no es un reuso', () => {
+  const { planning, tree } = instance('tree-check-unique-archived')
+  write(path.join(planning, 'done', 'ordenar.md'), done('ordenar', ''))
+  write(path.join(tree, 'archive', '2026-11-01', 'done', 'ordenar.md'), done('ordenar', 'ana'))
+  const ana = check(planning, ANA)
+  assert.equal(ana.status, 0, ana.said)
+  assert.match(ana.said, PENDING)
+})
+
+test('la consolidada de un hito compartido es de quien lo reclamó, y no es un reuso', () => {
+  const { planning, tree } = instance('tree-check-unique-claimed')
+  write(path.join(tree, 'teams', 'pagos', 'backlog', 'beto.cobros.md'),
+    milestone('beto.cobros', GOOD('cobrar'), 'beto'))
+  write(path.join(tree, 'claims', 'beto.cobros.md'), '---\nowner: ana\nmachine: m1\n---\n')
+  write(path.join(planning, 'done', 'cobrar.md'), done('cobrar', ''))
+  write(path.join(tree, 'done', 'cobrar.md'), done('cobrar', 'ana'))
+  const other = check(planning, OTHER)
+  assert.equal(other.status, 0, other.said)
+  assert.doesNotMatch(other.said, /ya está cerrada en ops/)
+  write(path.join(tree, 'claims', 'beto.cobros.md'), '---\nowner: beto\nmachine: m1\n---\n')
+  assert.match(check(planning, OTHER).said, /✗ teams\/pagos\/backlog\/beto\.cobros\.md — BACKLOG cobrar: ya está /)
+})
+
+// Sin la clave el árbol no se lee, y la regla de repetidos de ops sigue mirando sólo `planning/`: lo de antes.
+test('sin la clave, el repetido y el consolidado del árbol no dicen nada', () => {
+  const { planning, tree } = instance('tree-check-unique-off')
+  write(path.join(tree, 'people', 'beto', 'backlog', 'otro.md'), milestone('otro', GOOD('ordenar')))
+  write(path.join(planning, 'done', 'ordenar.md'), done('ordenar', ''))
+  assert.equal(check(planning, ANA).status, 1, 'con la clave, frena')
+  write(path.join(planning, '..', 'ops.config.json'), JSON.stringify(opsConfig()))
+  const off = check(planning, ANA)
+  assert.equal(off.status, 0, off.said)
+  assert.doesNotMatch(off.said, /repetid|ya está cerrada en ops|people\//)
+  // Lo mismo que con el árbol vacío: sin la clave, lo que el árbol tenga no cambia la salida.
+  discard(path.join(tree, 'people'))
+  assert.equal(check(planning, ANA).said, off.said)
 })
