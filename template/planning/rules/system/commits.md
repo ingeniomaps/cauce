@@ -88,7 +88,8 @@ otro equipo: lo ven, les llega la notificación, y cerrarlo no deshace nada de e
 
 **Y si un guard cuida el paso, se intenta antes de preguntar.** Preguntar «¿empujo?» antes de correr el comando hace
 que el sí llegue cuando todavía no hay nada frenado: no aprueba nada, el guard frena igual y pide el mismo sí otra vez.
-Se anuncia el paso, se corre, y si frena se pregunta nombrando lo frenado; ese sí es el que lo deja pasar. Vale sólo
+Se anuncia el paso, se corre, y si frena se pregunta nombrando lo frenado; lo destraba lo que el bloqueo diga —ese sí
+en el chat, el diálogo del runner o el permiso que nombre—. Vale sólo
 donde se sabe que un guard frena esa forma del comando en este repositorio: un guard reconoce formas, no intenciones.
 Donde no, o donde no se sabe —un deploy por un botón o por un script, probar en un ambiente compartido, un repositorio
 sin los guards de Cauce—, se pregunta antes, porque ahí intentarlo ya es hacerlo.
