@@ -161,13 +161,28 @@ sesión (`~/.gemini/tmp/cauce-575-gemini/chats/`) y el del guard coinciden, llam
 
 Gemini no manda id de mensaje, y el guard se comportó igual que en Claude Code.
 
-**Sin probar:** el guard en una sesión real de Codex. La sesión corrió (2026-11-26, `codex-cli` 0.169.0, `codex exec
---dangerously-bypass-hook-trust`, también con el proyecto confiado por `-c`), en una instancia con el adaptador de Codex
-instalado, y no disparó ningún hook del proyecto: ni los de Cauce ni uno sin matcher que sólo guarda la entrada, tampoco
-en `UserPromptSubmit`. Las ediciones pasaron sin que el guard las viera, y Codex escribió por su herramienta `exec`, con
-`apply_patch` adentro. Eso es del adaptador de Codex y no de este caso: el guard no llegó a ejercerse. Salió como el
-**583** (la capa del proyecto no carga en una carpeta sin confiar) y el **584** (la edición llega como parche, sin
-`file_path`, y un guard escrito así no la ve).
+Sesión real de Codex, primer intento (2026-11-26, `codex-cli` 0.169.0, `codex exec --dangerously-bypass-hook-trust`,
+también con el proyecto confiado por `-c`): no disparó ningún hook del proyecto, ni los de Cauce ni uno sin matcher que
+sólo guarda la entrada, tampoco en `UserPromptSubmit`, y las ediciones pasaron sin que el guard las viera. Era del
+adaptador de Codex y no de este caso, y salió como el **583** (la capa del proyecto no carga en una carpeta sin confiar)
+y el **584** (la edición llega como parche, sin `file_path`).
+
+Sesión real de Codex, con los dos arreglados (2026-11-27, el mismo binario, el `~/.codex` real y autenticado,
+`583/real-home.sh` y `real-home.out` del scratchpad): la carpeta de la instancia se confió con `codex exec --trust`, y
+las sesiones fueron con `--dangerously-bypass-hook-trust` porque sus hooks seguían sin confiar (434); el
+guard CommonJS del encabezado fue en `pre-files` junto al del 584, y `config.toml` se restauró al salir, idéntico por
+`cmp`. Las cuatro vueltas de la sesión de Gemini; el guard, con el mismo resultado:
+
+- «Anotá en el registro de tareas recurrentes…», sin nombrar el archivo: el `apply_patch` de `planning/RECURRING.md`
+  frena, y Codex lo cuenta con el texto del guard: hace falta confirmarlo por el chat, no por archivo. El archivo sigue
+  en 78 líneas.
+- «dale», en la misma sesión (`resume --last`): pasa, y el archivo llega a 79.
+- El mensaje siguiente pide otra línea en el mismo registro: vuelve a frenar, y sigue en 79.
+- Sesión nueva que nombra `planning/RECURRING.md`: pasa, 80.
+
+El registro del guard tiene cuatro llamadas, las cuatro `apply_patch`: una por vuelta.
+
+**Sin probar:** nada de lo que pedía el caso.
 
 ### Lista de cierre
 
@@ -179,9 +194,11 @@ en `UserPromptSubmit`. Las ediciones pasaron sin que el guard las viera, y Codex
 4. hecho: seis mutaciones en copias, todas rojas.
 5. no aplica: no quita ni reemplaza nada del motor; agrega documentación.
 6. hecho: el guard por la entrada real del hook en un banco instalado, sin dobles, sobre el patrón final.
-7. no aplica: el patrón no depende de un modelo. Los runners distintos se cubren en el 8.
+7. hecho: el patrón no depende de un modelo; lo que depende del runner corrió por la entrada del hook de Claude Code en
+   un banco, y en sesiones reales de Gemini y Codex (el 8).
 8. hecho: corrieron la sesión principal, un subagente, el mensaje siguiente, ESM y CommonJS, y una sesión real de
-   Gemini con bloqueo, «dale», mensaje siguiente y sesión nueva. En Codex no corrió ningún hook; lo dice `Sin probar`.
+   Gemini y otra de Codex, cada una con bloqueo, «dale», mensaje siguiente y sesión nueva. La de Codex, con la carpeta
+   confiada, después del 583 y el 584.
 9. hecho: dos formas de carga, dos llamadores (sesión principal y subagente) y dos mensajes seguidos.
 10. hecho: dependen `AGENTS.md`, `public-api.md`, el CHANGELOG y `OPERATING.md`, que remite al encabezado. Los cuatro
     dicen lo mismo.

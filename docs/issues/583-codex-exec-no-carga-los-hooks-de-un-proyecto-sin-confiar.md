@@ -161,6 +161,20 @@ Los hooks del paso 1 tienen sus entradas en `hooks.state`, con un hash inventado
 sigue con otros dos errores, con los dos motores: el bloque del sandbox (anotado abajo) y `hooks.json` divergente, que
 sale de la sonda, que le agrega un hook.
 
+- Con el `~/.codex` real y autenticado (2026-11-27, `583/real-home-doctor.sh` y `.out` del scratchpad), una instancia
+  nueva en `/var/tmp`, y `config.toml` restaurado al salir, idéntico por `cmp`:
+
+```
+antes de confiar   motor anterior: 1 error, los hooks sin confiar (434)
+                   árbol: 2 errores, «no es un proyecto confiado» y los hooks sin confiar
+codex exec --trust agrega una sola tabla, [projects."<banco>/inst"], y no quita nada
+después            los dos motores: 1 error, los hooks sin confiar
+```
+
+  En otra instancia confiada igual (`583/real-home.sh`), corrieron después las sesiones del 584 y del 575 con
+  `--dangerously-bypass-hook-trust`, porque sus hooks seguían sin confiar (434), y los hooks del proyecto dispararon.
+  Ahí se leyó también la línea de la tabla nueva: `trust_level = "trusted"`.
+
 - Seis revisiones independientes, escritas al volver en `review-1.md` del scratchpad. Encontraron:
   - la ruta del enlace aceptada, que Codex no acepta;
   - el worktree, que daba error después de seguir la salida del mensaje;
@@ -195,8 +209,8 @@ Lo anotado, sin caso:
 - El título y el resumen dicen «desde la 0.169.0», y sólo se midió esa versión: que la 0.162.1 cargara un proyecto sin
   confiar no consta. Los textos que viajan dicen «con la 0.169.0».
 
-**Sin probar:** una sesión autenticada de Codex con el `config.toml` real de la persona. Escribe en `~/.codex`; lo medido
-con un home propio es el mismo binario y la misma forma de archivo.
+**Sin probar:** nada de lo que pedía el caso. La sesión autenticada con el `config.toml` real corrió el 2026-11-27, con
+permiso para escribirlo y restaurarlo.
 
 ### Lista de cierre
 
@@ -212,10 +226,10 @@ con un home propio es el mismo binario y la misma forma de archivo.
 6. hecho: el binario de Codex en un home propio, con el motor de `HEAD` y con el árbol lado a lado; lo viejo (el
    «operativo» sin confiar) se fue.
 7. hecho: lo que depende de Codex corrió con su binario, `exec` y la TUI, en un home propio. La sesión autenticada con
-   el home real no, porque escribe en `~/.codex`; lo dice `Sin probar`.
+   el home real corrió después, con permiso para escribir `~/.codex/config.toml` y restaurarlo.
 8. hecho: corrieron la carpeta, la raíz git, la de arriba, sin git, el enlace, el worktree, el conflicto, `--trust` y
    `doctor` antes y después. La corrida de punta a punta se repitió tras cada cambio al código, la última sobre el
-   final.
+   final. Y `doctor` antes y después de `--trust` con el `~/.codex` real, con los dos motores.
 9. hecho: dos motores, con git y sin git, repo y worktree, ruta real y enlace, y dos entradas en conflicto, en el
    binario y en la prueba.
 10. hecho: dependen `instance.test.js`, que se corrigió; `wiring.test.js`, que espera el mismo código de salida; el README,

@@ -43,7 +43,8 @@ PreToolUse apply_patch ['command'] {'command': '*** Begin Patch\n*** Update File
 `(input.tool_input || {}).file_path`, recibiría `''` y saldría en 0.
 
 No reproducido por la entrada de un hook del proyecto, porque en `codex exec` sin confiar esa capa no carga (583). La
-forma de la entrada es la del hook de usuario, que es el mismo evento.
+forma de la entrada es la del hook de usuario, que es el mismo evento. El 2026-11-27, con la carpeta confiada, esa capa
+sí cargó (ver Cierre); la entrada cruda no se volcó, porque el guard anota sólo `file_path`.
 
 ## Causa raíz
 
@@ -146,6 +147,12 @@ motor de HEAD:  el guard vio «apply_patch file_path=-» · se crearon a.md b.md
 árbol:          el guard vio a.md, b.md y c.md, cada uno con su file_path absoluto · frenó · no se creó ninguno
 ```
 
+- Sesión real por la capa del proyecto (2026-11-27, `583/real-home.sh` y `real-home.out` del scratchpad): el
+  `~/.codex` real y autenticado, sin hook de usuario, la carpeta confiada con `codex exec --trust`, la sesión con
+  `--dangerously-bypass-hook-trust` porque sus hooks seguían sin confiar (434), el guard en
+  `pre-files` de `ops.config.json` y el mismo pedido. Con el árbol, el guard vio `notes/a.md`, `notes/b.md` y
+  `notes/c.md`, cada uno con su `file_path` absoluto, frenó en el tercero y no se creó ninguno. `config.toml` se
+  restauró al salir, idéntico por `cmp`.
 - Cuatro revisiones independientes y el contraste del cierre, escritos en `review-1.md` del scratchpad al volver. La primera encontró que repartía
   toda llamada con una ruta, en cualquier evento, porque `filesOf` también lee `tool_input.path` y `OPS_HOOK_FILE`. Fue
   una simplificación mía, y la medí sólo sobre ediciones. La segunda encontró que un MCP con `input` todavía se
@@ -157,8 +164,8 @@ Lo que el enunciado no preveía: que la confianza del proyecto apagara toda la c
 evento. Anotado por la tercera revisión, sin peso: una escritura de Antigravity que trajera un `CommandLine` empezado en
 `*** Begin Patch` se repartiría, y ninguna herramienta de escritura de agy manda `CommandLine`.
 
-**Sin probar:** el reparto por la capa del proyecto en una carpeta confiada de Codex. La sesión real usó el hook de
-usuario, que es el mismo evento y la misma entrada, por el 583.
+**Sin probar:** nada de lo que pedía el caso. Por la capa del proyecto corrió sólo el árbol; lo viejo contra lo nuevo
+se midió por el hook de usuario, que es el mismo evento y la misma entrada.
 
 ### Lista de cierre
 
@@ -171,11 +178,12 @@ usuario, que es el mismo evento y la misma entrada, por el 583.
    la aserción de ausencia (la prueba 3) se vio roja con las dos versiones que repartían de más.
 6. hecho: sesión real de Codex con el motor de `HEAD` y con el árbol, lado a lado; lo viejo (el parche entero escrito)
    se fue.
-7. hecho: lo que depende del runner corrió en Codex. La capa del proyecto confiada no, por el 583, y lo dice
-   `Sin probar`.
+7. hecho: lo que depende del runner corrió en Codex, por el hook de usuario y, el 2026-11-27, por la capa del
+   proyecto en una carpeta confiada.
 8. hecho: corrieron el reparto, el freno en el tercer archivo, el parche de uno, el `Edit` de Claude, el parche vacío,
    la ausencia en `pre-read`, `pre-mcp` y `pre-shell`, la ruta relativa y el aviso. La sesión real se repitió dos veces
-   después de cambios al código; la última empezó después del último (22:52 → 22:53).
+   después de cambios al código; la última empezó después del último (22:52 → 22:53). Por la capa del proyecto, el
+   reparto con freno en el tercero, sólo con el árbol.
 9. hecho: dos motores sobre la misma sesión y parches de uno y de tres archivos. Runner real, uno: Codex; Claude entra
    sólo como entrada en la prueba, porque su `Edit` ya trae `file_path` y no pasa por el reparto.
 10. hecho: dependen `run.js:339`, que llama a `runProjectGuards` igual; el encabezado y la sección de guards de
