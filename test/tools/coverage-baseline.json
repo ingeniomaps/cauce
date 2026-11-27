@@ -803,5 +803,10 @@
     "lines": 100,
     "branches": 96,
     "functions": 100
+  },
+  "engine/planning/tree-check.js": {
+    "lines": 97,
+    "branches": 96,
+    "functions": 95
   }
 }

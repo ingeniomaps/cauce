@@ -25,9 +25,13 @@ const REGISTRY = {
   leads: { global: ['beto'] },
 }
 
-const milestone = (slug, tasks, order = 1) => `---\norder: ${order}\n---\n\n## Hito ${slug} — ${slug}\n\n`
+// Un hito compartido lleva en `owner` la clave de su prefijo, que `check` exige (caso 589).
+const owner = (slug) => (slug.includes('.') ? `owner: ${slug.split('.')[0]}\n` : '')
+const milestone = (slug, tasks, order = 1) => `---\norder: ${order}\n${owner(slug)}---\n\n## Hito ${slug} — ${slug}\n\n`
   + tasks.map((one) => `- [ ] **${one}** [lite] — ${one}. _Aceptación: anda._ (service: app)`).join('\n') + '\n'
-const doneEntry = (slug) => `## ${slug}\n\n- [x] **${slug}**\n  - fecha: 2026-11-20\n  - done: hecho\n`
+const doneEntry = (slug) => `- [x] **${slug}** — ${slug}\n  acept: anda.\n  fecha: 2026-11-20\n  lane: express\n`
+  + '  done: hecho\n  qa: se miró\n  tests: n/a — prueba sin repositorio\n  commit: n/a — prueba sin repositorio\n'
+  + '  owner: ana\n'
 
 // Una instancia sidecar en git, con el árbol montado al lado como dice la convención (`<repo>-tasks`).
 function instance(label, { tasks = true } = {}) {

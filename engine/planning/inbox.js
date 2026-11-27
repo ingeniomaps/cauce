@@ -49,14 +49,19 @@ function entryWarnings(root) {
       continue
     }
     for (const file of P.inboxFiles(root, folder.name)) {
-      const base = path.basename(file, '.md')
-      const names = P.entryNames(P.read(file))
-      if (names.length === 1 && !slugs(names[0]).includes(base)) {
-        found.push(`inbox/${folder.name}/${base}.md: la entrada se llama **${names[0]}**; renombrá el archivo`)
-      }
+      const warning = misnamed(folder.name, path.basename(file, '.md'), P.entryNames(P.read(file)))
+      if (warning) found.push(warning)
     }
   }
   return found
+}
+
+// El aviso de un archivo que no se llama como su entrada, o ''. `prefixed` lo pide sólo el árbol de tareas, en sus
+// alcances compartidos (caso 589).
+function misnamed(section, base, names, prefixed = false) {
+  const bare = prefixed ? base.replace(/^[a-z0-9][a-z0-9_-]*\./, '') : base
+  if (names.length !== 1 || slugs(names[0]).includes(bare)) return ''
+  return `inbox/${section}/${base}.md: la entrada se llama **${names[0]}**; renombrá el archivo`
 }
 
 // El prompt pide «minúsculas y con guiones» y no dice qué hacer con una tilde: vale con ella y sin ella.
@@ -66,4 +71,4 @@ function slugs(name) {
     .map((one) => one.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''))
 }
 
-module.exports = { warnings }
+module.exports = { warnings, misnamed }

@@ -1,0 +1,195 @@
+'use strict'
+
+// Lo que `check` juzga del árbol de tareas (caso 589; el plan de equipos grandes, secciones 7 y 10). Recorre el árbol
+// entero y no la vista, que sólo lee los alcances de la persona, y reparte cada hallazgo por dueño: lo de quien corre
+// `check` va a errores y frena; lo de otra persona sale como un solo aviso por dueño. `planning-drift` frena con
+// cualquier error de `check`, así que un archivo roto de una persona frenaría las sesiones de todas.
+//
+// Lo que no tiene dueño legible —un archivo compartido sin la clave adelante, un agregado fuera de una carpeta de
+// persona, una entrada de `done/` sin `owner`— es error para quien corre `check`: no hay a quién atribuírselo.
+
+const fs = require('node:fs')
+const path = require('node:path')
+const P = require('./parser')
+const BK = require('./backlog')
+const SR = require('./structure')
+const PC = require('./contracts')
+const DE = require('./done-entry')
+const HA = require('./human-actions')
+const IB = require('./inbox')
+const PE = require('./people')
+
+// Los agregados que en ops se escriben a mano y en el árbol se generan al leer (plan, sección 7, regla 5).
+const AGGREGATES = new Set(['INBOX.md', 'HUMAN_ACTIONS.md', 'BACKLOG.md'])
+// `<persona>.<nombre>.md`, el nombre de un archivo de `teams/` y `global/` (`SHARED_SLUG` en `contracts.js`).
+const PREFIXED = /^([a-z0-9][a-z0-9_-]*)\.[^.].*\.md$/
+// La tarea del árbol no se cruza con lo hecho como en ops: estar en su hito y en `done/` es el estado normal.
+const NOTHING_DONE = { entries: [], set: new Set(), duplicates: [] }
+
+const list = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }) } catch { return [] } }
+const files = (dir) => list(dir).filter((one) => one.isFile() && one.name.endsWith('.md') && one.name !== 'README.md')
+  .map((one) => one.name).sort()
+const folders = (dir) => list(dir).filter((one) => one.isDirectory()).map((one) => one.name).sort()
+
+// Los alcances del árbol, todos: cada persona, cada equipo y lo global. `owner` es el de la carpeta, o null en uno
+// compartido, donde cada archivo dice el suyo en el nombre.
+function scopes(dir) {
+  return [
+    ...folders(path.join(dir, 'people')).map((key) => ({ rel: `people/${key}`, owner: key })),
+    ...folders(path.join(dir, 'teams')).map((team) => ({ rel: `teams/${team}`, owner: null })),
+    ...(fs.existsSync(path.join(dir, PE.GLOBAL)) ? [{ rel: PE.GLOBAL, owner: null }] : []),
+  ].map((one) => ({ ...one, base: path.join(dir, one.rel) }))
+}
+
+// El dueño de un archivo de un alcance, por su carpeta o por el prefijo del nombre; '' si no se lee.
+const ownerOf = (scope, name) => (scope.owner !== null ? scope.owner : (name.match(PREFIXED) || [])[1] || '')
+const UNPREFIXED = (at) => `${at}: en un alcance compartido el nombre lleva adelante la clave de quien lo creó `
+  + '(<persona>.<nombre>.md); sin ella no tiene dueño'
+
+function aggregates(dir, rel = '') {
+  return list(path.join(dir, rel)).flatMap((one) => {
+    const at = rel ? `${rel}/${one.name}` : one.name
+    // Lo archivado ya se cerró, y `.git` y `scratch/` no son del árbol que se publica.
+    if (one.isDirectory()) return ['.git', 'archive', 'scratch'].includes(one.name) ? [] : aggregates(dir, at)
+    if (!AGGREGATES.has(one.name)) return []
+    const owner = at.startsWith('people/') ? at.split('/')[1] : ''
+    return [{ owner, level: 'error', text: `${at}: el árbol de tareas no lleva ${one.name}; ese agregado se genera `
+      + 'al leer y no se commitea: pasá cada entrada a su propio archivo y borralo' }]
+  })
+}
+
+function backlog(scope, context) {
+  const found = []
+  const milestones = BK.readBacklog(scope.base)
+  for (const name of files(path.join(scope.base, 'backlog'))) {
+    const file = `backlog/${name}`
+    const at = `${scope.rel}/${file}`
+    const owner = ownerOf(scope, name)
+    const add = (level, text) => found.push({ owner, level, text })
+    if (!owner) add('error', UNPREFIXED(at))
+    const { lines, shape } = SR.backlogFileErrors(scope.base, file, at)
+    for (const text of [...lines, ...shape]) add('error', text)
+    // `owner` en el frontmatter: obligatorio en lo compartido y, en la carpeta de una persona, la carpeta lo dice
+    // (decisión 1 del caso): si está, coincide.
+    const declared = P.frontmatter(P.read(path.join(scope.base, file)))('owner')
+    if (scope.owner !== null && declared && declared !== owner) {
+      add('error', `${at}: owner «${declared}» no es ${owner}, la carpeta donde vive`)
+    } else if (scope.owner === null && !declared) {
+      add('error', `${at}: falta owner en el frontmatter; en un alcance compartido el hito dice de quién es`)
+    } else if (scope.owner === null && owner && declared !== owner) {
+      add('error', `${at}: owner «${declared}» no es ${owner}, la clave del nombre`)
+    }
+    const own = milestones.filter((one) => one.file === file)
+    const shared = scope.owner === null
+    const contents = PC.milestoneErrors(own, { epics: context.epics, roles: context.roles, done: NOTHING_DONE, shared })
+    for (const text of contents) add('error', `${at} — ${text}`)
+    for (const task of own.flatMap((one) => one.tasks).filter((one) => context.closed.has(one.slug))) {
+      add('warning', `${at}: ${task.slug} está en su hito y en done/${task.slug}.md: cerrada, pendiente de archivar`)
+    }
+  }
+  return found
+}
+
+function inbox(scope) {
+  const found = []
+  const sections = Object.keys(P.inboxHeads(scope.base))
+  const shared = scope.owner === null
+  for (const section of folders(path.join(scope.base, 'inbox'))) {
+    if (!sections.includes(section)) {
+      found.push({ owner: scope.owner || '', level: 'warning', text: `${scope.rel}/inbox/${section}/: no es una `
+        + `sección (${sections.join(', ')}); lo que tiene no se lee` })
+      continue
+    }
+    for (const name of list(path.join(scope.base, 'inbox', section)).filter((one) => one.isFile()
+      && one.name.endsWith('.md')).map((one) => one.name).sort()) {
+      const at = `${scope.rel}/inbox/${section}/${name}`
+      const owner = ownerOf(scope, name)
+      if (!owner) found.push({ owner, level: 'error', text: UNPREFIXED(at) })
+      const names = P.entryNames(P.read(path.join(scope.base, 'inbox', section, name)))
+      if (names.length !== 1) {
+        found.push({ owner, level: 'error', text: `${at}: tiene ${names.length} entradas; va una por archivo` })
+      }
+      const misnamed = IB.misnamed(section, path.basename(name, '.md'), names, shared)
+      if (misnamed) found.push({ owner, level: 'warning', text: `${scope.rel}/${misnamed}` })
+    }
+  }
+  return found
+}
+
+function human(scope) {
+  const rows = HA.read(scope.base).filter((row) => row.file)
+  const found = files(path.join(scope.base, HA.DIR)).filter((name) => !ownerOf(scope, name))
+    .map((name) => ({ owner: '', level: 'error', text: UNPREFIXED(`${scope.rel}/${HA.DIR}/${name}`) }))
+  // Cada error de `human/` empieza por su archivo, y de ahí sale el dueño.
+  for (const text of HA.errors(scope.base, rows)) {
+    const name = (text.match(/^human\/([^:\s/]+)/) || [])[1] || ''
+    found.push({ owner: ownerOf(scope, name), level: 'error', text: `${scope.rel}/${text}` })
+  }
+  return found
+}
+
+// `claims/<hito>.md` y `done/<slug>.md` de la raíz dicen su dueño en el campo `owner`.
+function root(dir, context) {
+  const found = []
+  for (const name of files(path.join(dir, 'claims'))) {
+    const owner = P.frontmatter(P.read(path.join(dir, 'claims', name)))('owner')
+    if (!owner) found.push({ owner, level: 'error', text: `claims/${name}: falta owner, la clave de quien lo tomó` })
+  }
+  const done = P.readDone(dir)
+  for (const source of [...new Set(done.entries.map((one) => one.source))]) {
+    const entries = done.entries.filter((one) => one.source === source)
+    const owner = entries[0].owner
+    const add = (text) => found.push({ owner, level: 'error', text })
+    if (!owner) add(`${source}: falta owner, la clave de quien tiene el hito`)
+    if (entries.length > 1) add(`${source}: tiene ${entries.length} entradas; va una por archivo`)
+    for (const entry of entries) DE.doneEntryErrors(entry, context.epics).forEach(add)
+  }
+  return found
+}
+
+// Las claves que nombran los archivos de los alcances compartidos, estén sanos o no.
+const prefixes = (all) => all.filter((one) => one.owner === null).flatMap((scope) => [
+  ...files(path.join(scope.base, 'backlog')), ...files(path.join(scope.base, HA.DIR)),
+  ...folders(path.join(scope.base, 'inbox')).flatMap((section) => files(path.join(scope.base, 'inbox', section))),
+].map((name) => ownerOf(scope, name)))
+
+// Lo cerrado en el árbol, activo o archivado: es contra lo que se mira la tarea pendiente de archivar.
+function closedIn(dir) {
+  const dates = folders(path.join(dir, 'archive'))
+  return new Set([dir, ...dates.map((date) => path.join(dir, 'archive', date))]
+    .flatMap((base) => P.readDone(base).entries.map((one) => one.slug)))
+}
+
+function findings(dir, { epics = [], roles = new Set(), registry = {} } = {}) {
+  const context = { epics, roles, closed: closedIn(dir) }
+  const all = scopes(dir)
+  const found = [...aggregates(dir), ...root(dir, context),
+    ...all.flatMap((scope) => [...backlog(scope, context), ...inbox(scope), ...human(scope)])]
+  // Una clave que el registro no conoce es aviso, no error (plan, sección 10), también si lo suyo está sano.
+  const people = registry && typeof registry.people === 'object' && registry.people ? registry.people : {}
+  const owners = [...found.map((one) => one.owner), ...all.map((one) => one.owner), ...prefixes(all)]
+  const unknown = [...new Set(owners.filter((one) => one && !Object.hasOwn(people, one)))].sort()
+  return [...unknown.map((owner) => ({ owner, level: 'warning', text: `no está en ${PE.FILE}, y el árbol tiene `
+    + 'archivos suyos' })), ...found]
+}
+
+// Lo propio y lo de nadie, con su nivel; lo de cada otra persona, en una sola línea con su dueño adelante y el conteo:
+// con sesenta personas, una por archivo se terminaría ignorando (R26).
+function split(found, me) {
+  const errors = []
+  const warnings = []
+  const others = new Map()
+  for (const one of found) {
+    if (one.owner && one.owner !== me) others.set(one.owner, [...(others.get(one.owner) || []), one.text])
+    else (one.level === 'error' ? errors : warnings).push(one.text)
+  }
+  for (const [owner, texts] of [...others].sort(([a], [b]) => a.localeCompare(b))) {
+    const more = texts.length > 1 ? ` (y ${texts.length - 1} más suyo(s) en el árbol de tareas)` : ''
+    warnings.push(`${owner}: ${texts[0]}${more}`)
+  }
+  return { errors, warnings }
+}
+
+const check = (dir, me, context) => split(findings(dir, context), me)
+
+module.exports = { check }

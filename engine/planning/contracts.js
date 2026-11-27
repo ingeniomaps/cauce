@@ -61,6 +61,10 @@ function staleWips(wips = [], done = { set: new Set() }) {
     .map((wip) => `wip/${wip.runner}.md: ${wip.task} ya está en done/. ${STALE_ADVICE}`)
 }
 
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+// En `teams/` y `global/` del árbol el id de un hito lleva adelante la clave de quien lo creó (plan, sección 5).
+const SHARED_SLUG = /^[a-z0-9][a-z0-9_-]*\.[a-z0-9]+(?:-[a-z0-9]+)*$/
+
 function duplicates(values) {
   return [...new Set(values.filter((value, index) => values.indexOf(value) !== index))]
 }
@@ -132,6 +136,65 @@ function dependencyErrors(milestones, done) {
   return [...new Set(errors)]
 }
 
+// Lo que se juzga de los hitos y sus tareas. El árbol de tareas lo corre archivo por archivo (caso 589), con `shared`
+// en sus alcances compartidos.
+function milestoneErrors(milestones, { epics = [], roles = new Set(), done, shared = false }) {
+  const errors = []
+  const valid = shared ? SHARED_SLUG : SLUG
+  const milestoneSlugs = new Set()
+  for (const milestone of milestones) {
+    if (!valid.test(milestone.slug)) errors.push(`hito con slug inválido: ${milestone.slug}`)
+    if (milestoneSlugs.has(milestone.slug)) errors.push(`hito duplicado: ${milestone.slug}`)
+    // La misma puerta que la épica y la tarea, en el nivel que no la tenía. Un hito agrupa trabajo bajo
+    // un nombre, y abrirlo con el nombre puesto para después es el camino natural: nadie promueve una
+    // tarea sin aceptación, y en cambio el título del hito se decide al final, cuando ya se construyó
+    // debajo. El marcador es lo único que se puede juzgar sin leer — un título vago sigue pasando, y
+    // eso es deliberado: acá también un heurístico sobre prosa se equivocaría en los dos sentidos.
+    if (PLACEHOLDERS.test(milestone.title)) {
+      errors.push(`hito ${milestone.slug}: el título no está decidido — "${milestone.title}"`)
+    }
+    milestoneSlugs.add(milestone.slug)
+    for (const task of milestone.tasks) {
+      if (!task.service) errors.push(`BACKLOG ${task.slug}: falta (service: <ruta>)`)
+      // Un cargo mal escrito se queda sin resolver en la fase que lo invoca, y ahí ya se gastó todo
+      // lo anterior: la revisión desaparece sin que nada falle. Se contrasta acá, antes de ejecutar.
+      // Con el catálogo vacío no hay nada contra qué contrastar —una instancia sin la dependencia
+      // instalada—, y exigirlo igual convertiría cada cast en un error.
+      for (const slug of [task.cast.build, ...task.cast.review].filter(Boolean)) {
+        if (roles.size && !roles.has(slug)) {
+          errors.push(`BACKLOG ${task.slug}: el cast nombra ${slug}, que no está en el catálogo`)
+        }
+      }
+      if (!task.acceptance && !(task.epic && task.criteria.length)) {
+        errors.push(`BACKLOG ${task.slug}: falta aceptación explícita o criterio heredado`)
+      }
+      // La misma puerta que la épica, un piso abajo: la épica rechaza el marcador al activarse, pero la
+      // tarea es lo que un runner recibe. Se juzga la frase que `context` le va a entregar —propia o
+      // heredada del criterio—, porque en las dos formas llega igual y se decide sola.
+      const inherited = epics.find((epic) => epic.num === task.epic)?.criteria
+        .filter((criterion) => task.criteria.includes(criterion.id))
+        .map((criterion) => criterion.text).join(' ') || ''
+      const acceptance = (task.acceptance || inherited).trim()
+      if (acceptance && PLACEHOLDERS.test(acceptance)) {
+        errors.push(`BACKLOG ${task.slug}: la aceptación no está decidida — "${acceptance.slice(0, 80)}"`)
+      }
+      const storyExists = epics.some((epic) => {
+        return epic.num === task.epic && epic.stories.some((story) => story.slug === task.slug)
+      })
+      if (task.epic && !storyExists) {
+        errors.push(`BACKLOG ${task.slug}: no existe en epic-${task.epic}`)
+      }
+      // Sin ese criterio la tarea llega a `context` sin aceptación: lo que ya se exigía a las historias (caso 335).
+      const known = (epics.find((epic) => epic.num === task.epic) || { criteria: [] }).criteria.map((one) => one.id)
+      for (const id of task.criteria.filter((one) => task.epic && storyExists && !known.includes(one))) {
+        errors.push(`BACKLOG ${task.slug}: cita ${id}, que no existe en epic-${task.epic}`)
+      }
+      if (done.set.has(task.slug)) errors.push(`${task.slug}: está en BACKLOG y DONE`)
+    }
+  }
+  return errors
+}
+
 // Todo lo que se juzga sobre el estado ya leído: épicas, hitos, tareas, WIP, evidencia y acciones
 // humanas. Vive acá y no en el CLI porque es de la misma clase que `validateEpic`, `validateRules` y
 // `validateDoneEntry` —ésta, en `done-entry.js`— y estaba creciendo del otro lado sólo porque ahí era más
@@ -186,57 +249,7 @@ function validateState({
     }
   }
 
-  const milestoneSlugs = new Set()
-  for (const milestone of milestones) {
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(milestone.slug)) errors.push(`hito con slug inválido: ${milestone.slug}`)
-    if (milestoneSlugs.has(milestone.slug)) errors.push(`hito duplicado: ${milestone.slug}`)
-    // La misma puerta que la épica y la tarea, en el nivel que no la tenía. Un hito agrupa trabajo bajo
-    // un nombre, y abrirlo con el nombre puesto para después es el camino natural: nadie promueve una
-    // tarea sin aceptación, y en cambio el título del hito se decide al final, cuando ya se construyó
-    // debajo. El marcador es lo único que se puede juzgar sin leer — un título vago sigue pasando, y
-    // eso es deliberado: acá también un heurístico sobre prosa se equivocaría en los dos sentidos.
-    if (PLACEHOLDERS.test(milestone.title)) {
-      errors.push(`hito ${milestone.slug}: el título no está decidido — "${milestone.title}"`)
-    }
-    milestoneSlugs.add(milestone.slug)
-    for (const task of milestone.tasks) {
-      if (!task.service) errors.push(`BACKLOG ${task.slug}: falta (service: <ruta>)`)
-      // Un cargo mal escrito se queda sin resolver en la fase que lo invoca, y ahí ya se gastó todo
-      // lo anterior: la revisión desaparece sin que nada falle. Se contrasta acá, antes de ejecutar.
-      // Con el catálogo vacío no hay nada contra qué contrastar —una instancia sin la dependencia
-      // instalada—, y exigirlo igual convertiría cada cast en un error.
-      for (const slug of [task.cast.build, ...task.cast.review].filter(Boolean)) {
-        if (roles.size && !roles.has(slug)) {
-          errors.push(`BACKLOG ${task.slug}: el cast nombra ${slug}, que no está en el catálogo`)
-        }
-      }
-      if (!task.acceptance && !(task.epic && task.criteria.length)) {
-        errors.push(`BACKLOG ${task.slug}: falta aceptación explícita o criterio heredado`)
-      }
-      // La misma puerta que la épica, un piso abajo: la épica rechaza el marcador al activarse, pero la
-      // tarea es lo que un runner recibe. Se juzga la frase que `context` le va a entregar —propia o
-      // heredada del criterio—, porque en las dos formas llega igual y se decide sola.
-      const inherited = epics.find((epic) => epic.num === task.epic)?.criteria
-        .filter((criterion) => task.criteria.includes(criterion.id))
-        .map((criterion) => criterion.text).join(' ') || ''
-      const acceptance = (task.acceptance || inherited).trim()
-      if (acceptance && PLACEHOLDERS.test(acceptance)) {
-        errors.push(`BACKLOG ${task.slug}: la aceptación no está decidida — "${acceptance.slice(0, 80)}"`)
-      }
-      const storyExists = epics.some((epic) => {
-        return epic.num === task.epic && epic.stories.some((story) => story.slug === task.slug)
-      })
-      if (task.epic && !storyExists) {
-        errors.push(`BACKLOG ${task.slug}: no existe en epic-${task.epic}`)
-      }
-      // Sin ese criterio la tarea llega a `context` sin aceptación: lo que ya se exigía a las historias (caso 335).
-      const known = (epics.find((epic) => epic.num === task.epic) || { criteria: [] }).criteria.map((one) => one.id)
-      for (const id of task.criteria.filter((one) => task.epic && storyExists && !known.includes(one))) {
-        errors.push(`BACKLOG ${task.slug}: cita ${id}, que no existe en epic-${task.epic}`)
-      }
-      if (done.set.has(task.slug)) errors.push(`${task.slug}: está en BACKLOG y DONE`)
-    }
-  }
+  errors.push(...milestoneErrors(milestones, { epics, roles, done }))
 
   errors.push(...dependencyErrors(milestones, done))
 
@@ -316,6 +329,7 @@ module.exports = {
   staleWips, STALE_ADVICE,
   closedErrors,
   validateState,
+  milestoneErrors,
   unverifiableAcceptance,
   validateEpic,
 }

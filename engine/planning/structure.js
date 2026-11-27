@@ -54,27 +54,38 @@ function validateBacklogStructure(dir) {
   const errors = []
   const where = new Map()
   for (const file of BK.backlogFiles(dir)) {
-    const text = P.withoutComments(P.read(path.join(dir, file)))
     const label = file === 'BACKLOG.md' ? 'BACKLOG' : file
-    const slugs = validateBacklogFile(text, label, errors)
+    const { slugs, lines, shape } = backlogFileErrors(dir, file, label)
+    errors.push(...lines)
     for (const slug of slugs) {
       if (!where.has(slug)) { where.set(slug, label); continue }
       errors.push(`${label}: el hito ${slug} ya está en ${where.get(slug)}; un hito vive en un solo archivo`)
     }
-    if (file === 'BACKLOG.md') continue
-    // Un archivo, un hito, con su nombre: es lo que hace que dos líneas de trabajo no escriban el mismo
-    // archivo, y lo que deja encontrar el hito sin abrirlo (caso 212).
-    const expected = path.basename(file, '.md')
-    if (slugs.length !== 1 || slugs[0] !== expected) {
-      errors.push(`${label}: tiene que tener un solo hito, ## Hito ${expected} — <Título>; tiene `
-        + `${slugs.length ? slugs.join(', ') : 'ninguno'}`)
-    }
-    if (P.frontmatter(text)('order') === '' || !Number.isFinite(Number(P.frontmatter(text)('order')))) {
-      errors.push(`${label}: falta order en el frontmatter; partida la cola, el lugar de cada hito lo dice ese `
-        + 'número y no la posición en un archivo')
-    }
+    errors.push(...shape)
   }
   return errors
+}
+
+// Lo que se juzga de un archivo de la cola por sí solo, en dos partes: sus viñetas (`lines`) y su forma de un hito por
+// archivo (`shape`). El árbol de tareas lo usa archivo por archivo (caso 589).
+function backlogFileErrors(dir, file, label) {
+  const lines = []
+  const shape = []
+  const text = P.withoutComments(P.read(path.join(dir, file)))
+  const slugs = validateBacklogFile(text, label, lines)
+  if (file === 'BACKLOG.md') return { slugs, lines, shape }
+  // Un archivo, un hito, con su nombre: es lo que hace que dos líneas de trabajo no escriban el mismo
+  // archivo, y lo que deja encontrar el hito sin abrirlo (caso 212).
+  const expected = path.basename(file, '.md')
+  if (slugs.length !== 1 || slugs[0] !== expected) {
+    shape.push(`${label}: tiene que tener un solo hito, ## Hito ${expected} — <Título>; tiene `
+      + `${slugs.length ? slugs.join(', ') : 'ninguno'}`)
+  }
+  if (P.frontmatter(text)('order') === '' || !Number.isFinite(Number(P.frontmatter(text)('order')))) {
+    shape.push(`${label}: falta order en el frontmatter; partida la cola, el lugar de cada hito lo dice ese `
+      + 'número y no la posición en un archivo')
+  }
+  return { slugs, lines, shape }
 }
 
 function validateBacklogFile(text, label, errors) {
@@ -280,6 +291,7 @@ module.exports = {
   looseRuleHeadings,
   validateRoadmapStructure,
   validateBacklogStructure,
+  backlogFileErrors,
   competingSections,
   unreadStories,
   retiredByOverride,

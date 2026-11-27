@@ -67,7 +67,7 @@ function instance(label) {
   write(path.join(planning, 'roadmap', 'epic-001-sumas.md'), EPIC)
   const tree = path.join(root, 'acme-ops-tasks')
   write(path.join(tree, 'people', 'ana', 'backlog', 'propio.md'), OWN_MILESTONE)
-  write(path.join(tree, 'teams', 'pagos', 'backlog', 'ana.cobros.md'), '---\norder: 1\n---\n\n'
+  write(path.join(tree, 'teams', 'pagos', 'backlog', 'ana.cobros.md'), '---\norder: 1\nowner: ana\n---\n\n'
     + '## Hito ana.cobros — Cobros\n\n- [ ] **cobrar** [lite] — Cobra. _Aceptación: devuelve 200._ (service: api)\n')
   mountTaskTree(tree, 'https://example.com/acme-ops.git')
   const fields = path.join(root, 'campos.txt')

@@ -44,6 +44,7 @@ const CK = require('../planning/checkpoints')
 const HA = require('../planning/human-actions')
 const PE = require('../planning/people')
 const V = require('../planning/view')
+const TC = require('../planning/tree-check')
 const OW = require('../automation/own-workflows')
 const CT = require('./contract')
 const { fail, planningRoot, TODAY, REFUSED } = require('./io')
@@ -280,6 +281,12 @@ function check(dir, cli) {
   // El registro de personas no lo exige nadie todavía; si está, se valida, porque el árbol de tareas decide con él.
   const people = PE.read(path.resolve(root, '..'))
   if (people) errors.push(...(people.error ? [people.error] : PE.errors(people.registry)))
+  // Sin «yo» no hay reparto entre lo propio y lo ajeno, y lo que lo impide ya es un error de arriba.
+  if (view.tree && view.tree.mounted && view.tree.me) {
+    const tree = TC.check(view.tree.dir, view.tree.me.key, { epics, roles, registry: people.registry })
+    errors.push(...tree.errors)
+    warnings.push(...tree.warnings)
+  }
 
   if (cli.has('--json')) {
     console.log(JSON.stringify({
