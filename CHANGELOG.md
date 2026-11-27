@@ -61,6 +61,11 @@ diseño — eso vive en el commit y en el código.
   salida. No se carga en cada sesión: `AGENTS.md` lo nombra en una línea. Los avisos de `done/` que cuentan entradas
   viejas remiten a él, y `upgrade` lo reemplaza como al resto de las guías.
 
+- **«Lo que Cauce no cubre» trae los límites decididos que una instancia puede chocar** (caso 582). Treinta y tres
+  entradas sacadas de los cierres de 151 casos, cada una contrastada con su caso y con el código de hoy. Cubren lo que
+  los guards no leen, lo que frena siempre y cómo se aprueba lo que sí tiene salida, cómo lee el chat una orden, los
+  formatos de `planning/`, las líneas de trabajo, los runners, Jira y los secretos.
+
 - **`automation doctor` repite el límite de los repos de producto con git propio** (caso 578). Lo decía sólo `install`,
   una vez: abierta en un repo así, una sesión no corre los guards de Cauce. Ahora `doctor` lo avisa mientras la
   instancia declare uno, con la salida y dónde está escrito el límite, y el aviso de `install` remite ahí.

@@ -20,12 +20,15 @@ test('cada límite de «Lo que Cauce no cubre» nombra el caso que lo decidió, 
   assert.ok(entries.length, 'la sección no tiene entradas')
   const cases = fs.readdirSync(path.join(ROOT, 'docs', 'issues'))
   for (const entry of entries) {
-    const cited = (entry.match(/\(caso (\d{3})\)/) || [])[1]
-    assert.ok(cited, `sin caso: ${entry.slice(0, 60)}`)
-    const file = cases.find((name) => name.startsWith(`${cited}-`))
-    assert.ok(file, `el caso ${cited} no existe`)
-    const state = fs.readFileSync(path.join(ROOT, 'docs', 'issues', file), 'utf8').match(/^estado: (\S+)/m)[1]
-    assert.ok(['resuelto', 'descartado'].includes(state), `el caso ${cited} está ${state}`)
+    // «(caso 393)» o «(casos 187, 192 y 193)»: una entrada puede juntar las decisiones de varios casos.
+    const group = (entry.match(/\(casos?\s+([\d,\sy]+)\)/) || [])[1]
+    assert.ok(group, `sin caso: ${entry.slice(0, 60)}`)
+    for (const cited of group.match(/\d{3}/g)) {
+      const file = cases.find((name) => name.startsWith(`${cited}-`))
+      assert.ok(file, `el caso ${cited} no existe`)
+      const state = fs.readFileSync(path.join(ROOT, 'docs', 'issues', file), 'utf8').match(/^estado: (\S+)/m)[1]
+      assert.ok(['resuelto', 'descartado'].includes(state), `el caso ${cited} está ${state}`)
+    }
   }
 })
 
