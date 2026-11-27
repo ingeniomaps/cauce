@@ -165,7 +165,9 @@ Gemini no manda id de mensaje, y el guard se comportó igual que en Claude Code.
 --dangerously-bypass-hook-trust`, también con el proyecto confiado por `-c`), en una instancia con el adaptador de Codex
 instalado, y no disparó ningún hook del proyecto: ni los de Cauce ni uno sin matcher que sólo guarda la entrada, tampoco
 en `UserPromptSubmit`. Las ediciones pasaron sin que el guard las viera, y Codex escribió por su herramienta `exec`, con
-`apply_patch` adentro. Eso es del adaptador de Codex y no de este caso: el guard no llegó a ejercerse.
+`apply_patch` adentro. Eso es del adaptador de Codex y no de este caso: el guard no llegó a ejercerse. Salió como el
+**583** (la capa del proyecto no carga en una carpeta sin confiar) y el **584** (la edición llega como parche, sin
+`file_path`, y un guard escrito así no la ve).
 
 ### Lista de cierre
 
