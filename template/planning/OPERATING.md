@@ -39,6 +39,9 @@ El motor los corre en los cuatro runners, después de los suyos (desde 0.114.0).
   stderr. Un 0 con algo en stderr deja pasar y le llega a la sesión como aviso (desde 0.118.0). Cualquier otra salida,
   un guard que no está o uno que no termina a tiempo, frena; en `stop`, avisa y deja cerrar (desde 0.125.0).
 - **El plazo** es del evento y no de cada guard: 20 s entre todos los guards de un evento.
+- **Un parche de Codex** (`apply_patch`, que trae el parche en `command` y ningún `file_path`) llega a cada guard de
+  `pre-files` una vez por archivo que toca, con su `file_path` absoluto y el parche entero, y basta un freno para
+  frenarlo. Esas llamadas comparten el plazo del evento (desde 0.125.0).
 - **No hay diálogo**: un guard que contesta `permissionDecision: ask` frena, y un «sí» en el chat no lo destraba,
   porque no queda nada anotado. Para que se apruebe por el chat, el guard pregunta antes al motor si el mensaje en
   curso ya lo confirmó, y si no, frena en 2 con el texto que arma el motor, que deja anotado lo frenado. Cómo se hacen
