@@ -56,6 +56,11 @@ diseño — eso vive en el commit y en el código.
   siendo error. `planning/adr/` sale de esa lista: una ADR del sistema no se reemplaza por nombre (ya fallaba por el
   nombre), y `check` dice el camino, una ADR propia que documente la excepción.
 
+- **Una raíz declarada dentro de otra ya no sale dos veces** (caso 574). Un sidecar que declara la raíz del workspace y
+  además cada repo listaba cada servicio como `main/bff` y como `bff`, en `scan`, en `onboard` y en el aviso de
+  credenciales sin dueño de `check`, que contaba el doble. Ahora la raíz de arriba saltea el subárbol de las que
+  contiene, comparando rutas reales, y cada servicio sale una vez con el nombre de su propia raíz.
+
 - **Un comodín `.env.*` ya no lee los `.env` sin frenar** (caso 577). Un `Grep` con `glob: '.env.*'`, un `rg -g
   '.env.*'` o un `grep --include='.env.*'` pasaban `secrets-read` y `secrets-shell` y metían en la sesión el contenido
   de `.env.local`, `.env.production` y los demás, mientras `.env*` sí frenaba. Ahora frenan igual, y también
