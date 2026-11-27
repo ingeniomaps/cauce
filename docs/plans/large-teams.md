@@ -357,9 +357,10 @@ guards cuidan, `sync` lo comprueba él mismo.
   nombres que vale para todos los repositorios (`push.js:192`): nombrar `main` abriría el `main` de todos. Y como las
   ramas vivas salen del `HEAD` del remoto (`push.js:45-55`), en el repositorio propio un push manual a `main` lo frena
   el guard: el único camino es `sync`, que es lo que se quiere.
-- **La clave está protegida:** si un agente pudiera editarla, decidiría a dónde se empuja. Hoy `PROTECTED` y `keysOf`
-  miran sólo `config.runner.*` (`engine/hooks/ops-config.js:38-46`): hay que cambiar `keysOf` para que lea también una
-  clave de la raíz.
+- **La clave está protegida:** si un agente pudiera editarla, decidiría a dónde se empuja. Lo hace desde la fase 1a la
+  confirmación de las llaves que aflojan (`engine/hooks/config-keys.js`), no `keysOf`, que sigue mirando sólo
+  `runner.*`: cambiar `repo` o `branch` frena. Lo que faltaba lo dicen el caso 586 (prender el modo con `tasks: {}` no se
+  confirma) y el 590 (`sync` la lee de `HEAD`, porque una escritura por shell que ningún guard ve la cambiaría en disco).
 - **La decisión de destino es una función pura** que usan el guard de push y `sync`. Hoy no existe: está mezclada con el
   bloqueo dentro de `publish()` (`push.js:181-222`) y hay que separarla, que es decidir y actuar por separado (R23).
 - **No `.ops-approval`:** es para una operación puntual, se coteja sin consumirse y `check` avisa mientras exista
@@ -419,7 +420,7 @@ commitea y corre cuantas veces haga falta. Publicar sí es un commit, y pasa só
 | Commit | Cuándo | Qué lleva |
 |---|---|---|
 | **Reclamo** | Al decidir qué se va a hacer | Todos los hitos que se toman, en un solo commit (`ops claim h1 h2 h3`) |
-| **Algo que otro espera** | En el momento | Una tarea cerrada de la que depende una tarea abierta de otra persona, o una acción humana para otra persona marcada `urgent: true` porque la bloquea |
+| **Algo que otro espera** | En el momento | Una tarea cerrada de la que depende una tarea abierta de otra persona, una tarea que pasa a Review (caso 601), o una acción humana para otra persona marcada `urgent: true` porque la bloquea |
 | **Cierre del día** | En el primer fin de sesión o de turno después de la hora de cierre, si hay algo propio pendiente | Todo lo pendiente: cierres, reservas, notas, inbox, acciones humanas para uno mismo y las que son para otra persona sin `urgent` |
 
 - **Cada commit se lleva todo lo propio pendiente,** no sólo lo que lo disparó: lo inmediato adelanta, no suma.
@@ -700,6 +701,12 @@ descartada de la sección 1) y una guía del modo, con el CI y el modelo de amen
   laborales para un reclamo viejo, de 0 a 5 segundos por persona de espera al azar en el cierre con tope de 10 minutos,
   y 4
   semanas sin tocar para archivar lo personal (un ciclo mensual, como el aprendizaje de los cargos).
+
+- **2026-11-27 — Una tarea en Review se ve desde otra máquina por su reserva y por el PR del producto** (caso 601).
+  Pasar a Review publica en el momento: la reserva gana `phase: review`, la rama y el enlace al PR. El código viaja como
+  hoy, con el push de `task/<slug>` que autoriza la persona (R10), y quien revisa lee el PR y cierra con `reviewer`. Que
+  `sync` o `autobuild` empujaran la rama solos abriría un push automático al repositorio del producto. Lo que cuesta: sin
+  PR, la revisión entre personas no se puede y queda local.
 
 **Abiertas, con lo que las cierra:**
 
