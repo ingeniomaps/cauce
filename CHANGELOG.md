@@ -121,7 +121,8 @@ diseño — eso vive en el commit y en el código.
   «Razón de baja» vacías contaban como escritas.
 
 - **En `stop`, un guard del proyecto que falla o se pasa de tiempo avisa y deja cerrar** (caso 559). Frenaba el
-  cierre aunque el planning estuviera sano. El que frena con 2 sigue frenando.
+  cierre aunque el planning estuviera sano. El que frena con 2 sigue frenando. En Antigravity el aviso va en el
+  `reason` de la respuesta de cierre, y `automation doctor` no lo toma por un puente roto.
 
 - **El bloqueo de `verify` dice cuándo un gate murió por una señal** (caso 564). Salía como «exit null», y un 137 como
   un código más; ahora lo nombra, y para `SIGKILL` y 137 sugiere falta de memoria. Y una suite que pasa e imprime más

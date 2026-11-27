@@ -151,6 +151,8 @@ function respond(value) {
   process.stdout.write(`${JSON.stringify(value)}\n`)
 }
 
+const STOP_NOTICE = 'Cauce, aviso de un guard del proyecto: '
+
 function refusal(event, message, blocking) {
   const reason = `Cauce: ${message}`
   if (event !== 'stop') return { decision: 'deny', reason }
@@ -249,7 +251,10 @@ function evaluate(event, input) {
     const missing = undescribed(event, input, normalized)
     if (missing) throw new Error(missing)
     const notices = hooks.executeAll([event], normalized)
-    if (event === 'stop') return { decision: 'stop' }
+    // Un guard de cierre que falla avisa y deja cerrar (caso 559); por qué lleva prefijo, en `probe-bridge.js`.
+    if (event === 'stop') {
+      return notices.length ? { decision: 'stop', reason: `${STOP_NOTICE}${notices.join('\n')}` } : { decision: 'stop' }
+    }
     if (!notices.length) return { decision: 'allow' }
     keepNotices(input, notices)
     return { decision: 'allow' }
