@@ -125,7 +125,12 @@ Contra el caso:
 - **Tradeoff, leer una forma que no es contrato**: se paga. Otra forma de escribir la tabla da el error, que es la
   dirección segura. Lo que pedía comprobar, una instancia confiada desde la TUI, se midió: la TUI y `codex exec --trust`
   escriben la misma tabla, y es la que `doctor` lee.
-- **Tradeoff, si `--trust` guarda también la confianza de los hooks**: no se midió. `doctor` sigue pidiendo las dos
+- **Tradeoff, si `--trust` guarda también la confianza de los hooks**: no la guarda. Medido el 2026-11-27 con el
+  `~/.codex` real y sin `--dangerously-bypass-hook-trust` (`583/real-home-nobypass.sh` y `.out` del scratchpad):
+  `--trust` agregó sólo la tabla `[projects."<banco>/inst"]` con `trust_level = "trusted"`, nada en `hooks.state`; un hook del proyecto
+  que anota cada `UserPromptSubmit` no corrió ni en esa sesión ni en la siguiente; y `doctor` pasó de dos errores a uno,
+  los hooks sin confiar (cinco: los cuatro de Cauce y el de la sonda). Que el hook no corriera se lee como sin confiar
+  por el control de `583/real.sh`, donde el mismo hook corre después de `--trust` con los hooks anotados. `config.toml` se restauró idéntico por `cmp`. Por eso `doctor` sigue pidiendo las dos
   cosas por separado (casos 434 y este).
 - **Sin reproducir, `--trust`**: se midió, en el home propio.
 - **Sin reproducir, la TUI**: se midió que confiar la carpeta desde la TUI escribe la tabla del proyecto (arriba). No
