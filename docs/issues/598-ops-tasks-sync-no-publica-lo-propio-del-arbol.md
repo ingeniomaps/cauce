@@ -127,7 +127,7 @@ En `engine/cli/tasks.js` (el mismo archivo del 590), `ops tasks sync --now`, y l
    de inbox que borra quien lidera o quien la promueve, y «sólo `status`» en `human/` para la persona o el rol de `for:`,
    que se comprueba comparando el archivo con el del último sync campo por campo. Lo `foreign` modificado en local no se
    publica, se lista con su dueño, y no frena lo demás.
-2. **Las comprobaciones, sobre lo que se va a commitear** — `check` acotado a esas rutas (lo que entrega el 589) y el
+2. **Las comprobaciones, sobre lo que se va a commitear** — `check` acotado a esas rutas (el 589 entregó el validador del árbol, `engine/planning/tree-check.js`, que hoy recorre el árbol entero y no sabe correr sólo sobre las rutas que cambiaron: acotarlo es de este caso) y el
    escaneo del 591. Lo que falla se queda fuera del commit y se dice; lo demás sale.
 3. **El commit** — índice temporal desde `HEAD`, `add` de las rutas elegidas, `write-tree`, `commit-tree` con `-S` si
    `git config --type=bool --get commit.gpgsign` da `true`. Si la firma falla, no se publica nada y se dice: caer a un

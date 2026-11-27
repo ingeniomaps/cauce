@@ -111,6 +111,10 @@ mirando sólo `root`. Va como prueba con el antes y el después sobre la misma i
 
 ## Tradeoffs
 
+- **`archive/` se lee dos veces por `check`** (lo midió la revisión del 589): `closedIn` de `engine/planning/tree-check.js`
+  y `V.done` de `view.js` recorren los dos todo `archive/`, que crece sin tope. Con 2000 entradas archivadas el validador
+  tardó 136-178 ms; la medición de tiempo de este caso lo tiene que contar, y si pesa, leerlo una vez.
+
 - **Recorrer el árbol entero** es el costo de esta regla y de ninguna otra del 589, que validan los archivos que ya se
   leen. Por eso vive acá con su medición.
 - **Ir sólo en `sync`** deja una ventana: entre que alguien crea el slug repetido y su próximo `sync`, la tarea ajena con
