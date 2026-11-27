@@ -128,7 +128,10 @@ En `engine/cli/tasks.js` (el mismo archivo del 590), `ops tasks sync --now`, y l
    que se comprueba comparando el archivo con el del último sync campo por campo. Lo `foreign` modificado en local no se
    publica, se lista con su dueño, y no frena lo demás.
 2. **Las comprobaciones, sobre lo que se va a commitear** — `check` acotado a esas rutas (el 589 entregó el validador del árbol, `engine/planning/tree-check.js`, que hoy recorre el árbol entero y no sabe correr sólo sobre las rutas que cambiaron: acotarlo es de este caso) y el
-   escaneo del 591. Lo que falla se queda fuera del commit y se dice; lo demás sale.
+   escaneo del 591. Lo que falla se queda fuera del commit y se dice; lo demás sale. El escaneo (`engine/core/secret-scan.js`)
+   da positivo sobre placeholders plausibles —el prefijo de un formato de la tabla seguido de una frase del tipo «tu token va
+   acá» o de un hex, sin relleno— (lo midió la revisión del 591): `sync` los deja fuera, y el mensaje tiene que decir que la salida es reescribir el ejemplo
+   con relleno (`ghp_xxxx…`), porque no hay marca de excepción (591, decisión 2).
 3. **El commit** — índice temporal desde `HEAD`, `add` de las rutas elegidas, `write-tree`, `commit-tree` con `-S` si
    `git config --type=bool --get commit.gpgsign` da `true`. Si la firma falla, no se publica nada y se dice: caer a un
    commit sin firma sería apagar en silencio lo que la configuración pide (R29). Después, `git reset -q -- <rutas>` para
