@@ -23,9 +23,10 @@ equipos en `teams/<t>/`, lo global en `global/`, y lo hecho en el `done/` de ops
 - **Consumidores de `snapshot`:** 10 llamadas en 6 archivos (`engine/cli/{claims,done,planning,worktree,lines-join}.js`,
   `engine/planning/lines.js`). Los lectores sueltos —`readBacklog`, `readDone`, `C.read`, `HA.read`, `readInbox`— se
   llaman además desde `validate`, `done`, `archive`, `destroy`, `renumber`, `promote` y `lessons`.
-- **Los `root/..`:** son 47 apariciones de `root, '..'` hoy (el plan decía 43), en 11 archivos, y los 47 suben a la instancia: config, raíces,
-  agentes, repositorios, líneas, onboarding. **Ninguno deja de valer** si la vista conserva `root` = el `planning/` de
-  ops y suma el árbol como fuentes, que es la forma elegida.
+- **Los `root/..`:** son 46 apariciones de `root, '..'` en el motor de antes del caso (`d2a6c5a6`; el plan decía 43),
+  en 11 archivos, y las 46 suben a la instancia: config, raíces, agentes, repositorios, líneas, onboarding. **Ninguno
+  deja de valer** si la vista conserva `root` = el `planning/` de ops y suma el árbol como fuentes, que es la forma
+  elegida.
 
 ## Reproducción
 
@@ -105,9 +106,12 @@ Lo que el caso pedía, ítem por ítem:
   aflojan.
 - **Lo que no va acá**: escribir en el árbol y `owner`, en el 568, que existe; `check` sobre el árbol y la protección
   de la clave, en la fase 1b, anotados en el plan.
-- **Tradeoffs**: el costo de la vista se midió leyendo el código, no con un cronómetro: sin la clave, una lectura de
-  `ops.config.json` y ningún `git`; con ella, hasta dos `git` por `of()`, y `context` arma la vista dos veces. El único
-  camino de un hook que la alcanza es `hasTasks` desde `hooks/files.js`, cuando no hay plan.
+- **Tradeoffs**: el costo de la vista se midió con `strace -f -e execve` en el contraste del cierre (2026-11-27,
+  `contraste-566-568.md` del scratchpad) y se rehízo en el de los textos, el mismo día, en una copia del banco del 569:
+  `context` con la clave lanza cuatro `git rev-parse` más que sin ella (8 contra 4), que es lo que se leía en el código
+  (hasta dos `git` por `of()`, y `context` arma la vista dos veces), y cuesta unos 20-25 ms más por llamada (10
+  corridas, en dos instancias). El único camino de un hook que la alcanza es `hasTasks` desde `hooks/files.js`,
+  cuando no hay plan.
 
 Lo corrido:
 
@@ -129,6 +133,15 @@ Lo corrido:
   `context` y `--hito`, lo pendiente en el conteo del árbol, el conteo único de lo consolidado, y `destroy` leyendo
   por la vista).
   Dos sobrevivieron en la primera tanda —reservas y validación de la clave— y se les sumó su caso.
+- El contraste del cierre (2026-11-27, `contraste-566-568.md` del scratchpad) rehízo con el motor actual la
+  reproducción desde las dos personas (ana recibe la oferta de su carpeta,
+  `ordenar-notas`, y cuenta sin ofrecerla la del hito compartido; beto ve sólo `envios` y nada de ana), los
+  tres frenos de `check`, `ops lines .` (con `d2a6c5a6` listaba el worktree del árbol como línea; ahora no), y diez
+  comandos más `done` sin la clave, con salida y `planning/` idénticos entre los cuatro motores. `view.test.js` contra
+  `d2a6c5a6` da 1 de 1 en rojo, por módulo ausente. De las 18 mutaciones rehízo 8, todas rojas, y la de `destroy`,
+  que antes se había visto roja contra el `destroy` anterior y no en el script, también sale roja como mutación.
+  Contó además 46 apariciones de `root, '..'` en `d2a6c5a6`, no 47 (hoy son 49 en 12 archivos); la Medición quedó
+  corregida.
 
 Lo que el enunciado no preveía: `destroy` contaba como «lo que se pierde» las acciones humanas del árbol, que no
 borra, porque leía por `pendingHumanActions` (lo encontró el contraste del cierre); ahora lee sólo las de ops, con su
@@ -154,9 +167,10 @@ de la instancia en `lines`; que `context` y `claim` tenían que seguir contestan
 7. no aplica: no depende de un modelo, un runner ni un sistema externo.
 8. hecho: las pruebas, la comparación lado a lado y la puerta corrieron con el código final; la prueba real del banco
    corrió antes del freno de `context`, y lo que el freno cambia lo cubre la reproducción de `claim` y la prueba de
-   `context`.
-9. hecho: en lo que este caso coordina, un árbol con dos personas de equipos distintos, mirado desde una (`ana` no ve
-   lo de `beto` ni de `envios`), y dos ids de runner de la misma persona frente a una reserva (`currentTask` no se la
+   `context`; el contraste del cierre lo repitió entero con el motor actual.
+9. hecho: en lo que este caso coordina, un árbol con dos personas de equipos distintos, mirado desde las dos (`ana`
+   no ve lo de `envios`, y `beto` ve sólo `envios` y nada de `ana`, esto último en el contraste del cierre), y dos ids
+   de runner de la misma persona frente a una reserva (`currentTask` no se la
    da al otro). No hay dos procesos a la vez: lo que coordina entre máquinas es la publicación, de la fase 1b.
 10. hecho: consumidores de `snapshot` (10 llamadas en 6 archivos), de `pendingHumanActions` (`context`, `claim` y
     `destroy`, que se corrigió), de `hasTasks` (`hooks/files.js` y `automation check` en `cli/wiring.js`, que con
@@ -168,7 +182,7 @@ de la instancia en `lines`; que `context` y `claim` tenían que seguir contestan
     el contraste tuvo su propia pasada.
 12. hecho: pasada de comentarios sobre el diff; se corrigieron dos (una razón repetida en `done()` y uno que decía que
     el árbol «se ofrece»). La puerta de comentarios pasa.
-13. hecho: `npm run ci` con los archivos nuevos stageados, 2011 de 2011, exit 0.
+13. hecho: `npm run ci` con los archivos nuevos stageados, 2011 de 2011 al cerrar; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre el Fix propuesto, lo que no va acá, los Tradeoffs y lo que agregaron las revisiones.
 15. hecho: nombra lo corrido con su salida y lo no previsto, y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de

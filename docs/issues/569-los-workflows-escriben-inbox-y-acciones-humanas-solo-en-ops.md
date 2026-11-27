@@ -25,7 +25,8 @@ inbox (`inboxWhere(P, …)`, `automatization/shared/inbox.js:19`). En modo de ta
 
 - `autobuild`: 16 usos de `HUMAN`, 3 de `inboxWhere(P`, `queueFile()` en 6 escrituras de la cola y `doneFile` en el
   cierre. El preámbulo `BASE`, que nombra `HUMAN`, se arma una vez al cargar.
-- `flow`: 5 usos de `HUMAN`, 4 de `humanForm(P)`, 3 de `inboxWhere(P`.
+- `flow`: 6 usos de `HUMAN`, 4 de `humanForm(P)`, y `inboxWhere(P` 4 veces en 3 líneas (contados de nuevo en el
+  contraste del cierre, 2026-11-27; la primera cuenta decía 5 y 3).
 - `onboard`: 4 de `HUMAN` y 1 de `inboxWhere(P`. **Queda afuera**: arma la instancia antes de que haya árbol, y lo que
   anota —credenciales, cuentas, decisiones de la empresa— es de la instancia y no de una persona.
 - Un workflow no lee archivos: lo que sabe del motor le llega por un agente que corre `ops context --json` y copia sus
@@ -98,7 +99,9 @@ Lo corrido:
   `[lite]` y su elenco en el hito del árbol; anotó dos propuestas en `ops-tasks/people/ana/inbox/propuestas/`; el commit
   del producto salió en `feat/sumar`; `ops done` escribió `ops-tasks/done/sumar.md` con `owner: ana` y soltó la
   reserva del árbol. En `ops/planning` no quedó nada nuevo (sólo el manifiesto de la instalación). De los 23 agentes,
-  13 recibieron `registrá los bloqueos externos en …/ops-tasks/people/ana/human/` y ninguno la ruta de ops; el de
+  13 recibieron `registrá los bloqueos externos en …/ops-tasks/people/ana/human/` y ninguno la ruta absoluta de ops;
+  12 de esos 13 llevan además, en los límites del proyecto que copia el preámbulo, la línea de `AGENTS.md`
+  (`template/AGENTS.md:290`) que manda a `planning/human/` de ops, y ningún agente la siguió. El de
   Classify, `Clasificá en …/ops-tasks/people/ana/backlog/sumas.md`, y el de Review, `Registrá en
   …/ops-tasks/people/ana/inbox/propuestas/`.
 - **Lo que la corrida encontró**: terminó en `queue-unavailable` al buscar la siguiente tarea, porque `queued` contaba
@@ -119,39 +122,61 @@ Lo corrido:
   informes del recorrido fueron a `ops/planning/reports/`, que es lo durable que el plan deja en ops.
 - Mutaciones en una copia, sobre el código final: 14, las 14 rojas (dónde lee cada ruta de `autobuild` y `flow`, los
   campos de los dos esquemas, el texto del cierre, los tres campos de `context`, `origin` en la cola y `queued`). Sobrevivieron primero los campos del esquema —el arnés no aplica
-  esquemas—, y se les sumó su caso.
+  esquemas—, y se les sumó su caso. El script y su salida no quedaron guardados; el contraste del cierre (2026-11-27, `contraste-569-571.md` del scratchpad) rehízo 4 de
+  `autobuild` y `flow`, y las 4 salen rojas.
+- El contraste del cierre (2026-11-27, `contraste-569-571.md` del scratchpad): las pruebas nuevas contra el motor anterior (`2ca9f7ea`)
+  dan 5 rojas de 30; la reproducción da `base`, `doneFile` y `writeTo` en `null` con `2ca9f7ea` y las rutas del árbol
+  con el actual; sin la clave, el JSON de `context` es idéntico entre los dos; `queued` sobre el estado real de la
+  corrida da 2 con `2ca9f7ea` y 0 con el actual; `autobuild` y `flow` renderizados son idénticos byte a byte a los del
+  banco; y nueve mutaciones de los tres casos, las nueve rojas. `writeTo` sale de cada persona también en una copia del
+  banco real con `ana` y `beto` en el registro. Las salidas de `npm run ci` no quedaron guardadas.
 
 Lo que el enunciado no preveía: que `autobuild` iba a escribir la cola del árbol contra ops (por eso subió de
 prioridad), que el guard frenaba todo el árbol (el 570), y el `queued` que encontró la corrida real.
 
 Queda anotado, sin peso para un caso propio: el aviso a Build («no toques `done/` ni la cola») nombra las rutas de
-ops, y la partición reescribe dependencias sólo en la cola de ops (`autobuild.js`, Decompose); los dos importan cuando
+ops; la línea de autonomía de `AGENTS.md` sigue nombrando `planning/human/` de ops; y la partición reescribe
+dependencias sólo en la cola de ops (`autobuild.js`, Decompose). Los tres importan cuando
 la tarea es del árbol y se resuelven con el reclamo de hito de la fase 1b, que es cuando el árbol tiene más de una cola
 por persona. Y el checkpoint entre hitos sigue en `planning/checkpoints/` de ops.
 
-**Sin probar:** nada.
+**Sin probar:** que `autobuild` con el motor final termine sin `queue-unavailable` después de cerrar la tarea: el
+workflow es idéntico y `queued` da 0 sobre el estado real, pero esa corrida no se repitió (~USD 7,5). Lo decidió la
+persona el 2026-11-27.
 
 ### Lista de cierre
 
 1. hecho: la reproducción con el motor de HEAD, pegada en «Reproducción», y el guard frenando el árbol (570).
 2. hecho: rama `feat/large-teams`.
-3. hecho: de otra forma que la pedida, sin rojo previo, porque las pruebas se escribieron con el código; el rojo que
-   muestra que miran lo que nombran es el de las mutaciones.
+3. hecho: las pruebas nuevas contra el motor anterior (`2ca9f7ea`) dan 5 rojas de 30 (contraste del cierre), y además
+   están las mutaciones.
 4. hecho: 14 mutaciones en una copia sobre el código final, las 14 rojas; las de los esquemas sobrevivían y sumaron su
-   caso.
+   caso. Su registro no quedó guardado; el contraste del cierre rehízo 4 y salen rojas.
 5. hecho: sin la clave, el JSON de `context` no cambia (afirmado en `tree-boundary.test.js`) y los prompts tampoco (las
    390 pruebas de workflows y recorridos siguen verdes, y `autobuild-tree.test.js` afirma el camino sin árbol).
-6. hecho: la corrida real y el motor final re-ejercido sobre el mismo banco, sin dobles.
-7. hecho: el modelo corrió con `autobuild` (USD 7,51) y con `flow` (USD 2,90).
-8. hecho: la corrida real fue anterior a los últimos cambios del motor; el workflow que corrió es idéntico byte a byte
-   al final, y lo del motor se repitió sobre el banco real con el motor final.
+6. hecho: la corrida real sobre el banco, sin dobles, y lo del motor repetido sin modelo sobre su estado (punto 8);
+   con el motor final, el `typeof` posterior lo cubre la prueba de `teams: [null]`.
+7. hecho: el modelo corrió con `autobuild` (USD 7,51) y con `flow` (USD 2,90); el cierre con el motor final no se
+   corrió con modelo, por decisión de la persona del 2026-11-27 (punto 8).
+8. hecho: la corrida real fue anterior a los últimos cambios del motor; el workflow que corrió es idéntico byte a
+   byte al final, y lo del motor se repitió sobre el banco real en el contraste del cierre, que corrió con `df46a662`,
+   sin el `typeof` del punto 11: ese cambio sólo toca registros con equipos que no son texto, y lo cubre la prueba de
+   `teams: [null]`. Que `autobuild` termine sin
+   `queue-unavailable` con el motor final no se vio con modelo: la persona decidió el 2026-11-27 no repetir la corrida
+   (~USD 7,5), y está en «Sin probar».
 9. hecho: dos personas con su `writeTo` cada una, y dos workflows (`autobuild`, `flow`), con y sin árbol.
 10. hecho: dependían `readContext` y todas sus lecturas (diez), las consultas que no pasan por él (sólo leen estado),
     `queued` en `autobuild` (`queue-unavailable` y la partición), y el arnés de pruebas.
 11. hecho: dos pasadas de revisión independiente; la segunda, sin nada que impida entregar. Su sugerencia de acotar el
-    apagado del árbol se tomó con su prueba.
+    apagado del árbol se tomó con su prueba, y esa versión no tuvo revisión propia hasta la acotada del 2026-11-27: el
+    bloque `unsafe` de `V.of` (`engine/planning/view.js:65-73`) entró en `a35b8afc`, después de las dos pasadas, y lo
+    que vino luego fue un contraste. La acotada lo aprobó con una corrección: un equipo que no es texto (`null`, `7`)
+    pasaba `PE.KEY.test`, que lo convierte a texto, y `check` y `context` caían con un TypeError. Ahora se exige
+    `typeof one === 'string'`, con una prueba de `teams: [null]` en `tree-boundary.test.js` que se pone roja sin eso.
+    La pasada siguiente revisó el `typeof` y no le encontró nada (probó `[1]`, `[{}]`, `[true]` y `[["a"]]`, sin
+    TypeError). Las dos están resumidas en `revisiones-2026-11-27.md` del scratchpad (§2 y §3).
 12. hecho: pasada de comentarios; la puerta encontró la misma razón escrita en seis lugares y quedó en uno.
-13. hecho: `npm run ci` con los archivos nuevos stageados, 2023 de 2023, exit 0.
+13. hecho: `npm run ci` con los archivos nuevos stageados, 2023 de 2023 al cerrar; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre el Fix propuesto, la medición, los Tradeoffs y lo que agregaron la corrida y las
     revisiones.
 15. hecho: nombra lo corrido con su salida y lo no previsto, y lleva su línea `**Sin probar:**`.

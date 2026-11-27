@@ -121,13 +121,17 @@ Lo corrido, todo con el código final:
   final, cada uno en su copia: `context` en texto y JSON, `runners --json`, `tree --json`, `check`, `release` y `done`
   por su camino de éxito, y `claim` desde otro runner. Salidas y `planning/` resultantes idénticos. Una primera tanda
   de esta comparación usó por error el motor de antes del 567; se repitió contra HEAD.
-- `test/planning/tree-writes.test.js`, 6 pruebas nuevas, y `view.test.js` ajustado a la frontera nueva.
+- `test/planning/tree-writes.test.js`, 5 pruebas nuevas, y una de `view.test.js` reescrita a la frontera nueva.
 - Mutaciones en una copia, sobre el código final: 25, las 25 rojas (dónde viven la reserva y la entrada de `done`, el
   dueño, la edición del hito contra la base del árbol, la lectura de lo hecho para la épica, `release`, `runners`, el
   reparto de `context`, el `owner` de la entrada en `close.js` y en el parser, los frenos de lo compartido en `claim`,
   `done` y `worktree`, el freno de lo cerrado en `claim` y `worktree`, `--closed` en `check`, `claimed()` de los
   guards, el «vos» de `context` y de `release`, las dos rutas de los mensajes y la ruta que imprime `done`). Tres de
   ellas las propuso el contraste del cierre y sobrevivían; se les sumó su caso.
+- El contraste del cierre (2026-11-27, `contraste-566-568.md` del scratchpad) repitió la línea de base con el motor
+  anterior (`0ca8e854`) y el recorrido entero con el actual, con el mismo resultado; `tree-writes.test.js` contra
+  `0ca8e854` da 5 de 5 en rojo por conducta, no por carga (`null.slug`, exit 1 en vez de 0, el mensaje «es del
+  árbol…»). De las 25 mutaciones rehízo 10, todas rojas.
 
 Lo que el enunciado no preveía, y salió al probar:
 
@@ -156,18 +160,22 @@ valida las reservas del árbol ni avisa las viejas, que es del `check` sobre el 
 2. hecho: rama `feat/large-teams`.
 3. hecho: de otra forma que la pedida, sin rojo previo para las pruebas nuevas, escritas junto al código; el rojo que
    muestra que miran lo que nombran es el de las 25 mutaciones, y el de `--closed` lo vio primero la prueba real.
+   Contra el motor anterior (`0ca8e854`), `tree-writes.test.js` da 5 de 5 en rojo por conducta (contraste del cierre).
 4. hecho: 25 mutaciones en una copia sobre el código final, las 25 rojas; de las que sobrevivieron en el camino, el
    guard de la épica sobraba y se quitó, y las tres del contraste sumaron su caso.
 5. hecho: las dos quitas con su aserción de ausencia, roja por mutación; y ocho comandos lado a lado sin la clave,
    idénticos en salida y en lo que escriben, contra el motor de HEAD.
 6. hecho: el recorrido entero en una instancia real con el motor final, sin dobles; lo viejo (la negativa sobre lo
    propio) ya no está.
-7. no aplica: no depende de un modelo, un runner ni un sistema externo; los workflows, que sí, son el 569.
+7. no aplica: no depende de un modelo, un runner ni un sistema externo; los workflows, que sí, son el 569. El cambio
+   vuelve a ofrecerle tareas del árbol a `autobuild` (`context`, después `claim` y `done`), y ese camino por el
+   workflow no se corrió acá: lo cubre el 569, con `autobuild-tree.test.js` y su corrida real.
 8. hecho: pruebas, mutaciones, comparación y recorrido real corrieron con el código final; el primer recorrido real y
    la primera comparación fueron anteriores y se repitieron.
 9. hecho: dos runners de la misma persona sobre una reserva (`claim`, `release` y `context` la reconocen como propia),
    reservas en ops y en el árbol a la vez para el invariante «un runner, una tarea», y una reserva con el dueño de otra
-   persona en la carpeta propia.
+   persona en la carpeta propia. Dos personas escribiendo sobre el mismo árbol no se ejerció, y es correcto: lo
+   compartido se niega, y publicar es de la fase 1b.
 10. hecho: dependían `claimed()` de los guards (corregido), `check --closed` (corregido), `readDone` y sus consumidores
     del campo nuevo (ninguno serializa la entrada entera), `runners`, `context` y los mensajes de `claim`/`release`.
     `check` sigue validando sólo las reservas de ops (`CL.read` en `validate.js`), declarado para la fase 1b.
@@ -176,7 +184,7 @@ valida las reservas del árbol ni avisa las viejas, que es del `check` sobre el 
     no cambió.
 12. hecho: pasada de comentarios sobre el diff: un guard sobrante salió con su comentario, y el encabezado de
     `task-trees.js` se corrigió; la puerta de comentarios pasa.
-13. hecho: `npm run ci` con los archivos nuevos stageados, 2015 de 2015, exit 0.
+13. hecho: `npm run ci` con los archivos nuevos stageados, 2015 de 2015 al cerrar; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre el Fix propuesto, lo que no va acá, los Tradeoffs y lo que agregaron la prueba real y
     las revisiones.
 15. hecho: nombra lo corrido con su salida y lo no previsto, y lleva su línea `**Sin probar:**`.

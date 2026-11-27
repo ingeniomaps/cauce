@@ -164,8 +164,10 @@ Lo que el enunciado no preveía, anotado:
   propio: sale como caso propio, el 577.
 - **También frenaba `secrets-read`**: en la sesión real, lo primero que frenó con el motor anterior fue el `Read` de la
   plantilla, que el caso no nombra. El arreglo lo cubre, porque es el mismo `credential()` (el contraste lo midió por
-  `guard-secrets-read.sh`: `exit=2` antes, `exit=0` después), pero la prueba nueva no ejerce `secrets-read` con un
-  nombre con guion. Se anota.
+  `guard-secrets-read.sh`: `exit=2` antes, `exit=0` después). La prueba lo pide desde el 2026-11-27: los cuatro nombres
+  con guion pasan `secrets-read` y `.env.local` frena al leerlo. Con la excepción vuelta al punto y las otras dos vías
+  quitadas de la prueba, en una copia de `ops copy`, esa aserción sola falla (`Got unwanted exception:
+  .env.local-template`).
 - **`.env-local` y `.env-production`** —un `.env` real con guion después de `.env`— pasan como no-credencial, porque
   `/^(?:\.env|\.env\..+)$/` no los reconoce. Ya pasaba antes, y no es una convención que haya traído nadie.
 - **`ENV_EXAMPLES` no lee las plantillas con guion**, ni `.env.local.example` ni `.env.schema`. `check` no ve las
@@ -180,11 +182,13 @@ por shell corrió por la entrada del hook, no en una sesión.
    el motor de `HEAD`.
 2. hecho: rama `feat/large-teams`, la que está en uso.
 3. hecho: la prueba nueva, roja con `Got unwanted exception: .env.local-template` y verde después.
-4. hecho: dos mutaciones en una copia que corrió verde antes, las dos rojas (1 y 2 fallos; 1 y 3 con la prueba del 577).
+4. hecho: tres mutaciones en una copia que corrió verde antes, las tres rojas: las dos del sufijo (1 y 2 fallos; 1 y 3
+   con la prueba del 577), y la tercera, del 2026-11-27, la excepción vuelta al punto con sólo la vía de lectura en la
+   prueba (`Got unwanted exception: .env.local-template`).
 5. hecho: quita un freno (el de la plantilla con guion). La salida de antes y la de después, lado a lado, en
    `credential()` y en la entrada del hook; y la prueba pide que el `.env` real siga frenando.
-6. hecho: el hook instalado en un banco, por `guard-files.sh` y `guard-shell.sh`, con lo viejo frenando y lo nuevo
-   pasando.
+6. hecho: el hook instalado en un banco, por `guard-files.sh`, `guard-shell.sh` y `guard-secrets-read.sh`, con lo viejo
+   frenando y lo nuevo pasando.
 7. hecho: el guard no depende de un modelo; lo que depende del runner corrió en sesiones reales de Claude Code.
 8. hecho: corrieron Edit y shell, plantilla y `.env` real, por el hook; y sesiones reales de Claude Code con los dos
    motores: con el anterior frenó el `Read` y el Edit no llegó a correr; con el árbol corrieron `Read` y `Edit`.
@@ -192,10 +196,16 @@ por shell corrió por la entrada del hook, no en una sesión.
 10. hecho: se buscaron los llamadores de `credential()` (`approval.js:270`, `secrets-shell.js:370`, `:378`, `:430`,
     `files.js:74`, `:94`) y la otra lista, `scan.js:108`; cada uno está dicho arriba.
 11. hecho: revisión independiente sobre el diff, sin nada que impida entregar. Después sólo cambió la prueba: se le
-    sumó un nombre y se partió una línea larga.
+    sumó un nombre y se partió una línea larga; y el 2026-11-27, las aserciones de `secrets-read`, el `tempRoot` y el
+    comentario reescrito. La revisión del código nuevo de la tanda la miró y se sostiene: con su mutación se pone roja
+    (`revisiones-2026-11-27.md` §1 del scratchpad).
 12. hecho: pasada de comentarios sobre los dos que agrega el diff. El de `files.js` dice el porqué del guion. El de la
-    prueba nombra el caso y lo que frenaba, como las vecinas. Ninguno repite al otro.
-13. hecho: `npm run ci` con el caso stageado y ya `resuelto`, 2028 de 2028, exit 0.
+    prueba nombra el caso y lo que frenaba, como las vecinas. Ninguno repite al otro. Y
+    el 2026-11-27, pasada sobre el comentario reescrito de la prueba, que suma «al leerla»: dice lo que la prueba cubre
+    y no repite el porqué de `files.js`.
+13. hecho: `npm run ci` con el caso stageado y ya `resuelto`, 2028 de 2028 al cerrar, antes de la prueba de
+    `secrets-read`; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de
+    código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre Fix propuesto, Tradeoffs, «Quién depende» y lo que agregaron la revisión y el contraste.
 15. hecho: nombra lo corrido con su salida y lo no previsto, y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado; entrada en «Corregido» del

@@ -57,6 +57,12 @@ Auditoría del 2026-11-24 sobre lo que una instancia real construyó por su cuen
   1 ms; si ése iba a frenar con 2, vencía y avisaba, y la sesión cerraba. Cada guard de `stop` arranca ahora con un
   mínimo de 2 s, y el aviso dice qué plazo tenía.
 - **Tradeoff, la quita**: antes y después lado a lado abajo.
+- **Tradeoff, «el aviso lo dice»**: el contraste del 2026-11-27 encontró que en Antigravity no lo decía. El puente
+  (`automatization/runners/antigravity/hook.js`, en `evaluate`) descartaba en `stop` los avisos y respondía
+  `{ decision: 'stop' }`, así que un guard de cierre roto pasaba de frenar con mensaje a callarse. Se arregló ese día,
+  porque lo decidió la persona el 2026-11-27 al aceptar la recomendación: con avisos responde
+  `{ decision: 'stop', reason: 'Cauce, aviso de un guard del proyecto: <avisos>' }` (`STOP_NOTICE`, punto 11). Si `agy`
+  muestra ese `reason` no se midió.
 - **Anotado sin caso**: en `stop`, una lista de `guards` mal escrita frena el cierre (`declaredFor`). Se probó cambiarlo
   y no tiene efecto: ahí `planning-drift` rechaza la configuración en `check`, que es su trabajo. Y el mínimo de 2 s
   puede alargar un cierre con muchos guards colgados: 20 s más 2 s por guard.
@@ -66,23 +72,40 @@ frenan. Después: los dos primeros avisan y dejan cerrar, `frena.sh` sigue frena
 frena sigue frenando. Tres mutaciones en una copia, las tres rojas: frenar en `stop`, sin el mínimo, y sin el mensaje
 del mínimo.
 
-**Sin probar:** una sesión real que cierre con un guard colgado.
+La prueba del puente, en `test/hooks/project-guards.test.js` («en Antigravity, un guard de cierre roto deja cerrar y dice
+por qué»): sin el arreglo falla (`reason` undefined) y con el arreglo pasa.
+
+El 2026-11-27, una sesión real de Claude Code (`claude` 2.1.332, `--model haiku`, adaptador instalado en un banco bajo
+`/var/tmp`, con el `CLAUDE.md` global de quien corre cargado) con un guard de `stop` que hace `sleep 60`
+(`557-559-real.sh` y `.out` del scratchpad). Con el motor de `96903929^`, el cierre frenó por el plazo; la sesión siguió 7
+turnos (36 s), intentó sacar el guard de `ops.config.json` y la frenó el guard de archivos. Con HEAD respondió «listo.»
+en 1 turno y 22 s: los 20 s del plazo del guard y el turno. Costó unos USD 0,04. La salida guardada no registra si el aviso se
+le mostró a la persona.
+
+**Sin probar:** que el aviso de `stop` se le muestre a la persona en Claude Code (la salida guardada no lo registra), que
+llegue en Codex y Gemini, y que `agy` muestre el `reason` junto a `stop`; ninguna se midió.
 
 ### Lista de cierre
 
 1. hecho: los tres guards de `stop` frenaban con el motor anterior.
 2. hecho: rama `fix/cases-from-an-instance-audit-2`.
-3. hecho: las pruebas nuevas en rojo antes y en verde después; la que fijaba que un guard roto frenaba el cierre pasó a fijar lo contrario.
+3. hecho: las pruebas nuevas en rojo antes y en verde después; la que fijaba que un guard roto frenaba el cierre pasó a fijar lo contrario; la del puente de Antigravity falla sin su arreglo y pasa con él.
 4. hecho: tres mutaciones en una copia, las tres rojas.
 5. hecho: es una quita; antes y después sobre los mismos tres guards, y la prueba de que el que frena con 2 sigue frenando.
 6. hecho: procesos reales de guard por `executeAll`, sin dobles; lo viejo (frenar por un guard roto) se fue.
-7. no aplica: la conducta es del motor; el runner sólo recibe el aviso.
-8. hecho: las pruebas corrieron con el motor final.
+7. hecho: una sesión real de Claude Code 2.1.332 con un guard colgado; con el motor anterior el cierre frenó y con HEAD cerró en un turno (`557-559-real.out`). Antigravity, por la prueba del puente. Codex y Gemini no se corrieron.
+8. hecho: las pruebas corrieron con el motor final, incluido el arreglo del puente; la sesión real de Claude Code no pasa por el puente.
 9. hecho: dos guards en el mismo evento, uno lento y uno que frena.
-10. hecho: dependía `project-guards.test.js`, que fijaba el freno en `stop` y se actualizó con su razón.
-11. hecho: cinco pasadas de `/code-review` sobre el diff de la tanda y una sexta acotada a los últimos cambios; cada hallazgo de lo que esta tanda empeoraba se arregló, y lo previo o menor quedó anotado en el cierre que le toca.
-12. hecho: pasada de comentarios sobre el diff; la puerta de comentarios (repetidos y doce palabras) pasa.
-13. hecho: `npm run ci` con los archivos nuevos stageados, 1999 de 1999, exit 0.
+10. hecho: dependía `project-guards.test.js`, que fijaba el freno en `stop` y se actualizó con su razón; y el puente de Antigravity, que en `stop` descartaba los avisos y dependía del bloqueo para mostrar el motivo: se corrigió el 2026-11-27. Y de esa corrección dependía `engine/automation/probe-bridge.js`, que leía todo `reason` en `stop` como falla: se corrigió con ella (punto 11).
+11. hecho: cinco pasadas de `/code-review` sobre el diff de la tanda y una sexta acotada a los últimos cambios; cada hallazgo de lo que esta tanda empeoraba se arregló, y lo previo o menor quedó anotado en el cierre que le toca. Lo cambiado el 2026-11-27 (el `reason` del puente de Antigravity) tuvo dos pasadas, resumidas en
+    `revisiones-2026-11-27.md` del scratchpad (§1 y §3).
+    La primera encontró una regresión: `doctor` sondea el puente corriendo de verdad los guards de `stop`, y
+    `probe-bridge.js` contaba como puente roto todo `stop` con `reason`, así que un guard que sólo avisa daba error.
+    Se arregló marcando el aviso con un prefijo propio (`STOP_NOTICE`) que la sonda cuenta como sano, y la prueba del
+    puente pide que `doctor` no lo marque; contar sano sólo el `stop` sin `reason` la pone roja. La segunda pasada lo
+    aprobó: una falla del puente sale siempre por `refusal()` con «Cauce: », y no puede quedar oculta tras ese prefijo.
+12. hecho: pasada de comentarios sobre el diff, también sobre los comentarios nuevos del 2026-11-27 en `hook.js` y `probe-bridge.js`: la razón del prefijo quedó en un solo lugar, `probe-bridge.js`, y `hook.js` remite ahí; la puerta de comentarios (repetidos y doce palabras) pasa.
+13. hecho: `npm run ci` con los archivos nuevos stageados, 1999 de 1999 al cerrar, antes del arreglo del puente; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre el Fix propuesto, los Tradeoffs y lo que la revisión agregó.
 15. hecho: nombra lo corrido con su salida, lo que el enunciado no preveía, y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de 0.125.0.

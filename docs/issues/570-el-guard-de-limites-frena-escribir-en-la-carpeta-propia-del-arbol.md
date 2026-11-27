@@ -80,6 +80,9 @@ Lo que encontró la revisión independiente, y se arregló en la vista (`V.of`, 
   apaga el árbol con su error. La primera versión del arreglo apagaba el árbol ante cualquier error del registro, y la
   segunda revisión mostró que entonces `context` callaba y `autobuild` lo leía como cola vacía: se acotó a lo que
   vuelve insegura una ruta, y lo demás lo sigue avisando `check`.
+- **La carpeta propia enlazada** abría lo que hubiera detrás: lo anotó como opinable la revisión acotada del
+  2026-11-27 y se tomó. Se arregló en `ownTreeFolder` (`engine/hooks/input.js`), que la abre sólo si `landing` la
+  deja donde dice (punto 11).
 
 Lo corrido:
 
@@ -87,7 +90,7 @@ Lo corrido:
   todo porque el guard exime el temporal, y no medía nada.
 - **En la corrida real del 569** (`/var/tmp`, guards instalados): el agente escribió en `people/ana/backlog/` y en
   `people/ana/inbox/propuestas/` del árbol sin que el guard lo frenara.
-- **Con el motor final**, por el shim instalado en ese banco (una sonda anterior llamó a `run.js` de una forma que no
+- **Con el motor de antes del arreglo de enlaces**, por el shim instalado en ese banco (una sonda anterior llamó a `run.js` de una forma que no
   es la del runner y dio «pasa» en todo; quedó corregida en la misma evidencia) (`ops/automatization/hooks/guard-files.sh`, la entrada
   como la manda Claude Code): `people/ana/human/x.md` sale con 0; `done/x.md`, `teams/t/backlog/x.md` y `../afuera.md`
   salen con 2 y `BLOQUEADO: … fuera de las raíces`.
@@ -98,7 +101,20 @@ Lo corrido:
   persona y no el árbol, las tres partes de la entrada insegura y el árbol sin montar), y una séptima corrida aparte,
   la forma de los equipos, también roja. Un chequeo de
   `global` como nombre de equipo no lo mutaba nada y sobraba —sólo cambia qué se lee—: se quitó. Uno previo que
-  consultaba si había árbol antes de armar la vista tampoco: sin la clave la vista ya no lanza nada.
+  consultaba si había árbol antes de armar la vista tampoco: sin la clave la vista ya no lanza nada. El script de
+  mutaciones no quedó guardado.
+- El contraste del cierre (2026-11-27, `contraste-569-571.md` del scratchpad), por el shim real en una copia del banco:
+  con el motor anterior (`2ca9f7ea`), `people/ana/human/x.md` sale con 2; con el actual, con 0, y `people/beto/…`,
+  `done/x.md`, `teams/t/backlog/x.md`, `claims/h.md` y `afuera.md` salen con 2. Con `ana` y `beto` en el registro,
+  cada una abre sólo la suya, por `guard-files.sh` y por `guard-shell.sh`, con `CAUCE_OWNER` y sin él (identidad por
+  git). Las pruebas «el guard abre la carpeta propia…» y «una clave inválida…» salen rojas contra `2ca9f7ea`. Rehízo 2
+  de las 7 mutaciones, y las 2 salen rojas.
+- **Con el motor final**, con el arreglo de enlaces (contraste de los textos, 2026-11-27), por el shim real en una copia
+  del banco del 569: la carpeta propia sale con 0; `people/beto/x.md`, `done/x.md` y lo de afuera, con 2; y la carpeta
+  propia enlazada hacia afuera, con 2, que con `df46a662` sale con 0.
+- La prueba de enlaces de `tree-boundary.test.js` (cuatro formas de enlace y el árbol entero enlazado, también sin la
+  carpeta propia creada) y sus dos mutaciones, rojas: sin el chequeo, y con la versión de `realpathSync`. Esta última
+  es una reconstrucción, porque el código exacto no quedó.
 
 Queda anotado: la reserva de una tarea vive en la carpeta propia (`people/<yo>/claims/`), así que un agente puede
 escribirla o borrarla sin pasar por `ops claim`; es de su dueño y la lee la cola igual, y el guard por ruta y dueño de
@@ -114,24 +130,40 @@ su email a los `ids` de otra persona le abriría la carpeta de esa persona. Prot
 
 1. hecho: la reproducción fuera de `/tmp`, pegada arriba.
 2. hecho: rama `feat/large-teams`.
-3. hecho: de otra forma que la pedida, sin rojo previo, porque las pruebas se escribieron con el código; el rojo que
-   muestra que miran lo que nombran es el de las mutaciones del punto 4.
+3. hecho: las pruebas «el guard abre la carpeta propia…» y «una clave inválida…» salen rojas contra el motor anterior
+   (`2ca9f7ea`, contraste del cierre), y además están las mutaciones del punto 4.
 4. hecho: 6 mutaciones del registro y una aparte, en una copia sobre el código final, las 7 rojas; dos chequeos que
-   nada mutaba sobraban y se quitaron.
+   nada mutaba sobraban y se quitaron. Su registro no quedó guardado; el contraste del cierre rehízo 2 y salen rojas.
+   Y dos más del arreglo de enlaces, rojas: sin el chequeo, y con la versión de `realpathSync` (reconstruida).
 5. hecho: sin la clave las raíces no cambian, afirmado en la prueba («sin la clave tasks, el árbol sigue fuera»).
-6. hecho: el guard real por el shim instalado en el banco de la corrida, con el motor final, y la corrida real
-   escribiendo en la carpeta propia.
+6. hecho: el guard real por el shim instalado en una copia del banco de la corrida, con el motor final y el arreglo de
+   enlaces (contraste de los textos, 2026-11-27), y la corrida real escribiendo en la carpeta propia.
 7. no aplica: el guard no depende de un modelo; lo que sí, la corrida, está en el 569.
-8. hecho: la prueba por el shim corrió con el motor final.
+8. hecho: la prueba por el shim se repitió con el motor final, con el arreglo de enlaces (contraste de los textos,
+   2026-11-27): la carpeta propia sale con 0, lo ajeno con 2, y la carpeta propia enlazada hacia afuera con 2, que con
+   `df46a662` sale con 0.
 9. hecho: dos personas en el registro (la de otra queda frenada) y los dos guards de límites, el de archivos y el de
-   comandos.
+   comandos; y por el shim instalado, con dos personas en el registro y por las dos vías de identidad, cada una abre
+   sólo la suya (contraste del cierre, 2026-11-27).
 10. hecho: dependían de `writableRoots` los dos guards de límites; de `V.of`, `check`, `context`, `claim`, `release`, la
     vista y `claimed()` de los árboles de tarea, que con el árbol sin montar o la entrada insegura dejan de ver lo propio, que
     es la dirección segura.
 11. hecho: dos pasadas de revisión independiente; la segunda, sin nada que impida entregar, y su sugerencia de acotar
-    el apagado se tomó con su prueba.
+    el apagado se tomó con su prueba. Esa versión no tuvo revisión propia hasta la acotada del 2026-11-27:
+    el bloque `unsafe` de `V.of` (`engine/planning/view.js:65-73`) entró en `a35b8afc`, después de las dos pasadas, y
+    lo que vino luego fue un contraste. La acotada lo aprobó con una corrección: un equipo que no es texto (`null`,
+    `7`) pasaba `PE.KEY.test`, que lo convierte a texto, y `check` y `context` caían con un TypeError. Ahora se exige
+    `typeof one === 'string'`, con una prueba de `teams: [null]` en `tree-boundary.test.js` que se pone roja sin eso.
+    Y anotó, como opinable, un hueco de la carpeta propia que se tomó: si era un enlace, el guard la abría igual y se escribía fuera del árbol.
+    `ownTreeFolder` (`engine/hooks/input.js`) ahora la abre sólo si `landing` la deja donde dice. Llevó tres pasadas
+    más: el primer arreglo miraba sólo el último tramo y dejaba salir por un `people/` enlazado; el segundo, con
+    `realpathSync`, por un enlace colgado y por uno hacia la carpeta de otra persona. La prueba nueva cubre los cuatro
+    enlaces y el árbol entero enlazado, también sin la carpeta propia creada; sin el chequeo, o con la versión de
+    `realpathSync`, se pone roja. La última pasada lo aprobó sin nada que impida entregar; anotó que un `people/`
+    enlazado a otra carpeta del mismo árbol también frena, del lado seguro. Las pasadas están resumidas en
+    `revisiones-2026-11-27.md` del scratchpad (§2 a §5).
 12. hecho: pasada de comentarios; la razón quedó en un solo lugar.
-13. hecho: `npm run ci` con los archivos nuevos stageados, 2023 de 2023, exit 0.
+13. hecho: `npm run ci` con los archivos nuevos stageados, 2023 de 2023 al cerrar; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre el Fix propuesto, los Tradeoffs y lo que agregó la revisión.
 15. hecho: nombra lo corrido con su salida y lo no previsto, y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de

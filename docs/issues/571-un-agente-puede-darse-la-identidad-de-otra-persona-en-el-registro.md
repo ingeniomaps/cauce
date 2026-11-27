@@ -85,7 +85,12 @@ Lo corrido:
   sesión de chat: después de un bloqueo, el mensaje siguiente que no lo niega lo confirma.
 - Mutaciones en una copia, sobre el código final: 12, las 12 rojas. La de las mayúsculas sobrevivía y sumó su caso; la
   aserción «sin línea para pegar» no distinguía nada (lo encontró la segunda revisión) y ahora se ve roja devolviendo
-  la línea.
+  la línea. El script de mutaciones no quedó guardado.
+- El contraste del cierre (2026-11-27, `contraste-569-571.md` del scratchpad), por el shim real en una copia del banco:
+  con el motor anterior (`e518bef0`), el robo por `Write`, el cambio de nombre y
+  `sed -i s/beto/zoe/ organization/people.json` salen con 0; con el actual, el robo sale con 2, el nombre con 0 y el
+  `sed -i` con 2. `cp` a carpeta y `node -e` pasan con el actual, como se anota abajo. Rehízo 3 de las 12 mutaciones,
+  y las 3 salen rojas.
 
 Lo que el enunciado no preveía, anotado sin peso para un caso propio:
 
@@ -110,19 +115,26 @@ Lo que el enunciado no preveía, anotado sin peso para un caso propio:
 1. hecho: la reproducción con el motor de HEAD, pegada arriba.
 2. hecho: rama `feat/large-teams`.
 3. hecho: de otra forma que la pedida, sin rojo previo, porque las pruebas se escribieron con el código; el rojo que
-   muestra que miran lo que nombran es el de las 12 mutaciones.
-4. hecho: 12 mutaciones en una copia sobre el código final, las 12 rojas; la que sobrevivió sumó su caso.
+   muestra que miran lo que nombran es el de las 12 mutaciones. Contra el motor anterior (`e518bef0`) la prueba cae por
+   módulo ausente, y la conducta que cuida (el robo pasa) se reprodujo por el shim (contraste del cierre).
+4. hecho: 12 mutaciones en una copia sobre el código final, las 12 rojas; la que sobrevivió sumó su caso. Su registro
+   no quedó guardado; el contraste del cierre rehízo 3 y salen rojas.
 5. no aplica: agrega un freno sobre un archivo que ningún guard miraba; no quita ni reemplaza nada.
 6. hecho: el guard por el shim instalado en un banco real, con el motor final.
 7. no aplica: el guard no depende de un modelo ni de un sistema externo.
 8. hecho: la prueba por el shim corrió con el motor final.
-9. hecho: la instancia y un worktree suyo, y dos personas (la que roba y la robada).
+9. hecho: la instancia y un worktree suyo, y dos personas (la que roba y la robada). El worktree, en la prueba; el shim
+   real corrió sobre la instancia.
 10. hecho: dependen los dos guards de `ops-config`; ningún comando `ops` escribe el registro (buscado), y `onboard` no
     lo toca.
-11. hecho: dos pasadas de revisión independiente; la segunda, sin nada que impida entregar. Su aserción vacía se
-    corrigió y se vio en rojo.
+11. hecho: dos pasadas de revisión independiente; la segunda, sin nada que impida entregar. Lo que cambió después (el
+    rename de `registriesIn` a `peopleFilesIn`, el comentario deduplicado con `inWorktrees` y la aserción vacía) no
+    tuvo revisión hasta la acotada del 2026-11-27: la aserción se vio en rojo, y el rename lo cubren las 4 pruebas en
+    verde. La acotada lo aprobó: `git log --all -S registriesIn` no devuelve nada (el nombre viejo nunca llegó a un
+    commit), los dos llamadores usan el nuevo y el comentario sigue siendo cierto (`revisiones-2026-11-27.md` §2 del
+    scratchpad).
 12. hecho: pasada de comentarios; la puerta encontró una razón repetida con `inWorktrees` y quedó en un lugar.
-13. hecho: `npm run ci` con los archivos nuevos stageados, 2027 de 2027, exit 0.
+13. hecho: `npm run ci` con los archivos nuevos stageados, 2027 de 2027 al cerrar; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre el Fix propuesto, los Tradeoffs y lo que agregaron las revisiones.
 15. hecho: nombra lo corrido con su salida y lo no previsto, y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de

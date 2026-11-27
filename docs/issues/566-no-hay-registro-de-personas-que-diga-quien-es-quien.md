@@ -88,6 +88,10 @@ Lo corrido:
   mutaciones.
 - Mutaciones en una copia (`ops copy`), las cuatro rojas: sin el control del valor repetido, sin el `toLowerCase`, sin
   la llamada desde `check` y sin el control de listas.
+- El contraste del cierre (2026-11-27, `contraste-566-568.md` del scratchpad) rehízo la reproducción con el motor
+  anterior (`d2a6c5a6`) y con el actual, y las cuatro mutaciones sobre el código actual: las cuatro rojas, también
+  después de que `people.js` sumara `matches` en el 569. `people.test.js` contra `d2a6c5a6` da 1 de 1 en rojo, porque
+  el módulo no existe.
 
 Lo que el enunciado no preveía: la puerta de idioma leyó `strings` como español (se llama `listOf`).
 
@@ -98,20 +102,22 @@ Lo que el enunciado no preveía: la puerta de idioma leyó `strings` como españ
 1. hecho: `check` en verde con un registro roto, con el motor de HEAD, pegado arriba.
 2. hecho: rama `feat/large-teams`.
 3. hecho: de otra forma que la pedida, sin rojo previo, porque las pruebas se escribieron después del módulo; el rojo
-   que muestra que miran lo que nombran es el de las mutaciones del punto 4, y el de `check` está en el punto 1.
+   que muestra que miran lo que nombran es el de las mutaciones del punto 4, y el de `check` está en el punto 1. Contra
+   el motor anterior (`d2a6c5a6`), `people.test.js` cae al cargar, que es rojo por ausencia del módulo.
 4. hecho: cuatro mutaciones en una copia, las cuatro rojas.
 5. no aplica: agrega una validación sobre un archivo que nadie tenía; no quita ni reemplaza nada.
 6. hecho: `ops check` real sobre una instancia, sin dobles, con la salida de antes y la de después.
 7. no aplica: no depende de un modelo, un runner ni un sistema externo.
 8. hecho: las pruebas y la reproducción corrieron con el código final.
-9. no aplica: un registro lo lee cada máquina por su cuenta; lo que coordina es el árbol, en los casos que siguen.
+9. hecho: tres identidades de la misma persona (dos ids y el login) y dos personas con el mismo nombre, en
+   `people.test.js`; y un id repetido entre dos personas, rojo en `check`.
 10. hecho: en HEAD ningún consumidor leía `organization/people.json`, que no existe en el molde; ahora lo leen
     `validate.js` y la vista del 567.
 11. hecho: cuatro pasadas de revisión independiente sobre el diff de la tanda (566 y 567), cada una sobre lo que
     cambió la anterior; la cuarta, sin nada que impida entregar. Después sólo se movió un comentario ajeno que la
     cuarta señaló.
 12. hecho: pasada de comentarios sobre el diff; la puerta de comentarios pasa.
-13. hecho: `npm run ci` con los archivos nuevos stageados, 2011 de 2011, exit 0.
+13. hecho: `npm run ci` con los archivos nuevos stageados, 2011 de 2011 al cerrar; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre el Fix propuesto, los Tradeoffs y lo que agregó la revisión.
 15. hecho: nombra lo corrido con su salida y lo no previsto, y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de
