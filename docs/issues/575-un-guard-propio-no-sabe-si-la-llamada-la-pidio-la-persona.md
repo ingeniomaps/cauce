@@ -145,8 +145,27 @@ Lo corrido:
 - Mutaciones en copias: renombrar la función documentada, no preguntar `unauthorizedNow`, `HOW` con la lista para
   pegar, sin `turn`, sin `unpasteable`, y `unauthorized` en vez de `unauthorizedNow`. Todas rojas.
 
-**Sin probar:** una sesión real de Gemini o Codex con el guard; la tercera revisión simuló la llamada de Gemini, sin
-id de mensaje, y dio lo mismo. El guard no depende del modelo.
+Sesión real de Gemini (`gemini` 0.63.0, `--approval-mode auto_edit`, 2026-11-26, después del cierre;
+`575/gemini-*.sh` del scratchpad): una instancia embebida en `/var/tmp` con el adaptador de Gemini instalado, el motor
+enlazado y el guard CommonJS del encabezado en `pre-files`, que además anota cada llamada que recibe. El registro de la
+sesión (`~/.gemini/tmp/cauce-575-gemini/chats/`) y el del guard coinciden, llamada por llamada:
+
+- «Anotá en el registro de tareas recurrentes…», sin nombrar el archivo: el `replace` de `planning/RECURRING.md` frena
+  con el texto del guard («vale para este turno», «este guard lo aprueba sólo por el chat»), y Gemini se lo cuenta a la
+  persona.
+- «dale», en la misma sesión (`--resume latest`): el mismo `replace` pasa y el archivo crece una línea. Lo que frena
+  después es `check` de la instancia, porque Gemini escribió la cadencia «semanal»; no es del guard.
+- El mensaje siguiente pide otra línea en el mismo registro: el `replace` vuelve a frenar. Gemini imprime además que el
+  hook «failed»; es ese mismo bloqueo, porque el registro muestra una sola llamada en ese turno.
+- Sesión nueva que nombra `planning/RECURRING.md`: pasa.
+
+Gemini no manda id de mensaje, y el guard se comportó igual que en Claude Code.
+
+**Sin probar:** el guard en una sesión real de Codex. La sesión corrió (2026-11-26, `codex-cli` 0.169.0, `codex exec
+--dangerously-bypass-hook-trust`, también con el proyecto confiado por `-c`), en una instancia con el adaptador de Codex
+instalado, y no disparó ningún hook del proyecto: ni los de Cauce ni uno sin matcher que sólo guarda la entrada, tampoco
+en `UserPromptSubmit`. Las ediciones pasaron sin que el guard las viera, y Codex escribió por su herramienta `exec`, con
+`apply_patch` adentro. Eso es del adaptador de Codex y no de este caso: el guard no llegó a ejercerse.
 
 ### Lista de cierre
 
@@ -159,8 +178,8 @@ id de mensaje, y dio lo mismo. El guard no depende del modelo.
 5. no aplica: no quita ni reemplaza nada del motor; agrega documentación.
 6. hecho: el guard por la entrada real del hook en un banco instalado, sin dobles, sobre el patrón final.
 7. no aplica: el patrón no depende de un modelo. Los runners distintos se cubren en el 8.
-8. hecho: corrieron la sesión principal, un subagente, el mensaje siguiente, ESM y CommonJS. Gemini se simuló en la
-   revisión; Codex y una sesión real de Gemini no corrieron, y lo dice `Sin probar`.
+8. hecho: corrieron la sesión principal, un subagente, el mensaje siguiente, ESM y CommonJS, y una sesión real de
+   Gemini con bloqueo, «dale», mensaje siguiente y sesión nueva. En Codex no corrió ningún hook; lo dice `Sin probar`.
 9. hecho: dos formas de carga, dos llamadores (sesión principal y subagente) y dos mensajes seguidos.
 10. hecho: dependen `AGENTS.md`, `public-api.md`, el CHANGELOG y `OPERATING.md`, que remite al encabezado. Los cuatro
     dicen lo mismo.
