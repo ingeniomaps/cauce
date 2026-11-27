@@ -27,6 +27,7 @@ const CHAT = require('./chat')
 const { ordersPush } = require('./orders')
 const CF = require('./confirm')
 const TRAIL = require('./trail')
+const { decide } = require('./push-destination')
 
 // Lo que va entre `git push` y el fin del comando.
 const PUSH = new RegExp(String.raw`\bgit\s+push\b(${SAME_COMMAND}*)`, 'g')
@@ -193,16 +194,15 @@ function publish(input, command) {
   const filed = new Set(root ? AP.read(root) : [])
   const live = liveBranches(dir, root)
   const destinations = pushes.flatMap((match) => destinationsOf(match[1], dir))
-  if (destinations.some((to) => to.unreadable)) block(UNREADABLE)
-  const byFile = sure ? destinations.filter((to) => to.item && to.item.startsWith('push ')
-    && filed.has(filedAs(to, topOf()))) : []
-  const left = destinations.filter((to) => !byFile.includes(to))
-  const unlisted = left.filter((to) => to.every || (live.has(to.branch) && !listed.has(to.branch)))
-  if (unlisted.length) block(liveMessage(unlisted, input, topOf(), sure))
+  const decided = decide(destinations, { sure, live, listed, filed, allowPush: runner.allowPush === true,
+    keyOf: (to) => filedAs(to, topOf()) })
+  if (decided.reason === 'ilegible') block(UNREADABLE)
+  if (decided.verdict === 'live') block(liveMessage(decided.unlisted, input, topOf(), sure))
   // Con la llave puesta no hizo falta ninguna aprobación, así que no hay ninguna que anotar: la
   // autorización ya está escrita en `ops.config.json`, y repetirla en cada push sería registrar el archivo
   // del proyecto contra sí mismo.
-  if (runner.allowPush === true) return
+  if (decided.reason === 'allowPush') return
+  const { byFile, left } = decided
   const items = [...new Set(left.map((to) => filedAs(to, topOf())))]
   // Se pregunta sin conceder, a diferencia de lo que pasa por `AP.pending`: volver a leer lo que ya se
   // leyó no agrega consecuencia y volver a publicar sí, así que la autorización de un push vale para esa

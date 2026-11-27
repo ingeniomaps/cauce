@@ -389,6 +389,11 @@
     "branches": 97,
     "functions": 100
   },
+  "engine/hooks/push-destination.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/hooks/push.js": {
     "lines": 100,
     "branches": 97,
