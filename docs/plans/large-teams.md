@@ -588,8 +588,8 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
 
 1. **La vista compuesta** (sección 6), como caso propio, con el filtro de `ops lines`, la clave nueva de
    `ops.config.local.json` y la unión de `done/` que lee también `archive/`. La clave `tasks` entra ya acá, validada y
-   clasificada como llave que afloja, porque es lo que prende la vista; su protección por `keysOf` y la función de
-   destino siguen en el punto 4. `check` sobre los archivos del árbol pasa al punto 5, donde se parte lo propio de lo
+   clasificada como llave que afloja, porque es lo que prende la vista; prenderla sin destino y la función de destino
+   siguen en el punto 4. `check` sobre los archivos del árbol pasa al punto 5, donde se parte lo propio de lo
    ajeno.
 2. El registro `organization/people.json` con `leads` y `roles`, la resolución de la persona y el cambio de significado
    de `owner`.
@@ -602,8 +602,9 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
 
 *1b — publicar.*
 
-4. La clave `tasks` (repositorio, rama y hora de cierre), el modo opt-in, **`keysOf` leyéndola de la raíz** y **la
-   función pura de destino** compartida por el guard de push y `sync`.
+4. La clave `tasks` (repositorio, rama y hora de cierre), el modo opt-in, **prenderlo también se confirma** (caso 586;
+   la protección de `repo` y `branch` la da desde la 1a la confirmación de las llaves que aflojan, no `keysOf`) y **la
+   función pura de destino** compartida por el guard de push y `sync` (caso 587).
 5. El árbol de tareas: su creación según el modo, con commit inicial y su `.gitignore`, y la comprobación de ramas
    `tasks/*` en el remoto y en cada clon; la ruta por máquina reconocida como raíz por el guard de límites; y las reglas
    de `check` de la sección 10, con lo ajeno como aviso. Del guard ya está la carpeta de la persona (caso 570), y sin el árbol
