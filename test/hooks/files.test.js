@@ -84,14 +84,20 @@ test('guards de archivos protegen secretos y snapshots, pero permiten plantillas
   assert.doesNotThrow(() => execute('generated', { tool_input: { file_path: '/project/src/client.go' } }))
 })
 
-// Caso 565: el sufijo de plantilla detrás de un guion frenaba como un `.env` real, al editarla y por el shell.
+// Caso 565: el sufijo de plantilla detrás de un guion frenaba como un `.env` real, al editarla, al leerla y por el
+// shell.
 test('una plantilla .env con el sufijo tras un guion pasa, y el .env real sigue frenando', () => {
+  const root = tempRoot('ops-hook-secretos-plantilla-')
+  fs.writeFileSync(path.join(root, 'ops.config.json'), JSON.stringify({ project: 'x', mode: 'embedded' }))
+  const reads = (name) => ({ cwd: root, tool_input: { file_path: path.join(root, name) } })
   const runs = (command) => ({ cwd: '/project', tool_input: { command } })
   const templates = ['.env.local-template', '.env.production-template', '.env.production-example', '.env.local-sample']
   for (const name of templates) {
     assert.doesNotThrow(() => execute('secrets', { tool_input: { file_path: `/project/${name}` } }), name)
+    assert.doesNotThrow(() => execute('secrets-read', reads(name)), name)
     assert.doesNotThrow(() => execute('secrets-shell', runs(`sed -i '/JWT/d' ${name}`)), name)
   }
+  blocked('secrets-read', reads('.env.local'), /leerla/)
   for (const name of ['.env.local', '.env.production', '.env.local-templates', '.env.template-local']) {
     blocked('secrets', { tool_input: { file_path: `/project/${name}` } }, /parece contener secretos/)
   }

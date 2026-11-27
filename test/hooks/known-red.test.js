@@ -100,6 +100,27 @@ test('un rojo declarado vence: vencido no cuenta y el bloqueo lo nombra, sin fec
   assert.doesNotMatch(message, /test \(exit/, 'el que no tiene fecha todavía no frena')
 })
 
+// Caso 560: el vencimiento se cuenta con el día del huso que declara la instancia del commit, aunque el CLI haya
+// anotado otra raíz antes. Kiritimati (UTC+14) y Etc/GMT+12 (UTC-12) están siempre en días distintos.
+test('verify vence un rojo con el día de su propia instancia', () => {
+  const { useRoot } = require('../../engine/cli/io')
+  const day = (zone) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date())
+  const west = tempRoot('cauce-rojo-oeste-')
+  fs.writeFileSync(path.join(west, 'ops.config.json'), JSON.stringify({ project: 'w', mode: 'embedded',
+    timeZone: 'Etc/GMT+12' }))
+  const dir = repo('cauce-rojo-huso-', `app: lint — heredado · vence ${day('Etc/GMT+12')}\n`)
+  const config = path.join(dir, 'ops.config.json')
+  const declared = JSON.parse(fs.readFileSync(config, 'utf8'))
+  fs.writeFileSync(config, JSON.stringify({ ...declared, timeZone: 'Pacific/Kiritimati' }))
+  git(['add', '-A'], dir)
+  useRoot(west)
+  try {
+    assert.match(messageOf('verify', commit(dir)), /lint estaba declarado en rojo hasta el/)
+  } finally {
+    useRoot('')
+  }
+})
+
 test('check avisa el rojo vencido y el que no tiene fecha', () => {
   const target = path.join(tempRoot('cauce-rojo-check-vence-'), 'demo-ops')
   assert.equal(run(['init', target, '--name', 'Demo', '--mode', 'sidecar', '--no-install']).status, 0)

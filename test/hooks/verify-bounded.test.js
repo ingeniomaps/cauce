@@ -310,3 +310,20 @@ test('un gate que pasa con más de un megabyte de salida no frena', () => {
   const loud = repo('cauce-verify-ruidoso-', {}, { verify: 'head -c 2000000 /dev/zero | tr "\\0" a; exit 0' })
   assert.doesNotThrow(() => execute('verify', commit(loud)))
 })
+
+// Caso 564: al pasar el búfer, el bloqueo dice que fue el búfer, y lo que el gate lanzó muere con él.
+test('un gate que pasa el búfer lo dice, y no deja nada corriendo', () => {
+  const { limits } = require('../../engine/hooks/shell')
+  const previous = limits.bufferBytes
+  limits.bufferBytes = 64 * 1024
+  try {
+    const late = 'node -e "setTimeout(() => require(\'fs\').writeFileSync(\'TARDE\', \'\'), 2500)" & '
+      + 'head -c 200000 /dev/zero | tr "\\0" a; wait'
+    const dir = repo('cauce-verify-bufer-', {}, { verify: late })
+    assert.match(messageOf('verify', commit(dir)), /verify \(SIG[A-Z]+, [\d.]+ s\): su salida pasó el búfer y lo cortó/)
+    spawnSync('sleep', ['3'])
+    assert.equal(fs.existsSync(path.join(dir, 'TARDE')), false, 'no quedó nada del gate corriendo')
+  } finally {
+    limits.bufferBytes = previous
+  }
+})

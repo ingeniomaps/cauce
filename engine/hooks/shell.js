@@ -395,13 +395,16 @@ function shellBoundary(input) {
   if (hooked) block(hooked)
 }
 
+// Lo cambian sólo las pruebas, que no pueden escribir 256 MB para ver el corte; nada más lo toca.
+const limits = { bufferBytes: 256 * 1024 * 1024 }
+
 function run(program, args, cwd, extra = {}, { timeoutMs } = {}) {
   const env = { ...process.env, ...extra }
   delete env.NODE_TEST_CONTEXT
   const started = Date.now()
   const bounded = timeoutMs ? { timeout: timeoutMs, detached: true } : {}
   // Con el búfer de siempre, 1 MB, Node mataba con SIGTERM a una suite que pasaba y hablaba de más.
-  const result = spawnSync(program, args, { cwd, encoding: 'utf8', stdio: 'pipe', env, maxBuffer: 256 * 1024 * 1024,
+  const result = spawnSync(program, args, { cwd, encoding: 'utf8', stdio: 'pipe', env, maxBuffer: limits.bufferBytes,
     ...bounded })
   const timedOut = Boolean(result.error && result.error.code === 'ETIMEDOUT')
   // Al cortar, `spawnSync` mata al proceso que lanzó y no a sus hijos: `npm run test` muere y el jest que
@@ -432,4 +435,4 @@ function takenWhole(root, line) {
   return rules.some(([pattern, , open, by]) => open && !by && pattern.test(command))
 }
 
-module.exports = { destructive, gitAdd, shellBoundary, run, takenWhole, unplaced }
+module.exports = { destructive, gitAdd, shellBoundary, limits, run, takenWhole, unplaced }
