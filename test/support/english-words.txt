@@ -613,6 +613,7 @@ east
 edge
 edit
 edited
+edits
 edpb
 effect
 effective
