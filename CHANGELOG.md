@@ -72,6 +72,11 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **`automation doctor` de Codex da error si el proyecto no está confiado** (caso 583). Con `codex-cli` 0.169.0,
+  `codex exec` en una carpeta sin confiar saltea los hooks de su `.codex/`, así que corría sin un solo guard de Cauce,
+  y `doctor` decía «adaptador operativo». Ahora mira también `[projects."<ruta>"]` en el `config.toml` de Codex, con lo que Codex acepta —la carpeta, su raíz git o, en un worktree, el repo principal, por su
+  ruta real—, y dice cómo confiarla. Medido con el binario: lo que escribe `codex exec --trust` es lo que `doctor` lee.
+
 - **Un guard del proyecto ve el archivo que edita Codex** (caso 584). Codex escribe con `apply_patch`, que llega con el
   parche en `command` y sin `file_path`, así que un guard de `guards.pre-files` escrito como un hook de Claude Code no
   veía ningún archivo y dejaba pasar. Ahora el motor lo corre una vez por cada archivo del parche, con su `file_path` y

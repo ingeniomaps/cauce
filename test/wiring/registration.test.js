@@ -74,7 +74,8 @@ test('un plugin ajeno que se llama cauce no es asunto de doctor', () => {
 // Los hooks de Codex que nadie confió (caso 434), con un `CODEX_HOME` propio de la prueba donde se los confía; por qué
 // no el de quien la corre, en `test/support/environment.js`. Qué cuenta como confiado, en `trustProblems`.
 test('doctor da error con los hooks de Codex sin confiar, y calla cuando están confiados', () => {
-  const base = tempRoot('cauce-codex-trust-')
+  // Real: `doctor` compara contra la ruta real, y un temporal que pasa por un enlace no la daría.
+  const base = fs.realpathSync(tempRoot('cauce-codex-trust-'))
   const codexHome = path.join(base, 'codex-home')
   const workspace = path.join(base, 'repo')
   const target = path.join(workspace, 'ops')
@@ -96,10 +97,16 @@ test('doctor da error con los hooks de Codex sin confiar, y calla cuando están 
   // de menos, lo cuenta.
   const keys = ['pre_tool_use:0:0', 'pre_tool_use:1:0', 'user_prompt_submit:0:0', 'session_end:0:0']
   const entry = (key) => `[hooks.state."${hooks}:${key}"]\ntrusted_hash = "sha256:x"\n`
+  const project = `[projects."${workspace}"]\ntrust_level = "trusted"\n`
   fs.writeFileSync(path.join(codexHome, 'config.toml'), keys.map(entry).join('\n'))
+  const hooksOnly = runCli(['automation', 'doctor', target, 'codex'])
+  assert.doesNotMatch(`${hooksOnly.stdout}${hooksOnly.stderr}`, /sin confiar/)
+  assert.match(`${hooksOnly.stdout}${hooksOnly.stderr}`, /no es un proyecto confiado/,
+    'falta confiar el proyecto (caso 583)')
+  fs.writeFileSync(path.join(codexHome, 'config.toml'), [project, ...keys.map(entry)].join('\n'))
   const trusted = runCli(['automation', 'doctor', target, 'codex'])
-  assert.doesNotMatch(`${trusted.stdout}${trusted.stderr}`, /sin confiar/)
-  fs.writeFileSync(path.join(codexHome, 'config.toml'), keys.slice(1).map(entry).join('\n'))
+  assert.doesNotMatch(`${trusted.stdout}${trusted.stderr}`, /sin confiar|no es un proyecto confiado/)
+  fs.writeFileSync(path.join(codexHome, 'config.toml'), [project, ...keys.slice(1).map(entry)].join('\n'))
   const one = runCli(['automation', 'doctor', target, 'codex'])
   assert.match(`${one.stdout}${one.stderr}`, /1 hook\(s\) de .* sin confiar/)
 })
@@ -109,7 +116,7 @@ test('doctor da error con los hooks de Codex sin confiar, y calla cuando están 
 test('la confianza de Codex sin CODEX_HOME se busca en el home, y un hooks.json raro no cuenta hooks', () => {
   const { registrationProblems } = require('../../engine/automation/registration')
   const runner = require('../../automatization/runners/codex/manifest.json')
-  const base = tempRoot('cauce-codex-trust-forma-')
+  const base = fs.realpathSync(tempRoot('cauce-codex-trust-forma-'))
   const file = path.join(base, 'hooks.json')
   const previous = { CODEX_HOME: process.env.CODEX_HOME, HOME: process.env.HOME }
   delete process.env.CODEX_HOME
@@ -119,7 +126,8 @@ test('la confianza de Codex sin CODEX_HOME se busca en el home, y un hooks.json 
     assert.match(registrationProblems({ configTarget: file }, runner).join('\n'),
       new RegExp(`1 hook\\(s\\) .* sin confiar en ${path.join(base, '.codex', 'config.toml')}`))
     fs.mkdirSync(path.join(base, '.codex'))
-    fs.writeFileSync(path.join(base, '.codex', 'config.toml'), `[hooks.state."${file}:pre_tool_use:0:0"]\n`)
+    fs.writeFileSync(path.join(base, '.codex', 'config.toml'), `[hooks.state."${file}:pre_tool_use:0:0"]\n`
+      + `[projects."${path.dirname(base)}"]\ntrust_level = "trusted"\n`)
     assert.deepEqual(registrationProblems({ configTarget: file }, runner), [])
     const shapes = ['{', '{}', JSON.stringify({ hooks: { PreToolUse: 'x' } }),
       JSON.stringify({ hooks: { Stop: [{}] } })]
@@ -132,6 +140,90 @@ test('la confianza de Codex sin CODEX_HOME se busca en el home, y un hooks.json 
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
     }
+  }
+})
+
+// La confianza del proyecto (caso 583), con las rutas que midió el caso. Qué cuenta y por qué, en
+// `projectTrustProblems`.
+test('doctor da error con el proyecto de Codex sin confiar: vale la carpeta o su raíz git, no una de arriba', () => {
+  const { registrationProblems } = require('../../engine/automation/registration')
+  const runner = require('../../automatization/runners/codex/manifest.json')
+  const base = fs.realpathSync(tempRoot('cauce-codex-proyecto-'))
+  const root = path.join(base, 'repo')
+  const dir = path.join(root, 'ops')
+  const file = path.join(dir, '.codex', 'hooks.json')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ command: 'x' }] }] } }))
+  const home = path.join(base, 'codex-home')
+  fs.mkdirSync(home)
+  const previous = process.env.CODEX_HOME
+  process.env.CODEX_HOME = home
+  const hooks = `[hooks.state."${file}:pre_tool_use:0:0"]\ntrusted_hash = "sha256:x"\n`
+  const problems = (...projects) => {
+    fs.writeFileSync(path.join(home, 'config.toml'), [hooks, ...projects].join('\n'))
+    return registrationProblems({ configTarget: file }, runner).join('\n')
+  }
+  const entry = (where, level = 'trusted') => `[projects."${where}"]\ntrust_level = "${level}"\n`
+  try {
+    assert.match(problems(), new RegExp(`${dir} no es un proyecto confiado en ${path.join(home, 'config.toml')}`))
+    assert.equal(problems(entry(dir)), '')
+    assert.match(problems(entry(dir, 'untrusted')), /no es un proyecto confiado/)
+    // Vacía la tabla del proyecto, el `trust_level` de la siguiente no es suyo.
+    assert.match(problems(`[projects."${dir}"]\n`, entry(base)), /no es un proyecto confiado/)
+    assert.match(problems(entry(root)), /no es un proyecto confiado/, 'sin git, la de arriba no cuenta')
+    fs.mkdirSync(path.join(root, '.git'))
+    assert.equal(problems(entry(root)), '', 'con git, la raíz cuenta')
+    assert.equal(problems(entry(dir, 'untrusted'), entry(root)), '', 'con dos entradas, basta una confiada')
+    assert.match(problems(entry(base)), /no es un proyecto confiado/, 'la de arriba de la raíz git, no')
+    // Comentada, una línea no confía nada.
+    assert.match(problems(`[projects."${dir}"]\n# trust_level = "trusted"\n`), /no es un proyecto confiado/)
+    assert.match(problems(`# [projects."${dir}"]\ntrust_level = "trusted"\n`), /no es un proyecto confiado/)
+    // Abierta por un enlace, Codex compara la ruta real: la del enlace no confía.
+    const link = path.join(base, 'enlace')
+    fs.symlinkSync(root, link)
+    const linked = path.join(link, 'ops', '.codex', 'hooks.json')
+    const viaLink = (...projects) => {
+      fs.writeFileSync(path.join(home, 'config.toml'), [hooks.replace(file, linked), ...projects].join('\n'))
+      return registrationProblems({ configTarget: linked }, runner).join('\n')
+    }
+    assert.equal(viaLink(entry(root)), '')
+    assert.match(viaLink(entry(link)), /no es un proyecto confiado/)
+    assert.match(viaLink(entry(path.join(link, 'ops'))), /no es un proyecto confiado/)
+    // Un worktree confiado por su repo principal.
+    const main = path.join(base, 'principal')
+    const worktree = path.join(base, 'worktree')
+    fs.mkdirSync(path.join(main, '.git', 'worktrees', 'w'), { recursive: true })
+    fs.writeFileSync(path.join(main, '.git', 'worktrees', 'w', 'commondir'), '../..\n')
+    const inTree = path.join(worktree, 'ops', '.codex', 'hooks.json')
+    fs.mkdirSync(path.dirname(inTree), { recursive: true })
+    fs.writeFileSync(inTree, fs.readFileSync(file))
+    fs.writeFileSync(path.join(worktree, '.git'), `gitdir: ${path.join(main, '.git', 'worktrees', 'w')}\n`)
+    fs.writeFileSync(path.join(home, 'config.toml'), [hooks.replace(file, inTree), entry(main)].join('\n'))
+    assert.deepEqual(registrationProblems({ configTarget: inTree }, runner), [])
+    // Un `commondir` absoluto que nombra el principal por un enlace: vale su ruta real.
+    const mainLink = path.join(base, 'enlace-principal')
+    fs.symlinkSync(main, mainLink)
+    const meta = path.join(base, 'meta', 'w')
+    fs.mkdirSync(meta, { recursive: true })
+    fs.writeFileSync(path.join(meta, 'commondir'), `${path.join(mainLink, '.git')}\n`)
+    fs.writeFileSync(path.join(worktree, '.git'), `gitdir: ${meta}\n`)
+    assert.deepEqual(registrationProblems({ configTarget: inTree }, runner), [])
+    // Un `.git` que no apunta a nada, o a un principal que ya no está, no confía nada.
+    const unconfirmed = /no es un proyecto confiado/
+    fs.writeFileSync(path.join(worktree, '.git'), 'otra cosa\n')
+    assert.match(registrationProblems({ configTarget: inTree }, runner).join('\n'), unconfirmed)
+    fs.writeFileSync(path.join(meta, 'commondir'), `${path.join(base, 'borrado', '.git')}\n`)
+    fs.writeFileSync(path.join(worktree, '.git'), `gitdir: ${meta}\n`)
+    assert.match(registrationProblems({ configTarget: inTree }, runner).join('\n'), unconfirmed)
+    // Sin hooks instalados no hay nada que confiar; y un config.toml ilegible lo dice en vez de darlo por sin confiar.
+    assert.deepEqual(registrationProblems({ configTarget: path.join(base, 'no-esta', 'hooks.json') }, runner), [])
+    fs.rmSync(path.join(home, 'config.toml'))
+    fs.mkdirSync(path.join(home, 'config.toml'))
+    assert.match(registrationProblems({ configTarget: file }, runner).join('\n'),
+      /no se pudo leer .*config\.toml \(EISDIR\)/)
+  } finally {
+    if (previous === undefined) delete process.env.CODEX_HOME
+    else process.env.CODEX_HOME = previous
   }
 })
 
