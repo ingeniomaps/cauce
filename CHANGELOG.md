@@ -162,6 +162,13 @@ diseño — eso vive en el commit y en el código.
   un código más; ahora lo nombra, y para `SIGKILL` y 137 sugiere falta de memoria. Y una suite que pasa e imprime más
   de 1 MB ya no falla en Verify: Node la cortaba por el búfer.
 
+- **`autobuild` dicta el id de runner en cada comando de `ops`** (caso 606). Cada agente corre en un shell propio y el
+  `export CAUCE_RUNNER` que imprime `ops claim` no le llega a ninguno, así que el id salía de la carpeta desde donde
+  cada uno corriera `ops`: en una instancia sidecar, el que lo corría desde otra carpeta leía la reserva propia como de
+  otro runner, y la corrida paraba en Pick. Ahora `autobuild` toma el id de la primera lectura de planning y lo pasa
+  con `--runner-id <id>`, una bandera nueva que acepta cualquier comando y que manda sobre `CAUCE_RUNNER`; `ops
+  context --json` dice con qué id contestó. Sin la bandera, el id se deduce como siempre.
+
 ## [0.124.0] - 2026-11-21
 
 ### Agregado
