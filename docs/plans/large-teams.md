@@ -651,7 +651,8 @@ entraron en la fase 1:
 **Fase 5 — documentación.** La reescritura de `teamwork.md` (la reversión, con la tabla de tamaños y la alternativa
 descartada de la sección 1) y una guía del modo, con el CI y el modelo de amenaza. La guía dice que `sync` empuja sin
 los hooks de la instancia, así que un control de la empresa sobre el árbol va en un workflow del repositorio y no en un
-hook local (caso 598).
+hook local (caso 598). Y dice que en el piloto un reclamo de hito no envejece en ninguna salida: lo suelta quien lo
+tiene, con `ops release`, hasta que llegue el reclamo viejo del punto 11 (caso 592).
 
 ## 14. Decisiones
 
