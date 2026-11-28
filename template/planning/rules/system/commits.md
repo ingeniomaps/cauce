@@ -56,9 +56,11 @@ Push, PR, merge, tags, deploy y rollback requieren la autorización configurada 
 
 El motor comprueba el push contra `runner.allowPush` —que no llega a la rama viva
 sin `runner.pushToLiveBranches`, ni a un subagente— o contra la orden que la persona da en el chat
-nombrando el remoto y la rama. Reescribir historia publicada
-no entra en esa autorización y se frena siempre — también cuando la reescritura es un `--amend`, que el
-guard distingue mirando si algún remoto alcanza al commit.
+nombrando el remoto y la rama. En modo de tareas hay un tercer canal, sólo para los comandos de `ops` que publican
+el árbol de tareas: la clave `tasks` los autoriza a empujarlo a su repositorio y su rama, y a nada más. Ese push
+corre dentro del motor, donde ningún guard lo ve, así que cada commit que sale se comprueba ahí adentro. Reescribir
+historia publicada no entra en esa autorización y se frena siempre — también cuando la reescritura es un `--amend`,
+que el guard distingue mirando si algún remoto alcanza al commit.
 
 Los otros cinco los comprueba donde tienen una forma reconocible en un comando, y en ningún otro lado. Se
 frenan hasta que una persona los apruebe: actuar sobre un PR con `gh` —mergear, aprobar, cerrar,
