@@ -42,6 +42,15 @@ function owner(root) {
   return result.status === 0 ? (result.stdout || '').trim() : ''
 }
 
+// El id que llegó con `--runner-id` (caso 606). Va al entorno porque `runner()` lo lee de ahí, y se recuerda que vino
+// por la bandera para que un error no mande a sacar una variable que nadie exportó.
+let flagged = false
+function declare(id) {
+  process.env.CAUCE_RUNNER = id
+  flagged = true
+}
+const fromFlag = () => flagged
+
 // Qué runner soy, que no es lo mismo que quién soy. En una máquina con varios agentes la identidad de
 // git es la misma para todos —`git config user.email` no distingue una sesión de otra—, así que si lo
 // que decide «esto es mío» fuera el owner, el segundo agente tomaría por propia la tarea del primero y
@@ -214,6 +223,6 @@ function releaseCommand(id, root, slug) {
 }
 
 module.exports = {
-  DIR, STALE_DAYS, owner, runner, branchOf, file, read, content, validate, warnings, releaseCommand, readMilestones,
-  milestoneContent, validateMilestones, withMachine, withFields,
+  DIR, STALE_DAYS, owner, runner, declare, fromFlag, branchOf, file, read, content, validate, warnings, releaseCommand,
+  readMilestones, milestoneContent, validateMilestones, withMachine, withFields,
 }

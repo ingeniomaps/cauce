@@ -74,7 +74,9 @@ const CHECKPOINT_HELD = {
 
 const CONTEXT = {
   type: 'object', additionalProperties: false,
-  required: ['blocked', 'hasTask', 'wipActive', 'queued', 'cast', 'readOk'],
+  // `runner` y `wipFile` el motor los emite siempre. Opcionales, el transcriptor los podía omitir, y la corrida
+  // dictaba sin id y nombraba el plan como `undefined` (caso 606).
+  required: ['blocked', 'hasTask', 'wipActive', 'queued', 'cast', 'readOk', 'runner', 'wipFile'],
   properties: {
     // Si el comando salió con error no hay estado que reportar, y `hasTask: false, queued: 0` es
     // exactamente lo que un modelo completa cuando no tiene qué poner. Sin este campo esa invención se
@@ -135,6 +137,8 @@ const CONTEXT = {
     // Dónde va el plan de este runner. El nombre sale de su id y el recorrido no lo deriva: lo
     // pregunta, igual que la fecha.
     wipFile: { type: 'string' },
+    // Con qué id contestó, que el recorrido dicta después en cada comando (caso 606).
+    runner: { type: 'string' },
     // La línea de trabajo de esta sesión, o vacío en el árbol principal. De ahí sale si la tarea se
     // construye en un árbol propio (caso 274).
     line: { type: 'string' },
@@ -817,6 +821,28 @@ if (!contract.rootOk) {
 const LINE = NAMED_LINE || ((contract.lines || []).includes(ASKED) ? ASKED : '')
 if (LINE && LINE === ASKED) ASKED = ''
 const ON_LINE = LINE ? ` --line ${LINE}` : ''
+// El id de runner de la corrida, dictado con `--runner-id` en cada comando de `ops` desde que se conoce (caso 606).
+// Cada agente corre en un shell propio y el `export` de `claim` no le llega a ninguno: sin el id, el comando lo
+// deducía del `cd` que cada uno pusiera, y en sidecar la reserva propia se leía «desde otro runner». Bandera y no
+// `CAUCE_RUNNER=` delante, porque un permiso `Bash(node:*)` no pasa esa asignación. Documentado y no verificado en una
+// sesión: «An allow rule won't match past an assignment of any other variable» (code.claude.com/docs/en/permissions,
+// leída 2026-11-28).
+//
+// Lo fija la primera lectura de planning, que ya resolvió la variable exportada y la línea (casos 394, 411 y 429), y
+// la fija venga como venga: si llega vacía, la corrida sigue sin id. Esperar a una relectura que lo traiga dejaba
+// fijarlo a una que pudo correr desde otra carpeta, que es el defecto que esto cierra. `null` es «todavía no se leyó».
+let RUNNER = null
+const runnerFlag = () => {
+  if (!RUNNER) return ''
+  const word = /^[\w@%+=:,./-][\w@%+=:,./#-]*$/.test(RUNNER) ? RUNNER : `'${RUNNER.replace(/'/g, `'\\''`)}'`
+  return ` --runner-id ${word}`
+}
+// Un valor transcripto por un agente: el vacío a veces llega con sus comillas escritas (caso 083).
+const unquoted = (value) => {
+  let out = String(value || '').trim()
+  while (out.length > 1 && QUOTES.includes(out[0]) && out[out.length - 1] === out[0]) out = out.slice(1, -1).trim()
+  return out
+}
 
 const stale = (contract.staleAdapter || []).filter((file) => file.includes('.claude/'))
 if (stale.length) {
@@ -919,7 +945,8 @@ const registerHuman = async (prompt, label, slug = '') => {
   if (!slug) return ''
   const pending = async () => {
     const row = await clerk(
-      `Corré "node tools/ops.js context ${P}${ON_LINE} --json" desde ${ROOT}. Copiá en tasks el campo task de cada `
+      `Corré "node tools/ops.js context ${P}${ON_LINE}${runnerFlag()} ` +
+      `--json" desde ${ROOT}. Copiá en tasks el campo task de cada `
       + 'fila de humanActions, entero y tal cual, sin recortarlo ni corregirlo; si no hay ninguna, tasks va '
       + 'vacío. Poné readOk en true sólo si el comando salió con código 0 y devolvió JSON. El comando es la '
       + 'fuente de verdad: no abras archivos de planning.',
@@ -990,6 +1017,8 @@ const halt = async (reason, detail = '', subject = '') => {
 // Gate, mutex de WIP y selección de tarea salen de un comando determinista: AWAITING_REVIEW, BACKLOG,
 // WIP y HUMAN_ACTIONS nunca entran al contexto de un modelo, y su tamaño deja de costar tokens.
 const readContext = () => readPlanning().then((read) => {
+  // En una sola línea: partido, cortaría cada comando que lo lleve.
+  if (read && read.readOk && RUNNER === null) RUNNER = /[\r\n]/.test(unquoted(read.runner)) ? '' : unquoted(read.runner)
   if (read && read.writeTo) {
     HUMAN = humanWhere(read.writeTo)
     HUMAN_FORM = humanForm(read.writeTo)
@@ -998,11 +1027,12 @@ const readContext = () => readPlanning().then((read) => {
   return read
 })
 const readPlanning = () => clerk(
-  `Corré "node tools/ops.js context ${P}${ON_LINE} --json" desde ${ROOT} y reportá sólo lo que imprimió. ` +
+  `Corré "node tools/ops.js context ${P}${ON_LINE}${runnerFlag()} --json" desde ${ROOT} ` +
+  `y reportá sólo lo que imprimió. ` +
   // Sin nombrarlos, un agente los dedujo: con el WIP en phase: Review contestó `awaiting-review` sobre un comando que
   // había dicho `""`, y la corrida paró buscando un checkpoint que no existía (caso 430).
   `Copiá blocked y queued de sus campos, tal cual: no los deduzcas del WIP ni de su phase. Derivá hasTask ` +
-  `de si task es null, wipActive de si wip es null, claimed del campo claimed, today, wipFile, checkpoint y ` +
+  `de si task es null, wipActive de si wip es null, claimed del campo claimed, today, wipFile, runner, checkpoint y ` +
   `line de sus campos —line vacío si viene null—, rules del campo rules tal cual, wip con sus campos complete, ` +
   `pending y phase tal cual si viene —y ` +
   `omitilo entero si wip es null, sin inventar ceros—, y lane ` +
@@ -1024,13 +1054,7 @@ const readPlanning = () => clerk(
 let planning = await readContext()
 // La línea es la de la carpeta donde corre y no cambia en la corrida: se toma acá porque la última lectura,
 // con el hito ya terminado, es justo la que el cierre usa para escribir el checkpoint.
-// Llega transcripta por un agente, y un valor vacío a veces llega con sus comillas escritas (caso 083): lo que
-// no es un nombre de línea no se le dicta a quien escribe el checkpoint.
-const unquoted = (value) => {
-  let out = String(value || '').trim()
-  while (out.length > 1 && QUOTES.includes(out[0]) && out[out.length - 1] === out[0]) out = out.slice(1, -1).trim()
-  return out
-}
+// Lo que no es un nombre de línea no se le dicta a quien escribe el checkpoint.
 const runLine = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(unquoted((planning || {}).line)) ? unquoted(planning.line) : ''
 if (!planning) return halt('context-unavailable', `no se pudo leer el estado de ${P}`)
 // Que el agente conteste no significa que haya leído: el schema se completa igual con ceros. Parar acá
@@ -1195,7 +1219,8 @@ while (rounds++ < MAX_TASKS) {
   if (!planning.claimed && !planning.wipActive) {
     phase('Claim')
     const claim = await clerk(
-      `Corré "node tools/ops.js claim ${P} ${task.id}${ON_LINE}" desde ${ROOT}. No escribas ningún archivo vos: lo ` +
+      `Corré "node tools/ops.js claim ${P} ${task.id}${ON_LINE}${runnerFlag()}" ` +
+      `desde ${ROOT}. No escribas ningún archivo vos: lo ` +
       `escribe el comando. claimed=true sólo con exit 0; si falla porque la tomó otro, claimed=false y ` +
       `copiá el mensaje en details.${DECLINABLE(completed)}`,
       { schema: CLAIM, label: `claim:${task.id}` },
@@ -1311,7 +1336,8 @@ while (rounds++ < MAX_TASKS) {
       // falla, la relectura la trae en `manualHeld` y la vuelta siguiente para nombrándola.
       if ((planning.manual || []).includes(task.id)) {
         await clerk(
-          `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}" desde ${ROOT}: la clasificaste manual, ` +
+          `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}${runnerFlag()}" ` +
+          `desde ${ROOT}: la clasificaste manual, ` +
           `así que la ` +
           'hace la sesión y su reserva no reserva trabajo. No escribas ningún archivo vos: lo escribe el comando.',
           { label: `release:${task.id}` },
@@ -1417,7 +1443,8 @@ while (rounds++ < MAX_TASKS) {
   // Cuesta un agente, porque el recorrido no tiene con qué correr un comando. Un agente contra una
   // corrida entera.
   const releaseBlocked = async () => clerk(
-    `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}" desde ${ROOT}: quedó bloqueada por la fila que `
+    `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}${runnerFlag()}" ` +
+    `desde ${ROOT}: quedó bloqueada por la fila que `
     + 'acabás de registrar y todavía no hay nada construido, así que su reserva no reserva trabajo. No '
     + 'escribas ningún archivo vos: lo escribe el comando.',
     { label: `release:${task.id}` },
@@ -1472,7 +1499,8 @@ while (rounds++ < MAX_TASKS) {
   if (planning.line) {
     phase('Worktree')
     tree = await clerk(
-      `Corré "node tools/ops.js worktree ${P} ${task.id}${ON_LINE} --json" desde ${ROOT} y reportá sólo lo que ` +
+      `Corré "node tools/ops.js worktree ${P} ${task.id}${ON_LINE}${runnerFlag()} ` +
+      `--json" desde ${ROOT} y reportá sólo lo que ` +
       `imprimió: ok=true con exit 0, y path, work, branch, repo y line de sus campos —line vacío si no viene—. ` +
       `Si falla, ok=false y el mensaje en ` +
       `details. No crees ni toques ningún archivo vos: el árbol lo arma el comando.`,
@@ -1619,7 +1647,8 @@ while (rounds++ < MAX_TASKS) {
         // Va **después** de la guarda de arriba y no antes de leer el contexto: si el reemplazo no
         // ocurrió, la tarea sigue viva y su reclamo tiene que seguir puesto (caso 163).
         await clerk(
-          `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}" desde ${ROOT}: quedó partida y su reserva `
+          `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}${runnerFlag()}" ` +
+          `desde ${ROOT}: quedó partida y su reserva `
           + 'ya no aplica. No escribas ningún archivo vos: lo escribe el comando.',
           { label: `release:${task.id}` },
         )
@@ -1712,7 +1741,8 @@ while (rounds++ < MAX_TASKS) {
       const quoted = (one) => `'${String(one).replace(/'/g, `'\\''`)}'`
       const governed = await clerk(
         `Corré node tools/ops.js governed ${quoted(P)}${task.service ? ` --service ${quoted(task.service)}` : ''} `
-        + `--json ${plan.files.map(quoted).join(' ')} desde ${ROOT} y reportá lo que imprimió: readOk en true `
+        + `--json${runnerFlag()} `
+        + `${plan.files.map(quoted).join(' ')} desde ${ROOT} y reportá lo que imprimió: readOk en true `
         + 'sólo si salió con código 0 y devolvió JSON, y pending tal cual. No escribas ningún archivo.',
         { schema: GOVERNED, label: 'governed' },
       )
@@ -1766,7 +1796,8 @@ while (rounds++ < MAX_TASKS) {
       (critiqued ? `Escribí en el WIP una sección ## Crítica con esto, tal cual: ${JSON.stringify(critiqued)}. ` : '') +
       `Registrá el reparto de cargos ${JSON.stringify(cast)} en las decisiones del WIP, para que después se ` +
       `pueda auditar quién revisó qué. Seguí el contrato de WIP exactamente. Al terminar corré ` +
-      `"node tools/ops.js context ${P}${ON_LINE} --json" desde ${ROOT} y reportá con qué status quedó y, en steps, ` +
+      `"node tools/ops.js context ${P}${ON_LINE}${runnerFlag()} ` +
+      `--json" desde ${ROOT} y reportá con qué status quedó y, en steps, ` +
       `cuántos pasos pendientes cuenta ese comando en su campo wip. Tienen que ser ${plan.steps.length}: si ` +
       `cuenta otra cantidad, el formato de los pasos está mal; corregilo sin cambiar su texto y volvé a correrlo.`,
       { label: 'wip', schema: {
@@ -2227,7 +2258,8 @@ while (rounds++ < MAX_TASKS) {
       const note = await registerHuman(`Registrá en ${HUMAN} una fila por cada decisión que la revisión de `
         + `${task.id} dejó abierta, con qué la cierra y quién puede tomarla. El task nunca es `
         + `${task.id} —el porqué es el mismo que en Build—: va la épica, el hito o el recorrido al que `
-        + `alcanza. Antes corré "node tools/ops.js human ${P}" desde ${ROOT}: una decisión que ya tiene una fila `
+        + `alcanza. Antes corré "node tools/ops.js human ${P}${runnerFlag()}" `
+        + `desde ${ROOT}: una decisión que ya tiene una fila `
         + 'pendiente no se vuelve a registrar, aunque esté dicha con otras palabras.'
         + `${WHERE} No inventes responsables ni fechas: ${JSON.stringify(filed)}`, 'review-human')
       decidedNote = `${note}`
@@ -2237,7 +2269,8 @@ while (rounds++ < MAX_TASKS) {
     const seated = (one) => [tree && tree.work, tree && tree.path]
       .reduce((out, from) => (from ? out.split(from).join(declared) : out), one)
     const contrasted = required.length ? await clerk(`Corré "node tools/ops.js review-read <raíz del repositorio git `
-      + `dueño de ${task.service}> --files ${required.join(',')}" desde ${ROOT} y copiá found, why y unread de lo que `
+      + `dueño de ${task.service}> --files ${required.join(',')}${runnerFlag()}" `
+      + `desde ${ROOT} y copiá found, why y unread de lo que `
       + 'imprima, también si sale con 1. No abras ningún archivo ni corras otra cosa.' + WHERE,
     { schema: REVIEW_READ, label: 'review-read' }) : null
     reviewFact = `${review.verdict} por ${cast.review}, sobre `
@@ -2579,7 +2612,7 @@ while (rounds++ < MAX_TASKS) {
     'con las trazas de tests y las entradas de decisions separadas por «; ». Los campos son ' +
     'done, qa, tests, commit, review y critique, más decisions si corresponde; acept, fecha y lane no van, porque ' +
     `ops done los saca del disco. Después corré "cd ${ROOT} && node tools/ops.js done ${P} ${task.id} --fields <ruta ` +
-    `de ${fieldsFile}>${ON_LINE}", tal cual y en un solo comando: escribe ${doneFile(task.id)}, ` +
+    `de ${fieldsFile}>${ON_LINE}${runnerFlag()}", tal cual y en un solo comando: escribe ${doneFile(task.id)}, ` +
     `${planning.base ? 'deja la tarea en su hito del árbol de tareas sin tocar la épica' : 'saca la tarea de la cola, '
       + 'cierra el hito y la épica si corresponde'}, deja ${P}/${planning.wipFile} en status IDLE, suelta la ` +
     'reserva y ' +
@@ -2708,11 +2741,13 @@ const CHECKED = {
 }
 // `--closed` le dice a check qué cerró esta corrida (caso 463).
 const closedFlag = completed.length ? ` --closed ${completed.join(',')}` : ''
-const checkedBy = `Corré "node tools/ops.js check ${P} --json${closedFlag}" desde ${ROOT} y copiá de su salida ok, `
+const checkedBy = `Corré "node tools/ops.js check ${P} --json${closedFlag}${runnerFlag()}" `
+  + `desde ${ROOT} y copiá de su salida ok, `
   + 'errors y warnings tal cual, sin resumir ni reordenar. Que salga con un código distinto de 0 no es una falla tuya: '
   + 'es lo que hay que devolver.'
 const readCheck = () => clerk(
-  `${checkedBy} No arregles nada. Después corré "node tools/ops.js lessons ${P} --json" y copiá su campo ` +
+  `${checkedBy} No arregles nada. Después corré "node tools/ops.js lessons ${P} --json${runnerFlag()}" ` +
+  `y copiá su campo ` +
   'proposals tal cual en lessons, vacío si no hay.',
   { label: 'closing', schema: CHECKED },
 )
@@ -2724,7 +2759,8 @@ const failures = (verdict) => (verdict.errors || []).join(' | ') || 'check sali�
 if (!closing.ok) {
   const broken = failures(closing)
   const repaired = await write(
-    `"node tools/ops.js check ${P}${closedFlag}" salió en rojo al cerrar la corrida, con estos errores: ${broken}. ` +
+    `"node tools/ops.js check ${P}${closedFlag}${runnerFlag()}" ` +
+    `salió en rojo al cerrar la corrida, con estos errores: ${broken}. ` +
     'Reparás sólo estado derivado determinista —un formato, un campo que se deduce de otro, una referencia que quedó ' +
     'vieja—; nunca reescribas aceptación, evidencia ni decisiones para forzar el verde, y si un error pide eso ' +
     'lo dejás como está. En fixed, cada archivo que tocaste; vacío si ninguno.',
@@ -2747,7 +2783,8 @@ if (!closing.ok) {
     const noted = await registerHuman(
       `Registrá en ${HUMAN} una fila: al cerrar la corrida` +
       `${currentMilestone ? ` del hito ${currentMilestone}` : ''}, ` +
-      `"node tools/ops.js check ${P}${closedFlag}" quedó en rojo y repararlo pedía algo que no es estado derivado. ` +
+      `"node tools/ops.js check ${P}${closedFlag}${runnerFlag()}" ` +
+      `quedó en rojo y repararlo pedía algo que no es estado derivado. ` +
       `Los errores, textuales: ${left}. El task es autobuild, nunca una tarea: esto no frena ninguna en ` +
       'particular. Decí qué lo cierra —quien pueda aportar lo que falta, o decidir qué se hace con la entrada— ' +
       'sin inventar responsables ni fechas.',
@@ -2840,7 +2877,8 @@ if (completed.length && contract.humanCheckpoint && !cut) {
   )
   const holds = async () => {
     const read = await clerk(
-      `Corré "node tools/ops.js context ${P}${ON_LINE} --json" desde ${ROOT}. Copiá blocked y checkpoints de ` +
+      `Corré "node tools/ops.js context ${P}${ON_LINE}${runnerFlag()} ` +
+      `--json" desde ${ROOT}. Copiá blocked y checkpoints de ` +
       `sus campos, ` +
       'tal cual. Poné readOk en true sólo si el comando salió con código 0 y devolvió JSON. El comando es la ' +
       'fuente de verdad: no abras archivos de planning.',

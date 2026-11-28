@@ -196,7 +196,8 @@ function context(dir, cli) {
     wip: myWip ? { phase: myWip.phase, complete: myWip.complete, pending: myWip.pending } : null,
     // Dónde va su plan. Lo dice el motor porque el nombre sale del id del runner, y quien escribe el
     // plan —un workflow— no tiene por qué saber cómo se deriva.
-    wipFile: `wip/${P.wipName(from)}.md`, staleWip,
+    // Y con qué id contestó: `autobuild` lo dicta con `--runner-id` en cada comando (caso 606).
+    runner: from, wipFile: `wip/${P.wipName(from)}.md`, staleWip,
     // Una tarea cerrada en el árbol sigue en su hito hasta que se archive (caso 568): contada, la cola parecía tener
     // trabajo que nadie podía tomar, y `autobuild` paraba en `queue-unavailable` (caso 569, corrida real).
     queued: state.milestones.reduce((total, milestone) => total + milestone.tasks

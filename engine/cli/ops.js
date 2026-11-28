@@ -229,6 +229,8 @@ function usage() {
   ops flow resume save <archivo> --hash <suma> [ops-root]
   ops flow resume show <archivo> [ops-root]
 
+Cualquier comando acepta --runner-id <id>: fija el id del runner y manda sobre CAUCE_RUNNER, venga de donde venga.
+
 Códigos de salida:
   2  no se llegó a la pregunta: el comando no existe, falta un argumento, o la raíz no es lo que dice ser.
   1  se llegó y la respuesta es que no: una validación encontró problemas, el estado se niega, o una
@@ -254,6 +256,18 @@ async function run(cli) {
   if (unknown.length) {
     const accepts = FLAGS[command].length ? `Acepta: ${FLAGS[command].join(', ')}.` : 'No acepta banderas.'
     fail(`${command}: bandera desconocida ${unknown.join(', ')}. ${accepts}`, USAGE)
+  }
+  // El id va al entorno y no a cada comando: `runner()` lo lee de ahí, así que la línea se le suma igual que a la
+  // variable (casos 394 y 429). Vacía se niega, porque caer en el id del cwd es justo lo que vino a evitar; partida
+  // también, porque escribiría campos de más en el frontmatter del reclamo.
+  if (cli.has('--runner-id')) {
+    const id = cli.value('--runner-id').trim()
+    if (!id) {
+      fail('--runner-id necesita el id del runner: el que imprime `ops claim` o el campo runner de '
+        + '`ops context --json`.', USAGE)
+    }
+    if (/[\r\n]/.test(id)) fail('--runner-id va en una sola línea: el id se escribe en el reclamo.', USAGE)
+    require('../planning/claims').declare(id)
   }
   const arg = cli.positional
   // De acá sale el huso con que se fecha: el porqué, junto a `TODAY`.

@@ -8,8 +8,12 @@
 const VALUED_FLAGS = new Set([
   '--name', '--mode', '--fixture', '--payload', '--period', '--record', '--runner', '--integration',
   '--task', '--promote', '--hito', '--reason', '--service', '--line', '--hash', '--closed', '--fields', '--max-mb',
-  '--files', '--label', '--session', '--pr', '--branch',
+  '--files', '--label', '--session', '--pr', '--branch', '--runner-id',
 ])
+
+// Las que valen en cualquier comando y por eso no declara ninguno. `--runner-id` fija el id del runner como
+// `CAUCE_RUNNER` (caso 606): global para que quien la dicta no tenga que saber qué comandos lo leen.
+const GLOBAL_FLAGS = new Set(['--help', '--runner-id'])
 
 // Qué acepta cada comando, y a la vez qué comandos existen. Una bandera desconocida se rechaza en vez
 // de ignorarse: `check --jsonn` imprimía la salida humana con código 0, así que quien esperaba JSON
@@ -86,11 +90,10 @@ function parse(argv) {
     has: (flag) => flags.has(flag),
     value: (flag, fallback = '') => values[flag] || fallback,
     // Lo que el comando no declara en `FLAGS`. Se calcula sobre `flags` y no sobre argv crudo para
-    // que el valor de una bandera con valor no se confunda con una bandera suelta. `--help` la acepta
-    // cualquier comando y por eso no la declara ninguno: sin esta excepción, pedir ayuda sería una
-    // bandera desconocida.
+    // que el valor de una bandera con valor no se confunda con una bandera suelta. Sin la excepción de
+    // las globales, pedir ayuda sería una bandera desconocida.
     unknown: (command) => [...flags]
-      .filter((flag) => flag !== '--help')
+      .filter((flag) => !GLOBAL_FLAGS.has(flag))
       .filter((flag) => !accepted(command).includes(flag)),
   }
 }

@@ -72,6 +72,9 @@ function registeredAt(source, tree) {
     path: entry[0].slice('worktree '.length) }
 }
 
+// Cómo llegó el id declarado, para nombrarlo en un error tal como se lo escribió.
+const declaredAs = (id) => (C.fromFlag() ? `--runner-id ${shellWord(id)}` : `CAUCE_RUNNER=${shellWord(id)}`)
+
 // La línea de la sesión que pregunta: la que dice `--line`, que tiene que estar declarada, y sin argumento la
 // principal. `root` es el planning. Una línea pedida que no existe se dice: contestar como la principal le
 // daría a esa sesión el trabajo de otra.
@@ -86,8 +89,9 @@ function sessionLine(root, asked) {
   const held = LT.lineOfRunner(declared)
   if (held && asked && held !== asked) {
     const own = LT.runnerOf(declared.slice(0, declared.lastIndexOf(`#${LT.BRANCH}`)), asked)
-    return { error: `CAUCE_RUNNER=${shellWord(declared)} es el id de la línea ${held}, y pediste --line ${asked}: `
-      + `sacá la variable, o exportá el de ${asked}: export CAUCE_RUNNER=${shellWord(own)}` }
+    const fix = C.fromFlag() ? `sacá la bandera, o pasá el de ${asked}: --runner-id ${shellWord(own)}`
+      : `sacá la variable, o exportá el de ${asked}: export CAUCE_RUNNER=${shellWord(own)}`
+    return { error: `${declaredAs(declared)} es el id de la línea ${held}, y pediste --line ${asked}: ${fix}` }
   }
   const line = asked || held
   if (line) {
@@ -95,8 +99,9 @@ function sessionLine(root, asked) {
     if (!LT.declared(path.join(root, '..'))[line]) {
       // Si la trajo la variable y no `--line`, el arreglo es otro: la sesión tiene exportado el id de una línea vieja.
       if (!asked) {
-        return { error: `CAUCE_RUNNER=${shellWord(declared)} trae la línea ${line}, que no está declarada en `
-          + `ops.config.json: sacá la variable, o exportá el id de una línea que exista.` }
+        const fix = C.fromFlag() ? 'sacá la bandera, o pasá' : 'sacá la variable, o exportá'
+        return { error: `${declaredAs(declared)} trae la línea ${line}, que no está declarada en ops.config.json: `
+          + `${fix} el id de una línea que exista.` }
       }
       return { error: `la línea ${line} no está declarada en ops.config.json. Se arma con `
         + `\`ops line <ops-root> ${line} <repo>...\`` }
