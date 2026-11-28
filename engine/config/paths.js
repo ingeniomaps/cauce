@@ -11,8 +11,8 @@ const path = require('node:path')
 
 // Las rutas de una sola máquina —la memoria del runner de una persona, un proyecto suyo— no van en el archivo
 // que se versiona y viaja a todo el equipo (caso 209). De éste se leen sólo `writableOutsideRoots`, una exención del
-// límite de escritura, y `tasksPath`, dónde está montado el árbol de tareas: nada de lo que decide una persona —el
-// push— se puede declarar desde un archivo que nadie revisa.
+// límite de escritura; `tasksPath`, dónde está montado el árbol de tareas, y `machine`, qué máquina es ésta
+// (`machine.js`): nada de lo que decide una persona —el push— se puede declarar desde un archivo que nadie revisa.
 const LOCAL_CONFIG = 'ops.config.local.json'
 
 // `~` se expande sólo cuando es el prefijo entero. `~datos` es un nombre de directorio válido y no la

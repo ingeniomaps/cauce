@@ -13,6 +13,8 @@ const LN = require('../planning/lines')
 const ST = require('../planning/state')
 const V = require('../planning/view')
 const TP = require('./tasks-publish')
+const S = require('./tasks-sync')
+const { machine } = require('../config/machine')
 const { env } = require('./tasks')
 const { fail, TODAY, USAGE, REFUSED } = require('./io')
 
@@ -34,19 +36,20 @@ function classify(state, names) {
 }
 
 const heldText = (milestone) => `${V.idOf(milestone)} lo tiene ${milestone.held.owner || 'alguien sin owner'} desde `
-  + `${milestone.held.started || '(sin fecha)'}: sus tareas las toma quien lo reclamó.`
+  + `${milestone.held.started || '(sin fecha)'}: sus tareas las toma quien lo reclamó${V.FROM(milestone.held)}.`
 
 // Escribe el reclamo de cada hito con `wx`, que es el juez local de quién lo escribió primero; lo que ya estaba a mi
-// nombre no se vuelve a crear. Devuelve lo creado, para publicarlo o deshacerlo.
-function writeClaims(milestones, me, view) {
+// nombre no se vuelve a crear. Lleva `machine`, la de esta máquina (caso 602). Devuelve lo creado, para publicarlo o
+// deshacerlo.
+function writeClaims(milestones, me, view, machine = '') {
   const created = []
   for (const milestone of milestones) {
     const rel = `${CL.DIR}/${V.idOf(milestone)}.md`
     const file = path.join(view.tree.dir, rel)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     try {
-      fs.writeFileSync(file, CL.milestoneContent({ milestone: V.idOf(milestone), owner: me, started: TODAY() }),
-        { flag: 'wx' })
+      const body = CL.milestoneContent({ milestone: V.idOf(milestone), owner: me, started: TODAY(), machine })
+      fs.writeFileSync(file, body, { flag: 'wx' })
       created.push({ rel, file, treeDir: view.tree.dir })
     } catch (error) {
       if (error.code !== 'EEXIST') { undo(created); throw error }
@@ -59,11 +62,11 @@ function writeClaims(milestones, me, view) {
   return { created }
 }
 
-// Deshace lo escrito: el reclamo creado vuelve a lo que dice `HEAD` —el de quien lo ganó, si se perdió— o se borra; el
-// borrado de un hito soltado vuelve a escribirse como estaba (`before`).
+// Deshace lo escrito: el reclamo creado, soltado o movido vuelve a lo que dice `HEAD` —el de quien lo ganó, si se
+// perdió—, o se borra si `HEAD` no lo tiene. No a lo de antes: si al reintentar llegó el `--here` de otra máquina, lo
+// de antes quedaría como un cambio propio y el sync siguiente lo publicaría deshaciendo aquél (caso 602).
 function undo(created) {
   for (const one of created) {
-    if (one.before !== undefined) { fs.writeFileSync(one.file, one.before); continue }
     const head = spawnSync('git', ['-C', one.treeDir, 'show', `HEAD:${one.rel}`], { encoding: 'utf8', env: env() })
     if (head.status === 0) fs.writeFileSync(one.file, head.stdout)
     else fs.rmSync(one.file, { force: true })
@@ -85,11 +88,27 @@ function publish(root, created, reserved, task) {
     return { ok: false, text: `${idOfRel(result.path)} ya lo tenía ${result.to} al integrar: ${dropped}${also}. Sus `
       + 'tareas las toma quien lo reclamó.' }
   }
+  // Lo había reclamado yo desde otra máquina y esta no lo había integrado: al integrar llegó aquel (caso 602).
+  const away = result.outcome === 'refused' && awayAfter(root, created)
+  if (away) {
+    const where = away.machine ? `la máquina ${away.machine}` : 'otra máquina'
+    return { ok: false, text: `${away.milestone} ya lo tenías reclamado desde ${where}, y llegó al integrar: `
+      + `${dropped}. Si ahora lo trabajás desde ésta, pasalo con ops claim <planning> ${away.milestone} --here.` }
+  }
   if (result.outcome === 'offline') {
     return { ok: false, text: `sin red, el reclamo de ${ids} no salió (${result.reason}): un hito no se toma hasta `
       + `publicarlo, así que ${dropped}. Volvé a correrlo con red.` }
   }
   return { ok: false, text: `el reclamo de ${ids} no se publicó (${result.reason}): ${dropped}.` }
+}
+
+// El primero de `created` que, ya deshecho, quedó como en el árbol integrado: mío y desde otra máquina.
+function awayAfter(root, created) {
+  const view = V.of(root)
+  const me = view.tree && view.tree.me ? view.tree.me.key : ''
+  const here = machine(path.resolve(root, '..')).id
+  return created.map((one) => CL.readMilestones(one.treeDir).find((claim) => claim.milestone === idOfRel(one.rel)))
+    .find((claim) => claim && me && claim.owner === me && claim.machine !== here)
 }
 
 function claimedLine(milestones, published) {
@@ -105,6 +124,9 @@ function warnTooMany(root, me) {
       + 'a trabajar ahora se sueltan con ops release <planning> <hito>.')
   }
 }
+
+// El id de esta máquina, creado si todavía no tiene: lo escribe todo reclamo de hito (caso 602).
+const machineHere = (root) => machine(path.resolve(root, '..'), { create: true })
 
 // `ops claim <hito>…`: los libres se reclaman en un solo commit, que sale en el momento.
 function claimMilestones(root, milestones, cli, view) {
@@ -122,11 +144,15 @@ function claimMilestones(root, milestones, cli, view) {
     }
   }
   for (const one of milestones.filter((milestone) => milestone.mine)) {
-    console.log(`= ${V.idOf(one)} ya era tuyo desde ${one.held.started}`)
+    const where = one.held.machine ? `la máquina ${one.held.machine}` : 'otra máquina'
+    console.log(`= ${V.idOf(one)} ya era tuyo desde ${one.held.started}${one.away ? `, reclamado desde ${where}: si `
+      + `lo trabajás desde ésta, ops claim <planning> ${V.idOf(one)} --here` : ''}`)
   }
   const fresh = milestones.filter((milestone) => !milestone.mine)
   if (!fresh.length) return undefined
-  const taking = writeClaims(fresh, me, view)
+  const here = machineHere(root)
+  if (here.error) return fail(here.error, USAGE)
+  const taking = writeClaims(fresh, me, view, here.id)
   if (taking.refuse) return fail(taking.refuse, REFUSED)
   if (!taking.created.length) return undefined
   const published = publish(root, taking.created, [], '')
@@ -154,11 +180,15 @@ function releaseMilestone(root, milestone) {
       + 'done.', REFUSED)
   }
   const file = path.join(milestone.treeDir, milestone.held.at)
-  const released = { rel: milestone.held.at, file, treeDir: milestone.treeDir, before: fs.readFileSync(file, 'utf8') }
+  const released = { rel: milestone.held.at, file, treeDir: milestone.treeDir }
   fs.rmSync(file)
   const result = TP.publishOwn(path.resolve(root, '..'), { atomic: [released.rel], reason: 'claim' })
   if (result.outcome !== 'published') {
     undo([released])
+    // Lo que quedó es lo integrado: otra máquina pudo haberlo soltado, o alguien reclamarlo después.
+    const now = CL.readMilestones(milestone.treeDir).find((claim) => claim.milestone === id)
+    if (!now) return console.log(`= ${id} ya estaba soltado en el árbol integrado: no había nada que publicar`)
+    if (now.owner !== milestone.held.owner) return fail(heldText({ ...milestone, held: now }), REFUSED)
     return fail(`${result.outcome === 'offline' ? 'sin red, ' : ''}soltar ${id} no salió (${result.reason}): sigue `
       + 'reclamado a tu nombre. Volvé a correrlo.', REFUSED)
   }
@@ -166,4 +196,70 @@ function releaseMilestone(root, milestone) {
     + 'libres')
 }
 
-module.exports = { classify, writeClaims, undo, publish, claimedLine, warnTooMany, claimMilestones, releaseMilestone }
+// `ops claim <hito>… --here`: los hitos que reclamé pasan a esta máquina, en un commit que sale en el momento (caso
+// 602). Decide sobre el reclamo integrado, y si no sale, cada uno queda como en el árbol integrado.
+function moveHere(root, names) {
+  // Sin integrar, «ya está en esta máquina» lo diría el reclamo del último sync, que otra máquina pudo mover.
+  const integrated = S.integrate(path.resolve(root, '..'))
+  if (!['current', 'integrated'].includes(integrated.outcome)) {
+    return fail(`${integrated.outcome === 'offline' ? 'sin red, ' : ''}--here no pudo integrar el árbol de tareas `
+      + `(${integrated.reason}): sin el reclamo integrado no se sabe desde qué máquina está, y no se movió nada. Volvé `
+      + 'a correrlo.', REFUSED)
+  }
+  const asked = classify(ST.snapshot(root), [...new Set(names)])
+  const loose = asked.find((one) => !one.milestone)
+  if (loose) {
+    return fail(`--here mueve hitos reclamados, y ${loose.name} no es un hito del árbol: ops claim <planning> <hito>… `
+      + '--here.', USAGE)
+  }
+  const milestones = asked.map((one) => one.milestone)
+  for (const milestone of milestones) {
+    const id = V.idOf(milestone)
+    if (V.personal(milestone)) {
+      return fail(`${id} es un hito personal: no se reclama, así que no tiene máquina que mover.`, REFUSED)
+    }
+    if (!milestone.held) {
+      return fail(`${id} no está reclamado: se reclama con ops claim <planning> ${id}, que ya lo deja en esta máquina.`,
+        USAGE)
+    }
+    if (V.heldByOther(milestone)) return fail(heldText(milestone), REFUSED)
+  }
+  for (const one of milestones.filter((milestone) => !milestone.away)) {
+    console.log(`= ${V.idOf(one)} ya se trabaja desde esta máquina (${one.held.machine})`)
+  }
+  const away = milestones.filter((milestone) => milestone.away)
+  if (!away.length) return undefined
+  const here = machineHere(root)
+  if (here.error) return fail(here.error, USAGE)
+  const moving = []
+  try {
+    for (const milestone of away) {
+      const file = path.join(milestone.treeDir, milestone.held.at)
+      const text = CL.withMachine(fs.readFileSync(file, 'utf8'), here.id)
+      moving.push({ rel: milestone.held.at, file, treeDir: milestone.treeDir, from: milestone.held.machine })
+      fs.writeFileSync(file, text)
+    }
+  } catch (error) { undo(moving); throw error }
+  const ids = moving.map((one) => idOfRel(one.rel)).join(', ')
+  const result = TP.publishOwn(path.resolve(root, '..'), { atomic: moving.map((one) => one.rel), reason: 'claim' })
+  if (result.outcome !== 'published') {
+    undo(moving)
+    const overtaken = moving.map((one) => ({ one, now: CL.readMilestones(one.treeDir)
+      .find((claim) => claim.milestone === idOfRel(one.rel)) }))
+      .find(({ one, now }) => now && now.machine && now.machine !== one.from && now.machine !== here.id)
+    if (overtaken) {
+      const id = idOfRel(overtaken.one.rel)
+      return fail(`mientras lo pasabas, ${id} lo pasó a la máquina ${overtaken.now.machine}: quedó allá y esta no `
+        + `publicó nada. Si es ésta la que lo trabaja, volvé a correr ops claim <planning> ${id} --here.`, REFUSED)
+    }
+    return fail(`${result.outcome === 'offline' ? 'sin red, ' : ''}pasar ${ids} a esta máquina no salió `
+      + `(${result.reason}): quedó como en el árbol integrado. Volvé a correrlo.`, REFUSED)
+  }
+  return console.log(`✓ ${ids} ${moving.length > 1 ? 'pasan' : 'pasa'} a esta máquina (${here.id}) y se publicó en el `
+    + `árbol de tareas${short(result.commit)}: sus tareas se toman desde acá`)
+}
+
+module.exports = {
+  classify, writeClaims, undo, publish, claimedLine, warnTooMany, claimMilestones, releaseMilestone, machineHere,
+  moveHere,
+}

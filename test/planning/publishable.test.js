@@ -55,8 +55,27 @@ test('el hito compartido que reclamé es exception:claimed-milestone; reclamado 
 
 test('claims/<hito>.md con owner mío es exception:claim al crearlo, moverlo y borrarlo; con otro, foreign', () => {
   assert.equal(of('claims/beto.cobros.md', { after: claim('ana') }), 'exception:claim', 'crear')
-  assert.equal(of('claims/beto.cobros.md', { before: claim('ana'), after: claim('ana', '2026-11-27') }),
+  assert.equal(of('claims/beto.cobros.md', { before: claim('ana'), after: claim('ana').replace('m1', 'm2-otra') }),
     'exception:claim', 'editar machine con --here')
+  assert.equal(of('claims/beto.cobros.md', { before: claim('ana').replace('machine: m1\n', ''),
+    after: claim('ana').replace('m1', 'm2-otra') }),
+    'exception:claim', 'sumar machine a un reclamo de antes del 602')
+  // Editarlo es pasarlo de máquina y nada más (caso 602): otra fila cambiada, aun con la máquina, no sale.
+  assert.equal(of('claims/beto.cobros.md', { before: claim('ana'), after: claim('ana', '2026-11-27') }), 'foreign',
+    'cambiar started')
+  const moved = claim('ana').replace('m1', 'm2-otra')
+  assert.equal(of('claims/beto.cobros.md', { before: claim('ana'), after: `${moved}otro\n` }), 'foreign',
+    'machine y el cuerpo')
+  const mixed = claim('ana').replace('m1', 'm2-otra owner: beto')
+  assert.equal(of('claims/beto.cobros.md', { before: claim('ana'), after: mixed }), 'foreign',
+    'machine con otro texto adentro')
+  const legacy = claim('ana').replace('machine: m1\n', '')
+  assert.equal(of('claims/beto.cobros.md', { before: legacy, after: `${legacy}machine: zz\n` }), 'foreign',
+    'una línea machine en el cuerpo')
+  const noted = `${legacy}\nmachine: la del cuerpo no cuenta\n`
+  const fronted = noted.replace('started:', 'machine: m2-otra\nstarted:')
+  assert.equal(of('claims/beto.cobros.md', { before: noted, after: fronted }), 'exception:claim',
+    'la del frontmatter se agrega aunque el cuerpo nombre otra')
   assert.equal(of('claims/beto.cobros.md', { before: claim('ana') }), 'exception:claim', 'soltar')
   assert.equal(of('claims/beto.cobros.md', { after: claim('beto') }), 'foreign')
   assert.equal(of('claims/beto.cobros.md', { before: claim('beto'), after: claim('ana') }), 'foreign', 'quitarlo')

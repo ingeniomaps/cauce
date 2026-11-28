@@ -17,6 +17,7 @@ const HA = require('./human-actions')
 const C = require('./claims')
 const PE = require('./people')
 const { LOCAL_CONFIG, resolvePath, readLocal } = require('../config/paths')
+const { machine } = require('../config/machine')
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -138,19 +139,23 @@ function scopes(view) {
 // Con árbol, cada elemento dice de qué carpeta salió: sus rutas (`file`, `source`, `at`) son relativas a ella.
 const tag = (view, items, base, scope) => (view.tree ? items.map((one) => ({ ...one, base, scope })) : items)
 
-// Un hito compartido lleva quién lo tiene reclamado (`held`, con `mine` si soy yo): lo leen la cola, `claim`, `done`,
-// `release`, `worktree` y el guard de límites.
+// Un hito compartido lleva quién lo tiene reclamado (`held`, con `mine` si soy yo y `away` si no desde esta máquina):
+// lo leen la cola, `claim`, `done`, `release`, `worktree` y el guard de límites.
 function backlog(view) {
   const milestones = scopes(view).flatMap(({ base, scope }) => tag(view, BK.readBacklog(base), base, scope))
   if (!view.tree || !view.tree.me) return milestones
   const { dir, me } = view.tree
   const held = new Map(milestoneClaims(view).map((one) => [one.milestone, one]))
+  // Un hito mío se trabaja desde la máquina de su reclamo (caso 602). Sin `machine` —un reclamo de antes— no se sabe
+  // cuál es, y se lee como de otra: el lado seguro, que `--here` resuelve.
+  const here = machine(path.resolve(view.root, '..')).id
   return milestones.map((one) => {
     if (!shared(one)) return one
     const claim = held.get(idOf(one))
+    const mine = Boolean(claim && claim.owner && claim.owner === me.key)
     return { ...one, treeDir: dir, ownBase: path.join(dir, 'people', me.key),
-      held: claim ? { owner: claim.owner, started: claim.started, at: claim.at } : null,
-      mine: Boolean(claim && claim.owner && claim.owner === me.key) }
+      held: claim ? { owner: claim.owner, started: claim.started, at: claim.at, machine: claim.machine } : null,
+      mine, away: mine && (!claim.machine || claim.machine !== here) }
   })
 }
 
@@ -221,10 +226,18 @@ const shared = (milestone) => fromTree(milestone) && !personal(milestone)
 const idOf = (milestone) => path.basename(milestone.file, '.md')
 const workable = (milestone) => personal(milestone) || (shared(milestone) && milestone.mine)
 const heldByOther = (milestone) => shared(milestone) && Boolean(milestone.held) && !milestone.mine
+// Mío, reclamado desde otra máquina o sin decir desde cuál (caso 602).
+const elsewhere = (milestone) => shared(milestone) && Boolean(milestone.mine) && Boolean(milestone.away)
 
+// Desde qué máquina lo trabaja quien lo tiene, para sumarlo a una negativa; vacío si el reclamo no lo dice.
+const FROM = (held) => (held && held.machine ? `, y lo trabaja desde la máquina ${held.machine}` : '')
 const HELD = (slug, milestone) => `${slug} es del hito ${idOf(milestone)} (${milestone.scope}), que tiene `
   + `${milestone.held.owner || 'alguien sin owner'} desde ${milestone.held.started || '(sin fecha)'}: sus tareas las `
-  + 'toma quien lo reclamó.'
+  + `toma quien lo reclamó${FROM(milestone.held)}.`
+const AWAY = (slug, milestone) => `${slug} es del hito ${idOf(milestone)}, que reclamaste ${milestone.held.machine
+  ? `desde la máquina ${milestone.held.machine}` : 'antes de que el reclamo dijera desde qué máquina'}: un hito se `
+  + 'trabaja desde una máquina a la vez. Si ahora lo trabajás desde ésta, pasalo con ops claim <planning> '
+  + `${idOf(milestone)} --here.`
 const UNCLAIMED = (slug, milestone) => `${slug} es del hito compartido ${idOf(milestone)} (${milestone.scope}), que `
   + `no reclamó nadie: se cierra después de tomarlo con ops claim <planning> ${slug}.`
 
@@ -242,5 +255,6 @@ const ownerOf = (milestone) => (personal(milestone) ? milestone.scope.slice('peo
 
 module.exports = {
   of, treeOf, local, scopes, backlog, milestoneClaims, doneSources, done, claims, human, inbox, errors, fromTree,
-  personal, shared, idOf, workable, heldByOther, HELD, UNCLAIMED, claimsHome, doneHome, ownerOf, CLOSED,
+  personal, shared, idOf, workable, heldByOther, elsewhere, FROM, HELD, AWAY, UNCLAIMED, claimsHome, doneHome, ownerOf,
+  CLOSED,
 }

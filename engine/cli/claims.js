@@ -25,7 +25,15 @@ function claim(dir, names, cli) {
   const view = V.of(root)
   // Sin modo de tareas lo que sigue a la tarea se ignora, como siempre (cambiarlo ahí es otra decisión); con él, hitos
   // o una tarea (caso 592).
+  if (!view.tree && cli.has('--here')) {
+    return fail('--here es del modo de tareas: mueve el reclamo de un hito compartido, y sin la clave tasks no hay '
+      + 'ninguno.', USAGE)
+  }
   if (!view.tree) return claimTask(root, slug, cli, state, view)
+  if (cli.has('--here') && (cli.has('--line') || cli.has('--json'))) {
+    return fail('--here mueve el reclamo del hito entero y no lleva --line ni --json.', USAGE)
+  }
+  if (cli.has('--here')) return CT.moveHere(root, names)
   const asked = CT.classify(state, [...new Set(names)])
   const unknown = asked.find((one) => !one.milestone && !one.task)
   if (unknown) return fail(`${unknown.name} no está en BACKLOG: sólo se toma trabajo ya promovido.`, USAGE)
@@ -49,6 +57,8 @@ function claimTask(root, slug, cli, state, view) {
   // Lo mismo que contesta `context` (caso 239): si uno la ofreciera y el otro no, sólo se vería al reclamar.
   const milestone = state.milestones.find((one) => one.tasks.includes(task))
   if (V.heldByOther(milestone)) return fail(V.HELD(slug, milestone), REFUSED)
+  // Mío desde otra máquina: dos máquinas reservarían tareas del mismo hito entre publicaciones (caso 602).
+  if (V.elsewhere(milestone)) return fail(V.AWAY(slug, milestone), REFUSED)
   // Cerrada en el árbol, la tarea se queda en su hito hasta que se archive: no hay nada que tomar (caso 568).
   if (V.fromTree(milestone) && state.done.set.has(slug)) return fail(V.CLOSED(slug), REFUSED)
   const asked = LN.sessionLine(root, cli.value('--line'))
@@ -95,7 +105,10 @@ function claimTask(root, slug, cli, state, view) {
   }
 
   // Una tarea de un hito compartido libre reclama el hito entero antes de reservarla (plan, sección 7).
-  const taking = V.shared(milestone) && !milestone.mine ? CT.writeClaims([milestone], me, view) : { created: [] }
+  const claiming = V.shared(milestone) && !milestone.mine
+  const here = claiming ? CT.machineHere(root) : {}
+  if (here.error) return fail(here.error, USAGE)
+  const taking = claiming ? CT.writeClaims([milestone], me, view, here.id) : { created: [] }
   if (taking.refuse) return fail(taking.refuse, REFUSED)
   const home = V.claimsHome(milestone, root)
   const target = CL.file(home, slug)

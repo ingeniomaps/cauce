@@ -33,7 +33,7 @@ const FLAGS = {
   'renumber-epic': [],
   line: ['--json', '--env'],
   lines: ['--json', '--apply'],
-  claim: ['--json', '--line'],
+  claim: ['--json', '--line', '--here'],
   runners: ['--json'],
   worktree: ['--json', '--line'],
   tasks: ['--now'],

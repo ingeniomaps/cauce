@@ -243,12 +243,16 @@ function context(dir, cli) {
   // El dueño vacío no cuenta como tuyo, por lo mismo que en `engine/cli/claims.js`.
   const mine = (one) => Boolean(one.owner) && selves.includes(one.owner)
   const ownerLabel = (one) => (mine(one) ? `${one.owner} — vos, desde otro runner` : one.owner)
+  // Lo de un hito mío reclamado desde otra máquina no es de otro runner: se toma pasándolo a ésta (caso 602).
+  const awayLabel = (one) => `${one.owner} — vos, hito ${one.milestone} desde ${one.machine
+    ? `la máquina ${one.machine}` : 'una máquina que el reclamo no dice'}: ops claim <planning> ${one.milestone} --here`
   // Que el reclamo sea tuyo desde otro id ya se decía; que además haya un **plan escrito** bajo ese id, no.
   // Esa es la mitad que cuesta la sesión: los pasos ya hechos están en un archivo que nadie nombra, y el id
   // que lo recupera es justo el que esta sesión no supo deducir. Los dos datos están en el reclamo.
   const takenOnes = () => {
     for (const one of report.taken) {
-      console.log(`TAKEN  ${one.slug} (${ownerLabel(one)}${one.milestone ? `, hito ${one.milestone}` : ''})`)
+      console.log(`TAKEN  ${one.slug} (${one.away ? awayLabel(one)
+        : `${ownerLabel(one)}${one.milestone ? `, hito ${one.milestone}` : ''}`})`)
       if (!mine(one) || !one.wip) continue
       const session = { line: report.line, legacy: asked.legacy, wipFile: report.wipFile,
         busy: Boolean(myWip) && myWip.task !== one.slug, moved: Boolean(myWip) && myWip.task === one.slug }

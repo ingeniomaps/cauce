@@ -48,7 +48,8 @@ test('tomar una tarea de un hito libre reclama el hito y reserva la tarea, en lo
     assert.match(taken.stdout, /^✓ cobrar tomada por ana$/m, mode)
     assert.match(taken.stdout, /hito ana\.cobros reclamado entero y publicado en el árbol de tareas \([0-9a-f]{8}\)/)
     const claim = fs.readFileSync(path.join(at.a, 'claims', 'ana.cobros.md'), 'utf8')
-    assert.match(claim, /^milestone: ana\.cobros\nowner: ana\nstarted: \d{4}-\d{2}-\d{2}\n---/m, mode)
+    assert.match(claim, /^milestone: ana\.cobros\nowner: ana\nstarted: \d{4}-\d{2}-\d{2}\nmachine: [0-9a-f]{12}\n---/m,
+      mode)
     assert.match(fs.readFileSync(path.join(at.a, 'people/ana/claims/cobrar.md'), 'utf8'), /^runner: r1$/m, mode)
     assert.equal(subjects(at.remote)[0], 'claim ana.cobros (ana)', mode)
     assert.equal(shown(at.remote, 'tasks', 'claims/ana.cobros.md').stdout, claim, `${mode}: salió el reclamo`)

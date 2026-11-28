@@ -244,6 +244,11 @@
     "branches": 52,
     "functions": 100
   },
+  "engine/config/machine.js": {
+    "lines": 100,
+    "branches": 94,
+    "functions": 100
+  },
   "engine/config/paths.js": {
     "lines": 100,
     "branches": 100,

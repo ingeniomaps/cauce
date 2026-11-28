@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { PATH_SHAPE, EXTENSION_SHAPE } = require('../core/migrations')
 const { LOCAL_CONFIG } = require('./paths')
+const { SHAPE } = require('./machine')
 const LT = require('../core/line-trees')
 
 const MODES = ['embedded', 'sidecar', 'toolkit']
@@ -407,10 +408,14 @@ function localConfigWarnings(dir) {
   if (local.tasksPath !== undefined && !(typeof local.tasksPath === 'string' && local.tasksPath.trim())) {
     shape.push(`${LOCAL_CONFIG}: tasksPath debe ser una ruta`)
   }
-  const other = Object.keys(local).filter((key) => !['writableOutsideRoots', 'tasksPath'].includes(key))
+  // `machine` tampoco: dice qué máquina es ésta, y lo escribe `ops claim` la primera vez (caso 602).
+  if (local.machine !== undefined && !(typeof local.machine === 'string' && SHAPE.test(local.machine))) {
+    shape.push(`${LOCAL_CONFIG}: machine debe ser un id de minúsculas, dígitos y guiones`)
+  }
+  const other = Object.keys(local).filter((key) => !['writableOutsideRoots', 'tasksPath', 'machine'].includes(key))
   return [
     ...shape.map((one) => one.replace('ops.config.json', LOCAL_CONFIG)),
-    ...(other.length ? [`${LOCAL_CONFIG}: de este archivo sólo se leen writableOutsideRoots y tasksPath; `
+    ...(other.length ? [`${LOCAL_CONFIG}: de este archivo sólo se leen writableOutsideRoots, tasksPath y machine; `
       + `${other.join(', ')} no rige acá`] : []),
   ]
 }

@@ -188,7 +188,7 @@ function usage() {
   ops lines migrate <ops-root> <nombre> <repo>... [--apply] [--json]
   ops lines env <ops-root> <nombre> [--apply] [--json]
   ops runners <planning-dir> [--json]
-  ops claim <planning-dir> <tarea>|<hito>... [--line <nombre>]
+  ops claim <planning-dir> <tarea>|<hito>... [--line <nombre>] [--here]
   ops release <planning-dir> <tarea>|<hito> [--line <nombre>]
   ops done <planning-dir> <tarea> --fields <archivo> [--line <nombre>] [--skip-roots]
   ops governed <planning-dir> <archivo>... [--service <dir>] [--json]

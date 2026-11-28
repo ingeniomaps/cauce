@@ -233,6 +233,17 @@ test('una cola tomada por el hito de otra persona no manda a soltarla', async ()
   assert.match(single.result.detail, /cobrar es del hito ana\.cobros, que tiene ana/, 'una sola, en singular')
 })
 
+// Caso 602: lo de un hito mío reclamado desde otra máquina lo pasa una persona con `--here`, no esta corrida.
+test('una cola tomada por un hito propio desde otra máquina manda a --here y no a quien lo reclamó', async () => {
+  const away = { ...baseScript()[KEY.context], hasTask: false, queued: 1,
+    taken: [{ slug: 'cobrar', owner: 'ana', milestone: 'ana.cobros', away: true, machine: '6d3e0f1d1a60' }] }
+  const { result } = await runFlow({}, { contexts: [away] })
+  assert.equal(result.reason, 'queue-unavailable')
+  assert.match(result.detail, /cobrar es del hito ana\.cobros, que tenés reclamado desde la máquina 6d3e0f1d1a60: si /)
+  assert.match(result.detail, /lo pasa una persona con "ops claim <planning> ana\.cobros --here"; esta corrida no lo/)
+  assert.doesNotMatch(result.detail, /lo suelta quien lo reclamó|se suelta con/)
+})
+
 test('una cola vacía cierra en silencio, como antes', async () => {
   const empty = { ...baseScript()[KEY.context], hasTask: false, queued: 0 }
   const { result } = await runFlow({}, { contexts: [empty] })

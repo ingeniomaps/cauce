@@ -63,10 +63,13 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
   // El reclamo entero y no sólo su dueño: quién lo tomó alcanza para decir que la tarea está ocupada, y
   // no para decir cómo volver a ella. Eso lo dice el id desde el que se tomó, que vive en el mismo archivo.
   const others = new Map(claims.filter((one) => !mine.has(one.slug)).map((one) => [one.slug, one]))
-  // Y la tarea de un hito compartido que reclamó otra persona: el reclamo es del hito entero (caso 592).
-  for (const milestone of milestones.filter(V.heldByOther)) {
+  // Y la tarea de un hito compartido que reclamó otra persona: el reclamo es del hito entero (caso 592). O que reclamé
+  // yo desde otra máquina, que `claim` niega igual: si la cola la ofreciera, se vería recién al reservarla (caso 602).
+  for (const milestone of milestones.filter((one) => V.heldByOther(one) || V.elsewhere(one))) {
+    const away = V.elsewhere(milestone) ? { away: true, machine: milestone.held.machine } : {}
     for (const task of milestone.tasks.filter((one) => !others.has(one.slug))) {
-      others.set(task.slug, { slug: task.slug, owner: milestone.held.owner, runner: '', milestone: V.idOf(milestone) })
+      others.set(task.slug, { slug: task.slug, owner: milestone.held.owner, runner: '', milestone: V.idOf(milestone),
+        ...away })
     }
   }
   // Lo que es de la sesión no se le ofrece a un runner: tomarla es lanzar el recorrido que `manual` existe
@@ -108,7 +111,8 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
       const claim = others.get(task.slug)
       const plan = claim.runner && wips.find((one) => one.task === task.slug && one.runner === P.wipName(claim.runner))
       return { slug: task.slug, owner: claim.owner, runner: claim.runner, wip: plan ? `${plan.runner}.md` : '',
-        ...(claim.milestone ? { milestone: claim.milestone } : {}) }
+        ...(claim.milestone ? { milestone: claim.milestone } : {}),
+        ...(claim.away ? { away: true, machine: claim.machine } : {}) }
     }),
     // Lo que espera a otra tarea, con cuál y quién la tiene: la tercera causa por la que una cola puede
     // no ofrecer nada, y `context` las distingue por la misma razón que distingue las otras dos.

@@ -58,7 +58,8 @@ test('check avisa lo que el archivo local no puede hacer, sin fallar', () => {
     'ops.config.local.json: writableOutsideRoots[1] debe ser una ruta no vacía',
   ])
   assert.deepEqual(at(JSON.stringify({ writableOutsideRoots: [], runner: { allowPush: true } })),
-    ['ops.config.local.json: de este archivo sólo se leen writableOutsideRoots y tasksPath; runner no rige acá'])
+    ['ops.config.local.json: de este archivo sólo se leen writableOutsideRoots, tasksPath y machine; runner no rige '
+      + 'acá'])
 })
 
 test('check muestra cada ruta exenta con el archivo que la declaró, y avisa el local roto', () => {

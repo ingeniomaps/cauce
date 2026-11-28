@@ -125,8 +125,8 @@ function validate({ claims, milestones, done }) {
 
 // El reclamo de un hito compartido, `claims/<hito>.md` en la raíz del árbol (plan, sección 7): quién lo tomó y desde
 // cuándo. Es otro archivo que la reserva de una tarea y no entra en su lector: sin runner ni rama `task/<hito>`,
-// `runners` lo listaría huérfano y el aviso de tres días lo daría por abandonado (caso 592). Escribir `machine` lo
-// suma el 602.
+// `runners` lo listaría huérfano y el aviso de tres días lo daría por abandonado (caso 592). `machine` dice desde qué
+// máquina se trabaja (caso 602).
 function readMilestones(dir) {
   let names = []
   try { names = fs.readdirSync(path.join(dir, DIR)) } catch { return [] }
@@ -140,6 +140,13 @@ function readMilestones(dir) {
 function milestoneContent({ milestone, owner, started, machine = '' }) {
   return `---\nmilestone: ${milestone}\nowner: ${owner}\nstarted: ${started}\n${machine ? `machine: ${machine}\n` : ''}`
     + '---\n\nReclamado: sus tareas las toma, las cierra y las reordena quien lo tiene.\n'
+}
+
+// El reclamo con `machine` cambiada, o agregada si es de antes del 602; el resto del archivo queda igual.
+function withMachine(text, id) {
+  const [, head, tail] = text.match(/^(---\n[\s\S]*?)(^---\n[\s\S]*)$/m) || ['', text, '']
+  return /^machine:.*$/m.test(head) ? head.replace(/^machine:.*$/m, `machine: ${id}`) + tail
+    : `${head}machine: ${id}\n${tail}`
 }
 
 // Lo que `validate` es para una reserva, para el reclamo de un hito: el nombre del archivo es el hito que se toma.
@@ -203,5 +210,5 @@ function releaseCommand(id, root, slug) {
 
 module.exports = {
   DIR, STALE_DAYS, owner, runner, branchOf, file, read, content, validate, warnings, releaseCommand, readMilestones,
-  milestoneContent, validateMilestones,
+  milestoneContent, validateMilestones, withMachine,
 }

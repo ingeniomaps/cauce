@@ -10,6 +10,7 @@
 // que esta misma publicación lleva, con su texto nuevo.
 
 const P = require('./parser')
+const { SHAPE } = require('../config/machine')
 
 const EMPTY = { claims: new Map(), holders: new Map() }
 // `<persona>.<nombre>.md`, como en `tree-check.js`: la clave adelante dice quién lo creó.
@@ -31,9 +32,16 @@ function onlyStatus(before, after) {
   return P.frontmatter(before)('status') !== P.frontmatter(after)('status') && rest(before) === rest(after)
 }
 
+// Sin la fila `machine` del frontmatter: editar un reclamo propio es pasarlo de máquina, y nada más (plan, §7; caso
+// 602). Y el valor nuevo tiene forma de id, porque sale en las negativas que leen otras personas.
+const withoutMachine = (text) => text.replace(/^(---\n(?:(?!---\n)[^\n]*\n)*?)machine:[^\n]*\n/, '$1')
+const movedTo = (text) => SHAPE.test(P.frontmatter(text)('machine') || '')
+
 function claim({ me, before, after }) {
   // Soltar el reclamo viejo de otra persona es de quien lidera, y su fila llega con el punto 11 de la 1c.
-  return sides(before, after).every((text) => ownerOf(text) === me.key) ? 'exception:claim' : 'foreign'
+  if (!sides(before, after).every((text) => ownerOf(text) === me.key)) return 'foreign'
+  return before === null || after === null || (movedTo(after) && withoutMachine(before) === withoutMachine(after))
+    ? 'exception:claim' : 'foreign'
 }
 
 function done(slug, { me, before, after, tree }) {
