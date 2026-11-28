@@ -28,6 +28,9 @@ test('con árbol, las acciones humanas, el inbox, la cola y el cierre van a dond
   assert.match(later, new RegExp(`Registrá en ${OWN}/inbox/deuda/`), 'el inbox de la persona')
   const closing = prompts.find((one) => one.key.startsWith('Done|')).prompt
   assert.match(closing, /escribe \/w\/acme-ops-tasks\/done\/T-1\.md, deja la tarea en su hito del árbol de tareas/)
+  // Caso 593: el cierre que otra persona espera lo publica `ops done`, y su aviso no se ataca desde el agente.
+  assert.match(closing, new RegExp('ops done publica solo el cierre que otra persona espera; si avisa que no se '
+    + 'publicó o sugiere ops tasks sync --now, no lo corras ni lo arregles desde acá: decilo\\.'))
   assert.doesNotMatch(later, /planning\/human\/|planning\/inbox\//, 'nada al planning de ops')
   // El arnés no aplica el esquema; una corrida real sí, y un campo sin declarar no llega (`additionalProperties`).
   const schema = prompts.find((one) => one.key === KEY.context).schema
@@ -41,4 +44,5 @@ test('sin árbol, dicta el planning de siempre', async () => {
   assert.match(later, /Registrá en \S+\/planning\/inbox\/deuda\//)
   const closing = prompts.find((one) => one.key.startsWith('Done|')).prompt
   assert.match(closing, /escribe \S+\/planning\/done\/T-1\.md, saca la tarea de la cola/)
+  assert.doesNotMatch(closing, /publica solo el cierre que otra persona espera/)
 })

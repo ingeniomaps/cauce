@@ -11,8 +11,8 @@
 // integrar.
 //
 // Devuelve y no imprime: `published` (con `sent` y `left`), `lost` (el reclamo de un hito lo ganó otra persona),
-// `offline` (el fetch o el push no llegaron), `refused` o `busy`. Las rutas de `atomic` salen o no quedan: si el
-// resultado no es `published`, la rama vuelve a donde estaba.
+// `offline` (el fetch o el push no llegaron), `refused` (con `race` si otra máquina ganó todas las vueltas) o `busy`.
+// Las rutas de `atomic` salen o no quedan: si el resultado no es `published`, la rama vuelve a donde estaba.
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -341,8 +341,8 @@ function attempts(ctx, { atomic, reason, beforePush }) {
       made = null
     }
   }
-  return end({ outcome: 'refused', reason: `otra máquina publicó antes ${PUSH_ATTEMPTS} veces seguidas; volvé a `
-    + 'correrlo' })
+  return end({ outcome: 'refused', race: true, reason: `otra máquina publicó antes ${PUSH_ATTEMPTS} veces seguidas; `
+    + 'volvé a correrlo' })
 }
 
 // Publica lo propio del árbol de la instancia `instance`. `atomic`: rutas que salen o no quedan. `reason`: `claim`,
@@ -394,4 +394,4 @@ function now(instance) {
   return { ok: false, usage: result.usage, text: `ops tasks sync --now: ${prefix}${result.reason}${kept}` }
 }
 
-module.exports = { publishOwn, now }
+module.exports = { publishOwn, now, report }

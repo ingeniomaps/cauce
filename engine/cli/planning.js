@@ -22,6 +22,7 @@ const CK = require('../planning/checkpoints')
 const HA = require('../planning/human-actions')
 const O = require('../core/ownership')
 const V = require('../planning/view')
+const DP = require('../planning/dependents')
 const { fail, planningRoot, REFUSED, TODAY, USAGE } = require('./io')
 
 // Estado observable de planning sin mutar nada; base común de `tree` y de sus salidas.
@@ -135,9 +136,18 @@ function context(dir, cli) {
   const humanActions = ST.pendingHumanActions(root)
   const me = CL.owner(root)
   // En modo de tareas lo propio del árbol lleva la clave de la persona y lo de ops el email: las dos son «vos».
-  const self = V.of(root).tree
+  const view = V.of(root)
+  const self = view.tree
   const selves = [me, self && self.me ? self.me.key : ''].filter(Boolean)
-  const { task, skipped, claimed, taken, waiting, manual, manualHeld } = ST.currentTask(state, humanActions, from)
+  const { task, skipped, claimed, taken, waiting: waits, manual, manualHeld } = ST.currentTask(state, humanActions,
+    from)
+  // Sin reserva que lo diga, a quién preguntar es el dueño del hito de la dependencia (caso 593): la reserva de otra
+  // persona vive en su carpeta, que esta vista no lee. El árbol entero se lee sólo si hace falta.
+  const everyTask = self && self.me && waits.some((one) => !one.owner) ? DP.treeTasks(view) : []
+  const waiting = waits.map((one) => {
+    const owner = one.owner ? '' : DP.ownerOf(everyTask, one.dep)
+    return owner && owner !== self.me.key ? { ...one, owner } : one
+  })
   // Su hito sale de la cola entera: `state.milestones` ya quedó acotada a la línea y al hito pedido.
   const where = task && everyMilestone.find((milestone) => milestone.tasks.some((one) => one.slug === task.slug))
   const epic = task ? state.epics.find((candidate) => candidate.num === task.epic) : null

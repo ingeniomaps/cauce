@@ -2580,7 +2580,11 @@ while (rounds++ < MAX_TASKS) {
     // El WIP que deja en IDLE es el de quien lo corre, y quién es sale de la carpeta: corrido desde otra, en una
     // corrida real cerró la tarea y dejó el WIP de esta sesión apuntándola, como de otra (caso 538).
     `corre check --closed. Si dice que ${planning.wipFile} es de otra sesión, lo corriste desde otra carpeta: volvé ` +
-    `a correrlo desde ${ROOT}, que no reescribe la entrada y deja ese WIP en IDLE. Si dice «No se ` +
+    `a correrlo desde ${ROOT}, que no reescribe la entrada y deja ese WIP en IDLE. ` +
+    // En el árbol el comando publica lo que otra persona espera (caso 593); lo demás lo publica quien lanzó la corrida.
+    (planning.base ? 'En el árbol de tareas, ops done publica solo el cierre que otra persona espera; si avisa que no '
+      + 'se publicó o sugiere ops tasks sync --now, no lo corras ni lo arregles desde acá: decilo. ' : '') +
+    'Si dice «No se ' +
     'escribió nada», corregí el campo que nombra, sin cambiar los hechos, y volvé a correrlo; si escribió y el ' +
     'check del final queda en rojo, no toques la entrada y decí qué marcó, que lo mira el cierre de la corrida; si ' +
     'se niega por otra razón —la tarea es de otra línea, o hay una entrada que no la cierra—, no lo fuerces y ' +
