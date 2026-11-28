@@ -8,7 +8,7 @@
 const VALUED_FLAGS = new Set([
   '--name', '--mode', '--fixture', '--payload', '--period', '--record', '--runner', '--integration',
   '--task', '--promote', '--hito', '--reason', '--service', '--line', '--hash', '--closed', '--fields', '--max-mb',
-  '--files', '--label', '--session',
+  '--files', '--label', '--session', '--pr', '--branch',
 ])
 
 // Qué acepta cada comando, y a la vez qué comandos existen. Una bandera desconocida se rechaza en vez
@@ -38,7 +38,8 @@ const FLAGS = {
   worktree: ['--json', '--line'],
   tasks: ['--now'],
   release: ['--line'],
-  done: ['--fields', '--line', '--skip-roots'],
+  done: ['--fields', '--line', '--skip-roots', '--reviewer'],
+  review: ['--pr', '--branch'],
   'review-read': ['--files', '--label', '--session'],
   governed: ['--json', '--service'],
   evidence: ['--json', '--task'],

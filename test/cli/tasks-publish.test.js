@@ -230,7 +230,10 @@ test('cada reason da su mensaje, y crear y borrar el reclamo propio sale; el de 
 
 test('la entrada de done/ de quien revisa sale con owner de quien tiene el hito; con otro owner, no', () => {
   const at = bench('tasks-publish-reviewer')
-  publish(at.b, { 'people/beto/backlog/cobros.md': milestone('cobros', 'cobrar') }, [])
+  // La reserva de beto en Review es lo que habilita el cierre de quien revisa (caso 601).
+  publish(at.b, { 'people/beto/backlog/cobros.md': milestone('cobros', 'cobrar'),
+    'people/beto/claims/cobrar.md': '---\ntask: cobrar\nowner: beto\nrunner: b1\nstarted: 2026-11-27\n'
+      + 'phase: review\n---\n' }, [])
   write(at.a, 'done/cobrar.md', entry('cobrar', 'beto', '  reviewer: ana\n'))
   write(at.a, 'done/pagar.md', entry('pagar', 'beto', '  reviewer: ana\n'))
   const done = now(at.one)

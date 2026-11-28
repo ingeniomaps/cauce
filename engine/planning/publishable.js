@@ -6,13 +6,14 @@
 // `foreign`, y cada escritura sobre lo ajeno es una excepción declarada con su nombre.
 //
 // `before` y `after` son el texto de la ruta en el último sync y en disco, null si no está. `tree` sale del árbol
-// integrado: `claims` (hito → owner del reclamo) y `holders` (tarea → quien tiene su hito). `edited` son los hitos
-// que esta misma publicación lleva, con su texto nuevo.
+// integrado: `claims` (hito → owner del reclamo), `holders` (tarea → quien tiene su hito) y `reviews`
+// (`<persona>/<tarea>` de las reservas en `phase: review`). `edited` son los hitos que esta misma publicación
+// lleva, con su texto nuevo.
 
 const P = require('./parser')
 const { SHAPE } = require('../config/machine')
 
-const EMPTY = { claims: new Map(), holders: new Map() }
+const EMPTY = { claims: new Map(), holders: new Map(), reviews: new Set() }
 // `<persona>.<nombre>.md`, como en `tree-check.js`: la clave adelante dice quién lo creó.
 const PREFIXED = /^([a-z0-9][a-z0-9_-]*)\.([^.].*)\.md$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -45,11 +46,18 @@ function claim({ me, before, after }) {
 }
 
 function done(slug, { me, before, after, tree }) {
-  if (sides(before, after).every((text) => doneField(text, 'owner') === me.key)) return 'own'
+  // Al crearla, propia es la entrada de una tarea cuyo hito tengo yo (o que ya no está en ningún hito): ponerse de
+  // `owner` no vuelve propia la tarea de otro (caso 601). Lo que ya se publicó lo edita su `owner`, como siempre.
+  const holder = tree.holders.get(slug)
+  const mine = before !== null || holder === undefined || holder === me.key
+  if (mine && sides(before, after).every((text) => doneField(text, 'owner') === me.key)) return 'own'
   const owner = doneField(after, 'owner')
-  // Quien revisa crea la entrada a nombre de quien tiene el hito: lo que se coteja es el árbol, no quien la escribe.
+  // Quien revisa crea la entrada a nombre de quien tiene el hito, y de una tarea que esa persona publicó en Review
+  // (plan, §7): lo que se coteja es el árbol, no quien la escribe.
   if (before === null && doneField(after, 'reviewer') === me.key && owner && owner !== me.key
-    && tree.holders.get(slug) === owner) return 'exception:done-reviewer'
+    && tree.holders.get(slug) === owner && (tree.reviews || EMPTY.reviews).has(`${owner}/${slug}`)) {
+    return 'exception:done-reviewer'
+  }
   return 'foreign'
 }
 
@@ -107,6 +115,16 @@ function publishable(rel, { me, before = null, after = null, tree = EMPTY, edite
   return 'foreign'
 }
 
+// El cierre de quien revisa que sería la excepción si la reserva del dueño estuviera en Review: nunca la pasó, o la
+// soltó, la sacó de Review o la volvió a tomar antes de que saliera (caso 601). Devuelve ese dueño, o ''; sirve para
+// decirlo en vez de un «es de» que no explica nada.
+function missingReview(rel, { me, before = null, after = null, tree = EMPTY } = {}) {
+  const slug = (rel.match(/^done\/([^/]+)\.md$/) || [])[1]
+  const owner = doneField(after, 'owner')
+  return slug && before === null && me && doneField(after, 'reviewer') === me.key && owner && owner !== me.key
+    && tree.holders.get(slug) === owner && !(tree.reviews || EMPTY.reviews).has(`${owner}/${slug}`) ? owner : ''
+}
+
 // De quién es una ruta, para decir a quién le toca lo que no se publica: la carpeta, la clave del nombre o el `owner`.
 function ownerOfPath(rel, before, after) {
   const parts = rel.split('/')
@@ -135,4 +153,4 @@ function classify(rows, options) {
   return verdict
 }
 
-module.exports = { publishable, classify, ownerOfPath }
+module.exports = { publishable, classify, ownerOfPath, missingReview }

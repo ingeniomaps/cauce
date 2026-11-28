@@ -2,8 +2,8 @@
 
 // Quién espera una tarea, buscado en todo el árbol de tareas y no en la vista de quien pregunta (caso 593; plan de
 // equipos grandes, sección 8): los hitos de `people/*`, `teams/*` y `global/`, sin `archive/`. Lo leen `ops done`,
-// para saber si un cierre sale en el momento, y `ops context`, para decir a quién preguntar. Sin árbol montado no hay
-// nada que leer.
+// para saber si un cierre sale en el momento y, con `--reviewer`, para cerrar la tarea de otra persona (caso 601); y
+// `ops context`, para decir a quién preguntar. Sin árbol montado no hay nada que leer.
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -26,7 +26,7 @@ function folders(dir, parent) {
 }
 
 // Cada tarea del árbol con el dueño de su hito: la persona de la carpeta en uno personal, quien lo reclamó en uno
-// compartido, o '' si no lo reclamó nadie.
+// compartido, o '' si no lo reclamó nadie. `task` es la tarea como la lee la cola, para quien la cierra revisándola.
 function treeTasks(view) {
   if (!view.tree || !view.tree.mounted) return []
   const { dir } = view.tree
@@ -39,7 +39,7 @@ function treeTasks(view) {
       const id = path.basename(milestone.file, '.md')
       const owner = person || held.get(id) || ''
       return milestone.tasks.map((task) => ({ slug: task.slug, depends: task.depends || [], scope, milestone: id,
-        owner }))
+        owner, task }))
     })
   })
 }

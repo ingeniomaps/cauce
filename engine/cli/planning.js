@@ -93,6 +93,14 @@ function tree(dir, cli) {
   console.log(`${paint('1', 'DONE')}   ${done.entries.length} tareas\n`)
 }
 
+// Si la cerró otra persona revisándola (caso 601), la reserva propia que quedó: es la tarea que esta máquina construyó
+// y nadie le avisó que se cerró. '' si no.
+function leftClaim(state, slug) {
+  const claim = PC.reviewerOf(state.done.entries.find((one) => one.slug === slug))
+    && state.claims.find((one) => one.slug === slug && one.scope && one.scope !== 'ops')
+  return claim ? ` Tu reserva ${claim.scope}/${claim.at} no reserva nada: soltala con ops release.` : ''
+}
+
 // Contexto mínimo suficiente para ejecutar una tarea, en lugar de releer roadmap, BACKLOG y WIP enteros.
 function context(dir, cli) {
   const root = planningRoot(dir)
@@ -232,7 +240,10 @@ function context(dir, cli) {
     surfaces: SF.criticalSurfaces(path.resolve(root, '..')),
   }
   if (cli.has('--json')) return console.log(JSON.stringify(report))
-  if (staleWip) console.log(`STALE  ${report.wipFile} apunta a ${staleWip}, que ya está en done/. ${PC.STALE_ADVICE}`)
+  if (staleWip) {
+    console.log(`STALE  ${report.wipFile} apunta a ${staleWip}, que ya está en done/. `
+      + `${PC.staleAdvice(state.done, staleWip)}${leftClaim(state, staleWip)}`)
+  }
   const rules = () => console.log(`RULES  ${report.rules.join(', ') || '(ninguna)'}`)
 
   if (report.blocked === 'awaiting-review') {

@@ -46,3 +46,20 @@ test('sin árbol, dicta el planning de siempre', async () => {
   assert.match(closing, /escribe \S+\/planning\/done\/T-1\.md, saca la tarea de la cola/)
   assert.doesNotMatch(closing, /publica solo el cierre que otra persona espera/)
 })
+
+// Caso 601: en el árbol, quien construye entrega para que la revise otra persona por el PR. La parada dice qué empujar
+// y con qué publicarlo, y sin commit no manda a empujar nada.
+test('con árbol, --role build nombra ops review con la rama del commit, y sin commit no manda a empujar', async () => {
+  const context = { ...baseScript()[KEY.context], ...TREE }
+  const delivered = { ...context, claimed: true, wipActive: true, wip: { phase: 'Review', complete: 1, pending: 0 } }
+  const made = await runFlow({ [KEY.context]: context, [KEY.commit]: { committed: true, hash: 'abc123',
+    branch: 'line/pagos/T-1' } }, { args: '--role build', contexts: [context, delivered] })
+  assert.equal(made.result.reason, 'review-pending', JSON.stringify(made.result).slice(0, 200))
+  assert.match(made.result.detail,
+    /empujá line\/pagos\/T-1, abrí el PR y publicalo con "ops review .* T-1 --branch line\/pagos\/T-1 --pr <url>"/)
+  const off = { [KEY.context]: context, [KEY.contract]: { ...baseScript()[KEY.contract], commitPerTask: false } }
+  const none = await runFlow(off, { args: '--role build', contexts: [context, delivered] })
+  assert.equal(none.result.reason, 'review-pending')
+  assert.match(none.result.detail, /sin commit/)
+  assert.doesNotMatch(none.result.detail, /empujá/)
+})

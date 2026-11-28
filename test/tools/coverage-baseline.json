@@ -154,6 +154,11 @@
     "branches": 69,
     "functions": 100
   },
+  "engine/cli/done-review.js": {
+    "lines": 100,
+    "branches": 47,
+    "functions": 100
+  },
   "engine/cli/evidence.js": {
     "lines": 100,
     "branches": 92,
@@ -757,6 +762,11 @@
   "engine/cli/review-read.js": {
     "lines": 98,
     "branches": 88,
+    "functions": 100
+  },
+  "engine/cli/review.js": {
+    "lines": 100,
+    "branches": 68,
     "functions": 100
   },
   "engine/hooks/unrecorded.js": {

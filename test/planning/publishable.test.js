@@ -92,10 +92,16 @@ test('soltar el reclamo viejo de otra persona no tiene fila todavía: aunque lid
 
 test('done/ con owner mío es own; el cierre de quien revisa pasa sólo con owner de quien tiene el hito', () => {
   const holders = new Map([['cobrar', 'beto']])
+  const reviews = new Set(['beto/cobrar'])
   assert.equal(of('done/cobrar.md', { after: entry('ana') }), 'own')
   assert.equal(of('done/cobrar.md', { before: entry('ana'), after: `${entry('ana')}  status: consolidated\n` }), 'own')
-  assert.equal(of('done/cobrar.md', { after: entry('beto', 'ana'), tree: tree({ holders }) }),
+  assert.equal(of('done/cobrar.md', { after: entry('beto', 'ana'), tree: tree({ holders, reviews }) }),
     'exception:done-reviewer')
+  // Y sólo de una tarea que su dueño publicó en Review (caso 601).
+  assert.equal(of('done/cobrar.md', { after: entry('beto', 'ana'), tree: tree({ holders }) }), 'foreign',
+    'sin la reserva en Review')
+  assert.equal(of('done/cobrar.md', { after: entry('beto', 'ana'), tree: tree({ holders,
+    reviews: new Set(['carla/cobrar']) }) }), 'foreign', 'la reserva en Review es de otra persona')
   assert.equal(of('done/cobrar.md', { after: entry('carla', 'ana'), tree: tree({ holders }) }), 'foreign',
     'owner que no tiene el hito')
   assert.equal(of('done/cobrar.md', { after: entry('beto'), tree: tree({ holders }) }), 'foreign',

@@ -142,12 +142,17 @@ function milestoneContent({ milestone, owner, started, machine = '' }) {
     + '---\n\nReclamado: sus tareas las toma, las cierra y las reordena quien lo tiene.\n'
 }
 
-// El reclamo con `machine` cambiada, o agregada si es de antes del 602; el resto del archivo queda igual.
-function withMachine(text, id) {
+// El frontmatter con cada campo de `values` cambiado, o agregado al final si no estaba; el resto queda igual. Lo usan
+// el reclamo de un hito, al cambiar de máquina (caso 602), y la reserva que pasa a Review (caso 601).
+function withFields(text, values) {
   const [, head, tail] = text.match(/^(---\n[\s\S]*?)(^---\n[\s\S]*)$/m) || ['', text, '']
-  return /^machine:.*$/m.test(head) ? head.replace(/^machine:.*$/m, `machine: ${id}`) + tail
-    : `${head}machine: ${id}\n${tail}`
+  const next = Object.entries(values).reduce((out, [name, value]) => {
+    const line = new RegExp(`^${name}:.*$`, 'm')
+    return line.test(out) ? out.replace(line, () => `${name}: ${value}`) : `${out}${name}: ${value}\n`
+  }, head)
+  return next + tail
 }
+const withMachine = (text, id) => withFields(text, { machine: id })
 
 // Lo que `validate` es para una reserva, para el reclamo de un hito: el nombre del archivo es el hito que se toma.
 function validateMilestones(claims) {
@@ -210,5 +215,5 @@ function releaseCommand(id, root, slug) {
 
 module.exports = {
   DIR, STALE_DAYS, owner, runner, branchOf, file, read, content, validate, warnings, releaseCommand, readMilestones,
-  milestoneContent, validateMilestones, withMachine,
+  milestoneContent, validateMilestones, withMachine, withFields,
 }

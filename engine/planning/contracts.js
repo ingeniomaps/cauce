@@ -56,9 +56,19 @@ function unverifiableAcceptance(milestones = []) {
 // (caso 535). Es aviso y no error, porque el WIP no viaja por git y lo que se repara es local.
 const STALE_ADVICE = 'El cierre quedó a medias: dejá el WIP en status: IDLE (PROTOCOL, punto 4 de los gates de '
   + 'arranque); lo que sigue es la cola.'
+// Quién cerró una entrada revisándola, o '' (caso 601).
+const reviewerOf = (entry) => (((entry && entry.raw) || '').match(/^[^\S\n]+reviewer:[^\S\n]*(\S+)/m) || [])[1] || ''
+// Si la cerró quien la revisó, el cierre está completo: lo único que quedó es el WIP de esta máquina, que nadie pasó a
+// IDLE porque era de otra persona.
+const REVIEWED_ADVICE = (who) => `La cerró ${who}, que la revisó: no quedó nada a medias. Dejá el WIP en status: IDLE; `
+  + 'lo que sigue es la cola.'
+const staleAdvice = (done, slug) => {
+  const who = reviewerOf((done.entries || []).find((one) => one.slug === slug))
+  return who ? REVIEWED_ADVICE(who) : STALE_ADVICE
+}
 function staleWips(wips = [], done = { set: new Set() }) {
   return wips.filter((wip) => done.set.has(wip.task))
-    .map((wip) => `wip/${wip.runner}.md: ${wip.task} ya está en done/. ${STALE_ADVICE}`)
+    .map((wip) => `wip/${wip.runner}.md: ${wip.task} ya está en done/. ${staleAdvice(done, wip.task)}`)
 }
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -200,7 +210,7 @@ function milestoneErrors(milestones, { epics = [], roles = new Set(), done, shar
 // `validateDoneEntry` —ésta, en `done-entry.js`— y estaba creciendo del otro lado sólo porque ahí era más
 // rápido escribirla. No lee nada: recibe el estado, así que se prueba sin tocar disco.
 function validateState({
-  epics, milestones, done, wips = [], roles = new Set(), humanActions = [], adopted = new Set(),
+  epics, milestones, done, wips = [], roles = new Set(), humanActions = [], adopted = new Set(), treeSlugs = new Set(),
 }) {
   const errors = []
   const epicNums = new Map()
@@ -255,7 +265,7 @@ function validateState({
 
   for (const wip of wips) {
     const at = `wip/${wip.runner}.md`
-    if (!backlogSlugs.has(wip.task) && !done.set.has(wip.task)) {
+    if (!backlogSlugs.has(wip.task) && !done.set.has(wip.task) && !treeSlugs.has(wip.task)) {
       errors.push(`${at}: ${wip.task} no existe en BACKLOG ni DONE`)
     }
   // El WIP es el punto de retorno tras una interrupción, y el protocolo manda seguir desde el primer
@@ -326,7 +336,7 @@ function closedErrors(slugs, { milestones, done }) {
 // deja los suyos al proyecto, pero con su razón: dependen del lenguaje y de la superficie. Cinco
 // condiciones que un plan tiene que satisfacer a la vez no dependen de ninguna de las dos.
 module.exports = {
-  staleWips, STALE_ADVICE,
+  staleWips, staleAdvice, reviewerOf,
   closedErrors,
   validateState,
   milestoneErrors,

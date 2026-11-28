@@ -2,7 +2,8 @@
 
 // Cerrar una tarea en una llamada: el paso 13 del PROTOCOL, que fuera de `/autobuild` era una lista en prosa
 // (caso 537). Valida antes de escribir nada y escribe en el orden de Done. En ops no commitea: eso sigue siendo de
-// quien cierra, con sus reglas. En el árbol de tareas publica el cierre que otra persona espera (caso 593).
+// quien cierra, con sus reglas. En el árbol de tareas publica el cierre que otra persona espera (caso 593); el de
+// quien revisa la tarea de otra persona, con `--reviewer`, vive en `done-review.js` (caso 601).
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -12,6 +13,7 @@ const CL = require('../planning/claims')
 const CS = require('../planning/close')
 const DP = require('../planning/dependents')
 const DE = require('../planning/done-entry')
+const DR = require('./done-review')
 const LN = require('../planning/lines')
 const ST = require('../planning/state')
 const V = require('../planning/view')
@@ -61,6 +63,32 @@ function rewrite(file, edit) {
   return after !== before
 }
 
+// Lee `--fields`, juzga la entrada entera y la escribe en `<home>/done/`, con `extra` —lo que escribe sólo el motor— al
+// final. Devuelve la ruta escrita, o falla sin escribir nada. La usan el cierre de siempre y el de quien revisa.
+function writeEntry(root, task, { cli, home, lane, extra }) {
+  const file = cli.value('--fields')
+  if (!file) return fail('Falta --fields <archivo>: lo que juzgaste del cierre, una línea `campo: valor`.', USAGE)
+  let parsed
+  try { parsed = CS.parseFields(fs.readFileSync(path.resolve(file), 'utf8')) } catch (error) {
+    return fail(`No se pudo leer ${file}: ${error.message}`, USAGE)
+  }
+  const epics = P.readEpics(root)
+  const resolved = { ...task, acceptance: acceptanceOf(task, epics) }
+  const entry = { ...parsed.fields, source: `done/${task.slug}.md`, slug: task.slug, epic: task.epic,
+    acceptance: resolved.acceptance, fecha: TODAY(), lane }
+  const errors = entryErrors(entry, epics, parsed, R.commitFiles(path.join(root, '..')))
+  if (errors.length) return fail(`No se escribió nada:\n${errors.map((one) => `  ✗ ${one}`).join('\n')}`, REFUSED)
+  const target = path.join(home, 'done', `${task.slug}.md`)
+  // Un archivo con ese nombre y sin esa viñeta es la entrada de otra tarea: pisarla borraría evidencia ajena.
+  if (fs.existsSync(target)) {
+    return fail(`${path.relative(process.cwd(), target)} existe y no cierra ${task.slug}.`, REFUSED)
+  }
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.writeFileSync(target, CS.entryText({ task: resolved, fecha: entry.fecha, lane, fields: { ...parsed.fields,
+    ...extra } }))
+  return target
+}
+
 const LATER = 'sale con lo próximo que publiques (ops tasks sync --now lo adelanta)'
 
 // Un cierre que otra persona espera sale en el momento, con todo lo propio pendiente (plan, sección 8); el que nadie
@@ -97,6 +125,7 @@ function publishClosed(root, slug, done, touched) {
 function done(dir, slug, cli) {
   const root = planningRoot(dir)
   if (!slug) return fail('Falta la tarea. `ops done <planning-dir> <tarea> --fields <archivo>`', USAGE)
+  if (cli.has('--reviewer')) return DR.closeReviewed(dir, slug, cli, { writeEntry, laneOf })
   const asked = LN.sessionLine(root, cli.value('--line'))
   if (asked.error) return fail(asked.error, USAGE)
   const state = ST.snapshot(root)
@@ -104,9 +133,13 @@ function done(dir, slug, cli) {
   const task = milestone && milestone.tasks.find((one) => one.slug === slug)
   const from = CL.runner(asked.id, path.join(root, '..'))
   const already = state.done.set.has(slug)
+  // La tarea de otra persona no se cierra sin decir que se la revisó (decisión 2 del caso 601): deducirlo escribiría
+  // una entrada de revisión que nadie pidió.
+  const theirs = !task && !already && DR.foreign(root, slug)
+  if (theirs) return fail(theirs, REFUSED)
   if (!task && !already) return fail(`${slug} no está en la cola ni en done/: no hay qué cerrar.`, USAGE)
-  // Una tarea de un hito compartido la cierra quien lo tiene reclamado (caso 592); quien revisa, con el 601.
-  if (V.heldByOther(milestone)) return fail(V.HELD(slug, milestone), REFUSED)
+  // Una tarea de un hito compartido la cierra quien lo tiene reclamado (caso 592), o quien la revisa (caso 601).
+  if (V.heldByOther(milestone)) return fail(`${V.HELD(slug, milestone)} ${DR.ASK}`, REFUSED)
   if (V.shared(milestone) && !milestone.mine) return fail(V.UNCLAIMED(slug, milestone), REFUSED)
   // Un hito propio o reclamado del árbol: la entrada va a la raíz del árbol con su dueño, y el hito y la épica no se
   // tocan (abajo).
@@ -120,27 +153,8 @@ function done(dir, slug, cli) {
 
   if (already) console.log(`${slug} ya tiene su entrada en done/; no se reescribe`)
   else {
-    const file = cli.value('--fields')
-    if (!file) return fail('Falta --fields <archivo>: lo que juzgaste del cierre, una línea `campo: valor`.', USAGE)
-    let parsed
-    try { parsed = CS.parseFields(fs.readFileSync(path.resolve(file), 'utf8')) } catch (error) {
-      return fail(`No se pudo leer ${file}: ${error.message}`, USAGE)
-    }
-    const epics = P.readEpics(root)
-    const resolved = { ...task, acceptance: acceptanceOf(task, epics) }
     const lane = laneOf(task, P.readWips(root), P.wipName(from))
-    const entry = { ...parsed.fields, source: `done/${slug}.md`, slug, epic: task.epic,
-      acceptance: resolved.acceptance, fecha: TODAY(), lane }
-    const errors = entryErrors(entry, epics, parsed, R.commitFiles(path.join(root, '..')))
-    if (errors.length) return fail(`No se escribió nada:\n${errors.map((one) => `  ✗ ${one}`).join('\n')}`, REFUSED)
-    const target = path.join(home, 'done', `${slug}.md`)
-    // Un archivo con ese nombre y sin esa viñeta es la entrada de otra tarea: pisarla borraría evidencia ajena.
-    if (fs.existsSync(target)) {
-      return fail(`${path.relative(process.cwd(), target)} existe y no cierra ${slug}.`, REFUSED)
-    }
-    fs.mkdirSync(path.dirname(target), { recursive: true })
-    const fields = tree ? { ...parsed.fields, owner: V.ownerOf(milestone) } : parsed.fields
-    fs.writeFileSync(target, CS.entryText({ task: resolved, fecha: entry.fecha, lane, fields }))
+    const target = writeEntry(root, task, { cli, home, lane, extra: tree ? { owner: V.ownerOf(milestone) } : {} })
     touched.push(tree ? path.relative(process.cwd(), target) : `done/${slug}.md`)
   }
 

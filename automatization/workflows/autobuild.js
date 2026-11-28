@@ -2542,7 +2542,13 @@ while (rounds++ < MAX_TASKS) {
     }
     return halt('review-pending', `${task.id} quedó construida, verificada y `
       + `${commit.hash ? `commiteada (${commit.hash})` : `sin commit (${commit.reason || 'no devolvió hash'})`}, `
-      + `con el WIP en phase: Review. La revisa otra sesión con /autobuild${LINE ? ` ${LINE}` : ''} --role review.`,
+      + `con el WIP en phase: Review. La revisa otra sesión con /autobuild${LINE ? ` ${LINE}` : ''} --role review.`
+      // En el árbol de tareas otra persona la revisa por el PR, que abre la persona después de empujar (caso 601).
+      // La rama es la que se commiteó, que puede no ser task/<id>: la de una línea, o la viva. Sin commit no hay qué
+      // empujar, y no se manda a hacerlo.
+      + (planning.base && commit.hash ? ' Para que la revise otra persona: empujá '
+        + `${commit.branch || `task/${task.id}`}, abrí el PR y publicalo con "ops review ${P} ${task.id}`
+        + `${commit.branch ? ` --branch ${commit.branch}` : ''} --pr <url>".` : ''),
     `hand ${task.id} to review`)
   }
 

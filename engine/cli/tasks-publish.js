@@ -21,7 +21,7 @@ const PE = require('../planning/people')
 const SS = require('../core/secret-scan')
 const TC = require('../planning/tree-check')
 const V = require('../planning/view')
-const { classify, ownerOfPath } = require('../planning/publishable')
+const { classify, ownerOfPath, missingReview } = require('../planning/publishable')
 const { acquire } = require('../hooks/machine-lock')
 const S = require('./tasks-sync')
 const D = require('./tasks-disk')
@@ -37,14 +37,17 @@ const split0 = (text) => text.split('\0').filter(Boolean)
 const short = (sha) => sha.slice(0, 8)
 const pause = (millis) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, millis)
 
-// El árbol integrado, de `HEAD`: el blob de cada ruta, y lo que `publishable` coteja de los reclamos y los hitos.
+// El árbol integrado, de `HEAD`: el blob de cada ruta, y lo que `publishable` coteja de los reclamos, los hitos y las
+// reservas.
 function readHead(treeDir) {
   const shas = new Map(split0(S.run(treeDir, ['ls-tree', '-r', '-z', 'HEAD']).stdout).map((line) => {
     const [meta, rel] = line.split('\t')
     return [rel, meta.split(' ')[2]]
   }))
   const milestone = /^(people\/[^/]+|teams\/[^/]+|global)\/backlog\/([^/]+)\.md$/
-  const wanted = [...shas.keys()].filter((rel) => /^claims\/[^/]+\.md$/.test(rel) || milestone.test(rel))
+  const reservation = /^people\/([^/]+)\/claims\/([^/]+)\.md$/
+  const wanted = [...shas.keys()].filter((rel) => /^claims\/[^/]+\.md$/.test(rel) || milestone.test(rel)
+    || reservation.test(rel))
   const content = S.blobs(treeDir, wanted.map((rel) => shas.get(rel)))
   const text = (rel) => content.get(shas.get(rel)).toString()
   const claims = new Map(wanted.filter((rel) => rel.startsWith('claims/'))
@@ -58,7 +61,10 @@ function readHead(treeDir) {
       if (task) holders.set(task.slug, holder)
     }
   }
-  return { shas, tree: { claims, holders } }
+  // Las reservas que su dueño publicó en Review: lo único que habilita el cierre de quien revisa (caso 601).
+  const reviews = new Set(wanted.filter((rel) => reservation.test(rel)
+    && P.frontmatter(text(rel))('phase') === 'review').map((rel) => rel.match(reservation).slice(1).join('/')))
+  return { shas, tree: { claims, holders, reviews } }
 }
 
 // Lo que hay en disco en `rel`: el contenido, null si no está, o 'other' si no es un archivo. Debajo de un padre que no
@@ -80,6 +86,15 @@ const WHY = {
   unjudged: 'un commit local la cambió y en disco ya no está como quedó: publicá antes esa versión o deshacé el commit',
 }
 const foreignWhy = (owner) => `es de ${owner || 'nadie que se pueda leer'}: no se publica desde esta máquina`
+// Lo que no se publica de una ruta ajena, y por qué: si es un cierre de quien revisa, que la reserva no está en Review,
+// porque su dueño la soltó, la sacó de Review o nunca la pasó.
+function whyForeign(row, me, tree) {
+  const owner = missingReview(row.path, { me, before: row.before, after: row.after, tree })
+  if (!owner) return foreignWhy(ownerOfPath(row.path, row.before, row.after))
+  const at = `people/${owner}/claims/${path.basename(row.path)}`
+  return `la reserva de ${owner} (${at}) no está en Review: el cierre de quien revisa sale sólo de una tarea en `
+    + `Review. Si ${owner} la pasa con ops review, sale; si no, borrá la entrada`
+}
 
 // Lo que ya está publicado, para `rev-list`: la rama del árbol en origin y nada más. Cualquier otra ref de origin la
 // puede escribir quien sea con `update-ref`, y un commit que alcance no saldría juzgado. Sin la rama, nada lo está.
@@ -111,7 +126,7 @@ function ahead(ctx, tree) {
       if (row.mode && !['100644', '100755'].includes(row.mode)) {
         block(row, 'not-a-file', WHY['not-a-file'])
       } else if (verdict.get(row.path) === 'foreign') {
-        block(row, 'foreign', foreignWhy(ownerOfPath(row.path, row.before, row.after)))
+        block(row, 'foreign', whyForeign(row, me, tree))
       } else if (found.length) {
         block(row, 'secret', `línea ${found[0].line}: tiene lo que parece ${SS.label(found[0].rule)}`)
       }
@@ -158,7 +173,7 @@ function select(ctx, integrated) {
   const mine = rows.filter((row) => {
     if (verdict.get(row.path) !== 'foreign') return true
     const owner = ownerOfPath(row.path, row.before, row.after)
-    leave(row.path, 'foreign', foreignWhy(owner), { owner })
+    leave(row.path, 'foreign', whyForeign(row, me, tree), { owner })
     return false
   })
   const { blocked, touched } = ahead(ctx, tree)

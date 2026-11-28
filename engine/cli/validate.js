@@ -52,6 +52,15 @@ const { fail, planningRoot, TODAY, REFUSED } = require('./io')
 // Un lint con `--fix` no lo corre `verify` cuando el commit coincide con el árbol, porque escribiría en él
 // (caso 240). Un hook no tiene cómo avisar sin frenar, así que lo dice `check`: si no, el gate se saltea en
 // silencio y el commit pasa sin lint. Una raíz que declara su `verify` corre ése y no los del stack (caso 547).
+// Mi reserva del árbol sobre una tarea ya cerrada: queda así cuando la cerró quien la revisó, que no toca lo ajeno
+// (caso 601). No reserva nada, y la suelta su dueño. Sólo ese aviso: los otros de `CL.warnings` son para ops.
+function closedReservations(view, doneRead) {
+  if (!view.tree || !view.tree.me) return []
+  const closed = V.done(view, doneRead).set
+  return V.claims(view).filter((one) => one.scope !== 'ops' && closed.has(one.slug))
+    .map((one) => `${one.scope}/${one.at}: ${one.slug} ya está en done/; soltala con \`ops release\``)
+}
+
 function lintThatWrites(opsDir, workspace) {
   if (typeof workspace.verify === 'string' && workspace.verify.trim()) return []
   let lint
@@ -170,13 +179,16 @@ function check(dir, cli) {
   const humanActions = HA.read(root)
   errors.push(...HA.errors(root, humanActions))
   warnings.push(...LN.mergeWarnings(root, milestones, humanActions.filter((row) => !row.file).length))
-  errors.push(...PC.validateState({
-    epics, milestones, done, wips, roles, adopted: new Set(adopted),
-    humanActions: humanActions.filter((row) => !row.file || row.valid),
-  }))
   // Lo que `done` acaba de cerrar puede estar en el árbol de tareas: se busca en la unión, que sin árbol es lo de ops.
   const view = V.of(root)
   const doneRead = V.doneSources(view, done)
+  // Un WIP sobre una tarea del árbol la nombra donde ops no la tiene: se busca también en la vista (caso 601).
+  const treeSlugs = view.tree ? new Set([...V.backlog(view).flatMap((one) => one.tasks).map((task) => task.slug),
+    ...V.done(view, doneRead).set]) : new Set()
+  errors.push(...PC.validateState({
+    epics, milestones, done, wips, roles, adopted: new Set(adopted),
+    humanActions: humanActions.filter((row) => !row.file || row.valid), treeSlugs,
+  }))
   errors.push(...PC.closedErrors(cli.value('--closed').split(',').map((one) => one.trim()).filter(Boolean),
     { milestones: V.backlog(view), done: V.done(view, doneRead) }))
   warnings.push(...AD.report({ done, epics, adopted }))
@@ -185,7 +197,8 @@ function check(dir, cli) {
   // Antes de que el recorrido pague Build para descubrirlo en Verify. Cuesta un regex sobre la cola y
   // corre en los cuatro carriles, incluidos los que saltean Ready (caso 140).
   warnings.push(...PC.unverifiableAcceptance(milestones))
-  warnings.push(...PC.staleWips(wips, done))
+  // Lo hecho es la unión: una tarea del árbol que cerró quien la revisó deja el WIP de quien la construyó apuntándola.
+  warnings.push(...PC.staleWips(wips, V.done(view, doneRead)))
   warnings.push(...require('../planning/links').linkWarnings(path.resolve(root, '..')))
   warnings.push(...R.coverageWarnings(path.resolve(root, '..'), done))
   errors.push(...DE.surfaceWithoutTests(done.entries, R.commitFiles(path.resolve(root, '..')), new Set(adopted)))
@@ -209,6 +222,7 @@ function check(dir, cli) {
     if (at) activity.set(claim.slug, at)
   }
   warnings.push(...CL.warnings({ claims, done, today: TODAY(), activity }))
+  warnings.push(...closedReservations(view, doneRead))
   const recurring = RC.read(root)
   errors.push(...RC.validate(recurring))
   errors.push(...LS.validate(root))
