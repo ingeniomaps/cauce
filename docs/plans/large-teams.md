@@ -204,7 +204,8 @@ archive/<fecha>/                   ← lo cerrado
   (`engine/planning/inbox.js:46-57`): en modo de tareas acepta el prefijo.
 - `teams/` dentro del árbol no choca con la migración de `teams/` a `flows/`, que mira sólo la raíz de la instancia.
 - `notes/` es visible para toda la organización; lo privado va en `scratch/`. Cada máquina escribe en su propio archivo:
-  la misma persona en dos máquinas no edita la misma nota (sección 2, punto 2).
+  la misma persona en dos máquinas no edita la misma nota (sección 2, punto 2). `<máquina>` es el id de
+  `engine/config/machine.js`, el mismo que lleva el reclamo de un hito (sección 14, 2026-11-27).
 - Una acción humana para otra persona va en `human/` de un alcance compartido —el equipo o lo global—, con el prefijo de
   quien la abre y un campo `for:` con la clave de una persona o un rol del registro; en `people/<otro>/` no se puede
   escribir. `urgent: true` la marca como bloqueante: sale en el momento (sección 8); sin esa marca, viaja en el cierre
@@ -625,6 +626,10 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
 10. La consolidación de `done/` y del cierre de épicas en ops por PR, con `status: consolidated` escrito por cada dueño:
     sin ella, en el piloto ninguna épica se cierra.
 11. El reclamo viejo y soltarlo por quien lidera, y `ops offboard`: sin ellos, alguien de vacaciones bloquea su hito.
+    Y lo que falta de «un hito se trabaja desde una sola máquina a la vez» (sección 7), que hoy niega sólo la reserva
+    (caso 602): decidir qué pasa con las reservas que la máquina de antes conserva después de un `--here` —`context`
+    le sigue mostrando la suya y `--here` no las lista—, y si `release <hito>`, `done`, `worktree` y el guard de límites
+    miran la máquina. Hoy no la miran, así que desde la otra todavía se cierra una tarea ya reservada o se edita el hito.
 12. Las quitas de la sección 11.
 
 Con lo de arriba, `ops context` muestra lo que `sync` dejó sin integrar en esta máquina —lo modificado en local que
@@ -652,7 +657,10 @@ entraron en la fase 1:
 descartada de la sección 1) y una guía del modo, con el CI y el modelo de amenaza. La guía dice que `sync` empuja sin
 los hooks de la instancia, así que un control de la empresa sobre el árbol va en un workflow del repositorio y no en un
 hook local (caso 598). Y dice que en el piloto un reclamo de hito no envejece en ninguna salida: lo suelta quien lo
-tiene, con `ops release`, hasta que llegue el reclamo viejo del punto 11 (caso 592).
+tiene, con `ops release`, hasta que llegue el reclamo viejo del punto 11 (caso 592). Dice que pasar un hito de equipo o
+global a otra máquina es `ops claim <hito> --here`, y que el hito personal trabajado desde dos máquinas de la misma
+persona no lleva `machine`: las dos pueden reservar la misma tarea entre publicaciones, y `sync` lo ve recién al
+integrar, como un archivo que cambió en las dos (caso 602).
 
 ## 14. Decisiones
 
@@ -715,6 +723,11 @@ tiene, con `ops release`, hasta que llegue el reclamo viejo del punto 11 (caso 5
   hoy, con el push de `task/<slug>` que autoriza la persona (R10), y quien revisa lee el PR y cierra con `reviewer`. Que
   `sync` o `autobuild` empujaran la rama solos abriría un push automático al repositorio del producto. Lo que cuesta: sin
   PR, la revisión entre personas no se puede y queda local.
+- **2026-11-27 — Una máquina es un id generado la primera vez y guardado en `ops.config.local.json`, no
+  `os.hostname()`** (caso 602). Ese archivo ya es por máquina y no se versiona; dos portátiles se llaman igual a menudo,
+  y el nombre se publicaría a toda la organización. Lo crea y lo lee sólo `engine/config/machine.js`, y es el mismo id
+  para el reclamo de un hito (`machine`, sección 7) y para `notes/<máquina>.md` (sección 5). Lo que cuesta: borrar el
+  archivo local vuelve a la máquina otra, y sus reclamos le piden `ops claim <hito> --here`.
 
 **Abiertas, con lo que las cierra:**
 
