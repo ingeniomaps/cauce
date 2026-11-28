@@ -627,6 +627,10 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
 11. El reclamo viejo y soltarlo por quien lidera, y `ops offboard`: sin ellos, alguien de vacaciones bloquea su hito.
 12. Las quitas de la sección 11.
 
+Con lo de arriba, `ops context` muestra lo que `sync` dejó sin integrar en esta máquina —lo modificado en local que
+llegó cambiado, una carpeta que llegó donde hay un archivo, lo que el índice perdió— mientras siga así, y no sólo en la
+salida de ese `sync` (caso 590).
+
 **Fase 2 — los guards.** Va antes de que el modo lo use alguien fuera del piloto. Las piezas de la sección 10 que no
 entraron en la fase 1:
 

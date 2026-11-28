@@ -40,8 +40,8 @@ diseño — eso vive en el commit y en el código.
   cambia nada. Y un agente que lo escribe frena hasta que una persona lo confirme cuando ensancha quién es quién —una
   persona nueva, un id, un equipo, un rol— (caso 571), como las llaves de `ops.config.json`; lo que angosta pasa.
 
-- **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (casos 567 a 570, 586 a 589, 591, 596, 600,
-  603 y 604). Con la clave `tasks` en `ops.config.json`, el motor lee además un árbol de tareas montado al lado de la
+- **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (casos 567 a 570, 586 a 591, 596, 600, 603 y
+  604). Con la clave `tasks` en `ops.config.json`, el motor lee además un árbol de tareas montado al lado de la
   instancia: la cola propia, la de los equipos y la global, lo hecho y las acciones humanas. Las tareas de los hitos
   propios se toman, se sueltan y se cierran en el árbol —la reserva en la carpeta de la persona, la entrada de `done/`
   con su `owner`, sin editar el hito ni cerrar la épica—; las de hitos de equipo o globales se cuentan y no se ofrecen,
@@ -51,14 +51,17 @@ diseño — eso vive en el commit y en el código.
   lee como sin montar. Prenderla lo confirma una persona, también sin destino, y la línea que ofrece el bloqueo para el
   archivo de aprobación ahora se puede pegar. A dónde puede publicar un push lo decide una función aparte del guard, que
   va a usar también la sincronización del árbol; lo que el guard frena no cambió. `ops tasks init` crea el árbol, o lo
-  monta si el remoto ya lo tiene, sin empujar. `check` valida también el árbol entero: lo propio roto frena, y lo de
-  otra persona sale como un solo aviso con su dueño, así que no frena la sesión de nadie más. Los nombres del árbol son
-  únicos, entre hitos y tareas y contra el `done/` de ops: una tarea con el nombre de una ya consolidada es error para
-  su dueño, porque nacería hecha, y un nombre repetido entre dos personas es un aviso para las dos. `check` avisa además
-  de lo que parece una credencial —un token de GitHub, GitLab, AWS o Slack, o una clave privada— en lo que la persona
-  publica del árbol, con el archivo, la línea y el formato y nunca el valor; avisa y no frena. Nada de esto se publica
-  todavía, así que no conviene prenderla; sin la clave, la salida de cada comando y lo que se le dicta a un agente son
-  los de siempre.
+  monta si el remoto ya lo tiene, sin empujar. `ops tasks sync` trae al árbol lo que publicaron los demás sin pisar lo
+  que esta máquina escribe: lo modificado en local se queda en disco y se nombra, los commits sin empujar se rebasan
+  sobre lo publicado, y un árbol publicado con rutas que no se pueden escribir o con symlinks que salen de él se niega
+  sin integrar nada; no publica. `check` valida también el árbol entero: lo propio roto frena, y lo de otra persona sale
+  como un solo aviso con su dueño, así que no frena la sesión de nadie más. Los nombres del árbol son únicos, entre
+  hitos y tareas y contra el `done/` de ops: una tarea con el nombre de una ya consolidada es error para su dueño,
+  porque nacería hecha, y un nombre repetido entre dos personas es un aviso para las dos. `check` avisa además de lo que
+  parece una credencial —un token de GitHub, GitLab, AWS o Slack, o una clave privada— en lo que la persona publica del
+  árbol, con el archivo, la línea y el formato y nunca el valor; avisa y no frena. Nada de esto se publica todavía, así
+  que no conviene prenderla; sin la clave, la salida de cada comando y lo que se le dicta a un agente son los de
+  siempre.
 
 - **Lo que un guard del proyecto le puede pedir al motor está escrito** (caso 575). Que `said()`, `wordsOf()` y
   `unauthorizedNow()` de `chat.js`, `HOW` de `approval.js` y `native()` de `confirm.js` son API para esos guards se decidió en el 556 y quedó sólo en su

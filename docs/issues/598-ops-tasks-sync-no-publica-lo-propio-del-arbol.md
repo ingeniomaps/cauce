@@ -253,7 +253,19 @@ local lo que la sección 14 da por comprobado.
 
 ## Relacionados
 
-- 590, integrar: este caso lo llama antes de empujar.
+- 590, integrar: este caso lo llama antes de empujar. Lo que el 590 le deja, en `engine/cli/tasks-sync.js`:
+  - `integrate(instance, { held: true })` no toma ni suelta el candado del worktree: lo toma este caso y lo sostiene
+    integrando, commiteando y empujando, para que otro `sync` no se meta entre el `fetch` y el push. La ruta del
+    candado sale de `lockOf(treeDir)`, que el 590 dejó sin exportar porque `dead-code` frena un export sin uso: la
+    exporta este caso, junto con su primer uso.
+  - `kept` trae `{ path, code, why }`, y lo que se decide se decide por `code`, nunca por el texto de `why`:
+    `modified`, `deleted-remotely`, `conflict`, `raced`, `unsafe-parent`, `dir-in-the-way` y `write-failed`.
+  - `leftovers` lista los `.cauce-sync-*` sin trackear que dejó un sync que murió entre apartar un archivo y devolverlo
+    (`git ls-files --others`, sin `--exclude-standard`, así que también los de `scratch/`). Este caso no publica
+    ninguno: dentro de la carpeta propia `publishable` los daría por propios, y son lo que la persona tenía en disco.
+  - El resto del resultado: `outcome` (`current`, `integrated`, `refused`, `offline` y el del candado tomado), `reason`, `from`, `to`,
+    `arrived`, `conflicts` (con `paths`, `touched` y `deleted` por commit), `rebased`, `dropped`, `staged`, `attempts`
+    y `ops`. `offline` es el que este caso traduce a su `{ outcome: 'offline' }`.
 - 591, el escaneo de secretos por contenido del paso 2.
 - 586 y 587, la clave leída de `HEAD` (construida en el paso 2 del 590), la función de destino con `channel: 'sync'` y
   el texto de R10 que este caso lleva (decisión 3 del 587).
