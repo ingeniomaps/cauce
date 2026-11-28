@@ -620,7 +620,9 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
 
 8. Cuándo publica (sección 8): el cierre del día disparado por el fin de sesión o de turno, con su espera al azar; lo de
    un día anterior en el primer sync; las `urgent` en el fin de turno; el aviso de más de 3; y el mensaje que dice qué
-   publica.
+   publica. Y la mitad que le queda a «quién espera» (caso 593): `ops done` decide si alguien espera antes de integrar,
+   así que una tarea que otra persona publicó y esta máquina no trajo no lo hace publicar, y ese cierre sale recién con
+   lo próximo que se publique. Se decide acá si se integra antes de decidir o si alcanza con el cierre del día.
 9. Los disparos de fin de sesión y de fin de turno: sumar `SessionEnd` al adaptador de Gemini, y el hook que despega
    `sync`. Con ellos se mide la firma desde el proceso despegado, que puede no tener agente de gpg ni pinentry (caso 598).
 10. La consolidación de `done/` y del cierre de épicas en ops por PR, con `status: consolidated` escrito por cada dueño:
@@ -660,7 +662,12 @@ hook local (caso 598). Y dice que en el piloto un reclamo de hito no envejece en
 tiene, con `ops release`, hasta que llegue el reclamo viejo del punto 11 (caso 592). Dice que pasar un hito de equipo o
 global a otra máquina es `ops claim <hito> --here`, y que el hito personal trabajado desde dos máquinas de la misma
 persona no lleva `machine`: las dos pueden reservar la misma tarea entre publicaciones, y `sync` lo ve recién al
-integrar, como un archivo que cambió en las dos (caso 602).
+integrar, como un archivo que cambió en las dos (caso 602). Dice que `ops done` publica en el momento sólo el cierre
+que otra persona espera, también desde un subagente, y que en el piloto lo que nadie espera queda en la máquina hasta lo
+próximo que se publique. Y dice que hasta la fase 2 (punto 14) un subagente puede correr `ops tasks sync` completo sin que nada lo
+frene: el límite lo sostiene R10, no un guard (caso 593). Con la guía se corrige lo que el molde dice del modo ops y en
+el de tareas deja de valer: «No commitea.» sobre `ops done` (`template/planning/PROTOCOL.md`, paso 13) y «un subagente
+no publica con ningún permiso» (`template/AGENTS.md`), que en el árbol tienen el canal de R10.
 
 ## 14. Decisiones
 

@@ -40,7 +40,7 @@ diseño — eso vive en el commit y en el código.
   cambia nada. Y un agente que lo escribe frena hasta que una persona lo confirme cuando ensancha quién es quién —una
   persona nueva, un id, un equipo, un rol— (caso 571), como las llaves de `ops.config.json`; lo que angosta pasa.
 
-- **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (casos 567 a 570, 586 a 592, 596, 598, 600,
+- **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (casos 567 a 570, 586 a 593, 596, 598, 600,
   602, 603 y 604). Con la clave `tasks` en `ops.config.json`, el motor lee además un árbol de tareas montado al lado de
   la instancia: la cola propia, la de los equipos y la global, lo hecho y las acciones humanas. Las tareas de los hitos
   propios se toman, se sueltan y se cierran en el árbol —la reserva en la carpeta de la persona, la entrada de `done/`
@@ -51,29 +51,32 @@ diseño — eso vive en el commit y en el código.
   dice desde qué máquina se trabaja el hito, con un id que se genera la primera vez y se guarda en
   `ops.config.local.json` —nunca el nombre del equipo—: desde otra máquina de la misma persona la cola lo da por tomado
   y reservar una de sus tareas se niega, y `ops claim <hito> --here` lo pasa a la máquina actual y lo publica en el
-  momento. `autobuild` y `flow` escriben el inbox y las acciones humanas en la carpeta de la persona, y el guard de
-  límites deja escribir ahí, en el hito que la persona tiene reclamado y en nada más del árbol, también cuando una raíz
-  declarada lo contiene. Un árbol montado que no es el de la clave —otra rama, otro repositorio, una carpeta suelta— se
-  lee como sin montar. Prenderla lo confirma una persona, también sin destino, y la línea que ofrece el bloqueo para el
-  archivo de aprobación ahora se puede pegar. A dónde puede publicar un push lo decide una función aparte del guard, que
-  va a usar también la sincronización del árbol; lo que el guard frena no cambió. `ops tasks init` crea el árbol, o lo
-  monta si el remoto ya lo tiene, sin empujar. `ops tasks sync` trae al árbol lo que publicaron los demás sin pisar lo
-  que esta máquina escribe: lo modificado en local se queda en disco y se nombra, los commits sin empujar se rebasan
-  sobre lo publicado, y un árbol publicado con rutas que no se pueden escribir o con symlinks que salen de él se niega
-  sin integrar nada. `ops tasks sync --now` publica lo propio, a pedido: deja afuera, y lo lista, lo de otra persona, lo
-  que falla `check`, un nombre repetido y lo que parece una credencial; juzga igual cada commit local que saldría en el
-  mismo push, y empuja sin los hooks de la instancia, firmado si la configuración lo pide. Ese push corre dentro del
-  motor, donde ningún guard lo ve, y por eso R10 suma un tercer canal: la clave `tasks` autoriza a los comandos de `ops`
-  que publican el árbol a empujarlo a su repositorio y su rama, y a nada más. Es una regla del sistema, así que llega a
-  todas las instancias con su próximo `upgrade`, y el bloque de reglas pasa de 48,1 a 48,4 KB por agente. `check` valida
-  también el árbol entero: lo propio roto frena, y lo de otra persona sale como un solo aviso con su dueño, así que no
-  frena la sesión de nadie más. Los nombres del árbol son únicos, entre hitos y tareas y contra el `done/` de ops: una
-  tarea con el nombre de una ya consolidada es error para su dueño, porque nacería hecha, y un nombre repetido entre dos
-  personas es un aviso para las dos. `check` avisa además de lo que parece una credencial —un token de GitHub, GitLab,
-  AWS o Slack, o una clave privada— en lo que la persona publica del árbol, con el archivo, la línea y el formato y
-  nunca el valor; avisa y no frena. Todavía nada publica solo —el cierre del día y los disparos de fin de sesión no
-  existen—, así que no conviene prenderla; sin la clave, la salida de cada comando y lo que se le dicta a un agente son
-  los de siempre.
+  momento. Cerrar una tarea de la que depende una tarea abierta de otra persona —buscada en todo el árbol, no sólo en lo
+  que ve quien cierra— publica el cierre en el momento con todo lo propio pendiente, también desde un subagente; el que
+  nadie espera queda en la máquina, y si no sale lo dice. Quien espera ve a quién preguntar: `WAIT` nombra al dueño del
+  hito de la dependencia. `autobuild` y `flow` escriben el inbox y las acciones humanas en la carpeta de la persona, y
+  el guard de límites deja escribir ahí, en el hito que la persona tiene reclamado y en nada más del árbol, también
+  cuando una raíz declarada lo contiene. Un árbol montado que no es el de la clave —otra rama, otro repositorio, una
+  carpeta suelta— se lee como sin montar. Prenderla lo confirma una persona, también sin destino, y la línea que ofrece
+  el bloqueo para el archivo de aprobación ahora se puede pegar. A dónde puede publicar un push lo decide una función
+  aparte del guard, que va a usar también la sincronización del árbol; lo que el guard frena no cambió. `ops tasks init`
+  crea el árbol, o lo monta si el remoto ya lo tiene, sin empujar. `ops tasks sync` trae al árbol lo que publicaron los
+  demás sin pisar lo que esta máquina escribe: lo modificado en local se queda en disco y se nombra, los commits sin
+  empujar se rebasan sobre lo publicado, y un árbol publicado con rutas que no se pueden escribir o con symlinks que
+  salen de él se niega sin integrar nada. `ops tasks sync --now` publica lo propio, a pedido: deja afuera, y lo lista,
+  lo de otra persona, lo que falla `check`, un nombre repetido y lo que parece una credencial; juzga igual cada commit
+  local que saldría en el mismo push, y empuja sin los hooks de la instancia, firmado si la configuración lo pide. Ese
+  push corre dentro del motor, donde ningún guard lo ve, y por eso R10 suma un tercer canal: la clave `tasks` autoriza a
+  los comandos de `ops` que publican el árbol a empujarlo a su repositorio y su rama, y a nada más. Es una regla del
+  sistema, así que llega a todas las instancias con su próximo `upgrade`, y el bloque de reglas pasa de 48,1 a 48,4 KB
+  por agente. `check` valida también el árbol entero: lo propio roto frena, y lo de otra persona sale como un solo aviso
+  con su dueño, así que no frena la sesión de nadie más. Los nombres del árbol son únicos, entre hitos y tareas y contra
+  el `done/` de ops: una tarea con el nombre de una ya consolidada es error para su dueño, porque nacería hecha, y un
+  nombre repetido entre dos personas es un aviso para las dos. `check` avisa además de lo que parece una credencial —un
+  token de GitHub, GitLab, AWS o Slack, o una clave privada— en lo que la persona publica del árbol, con el archivo, la
+  línea y el formato y nunca el valor; avisa y no frena. Fuera de los reclamos y de lo que otra persona espera, todavía
+  nada publica solo —el cierre del día y los disparos de fin de sesión no existen—, así que no conviene prenderla; sin
+  la clave, la salida de cada comando y lo que se le dicta a un agente son los de siempre.
 
 - **Lo que un guard del proyecto le puede pedir al motor está escrito** (caso 575). Que `said()`, `wordsOf()` y
   `unauthorizedNow()` de `chat.js`, `HOW` de `approval.js` y `native()` de `confirm.js` son API para esos guards se decidió en el 556 y quedó sólo en su
