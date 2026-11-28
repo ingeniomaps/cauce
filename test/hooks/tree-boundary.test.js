@@ -64,6 +64,32 @@ test('el guard abre la carpeta propia del árbol y nada más de él', () => {
   })
 })
 
+// Caso 592: el hito compartido que la persona reclamó lo edita ella mientras dure el reclamo (plan, sección 7).
+test('el hito compartido reclamado por mí se escribe; sin reclamo, con el de otra persona o ajeno, no', () => {
+  const { root, ops } = instance('tree-boundary-claimed')
+  const tree = path.join(root, 'acme-ops-tasks')
+  const people = { people: { ana: { ids: ['ana@example.com'], teams: ['pagos'] },
+    beto: { ids: ['beto@example.com'], teams: ['pagos'] } } }
+  write(path.join(ops, 'organization', 'people.json'), JSON.stringify(people))
+  write(path.join(tree, 'teams', 'pagos', 'backlog', 'ana.cobros.md'), '---\norder: 1\nowner: ana\n---\n\n'
+    + '## Hito ana.cobros — Cobros\n\n- [ ] **cobrar** [lite] — Cobra. _Aceptación: anda._ (service: api)\n')
+  const milestone = '../acme-ops-tasks/teams/pagos/backlog/ana.cobros.md'
+  const claim = (owner) => write(path.join(tree, 'claims', 'ana.cobros.md'),
+    `---\nmilestone: ana.cobros\nowner: ${owner}\nstarted: 2026-11-28\n---\n`)
+  withOwner('ana@example.com', () => {
+    blocked('workspace-boundary', at(ops, milestone), /fuera de tu carpeta/)
+    claim('ana')
+    assert.doesNotThrow(() => execute('workspace-boundary', at(ops, milestone)))
+    assert.doesNotThrow(() => execute('shell-boundary', { cwd: ops, tool_input: { command: `touch ${milestone}` } }))
+    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/teams/pagos/backlog/otro.md'), /fuera de tu carpeta/)
+    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/claims/ana.cobros.md'), /fuera de tu carpeta/)
+  })
+  withOwner('beto@example.com', () => blocked('workspace-boundary', at(ops, milestone), /fuera de tu carpeta/))
+  claim('beto')
+  withOwner('ana@example.com', () => blocked('workspace-boundary', at(ops, milestone), /fuera de tu carpeta/))
+  withOwner('beto@example.com', () => assert.doesNotThrow(() => execute('workspace-boundary', at(ops, milestone))))
+})
+
 test('sin la clave tasks, el árbol sigue fuera de las raíces', () => {
   const { ops } = instance('tree-boundary-off', { tasks: false })
   withOwner('ana@example.com', () => {

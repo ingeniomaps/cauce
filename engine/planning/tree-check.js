@@ -19,6 +19,7 @@ const HA = require('./human-actions')
 const IB = require('./inbox')
 const PE = require('./people')
 const SS = require('../core/secret-scan')
+const CL = require('./claims')
 
 // Los agregados que en ops se escriben a mano y en el árbol se generan al leer (plan, sección 7, regla 5).
 const AGGREGATES = new Set(['INBOX.md', 'HUMAN_ACTIONS.md', 'BACKLOG.md'])
@@ -136,14 +137,13 @@ function human(scope) {
   return found
 }
 
-// `claims/<hito>.md` y `done/<slug>.md` de la raíz dicen su dueño en el campo `owner`.
+// `claims/<hito>.md` y `done/<slug>.md` de la raíz dicen su dueño en el campo `owner`; el reclamo, además, su hito y
+// desde cuándo (caso 592).
 function root(dir, context) {
   const found = []
-  for (const name of files(path.join(dir, 'claims'))) {
-    const owner = P.frontmatter(P.read(path.join(dir, 'claims', name)))('owner')
-    if (!owner) {
-      found.push({ owner, at: `claims/${name}`, level: 'error', text: `claims/${name}: falta owner, la clave de quien `
-        + 'lo tomó' })
+  for (const claim of CL.readMilestones(dir)) {
+    for (const text of CL.validateMilestones([claim])) {
+      found.push({ owner: claim.owner, at: claim.at, level: 'error', text })
     }
   }
   const done = context.tree

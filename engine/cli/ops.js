@@ -188,8 +188,8 @@ function usage() {
   ops lines migrate <ops-root> <nombre> <repo>... [--apply] [--json]
   ops lines env <ops-root> <nombre> [--apply] [--json]
   ops runners <planning-dir> [--json]
-  ops claim <planning-dir> <tarea> [--line <nombre>]
-  ops release <planning-dir> <tarea> [--line <nombre>]
+  ops claim <planning-dir> <tarea>|<hito>... [--line <nombre>]
+  ops release <planning-dir> <tarea>|<hito> [--line <nombre>]
   ops done <planning-dir> <tarea> --fields <archivo> [--line <nombre>] [--skip-roots]
   ops governed <planning-dir> <archivo>... [--service <dir>] [--json]
   ops review-read <raíz-del-repositorio> --files <a,b> [--label review] [--session <id>]
@@ -279,7 +279,7 @@ async function run(cli) {
   else if (command === 'lines' && arg[1] === 'env') LE.env(arg[2], arg[3], cli)
   else if (command === 'lines') LN.lines(arg[1], cli)
   else if (command === 'runners') CLM.runners(arg[1], cli)
-  else if (command === 'claim') CLM.claim(arg[1], arg[2], cli)
+  else if (command === 'claim') CLM.claim(arg[1], arg.slice(2), cli)
   else if (command === 'release') CLM.release(arg[1], arg[2], cli)
   else if (command === 'done') require('./done').done(arg[1], arg[2], cli)
   else if (command === 'review-read') require('./review-read').reviewRead(arg[1], cli)

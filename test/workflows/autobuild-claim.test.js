@@ -219,6 +219,20 @@ test('una cola reclamada por otro runner se dice, en vez de cerrar como si estuv
   assert.match(result.detail, /2/, 'y dice cuántas hay, que es lo que separa esto de una cola vacía')
 })
 
+// Caso 592: lo tomado por el hito de otra persona no se suelta desde esta corrida ni con `ops release`.
+test('una cola tomada por el hito de otra persona no manda a soltarla', async () => {
+  const held = { ...baseScript()[KEY.context], hasTask: false, queued: 2,
+    taken: [{ slug: 'cobrar', owner: 'ana', milestone: 'ana.cobros' }, { slug: 'reembolsar', owner: 'ana',
+      milestone: 'ana.cobros' }] }
+  const { result } = await runFlow({}, { contexts: [held] })
+  assert.equal(result.reason, 'queue-unavailable')
+  assert.match(result.detail, /cobrar y reembolsar son del hito ana\.cobros, que tiene ana: lo suelta quien lo reclamó/)
+  assert.doesNotMatch(result.detail, /se suelta con/)
+  const one = { ...held, queued: 1, taken: [held.taken[0]] }
+  const single = await runFlow({}, { contexts: [one] })
+  assert.match(single.result.detail, /cobrar es del hito ana\.cobros, que tiene ana/, 'una sola, en singular')
+})
+
 test('una cola vacía cierra en silencio, como antes', async () => {
   const empty = { ...baseScript()[KEY.context], hasTask: false, queued: 0 }
   const { result } = await runFlow({}, { contexts: [empty] })

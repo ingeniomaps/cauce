@@ -1,7 +1,7 @@
 'use strict'
 
 // Lo que `claim`, `release`, `runners`, `done` y `worktree` escriben y leen cuando la tarea es de un hito propio del
-// árbol de tareas (caso 568). Los hitos compartidos siguen sin tomarse.
+// árbol de tareas (caso 568). Los hitos compartidos se reclaman enteros (caso 592, `test/cli/claims-tree.test.js`).
 
 const { tempRoot, run, opsConfig, mountTaskTree } = require('../support/environment')
 const test = require('node:test')
@@ -82,7 +82,7 @@ test('la tarea de un hito propio se reserva en la carpeta de la persona, se list
   const { planning, tree } = instance('tree-claim')
   const offered = JSON.parse(run(['context', planning, '--json'], undefined, ANA).stdout)
   assert.equal(offered.task.slug, 'sumar', 'el hito propio se ofrece')
-  assert.deepEqual(offered.shared, ['cobrar'], 'el compartido se cuenta')
+  assert.equal(offered.shared, undefined, 'el compartido ya no se aparta: se ofrece después de lo propio')
 
   const claimed = run(['claim', planning, 'sumar'], undefined, ANA)
   assert.equal(claimed.status, 0, claimed.stderr)
@@ -141,8 +141,8 @@ test('cerrar una tarea propia escribe la entrada en el árbol y no toca el hito 
   assert.equal(fs.existsSync(path.join(tree, 'people', 'ana', 'claims', 'sumar.md')), false, 'la reserva se suelta')
 
   const next = JSON.parse(run(['context', planning, '--json'], undefined, ANA).stdout)
-  assert.equal(next.task, null, 'cerrada, deja de ofrecerse aunque siga en su hito')
-  assert.equal(next.queued, 0, 'ni se cuenta en la cola')
+  assert.equal(next.task.slug, 'cobrar', 'cerrada, deja de ofrecerse aunque siga en su hito: sigue la compartida')
+  assert.equal(next.queued, 1, 'ni se cuenta en la cola')
   for (const command of ['claim', 'worktree']) {
     const again = run([command, planning, 'sumar'], undefined, ANA)
     assert.equal(again.status, 1, `${command}: ${again.stderr}`)
@@ -210,14 +210,23 @@ test('una reserva ajena en la carpeta propia se nombra con su ruta del árbol', 
   }
 })
 
-test('una tarea de un hito compartido sigue sin tomarse, prepararse ni cerrarse', () => {
-  const { planning, fields } = instance('tree-shared')
-  for (const args of [['claim', planning, 'cobrar'], ['worktree', planning, 'cobrar'],
-    ['done', planning, 'cobrar', '--fields', fields], ['context', planning, '--hito', 'ana.cobros']]) {
-    const refused = run(args, undefined, ANA)
-    assert.equal(refused.status, 1, `${args[0]}: ${refused.stderr}`)
-    assert.match(refused.stderr, /es de un hito compartido del árbol de tareas \(teams\/pagos\): tomarla, /)
+test('una tarea de un hito compartido libre: si su reclamo no sale no queda, y sin él no se cierra', () => {
+  const { planning, tree, fields } = instance('tree-shared')
+  // Sin la clave tasks en un commit de ops no hay a dónde publicar: el reclamo no sale y se deshace.
+  const claimed = run(['claim', planning, 'cobrar'], undefined, ANA)
+  assert.equal(claimed.status, 1, claimed.stdout)
+  assert.match(claimed.stderr, /el reclamo de ana\.cobros no se publicó \(.*\): no quedó ni el reclamo ni la /)
+  assert.deepEqual(files(path.join(tree, 'claims')), [])
+  assert.equal(fs.existsSync(path.join(tree, 'people', 'ana', 'claims', 'cobrar.md')), false)
+  const closed = run(['done', planning, 'cobrar', '--fields', fields], undefined, ANA)
+  assert.equal(closed.status, 1)
+  assert.match(closed.stderr, /cobrar es del hito compartido ana\.cobros \(teams\/pagos\), que no reclamó nadie/)
+  const named = run(['context', planning, '--hito', 'ana.cobros'], undefined, ANA)
+  assert.equal(named.status, 0, named.stderr)
+  assert.match(named.stdout, /^TASK {3}cobrar/m)
+  // El freno de antes ya no sale de ningún comando (la quita de V.NOT_YET).
+  const mounted = run(['worktree', planning, 'cobrar'], undefined, ANA)
+  for (const one of [claimed, closed, named, mounted, run(['context', planning], undefined, ANA)]) {
+    assert.doesNotMatch(one.stdout + one.stderr, /todavía no lo hace|^TREE /m)
   }
-  const text = run(['context', planning], undefined, ANA).stdout
-  assert.match(text, /TREE {3}1 tarea\(s\) de hitos compartidos del árbol: se toman reclamando el hito/)
 })

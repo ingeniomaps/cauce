@@ -70,9 +70,12 @@ function done(dir, slug, cli) {
   const from = CL.runner(asked.id, path.join(root, '..'))
   const already = state.done.set.has(slug)
   if (!task && !already) return fail(`${slug} no está en la cola ni en done/: no hay qué cerrar.`, USAGE)
-  if (V.shared(milestone)) return fail(V.NOT_YET(slug, milestone), REFUSED)
-  // Un hito propio del árbol: la entrada va a la raíz del árbol con su dueño, y el hito y la épica no se tocan (abajo).
-  const tree = V.personal(milestone)
+  // Una tarea de un hito compartido la cierra quien lo tiene reclamado (caso 592); quien revisa, con el 601.
+  if (V.heldByOther(milestone)) return fail(V.HELD(slug, milestone), REFUSED)
+  if (V.shared(milestone) && !milestone.mine) return fail(V.UNCLAIMED(slug, milestone), REFUSED)
+  // Un hito propio o reclamado del árbol: la entrada va a la raíz del árbol con su dueño, y el hito y la épica no se
+  // tocan (abajo).
+  const tree = V.workable(milestone)
   const home = V.doneHome(milestone, root)
   // Lo mismo que `claim` (caso 239): la tarea de otra línea se cierra desde su sesión.
   if (task && LN.scope([milestone], asked.line).hidden.length) {

@@ -146,7 +146,8 @@ test('inbox, human, claims y done: una cosa por archivo, con dueño y el formato
   write(path.join(tree, 'people', 'ana', 'inbox', 'ideas', 'otra.md'), '- **distinta** — no se llama así.\n')
   write(path.join(tree, 'teams', 'pagos', 'human', 'ana.cuenta.md'), '---\ntask: ordenar\nstatus: pendiente\n'
     + 'status: resuelta\norigin: Ready\n---\n\nAbrir la cuenta.\n')
-  write(path.join(tree, 'claims', 'beto.cobros.md'), '---\nmachine: m1\n---\n')
+  write(path.join(tree, 'claims', 'beto.cobros.md'), '---\nmilestone: beto.cobros\nstarted: 2026-11-20\nmachine: m1\n'
+    + '---\n')
   write(path.join(tree, 'done', 'suelta.md'), done('suelta', ''))
   write(path.join(tree, 'done', 'ordenar.md'), `${done('ordenar', 'ana')}${done('otra-mas', 'ana')}`)
   const ana = check(planning, ANA)
@@ -332,17 +333,35 @@ test('la tarea consolidada cuya entrada ya se archivó en el árbol no es un reu
   assert.match(ana.said, PENDING)
 })
 
+// Caso 592: el reclamo de un hito se valida con el suyo, y se reparte por dueño como el resto (caso 589).
+test('un reclamo de hito sin milestone o con started ilegible es error para su dueño y aviso para los demás', () => {
+  const { planning, tree } = instance('tree-check-milestone-claim')
+  const claim = path.join(tree, 'claims', 'ana.cobros.md')
+  write(claim, '---\nmilestone: ana.cobros\nowner: ana\nstarted: 2026-11-28\n---\n')
+  assert.equal(check(planning, ANA).status, 0, 'el bien escrito pasa')
+  write(claim, '---\nowner: ana\nstarted: ayer\n---\n')
+  const ana = check(planning, ANA)
+  assert.equal(ana.status, 1)
+  assert.match(ana.said, /✗ claims\/ana\.cobros\.md: declara milestone "" y el archivo reclama ana\.cobros/)
+  assert.match(ana.said, /✗ claims\/ana\.cobros\.md: started debe ser AAAA-MM-DD/)
+  const other = check(planning, OTHER)
+  assert.equal(other.status, 0, other.said)
+  assert.match(other.said, /⚠ ana: claims\/ana\.cobros\.md: declara milestone "" y el archivo reclama ana\.cobros /)
+  assert.match(other.said, /\(y 1 más suyo\(s\) en el árbol de tareas\)/)
+})
+
 test('la consolidada de un hito compartido es de quien lo reclamó, y no es un reuso', () => {
   const { planning, tree } = instance('tree-check-unique-claimed')
   write(path.join(tree, 'teams', 'pagos', 'backlog', 'beto.cobros.md'),
     milestone('beto.cobros', GOOD('cobrar'), 'beto'))
-  write(path.join(tree, 'claims', 'beto.cobros.md'), '---\nowner: ana\nmachine: m1\n---\n')
+  const claim = (owner) => `---\nmilestone: beto.cobros\nowner: ${owner}\nstarted: 2026-11-20\nmachine: m1\n---\n`
+  write(path.join(tree, 'claims', 'beto.cobros.md'), claim('ana'))
   write(path.join(planning, 'done', 'cobrar.md'), done('cobrar', ''))
   write(path.join(tree, 'done', 'cobrar.md'), done('cobrar', 'ana'))
   const other = check(planning, OTHER)
   assert.equal(other.status, 0, other.said)
   assert.doesNotMatch(other.said, /ya está cerrada en ops/)
-  write(path.join(tree, 'claims', 'beto.cobros.md'), '---\nowner: beto\nmachine: m1\n---\n')
+  write(path.join(tree, 'claims', 'beto.cobros.md'), claim('beto'))
   assert.match(check(planning, OTHER).said, /✗ teams\/pagos\/backlog\/beto\.cobros\.md — BACKLOG cobrar: ya está /)
 })
 

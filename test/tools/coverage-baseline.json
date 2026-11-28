@@ -124,6 +124,11 @@
     "branches": 34,
     "functions": 90
   },
+  "engine/cli/claims-tree.js": {
+    "lines": 97,
+    "branches": 79,
+    "functions": 97
+  },
   "engine/cli/claims.js": {
     "lines": 100,
     "branches": 75,

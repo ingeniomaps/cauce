@@ -123,6 +123,35 @@ function validate({ claims, milestones, done }) {
   return errors
 }
 
+// El reclamo de un hito compartido, `claims/<hito>.md` en la raíz del árbol (plan, sección 7): quién lo tomó y desde
+// cuándo. Es otro archivo que la reserva de una tarea y no entra en su lector: sin runner ni rama `task/<hito>`,
+// `runners` lo listaría huérfano y el aviso de tres días lo daría por abandonado (caso 592). Escribir `machine` lo
+// suma el 602.
+function readMilestones(dir) {
+  let names = []
+  try { names = fs.readdirSync(path.join(dir, DIR)) } catch { return [] }
+  return names.filter((name) => name.endsWith('.md') && name !== 'README.md').sort().map((name) => {
+    const field = P.frontmatter(P.read(path.join(dir, DIR, name)))
+    return { milestone: name.replace(/\.md$/, ''), declared: field('milestone'), owner: field('owner'),
+      started: field('started'), machine: field('machine'), at: `${DIR}/${name}` }
+  })
+}
+
+function milestoneContent({ milestone, owner, started, machine = '' }) {
+  return `---\nmilestone: ${milestone}\nowner: ${owner}\nstarted: ${started}\n${machine ? `machine: ${machine}\n` : ''}`
+    + '---\n\nReclamado: sus tareas las toma, las cierra y las reordena quien lo tiene.\n'
+}
+
+// Lo que `validate` es para una reserva, para el reclamo de un hito: el nombre del archivo es el hito que se toma.
+function validateMilestones(claims) {
+  return claims.flatMap((claim) => [
+    claim.declared !== claim.milestone ? `${claim.at}: declara milestone "${claim.declared}" y el archivo reclama `
+      + claim.milestone : '',
+    claim.owner ? '' : `${claim.at}: falta owner, la clave de quien lo tomó`,
+    DATE.test(claim.started) ? '' : `${claim.at}: started debe ser AAAA-MM-DD`,
+  ].filter(Boolean))
+}
+
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`))
   / 86400000)
 
@@ -172,4 +201,7 @@ function releaseCommand(id, root, slug) {
     + `${shellWord(path.relative(process.cwd(), root) || '.')} ${slug}`
 }
 
-module.exports = { DIR, STALE_DAYS, owner, runner, branchOf, file, read, content, validate, warnings, releaseCommand }
+module.exports = {
+  DIR, STALE_DAYS, owner, runner, branchOf, file, read, content, validate, warnings, releaseCommand, readMilestones,
+  milestoneContent, validateMilestones,
+}

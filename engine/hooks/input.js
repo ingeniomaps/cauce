@@ -366,6 +366,7 @@ function writableRoots(input) {
     ...withTaskTrees(root, declared),
     ...writableOutsideRoots(root, config).map((entry) => entry.path),
     ...ownTreeFolder(input, root),
+    ...claimedMilestones(input, root),
     ...sessionScratch(input),
     ...runnerScratch(input),
   ]
@@ -380,6 +381,17 @@ function ownTreeFolder(input, root) {
   if (!tree || !tree.me) return []
   const own = path.join(tree.dir, 'people', tree.me.key)
   return landing(path.sep, own) === path.join(landing(path.sep, tree.dir), 'people', tree.me.key) ? [own] : []
+}
+
+// Y el archivo de cada hito compartido que la persona tiene reclamado: lo edita ella mientras dure el reclamo (plan,
+// sección 7; caso 592). Quién lo tiene lo decide la vista, como para `claim` y `done`; con la misma comparación por
+// `landing` que la carpeta propia.
+function claimedMilestones(input, root) {
+  const view = viewOf(input, root)
+  if (!view.tree || !view.tree.me) return []
+  const dir = landing(path.sep, view.tree.dir)
+  return V.backlog(view).filter((one) => V.shared(one) && one.mine).map((one) => path.join(one.base, one.file))
+    .filter((file) => landing(path.sep, file) === path.join(dir, path.relative(view.tree.dir, file)))
 }
 
 // Una vez por llamada del hook: cada guard la pide por cada archivo, y armarla lanza git.
@@ -398,7 +410,8 @@ function treeZone(input) {
   const { tree } = root ? viewOf(input, root) : {}
   if (!tree || !tree.mounted) return null
   const [own] = ownTreeFolder(input, root)
-  return { dir: landing(path.sep, tree.dir), own: own ? landing(path.sep, own) : '' }
+  return { dir: landing(path.sep, tree.dir), own: own ? landing(path.sep, own) : '',
+    held: claimedMilestones(input, root).map((file) => landing(path.sep, file)) }
 }
 
 // El scratchpad que el runner le da a la sesión para sus archivos de paso. Claude Code lo manda en cada

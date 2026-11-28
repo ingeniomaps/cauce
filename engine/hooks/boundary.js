@@ -56,7 +56,9 @@ function beyond(input, base, raw, allowed, lands = landing(base, raw)) {
   const file = path.resolve(base, raw)
   const zone = treeZone(input)
   const under = (dir, at) => at === dir || at.startsWith(`${dir}${path.sep}`)
-  if (zone && under(zone.dir, lands) && !(zone.own && under(zone.own, lands))) return { file, lands, tree: true }
+  if (zone && under(zone.dir, lands) && !(zone.own && under(zone.own, lands)) && !zone.held.includes(lands)) {
+    return { file, lands, tree: true }
+  }
   if (outsideRoots(file, allowed)) return { file, lands: file }
   if (lands === file || !outsideRoots(lands, allowed.map(real))) return null
   return outsideRoots(lands, sourceRoots(input)) ? { file, lands } : null

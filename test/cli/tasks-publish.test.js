@@ -26,7 +26,8 @@ const milestone = (slug, task) => `---\norder: 10\n---\n\n## Hito ${slug} — ${
 const entry = (slug, owner, extra = '') => `- [x] **${slug}** — ${slug}\n  acept: anda.\n  fecha: 2026-11-27\n`
   + '  lane: express\n  done: hecho\n  qa: se miró\n  tests: n/a — prueba sin repositorio\n'
   + `  commit: n/a — prueba sin repositorio\n  owner: ${owner}\n${extra}`
-const claim = (owner) => `---\nowner: ${owner}\nmachine: m1\n---\n`
+const claim = (owner, id = 'beto.cobros') => `---\nmilestone: ${id}\nowner: ${owner}\nstarted: 2026-11-27\n`
+  + 'machine: m1\n---\n'
 
 // `publishOwn` corre en este proceso: lee la identidad y la de git del entorno, como el CLI.
 function as(who, fn) {
@@ -210,7 +211,7 @@ test('con el reclamo del hito publicado antes por otra persona, el resultado es 
 test('cada reason da su mensaje, y crear y borrar el reclamo propio sale; el de otra persona no', () => {
   const at = bench('tasks-publish-reasons')
   write(at.a, 'claims/beto.cobros.md', claim('ana'))
-  write(at.a, 'claims/beto.otro.md', claim('beto'))
+  write(at.a, 'claims/beto.otro.md', claim('beto', 'beto.otro'))
   write(at.a, 'people/ana/notes/m1.md', 'dos\n')
   const claimed = as(ANA, () => publishOwn(at.one, { atomic: ['claims/beto.cobros.md'], reason: 'claim' }))
   assert.equal(claimed.outcome, 'published', claimed.reason)

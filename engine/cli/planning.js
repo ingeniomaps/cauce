@@ -96,8 +96,7 @@ function tree(dir, cli) {
 function context(dir, cli) {
   const root = planningRoot(dir)
   const state = ST.snapshot(root)
-  const { offered, shared, treeMilestones } = V.offerable(state)
-  state.milestones = offered
+  const everyMilestone = state.milestones
   // Acotar la cola a un hito es como un equipo se reparte trabajo sin coordinarse: dos personas en hitos
   // distintos casi nunca dependen entre sí ni tocan los mismos archivos. Lo que se acota es qué se
   // ofrece, no qué se sabe: `done` sigue siendo global, así que una dependencia que vive en otro hito se
@@ -120,8 +119,6 @@ function context(dir, cli) {
   if (milestoneArg) {
     const exists = state.milestones.find((one) => one.slug === milestoneArg)
     // Un hito mal escrito devolvería «sin tarea disponible», que es indistinguible de un hito terminado.
-    const inTree = !exists && treeMilestones.find((one) => one.slug === milestoneArg)
-    if (inTree) return fail(V.NOT_YET(milestoneArg, inTree), REFUSED)
     if (!exists) {
       const available = state.milestones.map((one) => one.slug).join(', ') || '(ninguno)'
       return fail(`el hito ${milestoneArg} no existe. Hay: ${available}`, USAGE)
@@ -141,6 +138,8 @@ function context(dir, cli) {
   const self = V.of(root).tree
   const selves = [me, self && self.me ? self.me.key : ''].filter(Boolean)
   const { task, skipped, claimed, taken, waiting, manual, manualHeld } = ST.currentTask(state, humanActions, from)
+  // Su hito sale de la cola entera: `state.milestones` ya quedó acotada a la línea y al hito pedido.
+  const where = task && everyMilestone.find((milestone) => milestone.tasks.some((one) => one.slug === task.slug))
   const epic = task ? state.epics.find((candidate) => candidate.num === task.epic) : null
   const criteria = epic ? epic.criteria.filter((criterion) => task.criteria.includes(criterion.id)) : []
   const report = {
@@ -158,8 +157,11 @@ function context(dir, cli) {
       // En qué archivo de la cola vive, que es donde se clasifica, se parte y se cierra (caso 212).
       file: task.file,
       // De un hito propio del árbol, `file` es relativo a su carpeta y la entrada va a la raíz del árbol (caso 569).
-      ...(V.personal(task) ? { base: task.base, doneFile: path.join(V.doneHome(task, root), 'done', `${task.slug}.md`) }
-        : {}),
+      // También antes de reclamar el hito: `file` es relativo a su carpeta, y sin `base` Classify lo buscaba en ops.
+      ...(V.fromTree(where)
+        ? { base: task.base, doneFile: path.join(V.doneHome(where, root), 'done', `${task.slug}.md`) } : {}),
+      // Tomarla reclama su hito compartido entero (caso 592): `claim` lo dice, y `context` lo anuncia.
+      ...(V.shared(where) && !where.held ? { claimsMilestone: V.idOf(where) } : {}),
       // Una tarea puede heredar su aceptación del criterio citado; el runner necesita el texto, no la cita.
       acceptance: task.acceptance || criteria.map((criterion) => criterion.text).join(' '),
       // Las decisiones que la línea ya tomó. Viaja con la tarea y no aparte porque es de ella: quien la
@@ -195,7 +197,6 @@ function context(dir, cli) {
     otherLines: lined.hidden.map((one) => one.slug),
     // Dónde anota la persona su inbox y sus acciones humanas en modo de tareas: su carpeta del árbol (caso 569).
     ...(self && self.me ? { writeTo: path.join(self.dir, 'people', self.me.key) } : {}),
-    ...(shared.length ? { shared } : {}),
     claimed,
     taken,
     waiting,
@@ -247,7 +248,7 @@ function context(dir, cli) {
   // que lo recupera es justo el que esta sesión no supo deducir. Los dos datos están en el reclamo.
   const takenOnes = () => {
     for (const one of report.taken) {
-      console.log(`TAKEN  ${one.slug} (${ownerLabel(one)})`)
+      console.log(`TAKEN  ${one.slug} (${ownerLabel(one)}${one.milestone ? `, hito ${one.milestone}` : ''})`)
       if (!mine(one) || !one.wip) continue
       const session = { line: report.line, legacy: asked.legacy, wipFile: report.wipFile,
         busy: Boolean(myWip) && myWip.task !== one.slug, moved: Boolean(myWip) && myWip.task === one.slug }
@@ -272,10 +273,6 @@ function context(dir, cli) {
     }
   }
   const lines = () => {
-    if (report.shared) {
-      console.log(`TREE   ${report.shared.length} tarea(s) de hitos compartidos del árbol: se toman reclamando el `
-        + 'hito, y esta versión todavía no lo hace')
-    }
     if (!report.line && !report.otherLines.length) return
     console.log(`LINE   ${report.line || '(ninguna)'}${report.otherLines.length
       ? ` — de otras líneas, no se ofrecen: ${report.otherLines.join(', ')}` : ''}`)
@@ -317,7 +314,8 @@ function context(dir, cli) {
   lines()
   console.log(report.claimed
     ? `CLAIM  tuya desde el reclamo (${report.owner})`
-    : `CLAIM  libre — tomala con \`ops claim <planning> ${report.task.slug}\``)
+    : `CLAIM  libre — tomala con \`ops claim <planning> ${report.task.slug}\``
+      + `${report.task.claimsMilestone ? `: reclama el hito ${report.task.claimsMilestone} entero` : ''}`)
   takenOnes()
   wait()
   byHand()

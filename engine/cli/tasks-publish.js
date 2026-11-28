@@ -290,7 +290,10 @@ function push(ctx) {
       ? `no respondió en ${Math.round(S.networkMs() / 1000)} s` : firstLine(result) }
   }
   const said = line.split('\t').slice(2).join(' ')
-  return /^\[rejected\] \((fetch first|non-fast-forward)\)/.test(said) ? { race: true } : { refuse: said }
+  // Dos pushes en el mismo instante: el remoto rechaza el segundo al mover la rama, no al compararla (caso 592).
+  const race = /^\[rejected\] \((fetch first|non-fast-forward)\)/.test(said)
+    || /^\[remote rejected\] \((incorrect old value provided|cannot lock ref)/.test(said)
+  return race ? { race: true } : { refuse: said }
 }
 
 function attempts(ctx, { atomic, reason, beforePush }) {

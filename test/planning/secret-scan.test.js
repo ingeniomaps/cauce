@@ -138,16 +138,17 @@ test('check en modo de tareas avisa de lo propio, sin el valor y sin frenar; lo 
   write(path.join(tree, 'people', 'ana', 'notes', 'maquina.md'), PLACES.note(pem)[0])
   write(path.join(tree, 'people', 'ana', 'inbox', 'ideas', 'clave.md'), PLACES.inbox(slack)[0])
   write(path.join(tree, 'teams', 'pagos', 'inbox', 'ideas', 'ana.compartida.md'), `- **compartida** — ${aws}\n`)
-  write(path.join(tree, 'claims', 'hito.md'), `---\nowner: ana\n---\n\n${gitlab}\n`)
+  const claim = (id, owner, token) => `---\nmilestone: ${id}\nowner: ${owner}\nstarted: 2026-11-20\n---\n\n${token}\n`
+  write(path.join(tree, 'claims', 'hito.md'), claim('hito', 'ana', gitlab))
   // Lo privado de ana no se commitea, y lo de beto lo corrige beto.
   write(path.join(tree, 'done', 'de-beto.md'), PLACES.done(aws)[0].replace('owner: ana', 'owner: beto'))
-  write(path.join(tree, 'claims', 'de-beto.md'), `---\nowner: beto\n---\n\n${slack}\n`)
+  write(path.join(tree, 'claims', 'de-beto.md'), claim('de-beto', 'beto', slack))
   write(path.join(tree, 'people', 'ana', 'scratch', 'mio.md'), `${github}\n`)
   write(path.join(tree, 'people', 'beto', 'notes', 'otra.md'), `${github}\n`)
   write(path.join(tree, 'teams', 'pagos', 'inbox', 'ideas', 'beto.suya.md'), `- **suya** — ${gitlab}\n`)
   const ana = check(planning, 'ana@example.com')
   assert.deepEqual(warned(ana.said), [
-    'claims/hito.md:5 → un token de GitLab',
+    'claims/hito.md:7 → un token de GitLab',
     'done/pegue.md:3 → un token de GitHub',
     'people/ana/inbox/ideas/clave.md:1 → un token de Slack',
     'people/ana/notes/maquina.md:4 → una clave privada',
@@ -155,7 +156,7 @@ test('check en modo de tareas avisa de lo propio, sin el valor y sin frenar; lo 
   ], ana.said)
   assert.doesNotMatch(ana.said, /✗ .*parece/)
   const other = check(planning, 'beto@example.com')
-  assert.deepEqual(warned(other.said), ['claims/de-beto.md:5 → un token de Slack',
+  assert.deepEqual(warned(other.said), ['claims/de-beto.md:7 → un token de Slack',
     'done/de-beto.md:3 → una clave de acceso de AWS', 'people/beto/notes/otra.md:1 → un token de GitHub',
     'teams/pagos/inbox/ideas/beto.suya.md:1 → un token de GitLab'], other.said)
   for (const said of [ana.said, other.said]) {
