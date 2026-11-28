@@ -1,9 +1,10 @@
 'use strict'
 
-// `ops tasks`: el árbol de tareas compartido (plan de equipos grandes, secciones 4 y 14). Por ahora `init` (caso 588):
-// crea el árbol si el remoto de la clave no tiene su rama, y si la tiene lo monta, en sidecar como worktree huérfano
-// del repositorio de la instancia y en embebido como repositorio propio. No empuja: la primera publicación es la de la
-// sincronización (caso 598), que trae la comprobación del remoto y la autorización (R10).
+// `ops tasks`: el árbol de tareas compartido (plan de equipos grandes, secciones 4 y 14). `sync` vive en
+// `tasks-sync.js` (caso 590). Acá, `init` (caso 588): crea el árbol si el remoto de la clave no tiene su rama, y si la
+// tiene lo monta, en sidecar como worktree huérfano del repositorio de la instancia y en embebido como repositorio
+// propio. No empuja: la primera publicación es la de la sincronización (caso 598), que trae la comprobación del
+// remoto y la autorización (R10).
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -27,8 +28,9 @@ const firstLine = (result) => String(result.stderr || result.stdout || result.er
 const GITIGNORE = 'people/*/scratch/\n'
 
 function tasks(sub, dir, cli) {
-  if (sub !== 'init') fail(`ops tasks: subcomando desconocido ${sub || '(ninguno)'}; hoy está «init»`, USAGE)
-  init(dir, cli)
+  if (sub === 'sync') return require('./tasks-sync').sync(dir, cli)
+  if (sub !== 'init') fail(`ops tasks: subcomando desconocido ${sub || '(ninguno)'}; hoy están «init» y «sync»`, USAGE)
+  return init(dir, cli)
 }
 
 function init(dir) {
@@ -140,4 +142,4 @@ function embedded(dir, url, branch, exists) {
   firstCommit(dir, undo)
 }
 
-module.exports = { tasks }
+module.exports = { tasks, env, firstLine }

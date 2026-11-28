@@ -199,6 +199,16 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/cli/tasks-disk.js": {
+    "lines": 100,
+    "branches": 93,
+    "functions": 100
+  },
+  "engine/cli/tasks-sync.js": {
+    "lines": 97,
+    "branches": 81,
+    "functions": 100
+  },
   "engine/cli/tasks.js": {
     "lines": 94,
     "branches": 58,

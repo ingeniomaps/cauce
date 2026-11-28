@@ -182,6 +182,7 @@ function usage() {
   ops renumber-epic <planning-dir> <epic-NNN-slug> <NNN>
   ops line <ops-root> <nombre> [<repo>...] [--env] [--json]
   ops tasks init <ops-root>
+  ops tasks sync <ops-root>
   ops lines <ops-root> [--json]
   ops lines join <ops-root> <nombre> [--apply] [--json]
   ops lines migrate <ops-root> <nombre> <repo>... [--apply] [--json]
