@@ -614,7 +614,9 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    **escaneo de secretos por contenido**, índice aparte, firma, integración por plumbing, actualización de lo que llegó
    (ajeno y propio), nombres únicos, reclamo duplicado y push sin hooks—, el `fetch` de ops, y el candado por worktree.
 7. `ops claim` con hitos, tareas y `--here`, y `ops done` con quién espera buscado en todo el árbol y el cierre de quien
-   revisa, los dos también desde un subagente.
+   revisa, los dos también desde un subagente. El cierre de quien revisa es a mano (caso 601): `ops review` publica la
+   reserva en Review con la rama y el PR, y quien revisa cierra con `ops done --reviewer`. Que lo haga
+   `autobuild --role review` desde otra máquina es el caso 605.
 
 *1c — cuándo y quién suelta.*
 
@@ -665,9 +667,15 @@ persona no lleva `machine`: las dos pueden reservar la misma tarea entre publica
 integrar, como un archivo que cambió en las dos (caso 602). Dice que `ops done` publica en el momento sólo el cierre
 que otra persona espera, también desde un subagente, y que en el piloto lo que nadie espera queda en la máquina hasta lo
 próximo que se publique. Y dice que hasta la fase 2 (punto 14) un subagente puede correr `ops tasks sync` completo sin que nada lo
-frene: el límite lo sostiene R10, no un guard (caso 593). Con la guía se corrige lo que el molde dice del modo ops y en
-el de tareas deja de valer: «No commitea.» sobre `ops done` (`template/planning/PROTOCOL.md`, paso 13) y «un subagente
-no publica con ningún permiso» (`template/AGENTS.md`), que en el árbol tienen el canal de R10.
+frene: el límite lo sostiene R10, no un guard (caso 593). Dice cómo revisa otra persona: quien construyó empuja la rama
+y abre el PR con la autorización de siempre, corre `ops review <planning> <tarea> --pr <url>` (con `--branch` si la
+rama no es `task/<tarea>`), y quien revisa lee el PR y cierra con
+`ops done <planning> <tarea> --fields <archivo> --reviewer`; la reserva la suelta después su dueño, con `ops release`.
+Con `autobuild` la revisión sigue siendo de una sola máquina hasta el caso 605 (caso 601). Con la guía se corrige lo
+que el molde dice del modo ops y en el de tareas deja de valer: «No commitea.» sobre `ops done`
+(`template/planning/PROTOCOL.md`, paso 13) y «un subagente no publica con ningún permiso» (`template/AGENTS.md`), que en
+el árbol tienen el canal de R10. Y se suma lo que el molde no dice: `ops review`, y los campos `phase`, `branch` y `pr`
+de la reserva en `template/planning/claims/README.md` (caso 601).
 
 ## 14. Decisiones
 
