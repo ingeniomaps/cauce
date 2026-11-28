@@ -621,7 +621,7 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    un día anterior en el primer sync; las `urgent` en el fin de turno; el aviso de más de 3; y el mensaje que dice qué
    publica.
 9. Los disparos de fin de sesión y de fin de turno: sumar `SessionEnd` al adaptador de Gemini, y el hook que despega
-   `sync`.
+   `sync`. Con ellos se mide la firma desde el proceso despegado, que puede no tener agente de gpg ni pinentry (caso 598).
 10. La consolidación de `done/` y del cierre de épicas en ops por PR, con `status: consolidated` escrito por cada dueño:
     sin ella, en el piloto ninguna épica se cierra.
 11. El reclamo viejo y soltarlo por quien lidera, y `ops offboard`: sin ellos, alguien de vacaciones bloquea su hito.
@@ -649,7 +649,9 @@ entraron en la fase 1:
 19. La migración de una instancia existente a modo de tareas.
 
 **Fase 5 — documentación.** La reescritura de `teamwork.md` (la reversión, con la tabla de tamaños y la alternativa
-descartada de la sección 1) y una guía del modo, con el CI y el modelo de amenaza.
+descartada de la sección 1) y una guía del modo, con el CI y el modelo de amenaza. La guía dice que `sync` empuja sin
+los hooks de la instancia, así que un control de la empresa sobre el árbol va en un workflow del repositorio y no en un
+hook local (caso 598).
 
 ## 14. Decisiones
 
