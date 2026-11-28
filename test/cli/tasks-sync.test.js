@@ -89,7 +89,8 @@ test('con el origin del árbol distinto de la clave, se niega sin traer nada', (
   const tracked = rev(bench.a, 'refs/remotes/origin/tasks')
   const refused = sync(bench.one)
   assert.equal(refused.status, 1)
-  assert.match(refused.stderr, /el origin del árbol \(.*otro\.git\) no es el de la clave tasks \(.*ops\.git\)/)
+  assert.match(refused.stderr, /el origin del árbol \(.*otro\.git, rama tasks\) no es el de la clave tasks /)
+  assert.match(refused.stderr, /no es el de la clave tasks \(.*ops\.git, rama tasks\)/)
   assert.equal(rev(bench.a, 'refs/remotes/origin/tasks'), tracked)
 })
 

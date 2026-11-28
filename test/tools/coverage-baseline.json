@@ -204,6 +204,11 @@
     "branches": 93,
     "functions": 100
   },
+  "engine/cli/tasks-publish.js": {
+    "lines": 92,
+    "branches": 83,
+    "functions": 93
+  },
   "engine/cli/tasks-sync.js": {
     "lines": 97,
     "branches": 81,
@@ -572,6 +577,11 @@
   "engine/planning/promote.js": {
     "lines": 100,
     "branches": 70,
+    "functions": 100
+  },
+  "engine/planning/publishable.js": {
+    "lines": 100,
+    "branches": 96,
     "functions": 100
   },
   "engine/planning/recurring.js": {

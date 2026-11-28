@@ -2,8 +2,8 @@
 
 // `ops tasks sync`: integrar el árbol de tareas (caso 590; plan de equipos grandes, secciones 7 y 8). Trae lo que
 // publicaron los demás sin pisar lo que esta máquina está escribiendo: ni `pull`, ni `rebase`, ni `read-tree -u`, que
-// reescriben el árbol entero mientras otras sesiones escriben en él (R26). No publica: el commit propio y el push son
-// del caso 598, que llama a `integrate` y usa lo que devuelve.
+// reescriben el árbol entero mientras otras sesiones escriben en él (R26). Integrar no publica: el commit propio y el
+// push están en `tasks-publish.js` (caso 598), que llama a `integrate` y usa lo que devuelve.
 //
 // En orden: el candado del worktree; la clave `tasks` leída de `HEAD` y contrastada con la del disco; el remoto del
 // árbol contra esa clave (`decide` del caso 587); el `fetch` del árbol y del `main` de ops; `MOVED.md`; los commits
@@ -304,13 +304,16 @@ function integrate(instance, { beforeWrite = () => {}, held = false } = {}) {
       + `${lock}` }
   }
   try {
-    const urls = [['origin'], ['--push', 'origin']].map((args) => out(treeDir, ['remote', 'get-url', ...args]))
+    // `--all`: con dos `pushurl`, `git push origin` empuja a los dos, y cada uno tiene que ser el de la clave.
+    const urls = [out(treeDir, ['remote', 'get-url', 'origin']),
+      ...out(treeDir, ['remote', 'get-url', '--push', '--all', 'origin']).split('\n')]
     const destinations = [...new Set(urls)].map((url) => ({ url: url && resolved(url, treeDir), branch }))
     const key = { repo: resolved(set.tasks.repo, instance), branch }
     const verdict = decide(destinations, { channel: 'sync', tasks: key })
     if (verdict.verdict !== 'allow') {
-      return { outcome: 'refused', reason: `el origin del árbol (${destinations.map((one) => one.url || 'ninguno')
-        .join(', ')}) no es el de la clave tasks (${key.repo}): igualalos antes de integrar` }
+      const off = verdict.off.map((one) => `${one.url || 'ninguno'}, rama ${one.branch}`).join('; ')
+      return { outcome: 'refused', reason: `el origin del árbol (${off}) no es el de la clave tasks (${key.repo}, rama `
+        + `${key.branch}): igualalos antes de integrar` }
     }
     // Lo que un sync que murió entre apartar y devolver dejó en el árbol: se dice, y se deja donde está.
     const leftovers = run(treeDir, ['ls-files', '--others', '-z', '--', ':(glob)**/.cauce-sync-*']).stdout
@@ -371,11 +374,16 @@ function report(result) {
   return lines.join('\n')
 }
 
-function sync(dir) {
+function sync(dir, cli) {
+  if (cli && cli.has('--now')) {
+    const published = require('./tasks-publish').now(opsRoot(dir))
+    if (published.ok) return console.log(published.text)
+    return published.usage ? fail(published.text, USAGE) : fail(published.text, REFUSED)
+  }
   const result = integrate(opsRoot(dir))
   if (result.outcome === 'current' || result.outcome === 'integrated') return console.log(report(result))
   const message = `ops tasks sync: ${result.outcome === 'offline' ? 'sin red: ' : ''}${result.reason}`
   return result.usage ? fail(message, USAGE) : fail(message, REFUSED)
 }
 
-module.exports = { integrate, sync }
+module.exports = { integrate, sync, settings, lockOf, run, out, blobs, changes, waitMs, networkMs }

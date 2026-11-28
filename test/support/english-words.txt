@@ -444,6 +444,7 @@ covers
 create
 created
 creates
+creator
 credential
 credentialed
 credentials
@@ -1010,6 +1011,7 @@ instrument
 int
 intake
 integrate
+integrated
 integration
 integrations
 integrity
@@ -1419,6 +1421,7 @@ paths
 pathspec
 pattern
 patterns
+pause
 paying
 payload
 pcaob
@@ -1800,6 +1803,7 @@ see
 seed
 seen
 segment
+select
 selected
 selection
 self

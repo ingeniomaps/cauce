@@ -1,0 +1,394 @@
+'use strict'
+
+// Publicar lo propio en el árbol de tareas (caso 598; plan de equipos grandes, secciones 7 y 8). Es lo único que empuja
+// al árbol, y lo hace por dentro del motor, donde los guards de commit y de push no lo ven: todo lo que ellos cuidan se
+// comprueba acá. `publishOwn` la llaman `ops tasks sync --now` y, en el punto 7, `claim` y `done`.
+//
+// Cada vuelta, con el candado del worktree tomado: integrar (`integrate` del caso 590, que también niega un origin
+// que no es el de la clave); elegir lo que esta persona puede publicar (`publishable`) y dejar afuera lo que falla
+// `check` o el escaneo de secretos, o repite un nombre; un commit con un índice aparte, firmado si la configuración lo
+// pide; y el push sin hooks. Si el remoto lo rechaza por llegar junto con otro, el commit se deshace y se vuelve a
+// integrar.
+//
+// Devuelve y no imprime: `published` (con `sent` y `left`), `lost` (el reclamo de un hito lo ganó otra persona),
+// `offline` (el fetch o el push no llegaron), `refused` o `busy`. Las rutas de `atomic` salen o no quedan: si el
+// resultado no es `published`, la rama vuelve a donde estaba.
+
+const fs = require('node:fs')
+const path = require('node:path')
+const P = require('../planning/parser')
+const PE = require('../planning/people')
+const SS = require('../core/secret-scan')
+const TC = require('../planning/tree-check')
+const V = require('../planning/view')
+const { classify, ownerOfPath } = require('../planning/publishable')
+const { acquire } = require('../hooks/machine-lock')
+const S = require('./tasks-sync')
+const D = require('./tasks-disk')
+const { firstLine, GITIGNORE } = require('./tasks')
+
+// Cuántas veces se vuelve al `fetch` cuando el push llega junto con el de otra máquina: el tope acota lo que se gasta
+// reintentando con muchas máquinas empujando a la vez.
+const PUSH_ATTEMPTS = 3
+const INDEX_TRIES = 3
+const REASONS = ['claim', 'waits', 'now']
+
+const split0 = (text) => text.split('\0').filter(Boolean)
+const short = (sha) => sha.slice(0, 8)
+const pause = (millis) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, millis)
+
+// El árbol integrado, de `HEAD`: el blob de cada ruta, y lo que `publishable` coteja de los reclamos y los hitos.
+function readHead(treeDir) {
+  const shas = new Map(split0(S.run(treeDir, ['ls-tree', '-r', '-z', 'HEAD']).stdout).map((line) => {
+    const [meta, rel] = line.split('\t')
+    return [rel, meta.split(' ')[2]]
+  }))
+  const milestone = /^(people\/[^/]+|teams\/[^/]+|global)\/backlog\/([^/]+)\.md$/
+  const wanted = [...shas.keys()].filter((rel) => /^claims\/[^/]+\.md$/.test(rel) || milestone.test(rel))
+  const content = S.blobs(treeDir, wanted.map((rel) => shas.get(rel)))
+  const text = (rel) => content.get(shas.get(rel)).toString()
+  const claims = new Map(wanted.filter((rel) => rel.startsWith('claims/'))
+    .map((rel) => [path.basename(rel, '.md'), P.frontmatter(text(rel))('owner')]))
+  const holders = new Map()
+  for (const rel of wanted.filter((one) => milestone.test(one))) {
+    const [, scope, id] = rel.match(milestone)
+    const holder = scope.startsWith('people/') ? scope.slice('people/'.length) : claims.get(id) || ''
+    for (const line of P.withoutComments(text(rel)).split('\n')) {
+      const task = P.taskFromLine(line)
+      if (task) holders.set(task.slug, holder)
+    }
+  }
+  return { shas, tree: { claims, holders } }
+}
+
+// Lo que hay en disco en `rel`: el contenido, null si no está, o 'other' si no es un archivo. Debajo de un padre que no
+// es una carpeta del árbol, como un symlink, no se lee: se publicaría lo de afuera.
+function disk(treeDir, rel) {
+  const problem = D.parentProblem(D.chainOf(treeDir, rel))
+  if (problem) return { now: 'other', problem }
+  let stat
+  try { stat = fs.lstatSync(path.join(treeDir, rel)) } catch { return { now: null } }
+  return stat.isFile() ? { now: fs.readFileSync(path.join(treeDir, rel)), exec: Boolean(stat.mode & 0o100) }
+    : { now: 'other' }
+}
+
+const WHY = {
+  leftover: 'la apartó un sync que se cortó y es lo que tenías en disco: miralo y borralo a mano',
+  'not-a-file': 'no es un archivo, y sync publica sólo archivos',
+  arrived: 'llegó de otra máquina y también cambió acá: juntalas a mano y volvé a publicar',
+  raced: 'cambió en disco mientras se publicaba: sale en la próxima',
+  unjudged: 'un commit local la cambió y en disco ya no está como quedó: publicá antes esa versión o deshacé el commit',
+}
+const foreignWhy = (owner) => `es de ${owner || 'nadie que se pueda leer'}: no se publica desde esta máquina`
+
+// Lo que ya está publicado, para `rev-list`: la rama del árbol en origin y nada más. Cualquier otra ref de origin la
+// puede escribir quien sea con `update-ref`, y un commit que alcance no saldría juzgado. Sin la rama, nada lo está.
+const onOrigin = ({ treeDir, branch }) => (S.out(treeDir, ['rev-parse', '--verify', '--quiet',
+  `refs/remotes/origin/${branch}`]) ? ['--not', `refs/remotes/origin/${branch}`] : [])
+
+// Los commits locales que van delante de origin, juzgados enteros antes de empujarlos: con `publishable` y el escaneo,
+// y `touched` dice qué rutas tocaron para que `check` mire cómo quedaron. El primero que deja `ops tasks init`, con
+// sólo su `.gitignore`, no es de nadie y sale.
+function ahead(ctx, tree) {
+  const { treeDir, branch, me } = ctx
+  const blocked = []
+  const touched = new Map()
+  const empty = S.run(treeDir, ['hash-object', '-t', 'tree', '--stdin'], { input: '' }).stdout.trim()
+  for (const commit of S.out(treeDir, ['rev-list', '--reverse', '--topo-order', `refs/heads/${branch}`,
+    ...onOrigin(ctx)]).split('\n').filter(Boolean)) {
+    const parent = S.out(treeDir, ['rev-parse', '--verify', '--quiet', `${commit}^`])
+    const changed = S.changes(treeDir, parent || empty, commit)
+    const content = S.blobs(treeDir, changed.flatMap((one) => [one.before, one.after]).filter(Boolean))
+    const text = (sha) => (sha ? content.get(sha).toString() : null)
+    const rows = changed.map((one) => ({ path: one.path, mode: one.mode, before: text(one.before),
+      after: text(one.after) }))
+    if (!parent && rows.length === 1 && rows[0].path === '.gitignore' && rows[0].after === GITIGNORE) continue
+    const verdict = classify(rows, { me, tree })
+    const block = (row, code, why) => blocked.push({ commit, path: row.path, code, why })
+    for (const row of rows) {
+      touched.set(row.path, commit)
+      const found = row.after === null ? [] : SS.scan(row.after)
+      if (row.mode && !['100644', '100755'].includes(row.mode)) {
+        block(row, 'not-a-file', WHY['not-a-file'])
+      } else if (verdict.get(row.path) === 'foreign') {
+        block(row, 'foreign', foreignWhy(ownerOfPath(row.path, row.before, row.after)))
+      } else if (found.length) {
+        block(row, 'secret', `línea ${found[0].line}: tiene lo que parece ${SS.label(found[0].rule)}`)
+      }
+    }
+  }
+  return { blocked, touched }
+}
+
+// Las rutas que cambiaron contra `HEAD`, cada una con su destino: a `sent`, o a `left` con su `code`. Y lo que impide
+// empujar los commits locales que ya van delante (`blocked`), y las rutas que ya están como en `HEAD` (`same`).
+function select(ctx, integrated) {
+  const { treeDir, me, instance } = ctx
+  const { shas, tree } = readHead(treeDir)
+  const names = [...new Set([...split0(S.run(treeDir, ['diff', '--name-only', '-z', '--no-renames', 'HEAD']).stdout),
+    ...split0(S.run(treeDir, ['ls-files', '--others', '--exclude-standard', '-z']).stdout)])].sort()
+  const old = S.blobs(treeDir, names.map((rel) => shas.get(rel)).filter(Boolean))
+  const kept = new Set(integrated.kept.map((one) => one.path))
+  const left = []
+  const lost = []
+  const same = []
+  const leave = (rel, code, why, extra = {}) => left.push({ path: rel, code, why: why || WHY[code], ...extra })
+  const rows = []
+  for (const rel of names) {
+    const before = shas.has(rel) ? old.get(shas.get(rel)).toString() : null
+    const { now, exec, problem } = disk(treeDir, rel)
+    if (path.basename(rel).startsWith('.cauce-sync-')) { leave(rel, 'leftover'); continue }
+    if (problem) { leave(rel, 'unsafe-parent', `${problem}: sync no publica lo que hay debajo`); continue }
+    if (now === 'other') { leave(rel, 'not-a-file'); continue }
+    const after = now === null ? null : now.toString()
+    // Ya está como en `HEAD`: sólo el índice quedó atrás, como lo deja un sync que murió antes de alinearlo.
+    if (after === before) { same.push(rel); continue }
+    // Un reclamo mío donde el árbol integrado ya tiene el de otra persona: ese hito lo tomó ella.
+    const to = /^claims\/[^/]+\.md$/.test(rel) && before !== null && after !== null
+      && P.frontmatter(after)('owner') === me.key ? P.frontmatter(before)('owner') : ''
+    if (to && to !== me.key) {
+      lost.push({ path: rel, to })
+      leave(rel, 'lost', `el hito ${path.basename(rel, '.md')} ya lo tiene ${to}`, { to })
+      continue
+    }
+    if (kept.has(rel)) { leave(rel, 'arrived'); continue }
+    rows.push({ path: rel, before, after, buffer: now, exec, sha: shas.get(rel) || '' })
+  }
+  const verdict = classify(rows, { me, tree })
+  const mine = rows.filter((row) => {
+    if (verdict.get(row.path) !== 'foreign') return true
+    const owner = ownerOfPath(row.path, row.before, row.after)
+    leave(row.path, 'foreign', foreignWhy(owner), { owner })
+    return false
+  })
+  const { blocked, touched } = ahead(ctx, tree)
+  // Lo que un commit local dejó y en disco sigue igual se juzga ahí; lo que cambió después sale en este commit o no.
+  const differs = new Set(names.filter((rel) => !same.includes(rel)))
+  const asCommitted = [...touched.keys()].filter((rel) => shas.has(rel) && !differs.has(rel))
+  const people = PE.read(instance)
+  const view = V.of(path.join(instance, 'planning'))
+  const { failed } = TC.check(treeDir, me.key, { epics: P.readEpics(path.join(instance, 'planning')),
+    roles: ctx.roles, registry: people && people.registry, done: V.doneSources(view) },
+  { only: new Set([...mine.filter((row) => row.after !== null).map((row) => row.path), ...asCommitted]) })
+  for (const rel of asCommitted.filter((one) => failed.has(one))) {
+    blocked.push({ commit: touched.get(rel), path: rel, code: failed.get(rel).code, why: failed.get(rel).text })
+  }
+  ctx.beforeCommit()
+  const sent = mine.filter((row) => {
+    const bad = failed.get(row.path)
+    if (bad) {
+      leave(row.path, bad.code, bad.code === 'secret' ? `${bad.text}; no hay marca que lo exima` : bad.text)
+      return false
+    }
+    // Lo que se commitea es lo que se juzgó: si cambió entre la lectura y ahora, espera a la próxima.
+    const again = disk(treeDir, row.path).now
+    const unchanged = row.buffer === null ? again === null : Buffer.isBuffer(again) && again.equals(row.buffer)
+    if (!unchanged) leave(row.path, 'raced')
+    return unchanged
+  })
+  for (const rel of [...touched.keys()].filter((one) => shas.has(one) && differs.has(one)
+    && !sent.some((row) => row.path === one))) {
+    blocked.push({ commit: touched.get(rel), path: rel, code: 'unjudged', why: WHY.unjudged })
+  }
+  return { sent, left, lost, same, blocked }
+}
+
+const LABELS = [
+  [/^done\//, 'done', 'done'], [/^claims\//, 'claim', 'claims'], [/^people\/[^/]+\/claims\//, 'reservation',
+    'reservations'], [/\/backlog\//, 'milestone', 'milestones'], [/\/inbox\//, 'inbox entry', 'inbox entries'],
+  [/\/human\//, 'human action', 'human actions'], [/\/notes\//, 'note', 'notes'], [/\/lines\//, 'line', 'lines'],
+  [/./, 'file', 'files'],
+]
+const archived = (rel) => rel.replace(/^archive\/\d{4}-\d{2}-\d{2}\//, '')
+
+// El mensaje dice qué publica, no qué comando lo hizo (plan, sección 8; decisión 1 del caso).
+function message(reason, me, sent, atomic) {
+  const claimed = sent.filter((row) => /^claims\/[^/]+\.md$/.test(row.path) && row.after !== null
+    && (!atomic.length || atomic.includes(row.path))).map((row) => path.basename(row.path, '.md'))
+  if (reason === 'claim' && claimed.length) return `claim ${claimed.join(' ')} (${me})`
+  const counts = LABELS.map(([pattern, one, many]) => {
+    const count = sent.filter((row) => LABELS.find(([first]) => first.test(archived(row.path)))[0] === pattern).length
+    return count ? `${count} ${count === 1 ? one : many}` : ''
+  }).filter(Boolean)
+  return `publish ${me}: ${counts.join(', ')}`
+}
+
+// Alinea el índice real con `HEAD` en `paths`; un `git add` de otra sesión puede tenerlo tomado un momento.
+function reset(treeDir, paths) {
+  for (let i = 0; i < INDEX_TRIES; i += 1) {
+    if (i) pause(200)
+    if (S.run(treeDir, ['reset', '-q', '--', ...paths]).status === 0) return true
+  }
+  return false
+}
+
+// Un commit con lo elegido sobre `HEAD`, sin tocar los archivos ni correr hooks; después el índice real se alinea con
+// lo publicado, para que `git status` no lo muestre como borrado.
+function commit(ctx, sent, text) {
+  const { treeDir, branch } = ctx
+  const parent = S.out(treeDir, ['rev-parse', '--verify', `refs/heads/${branch}`])
+  const indexFile = S.out(treeDir, ['rev-parse', '--path-format=absolute', '--git-path', 'cauce-publish.index'])
+  const extra = { GIT_INDEX_FILE: indexFile }
+  try {
+    if (S.run(treeDir, ['read-tree', parent], { extra }).status !== 0) {
+      return { refuse: 'no se pudo leer HEAD del árbol' }
+    }
+    const blob = new Map()
+    const info = sent.map((row) => {
+      if (row.buffer === null) return `0 ${'0'.repeat(parent.length)}\t${row.path}`
+      const hashed = S.run(treeDir, ['hash-object', '-w', '--stdin'], { input: row.buffer })
+      blob.set(row.path, hashed.stdout.toString().trim())
+      return `${row.exec ? '100755' : '100644'} ${blob.get(row.path)}\t${row.path}`
+    })
+    const listed = S.run(treeDir, ['update-index', '-z', '--index-info'], { extra,
+      input: info.map((one) => `${one}\0`).join('') })
+    const tree = listed.status === 0 ? S.run(treeDir, ['write-tree'], { extra }).stdout.trim() : ''
+    if (!tree) return { refuse: `no se pudo armar el árbol a publicar: ${firstLine(listed)}` }
+    // `commit-tree` no lee `commit.gpgsign`, y sin firma no se publica: por lo mismo que en `rebase` (`tasks-sync.js`).
+    const sign = S.out(treeDir, ['config', '--type=bool', '--get', 'commit.gpgsign']) === 'true'
+    const made = S.run(treeDir, ['commit-tree', ...(sign ? ['-S'] : []), tree, '-p', parent, '-F', '-'],
+      { input: text })
+    if (made.status !== 0) {
+      return { refuse: `no se pudo hacer el commit${sign ? ' firmado (commit.gpgsign)' : ''}: ${firstLine(made)}; `
+        + 'no se publicó nada' }
+    }
+    const sha = made.stdout.trim()
+    if (S.run(treeDir, ['update-ref', `refs/heads/${branch}`, sha, parent]).status !== 0) {
+      return { refuse: `la rama ${branch} se movió mientras se publicaba; no se tocó nada, volvé a correrlo` }
+    }
+    const paths = sent.map((row) => row.path)
+    // Lo que estaba en stage ahí y no es lo de antes ni lo publicado se pierde del índice: se dice dónde está.
+    const staged = split0(S.run(treeDir, ['ls-files', '-s', '-z', '--', ...paths]).stdout).map((line) => {
+      const [meta, rel] = line.split('\t')
+      return { path: rel, sha: meta.split(' ')[1] }
+    }).filter((one) => ![sent.find((row) => row.path === one.path).sha, blob.get(one.path)].includes(one.sha))
+    return { sha, parent, paths, staged, aligned: reset(treeDir, paths) }
+  } finally { fs.rmSync(indexFile, { force: true }) }
+}
+
+// Deshace un commit que no salió de la máquina, así que no es reescribir historia que otro leyó (R8).
+// Devuelve qué no pudo deshacer, o ''.
+function undo(ctx, made) {
+  if (!made || !made.sha) return ''
+  if (S.run(ctx.treeDir, ['update-ref', `refs/heads/${ctx.branch}`, made.parent, made.sha]).status !== 0) {
+    return `no se pudo devolver ${ctx.branch} a ${short(made.parent)}: el commit ${short(made.sha)} sigue ahí, sin `
+      + `empujar; sacalo con git update-ref refs/heads/${ctx.branch} ${made.parent} ${made.sha}`
+  }
+  return reset(ctx.treeDir, made.paths) ? '' : `no se pudo alinear el índice: ${made.paths.join(', ')} se ven en stage`
+}
+
+// El push al destino de la clave, sin hooks: los de la instancia son para su código (en sidecar `core.hooksPath` se
+// comparte entre los worktrees; en embebido puede venir de la configuración global).
+function push(ctx) {
+  const ref = `refs/heads/${ctx.branch}`
+  const result = S.run(ctx.treeDir, ['push', '--no-verify', '--porcelain', 'origin', `${ref}:${ref}`],
+    { network: true })
+  if (result.status === 0) return { ok: true }
+  const line = String(result.stdout || '').split('\n').find((one) => one.includes(`\t${ref}:${ref}\t`)) || ''
+  if (!line.startsWith('!')) {
+    return { offline: result.error && result.error.code === 'ETIMEDOUT'
+      ? `no respondió en ${Math.round(S.networkMs() / 1000)} s` : firstLine(result) }
+  }
+  const said = line.split('\t').slice(2).join(' ')
+  return /^\[rejected\] \((fetch first|non-fast-forward)\)/.test(said) ? { race: true } : { refuse: said }
+}
+
+function attempts(ctx, { atomic, reason, beforePush }) {
+  let made = null
+  const end = (result) => {
+    const failed = atomic.length && result.outcome !== 'published' ? undo(ctx, made) : ''
+    return { ...result, ...(failed ? { reason: `${result.reason}; ${failed}` } : {}),
+      staged: (made && made.staged) || [],
+      commit: result.outcome === 'published' || !atomic.length || failed ? (made && made.sha) || null : null }
+  }
+  for (let i = 1; i <= PUSH_ATTEMPTS; i += 1) {
+    const integrated = S.integrate(ctx.instance, { held: true })
+    if (!['current', 'integrated', 'offline'].includes(integrated.outcome)) {
+      return { outcome: 'refused', reason: integrated.reason, usage: integrated.usage }
+    }
+    const pick = select(ctx, integrated)
+    if (pick.same.length) reset(ctx.treeDir, pick.same)
+    // Un commit no se publica a medias: si una ruta de uno que va delante no pasa, no se empuja ninguno.
+    if (pick.blocked.length) {
+      return { outcome: 'refused', left: pick.left, blocked: pick.blocked, reason: `no se empuja: ${pick.blocked
+        .map((one) => `el commit ${short(one.commit)} trae ${one.path} (${one.why})`).join('; ')}` }
+    }
+    const lost = pick.lost.find((one) => atomic.includes(one.path))
+    if (lost) return { outcome: 'lost', to: lost.to, path: lost.path, left: pick.left }
+    const missing = atomic.filter((rel) => !pick.sent.some((row) => row.path === rel))
+    if (missing.length) {
+      const why = missing.map((rel) => (pick.left.find((one) => one.path === rel) || { why: 'no cambió' }).why)
+      return { outcome: 'refused', reason: `no sale ${missing.join(', ')}: ${why.join('; ')}`, left: pick.left }
+    }
+    made = pick.sent.length ? commit(ctx, pick.sent, message(reason, ctx.me.key, pick.sent, atomic)) : null
+    if (made && made.refuse) return { outcome: 'refused', reason: made.refuse, left: pick.left }
+    const done = { sent: pick.sent.map((row) => row.path), left: pick.left, attempts: i }
+    if (integrated.outcome === 'offline') return end({ outcome: 'offline', reason: integrated.reason, ...done })
+    const ahead = Number(S.out(ctx.treeDir, ['rev-list', '--count', `refs/heads/${ctx.branch}`,
+      ...onOrigin(ctx)])) || 0
+    if (!ahead) return end({ outcome: 'published', ...done })
+    beforePush()
+    const pushed = push(ctx)
+    if (pushed.ok) return end({ outcome: 'published', pushed: ahead, ...done })
+    if (pushed.offline) return end({ outcome: 'offline', reason: `no se pudo empujar: ${pushed.offline}`, ...done })
+    if (pushed.refuse) return end({ outcome: 'refused', reason: `origin rechazó el push: ${pushed.refuse}`, ...done })
+    if (i < PUSH_ATTEMPTS) {
+      const failed = undo(ctx, made)
+      if (failed) return { outcome: 'refused', reason: failed, commit: made.sha, ...done }
+      made = null
+    }
+  }
+  return end({ outcome: 'refused', reason: `otra máquina publicó antes ${PUSH_ATTEMPTS} veces seguidas; volvé a `
+    + 'correrlo' })
+}
+
+// Publica lo propio del árbol de la instancia `instance`. `atomic`: rutas que salen o no quedan. `reason`: `claim`,
+// `waits` o `now`, que arma el mensaje. `beforeCommit` corre después de las comprobaciones y `beforePush` antes de cada
+// push: existen para que una prueba cambie un archivo o haga empujar a la otra máquina en ese instante.
+function publishOwn(instance, { atomic = [], reason = 'now', beforeCommit = () => {}, beforePush = () => {} } = {}) {
+  if (!REASONS.includes(reason)) throw new Error(`publishOwn: reason ${reason} no es ${REASONS.join(', ')}`)
+  const set = S.settings(instance)
+  if (set.refuse) return { outcome: 'refused', reason: set.refuse, usage: Boolean(set.usage) }
+  const { tree } = V.of(path.join(instance, 'planning'))
+  if (!tree.mounted) return { outcome: 'refused', reason: tree.errors[0] }
+  if (!tree.me) {
+    return { outcome: 'refused',
+      reason: `${tree.errors[0] || 'no se sabe quién sos'}: sin eso no se sabe qué es propio` }
+  }
+  const treeDir = fs.realpathSync(tree.dir)
+  const lock = S.lockOf(treeDir)
+  const taken = acquire(S.waitMs(), lock)
+  if (!taken.release) {
+    return { outcome: 'busy', reason: `otro ops tasks sync corre en este árbol (pid ${taken.holder}); volvé a correrlo `
+      + `cuando termine, y si ese proceso ya no es un sync, borrá ${lock}` }
+  }
+  const roles = new Set(require('../agents/catalog').list(instance).map((role) => role.slug))
+  const ctx = { instance, treeDir, branch: set.tasks.branch, me: tree.me, roles, beforeCommit }
+  try { return attempts(ctx, { atomic, reason, beforePush }) } finally { taken.release() }
+}
+
+function report(result) {
+  const lines = [result.commit ? `✓ publicado en el árbol de tareas: ${short(result.commit)}, `
+    + `${result.sent.length} ruta(s)` : '✓ no había nada propio que publicar']
+  if (!result.commit && result.pushed) lines[0] = `✓ publicados ${result.pushed} commit(s) que habían quedado locales`
+  if (result.left.length) {
+    lines.push('  ! quedaron sin publicar:')
+    for (const one of result.left) lines.push(`    ${one.path} (${one.why})`)
+  }
+  for (const { path: rel, sha } of result.staged) {
+    lines.push(`  ! ${rel} estaba en stage y el índice ahora tiene lo publicado: lo que tenías está en `
+      + `git cat-file -p ${sha}`)
+  }
+  return lines.join('\n')
+}
+
+// `ops tasks sync --now`: publica a pedido, la forma de quien edita a mano sin agente.
+function now(instance) {
+  const result = publishOwn(instance)
+  if (result.outcome === 'published') return { ok: true, text: report(result) }
+  const kept = result.commit ? `; el commit ${short(result.commit)} queda local y lo lleva el sync siguiente` : ''
+  const prefix = result.outcome === 'offline' ? 'sin red: ' : ''
+  return { ok: false, usage: result.usage, text: `ops tasks sync --now: ${prefix}${result.reason}${kept}` }
+}
+
+module.exports = { publishOwn, now }

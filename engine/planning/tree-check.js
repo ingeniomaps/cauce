@@ -54,7 +54,7 @@ function aggregates(dir, rel = '') {
     if (one.isDirectory()) return ['.git', 'archive', 'scratch'].includes(one.name) ? [] : aggregates(dir, at)
     if (!AGGREGATES.has(one.name)) return []
     const owner = at.startsWith('people/') ? at.split('/')[1] : ''
-    return [{ owner, level: 'error', text: `${at}: el árbol de tareas no lleva ${one.name}; ese agregado se genera `
+    return [{ owner, at, level: 'error', text: `${at}: el árbol de tareas no lleva ${one.name}; ese agregado se genera `
       + 'al leer y no se commitea: pasá cada entrada a su propio archivo y borralo' }]
   })
 }
@@ -65,7 +65,7 @@ function backlog(scope, milestones, context) {
     const file = `backlog/${name}`
     const at = `${scope.rel}/${file}`
     const owner = ownerOf(scope, name)
-    const add = (level, text) => found.push({ owner, level, text })
+    const add = (level, text) => found.push({ owner, at, level, text })
     if (!owner) add('error', UNPREFIXED(at))
     const { lines, shape } = SR.backlogFileErrors(scope.base, file, at)
     for (const text of [...lines, ...shape]) add('error', text)
@@ -107,13 +107,13 @@ function inbox(scope) {
       && one.name.endsWith('.md')).map((one) => one.name).sort()) {
       const at = `${scope.rel}/inbox/${section}/${name}`
       const owner = ownerOf(scope, name)
-      if (!owner) found.push({ owner, level: 'error', text: UNPREFIXED(at) })
+      if (!owner) found.push({ owner, at, level: 'error', text: UNPREFIXED(at) })
       const names = P.entryNames(P.read(path.join(scope.base, 'inbox', section, name)))
       if (names.length !== 1) {
-        found.push({ owner, level: 'error', text: `${at}: tiene ${names.length} entradas; va una por archivo` })
+        found.push({ owner, at, level: 'error', text: `${at}: tiene ${names.length} entradas; va una por archivo` })
       }
       const misnamed = IB.misnamed(section, path.basename(name, '.md'), names, shared)
-      if (misnamed) found.push({ owner, level: 'warning', text: `${scope.rel}/${misnamed}` })
+      if (misnamed) found.push({ owner, at, level: 'warning', text: `${scope.rel}/${misnamed}` })
     }
   }
   return found
@@ -122,11 +122,16 @@ function inbox(scope) {
 function human(scope) {
   const rows = HA.read(scope.base).filter((row) => row.file)
   const found = files(path.join(scope.base, HA.DIR)).filter((name) => !ownerOf(scope, name))
-    .map((name) => ({ owner: '', level: 'error', text: UNPREFIXED(`${scope.rel}/${HA.DIR}/${name}`) }))
-  // Cada error de `human/` empieza por su archivo, y de ahí sale el dueño.
+    .map((name) => ({ owner: '', at: `${scope.rel}/${HA.DIR}/${name}`, level: 'error',
+      text: UNPREFIXED(`${scope.rel}/${HA.DIR}/${name}`) }))
+  // Cada error de `human/` empieza por su archivo, y de ahí sale el dueño. El nombre se busca entre los archivos: uno
+  // con espacios o `:` no se corta del texto, y sin su ruta el error escaparía del `check` acotado de `sync`.
+  const names = files(path.join(scope.base, HA.DIR)).sort((a, b) => b.length - a.length)
   for (const text of HA.errors(scope.base, rows)) {
-    const name = (text.match(/^human\/([^:\s/]+)/) || [])[1] || ''
-    found.push({ owner: ownerOf(scope, name), level: 'error', text: `${scope.rel}/${text}` })
+    const name = names.find((one) => text.startsWith(`${HA.DIR}/${one}`))
+      || (text.match(/^human\/([^:\s/]+)/) || [])[1] || ''
+    found.push({ owner: ownerOf(scope, name), at: `${scope.rel}/${HA.DIR}/${name}`, level: 'error',
+      text: `${scope.rel}/${text}` })
   }
   return found
 }
@@ -136,13 +141,16 @@ function root(dir, context) {
   const found = []
   for (const name of files(path.join(dir, 'claims'))) {
     const owner = P.frontmatter(P.read(path.join(dir, 'claims', name)))('owner')
-    if (!owner) found.push({ owner, level: 'error', text: `claims/${name}: falta owner, la clave de quien lo tomó` })
+    if (!owner) {
+      found.push({ owner, at: `claims/${name}`, level: 'error', text: `claims/${name}: falta owner, la clave de quien `
+        + 'lo tomó' })
+    }
   }
   const done = context.tree
   for (const source of [...new Set(done.entries.map((one) => one.source))]) {
     const entries = done.entries.filter((one) => one.source === source)
     const owner = entries[0].owner
-    const add = (text) => found.push({ owner, level: 'error', text })
+    const add = (text) => found.push({ owner, at: source, level: 'error', text })
     if (!owner) add(`${source}: falta owner, la clave de quien tiene el hito`)
     if (entries.length > 1) add(`${source}: tiene ${entries.length} entradas; va una por archivo`)
     for (const entry of entries) DE.doneEntryErrors(entry, context.epics).forEach(add)
@@ -182,7 +190,7 @@ function unique(read, context) {
     const where = all.map((one) => (one.kind === 'hito' ? `${one.at} (hito)` : one.at)).join(', ')
     const level = new Set(all.map((one) => one.owner)).size > 1 ? 'warning' : 'error'
     for (const one of all) {
-      const add = (text, as = 'error') => found.push({ owner: one.owner, level: as,
+      const add = (text, as = 'error') => found.push({ owner: one.owner, at: one.at, rule: 'unique', level: as,
         text: `${one.at} — ${one.kind} ${text}` })
       if (all.length > 1) add(`${name}: ${one.kind === 'hito' ? 'repetido' : 'repetida'} en la cola (${where})`, level)
       if (context.reused(name, one.holder)) {
@@ -259,14 +267,28 @@ function published(dir, me, context) {
     ...done.map((one) => one.source)])].sort()
 }
 
-// Una clave pegada en lo propio es aviso y no frena: dejarla sin publicar será de `sync` (caso 598). Sin el valor.
-const secrets = (dir, me, context) => published(dir, me, context).flatMap((at) => SS.scan(P.read(path.join(dir, at)))
-  .map((one) => `${at}:${one.line}: tiene lo que parece ${SS.label(one.rule)}; una credencial no se publica: sacala `
-    + 'de la línea, o si es un ejemplo, escribila con relleno'))
+// Una clave pegada en lo propio es aviso y no frena en `check`; `sync` la deja sin publicar (caso 598). Sin el valor.
+const secretsIn = (dir, paths) => paths.flatMap((at) => SS.scan(P.read(path.join(dir, at))).map((one) => ({ at,
+  text: `${at}:${one.line}: tiene lo que parece ${SS.label(one.rule)}; una credencial no se publica: sacala de la `
+    + 'línea, o si es un ejemplo, escribila con relleno (ghp_xxxx…)' })))
 
-function check(dir, me, context) {
-  const { errors, warnings } = split(findings(dir, context), me)
-  return { errors, warnings: [...warnings, ...secrets(dir, me, context)] }
+// `only`, las rutas que `sync` va a commitear: lo que se juzga es eso y nada más, y `failed` dice por qué se queda
+// afuera cada una (`check`, `repeated` o `secret`). Ahí no se reparte por dueño: lo que sale lo publica esta máquina.
+function check(dir, me, context, { only = null } = {}) {
+  if (!only) {
+    const { errors, warnings } = split(findings(dir, context), me)
+    return { errors, warnings: [...warnings, ...secretsIn(dir, published(dir, me, context)).map((one) => one.text)] }
+  }
+  const failed = new Map()
+  const fail = (at, code, text) => { if (!failed.has(at)) failed.set(at, { code, text }) }
+  for (const one of findings(dir, context).filter((found) => only.has(found.at))) {
+    if (one.rule === 'unique') fail(one.at, 'repeated', one.text)
+    else if (one.level === 'error') fail(one.at, 'check', one.text)
+  }
+  for (const one of secretsIn(dir, [...only].filter((at) => fs.existsSync(path.join(dir, at))))) {
+    fail(one.at, 'secret', one.text)
+  }
+  return { errors: [], warnings: [], failed }
 }
 
 module.exports = { check }

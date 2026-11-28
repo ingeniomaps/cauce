@@ -23,8 +23,8 @@ const sync = (ops, extra = {}) => run(['tasks', 'sync', ops], ops, { ...WHO, ...
 const commitAll = (dir, message) => { ok(dir, 'add', '-A'); ok(dir, 'commit', '-q', '-m', message) }
 
 // Dos máquinas de una instancia en modo de tareas: la primera crea el árbol con dos carpetas y lo publica, la segunda
-// lo monta. En embebido el árbol es un repositorio propio.
-function machines(label, mode = 'sidecar') {
+// lo monta. En embebido el árbol es un repositorio propio. `people`, si viene, es el registro que se commitea en ops.
+function machines(label, mode = 'sidecar', { people = null } = {}) {
   const root = outsideTempRoot(label)
   const remote = path.join(root, mode === 'sidecar' ? 'ops.git' : 'tareas.git')
   ok(root, 'init', '-q', '--bare', '-b', 'main', path.join(root, 'ops.git'))
@@ -35,6 +35,7 @@ function machines(label, mode = 'sidecar') {
   const file = path.join(one, 'ops.config.json')
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
     tasks: { repo: remote, branch: 'tasks' } }, null, 2))
+  if (people) fs.writeFileSync(path.join(one, 'organization', 'people.json'), JSON.stringify(people, null, 2))
   ok(one, 'init', '-q', '-b', 'main')
   commitAll(one, 'inicio')
   ok(one, 'remote', 'add', 'origin', path.join(root, 'ops.git'))

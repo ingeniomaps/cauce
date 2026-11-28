@@ -179,4 +179,4 @@ function apply(git, treeDir, rows, content, tries) {
   return { left, staged }
 }
 
-module.exports = { align, invalid, escapes, parentProblem, diskHashes, apply }
+module.exports = { align, invalid, escapes, parentProblem, chainOf, diskHashes, apply }

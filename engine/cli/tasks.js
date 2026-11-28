@@ -30,6 +30,7 @@ const GITIGNORE = 'people/*/scratch/\n'
 function tasks(sub, dir, cli) {
   if (sub === 'sync') return require('./tasks-sync').sync(dir, cli)
   if (sub !== 'init') fail(`ops tasks: subcomando desconocido ${sub || '(ninguno)'}; hoy están «init» y «sync»`, USAGE)
+  if (cli.has('--now')) fail('ops tasks init: --now es de sync, que publica; init no empuja nada', USAGE)
   return init(dir, cli)
 }
 
@@ -142,4 +143,4 @@ function embedded(dir, url, branch, exists) {
   firstCommit(dir, undo)
 }
 
-module.exports = { tasks, env, firstLine }
+module.exports = { tasks, env, firstLine, GITIGNORE }

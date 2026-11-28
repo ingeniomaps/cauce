@@ -36,7 +36,7 @@ const FLAGS = {
   claim: ['--json', '--line'],
   runners: ['--json'],
   worktree: ['--json', '--line'],
-  tasks: [],
+  tasks: ['--now'],
   release: ['--line'],
   done: ['--fields', '--line', '--skip-roots'],
   'review-read': ['--files', '--label', '--session'],
