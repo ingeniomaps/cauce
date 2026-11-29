@@ -652,8 +652,9 @@ fase construía, entra en esta tanda sin número propio: caso 624.
 
 Con lo de arriba, `ops context` muestra lo que `sync` dejó sin integrar en esta máquina —lo modificado en local que
 llegó cambiado, una carpeta que llegó donde hay un archivo, lo que el índice perdió— mientras siga así, y no sólo en la
-salida de ese `sync` (caso 590). Es el caso 621, que además impide que el publish siguiente pise lo retenido. Y `ops
-context` integra antes de listar, con `autobuild` a lo sumo cada 10 minutos (sección 8, «Leer lo de otros»): caso 622.
+salida de ese `sync` (caso 590). **Hecho** en el caso 621, que además impide que el publish siguiente pise lo retenido.
+Y `ops context` integra antes de listar, con `autobuild` a lo sumo cada 10 minutos (sección 8, «Leer lo de otros»):
+caso 622.
 
 **Fase 2 — los guards.** Va antes de que el modo lo use alguien fuera del piloto. Las piezas de la sección 10 que no
 entraron en la fase 1:
@@ -690,8 +691,12 @@ persona no lleva `machine`: las dos pueden reservar la misma tarea entre publica
 integrar, como un archivo que cambió en las dos (caso 602). Dice que `ops done` publica en el momento sólo el cierre
 que otra persona espera, también desde un subagente, y que en el piloto lo que nadie espera queda en la máquina hasta lo
 próximo que se publique. Y dice que hasta la fase 2 (punto 14) un subagente puede correr `ops tasks sync` completo sin que nada lo
-frene: el límite lo sostiene R10, no un guard (caso 593). Dice cómo revisa otra persona: quien construyó empuja la rama
-y abre el PR con la autorización de siempre, corre `ops review <planning> <tarea> --pr <url>` (con `--branch` si la
+frene: el límite lo sostiene R10, no un guard (caso 593). Dice que lo que `sync` retuvo vive por worktree, en
+`<git-dir>/cauce-sync.kept`, así que volver a montar el árbol sobre lo que quedó modificado lo suelta, y el próximo
+`--now` publicaría lo local; y que un commit a mano sobre una ruta retenida frena todo lo propio hasta que se tome la
+otra versión y se commitee, se junten las dos, se commiteen y se corra `--resolve`, o se deshaga el commit (caso 621).
+Dice cómo revisa otra persona: quien construyó empuja la rama y abre el PR con la autorización de siempre, corre `ops
+review <planning> <tarea> --pr <url>` (con `--branch` si la
 rama no es `task/<tarea>`), y quien revisa lee el PR y cierra con
 `ops done <planning> <tarea> --fields <archivo> --reviewer`; la reserva la suelta después su dueño, con `ops release`.
 Con `autobuild`, quien revisa corre `/autobuild --role review --task <tarea>`: sin `--task` no toma ninguna reserva

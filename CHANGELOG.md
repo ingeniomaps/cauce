@@ -194,6 +194,14 @@ diseño — eso vive en el commit y en el código.
   escribe después de QA, o en el carril directo después de Verify, o en la parada que llegue antes. Quien lo escribe
   recibe el rojo que Build declaró, lo que corrió Verify y lo que vio QA, con el pedido de descartar la nota que esos
   hechos contestan. Que el agente la descarte no se midió con modelo, y lo que ya quedó en un INBOX no se corrige solo.
+- **Lo que `ops tasks sync` retuvo ya no lo pisa el `--now` siguiente** (caso 621). Una ruta que llegó cambiada de otra
+  máquina y también había cambiado en ésta se nombraba sólo en el sync que la encontraba: el siguiente la daba al día, y
+  el próximo `--now` publicaba la versión local y sacaba la otra de la punta del árbol. Ahora queda escrita por worktree
+  en `<git-dir>/cauce-sync.kept`, y lo que se publique después no la lleva, ni lo que cuelga de ella o la contiene, ni
+  un commit a mano que la toque, hasta que el disco quede igual a lo publicado o la persona corra `ops tasks sync
+  --resolve <ruta>`.
+  `ops context` la muestra con `KEPT`, junto con lo que el índice perdió de stage y lo que apartó un sync que se cortó.
+  Sin la clave `tasks` nada cambia.
 
 ## [0.124.0] - 2026-11-21
 
