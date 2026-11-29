@@ -190,6 +190,10 @@ diseño — eso vive en el commit y en el código.
   `autobuild` commiteó en `<tipo>/<slug>` o en otra rama ya no sale «sin commits en su rama». También leen el `branch:`
   de la reserva, y el aviso de `check` ya no cuenta los commits anteriores a que se tomara: dice «no hay commits de la
   tarea desde que se tomó».
+- **Lo que Review deja anotado se escribe en el INBOX después de QA, con lo que corrió** (caso 607): `autobuild` lo
+  escribe después de QA, o en el carril directo después de Verify, o en la parada que llegue antes. Quien lo escribe
+  recibe el rojo que Build declaró, lo que corrió Verify y lo que vio QA, con el pedido de descartar la nota que esos
+  hechos contestan. Que el agente la descarte no se midió con modelo, y lo que ya quedó en un INBOX no se corrige solo.
 
 ## [0.124.0] - 2026-11-21
 

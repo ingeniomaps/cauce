@@ -351,7 +351,8 @@ Anotado, sin arreglar. Ninguno impide entregar.
   `(depende: x, dividir)` y `x` inexistente dice «espera a x».
 - **De la corrida de `autobuild`**, menores:
   - Una entrada de INBOX falsa del agente, `mutacion-sumar-sin-correr`: según la sesión, el build sí corrió la mutación
-    (exit 1 en la copia).
+    (exit 1 en la copia). Lo ataja el 607: quien escribe lo anotado recibe ahora el rojo (en este caso,
+    el de QA); que el agente descarte la nota no se probó con modelo.
   - El `rm -rf` de la copia de mutación pidió permiso y la dejó en el temporal, igual que la (d) del 592.
   - El journal trae dos `launched` al principio.
   - El checkpoint se commiteó en una rama nueva `work/planning` de ops.

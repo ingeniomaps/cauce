@@ -391,7 +391,8 @@ Anotado, sin arreglar. Ninguno impide entregar.
   `people/beto/inbox/` la propuesta `sumar-rojo-previo-sin-comprobar`, que dice que «el sandbox no dejó correr la
   mutación». QA la corrió después y la vio en rojo. Pasó también en el 593 y en la corrida 3 del 592, y no en la 2 del
   601. La causa es que `review-noted` corre en Review (`autobuild.js:2410`), antes de Verify y QA (`:2414` y `:2577`),
-  y que Review no recibe `build.redFirst`. Es anterior al diff.
+  y que Review no recibe `build.redFirst`. Es anterior al diff. Lo ataja el 607: quien escribe lo anotado recibe ahora
+  el rojo (en este caso, el de QA); que el agente descarte la nota no se probó con modelo.
 - **R5-N1**, anterior al diff: la fase Commit de quien construye, en una línea o en un árbol de tarea, no pide
   `git -C`. La corrida de build de ana tuvo `cd && git` denegados, reintentados. Sale como caso si una corrida para por
   eso.
