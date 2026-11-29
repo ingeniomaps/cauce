@@ -51,6 +51,10 @@ function declare(id) {
 }
 const fromFlag = () => flagged
 
+// La carpeta de la que se deduce el id cuando nadie lo declaró, la de `--runner-root` (caso 608). Sin ella, el cwd.
+let base = ''
+const baseAt = (dir) => { base = dir }
+
 // Qué runner soy, que no es lo mismo que quién soy. En una máquina con varios agentes la identidad de
 // git es la misma para todos —`git config user.email` no distingue una sesión de otra—, así que si lo
 // que decide «esto es mío» fuera el owner, el segundo agente tomaría por propia la tarea del primero y
@@ -66,7 +70,8 @@ const fromFlag = () => flagged
 // Con línea, la base es el repositorio de la instancia (`root`, su raíz ops), venga de donde venga el comando: la
 // salida de `ops line` manda a correr `--line` sin decir desde dónde, y desde la carpeta de sesión el id salía otro que
 // el que `plan-first` busca, así que la sesión que escribió el plan no podía tocar el producto (caso 411). Sin línea
-// sigue saliendo del árbol donde corre el proceso, que es lo que distingue a dos worktrees de la misma instancia.
+// sigue saliendo del árbol donde corre el proceso, que es lo que distingue a dos worktrees de la misma instancia, o
+// del de `--runner-root` si la llamada lo trae.
 //
 // La línea entra también en el id declarado. Un proyecto fija `CAUCE_RUNNER` para todas sus sesiones, y devuelto tal
 // cual la de una línea tenía el id de la principal: su WIP, sus reclamos y la tarea que la otra tenía tomada (caso
@@ -74,7 +79,7 @@ const fromFlag = () => flagged
 function runner(line = '', root = '') {
   const declared = String(process.env.CAUCE_RUNNER || '').trim()
   if (declared) return line && !lineOfRunner(declared) ? runnerOf(declared, line) : declared
-  const at = line && root ? root : process.cwd()
+  const at = line && root ? root : base || process.cwd()
   const result = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: at, encoding: 'utf8' })
   return runnerOf(result.status === 0 ? (result.stdout || '').trim() : at, line)
 }
@@ -223,6 +228,6 @@ function releaseCommand(id, root, slug) {
 }
 
 module.exports = {
-  DIR, STALE_DAYS, owner, runner, declare, fromFlag, branchOf, file, read, content, validate, warnings, releaseCommand,
-  readMilestones, milestoneContent, validateMilestones, withMachine, withFields,
+  DIR, STALE_DAYS, owner, runner, declare, fromFlag, baseAt, branchOf, file, read, content, validate, warnings,
+  releaseCommand, readMilestones, milestoneContent, validateMilestones, withMachine, withFields,
 }

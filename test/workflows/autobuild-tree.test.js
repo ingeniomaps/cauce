@@ -84,7 +84,7 @@ test('con --task, quien revisa toma la tarea ajena, la revisa en el árbol traí
   const run = await crossing()
   assert.equal(run.result.stopped, undefined, JSON.stringify(run.result).slice(0, 300))
   const take = run.prompts.find((one) => one.key === 'Take|review-take:T-1').prompt
-  assert.match(take, /node tools\/ops\.js review-take \S+\/planning T-1 --json/)
+  assert.match(take, /node tools\/ops\.js review-take \S+\/planning T-1(?: --runner-\S+ \S+)? --json/)
   assert.match(run.prompts.find((one) => one.key === `${REVIEWED}|commit-found`).prompt,
     /--format='%h %\(trailers:key=Task,valueonly,separator=%x2C\)' c0ffee1234", tal cual; su rama es task\/T-1/)
   assert.ok(!run.asked.includes(`${REVIEWED}|build-evidence`), 'copió la evidencia de otra máquina')
@@ -92,7 +92,8 @@ test('con --task, quien revisa toma la tarea ajena, la revisa en el árbol traí
     assert.match(run.prompts.find((one) => one.key === key).prompt, /árbol suelto de \/w\/api en el commit c0ffee1234/)
   }
   const closing = run.prompts.find((one) => one.key === 'Done|done').prompt
-  assert.match(closing, /tools\/ops\.js done \S+ T-1 --fields <ruta de \S+> --reviewer", tal cual/)
+  assert.match(closing,
+    /tools\/ops\.js done \S+ T-1 --fields <ruta de \S+> --reviewer(?: --runner-\S+ \S+)?", tal cual/)
   assert.match(closing, /con owner ana y reviewer vos/)
   assert.match(closing, /no toca la reserva de ana/)
   assert.doesNotMatch(closing, /suelta la reserva/)

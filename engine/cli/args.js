@@ -8,12 +8,13 @@
 const VALUED_FLAGS = new Set([
   '--name', '--mode', '--fixture', '--payload', '--period', '--record', '--runner', '--integration',
   '--task', '--promote', '--hito', '--reason', '--service', '--line', '--hash', '--closed', '--fields', '--max-mb',
-  '--files', '--label', '--session', '--pr', '--branch', '--runner-id',
+  '--files', '--label', '--session', '--pr', '--branch', '--runner-id', '--runner-root',
 ])
 
 // Las que valen en cualquier comando y por eso no declara ninguno. `--runner-id` fija el id del runner como
-// `CAUCE_RUNNER` (caso 606): global para que quien la dicta no tenga que saber qué comandos lo leen.
-const GLOBAL_FLAGS = new Set(['--help', '--runner-id'])
+// `CAUCE_RUNNER` (caso 606): global para que quien la dicta no tenga que saber qué comandos lo leen. `--runner-root`
+// es global por lo mismo (caso 608).
+const GLOBAL_FLAGS = new Set(['--help', '--runner-id', '--runner-root'])
 
 // Qué acepta cada comando, y a la vez qué comandos existen. Una bandera desconocida se rechaza en vez
 // de ignorarse: `check --jsonn` imprimía la salida humana con código 0, así que quien esperaba JSON

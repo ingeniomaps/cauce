@@ -231,6 +231,8 @@ function usage() {
   ops flow resume show <archivo> [ops-root]
 
 Cualquier comando acepta --runner-id <id>: fija el id del runner y manda sobre CAUCE_RUNNER, venga de donde venga.
+Y --runner-root <raíz>: sin ninguno de los dos, el id se deduce de esa carpeta y no de la actual. Con --line no cambia
+nada: el id de una línea ya sale de la raíz de la instancia.
 
 Códigos de salida:
   2  no se llegó a la pregunta: el comando no existe, falta un argumento, o la raíz no es lo que dice ser.
@@ -269,6 +271,19 @@ async function run(cli) {
     }
     if (/[\r\n]/.test(id)) fail('--runner-id va en una sola línea: el id se escribe en el reclamo.', USAGE)
     require('../planning/claims').declare(id)
+  }
+  // La ruta física, porque es la que da el `cd` de una persona: el instalador pudo escribir la raíz por un enlace, y
+  // sin git el id sería la ruta tal como llegó (caso 608).
+  if (cli.has('--runner-root')) {
+    const given = cli.value('--runner-root')
+    let dir = ''
+    if (given.trim() && !/[\r\n]/.test(given)) {
+      try { dir = fs.statSync(given).isDirectory() ? fs.realpathSync(given) : '' } catch { dir = '' }
+    }
+    if (!dir) {
+      fail(`--runner-root necesita una carpeta que exista: ${JSON.stringify(given)}.`, USAGE)
+    }
+    require('../planning/claims').baseAt(dir)
   }
   const arg = cli.positional
   // De acá sale el huso con que se fecha: el porqué, junto a `TODAY`.

@@ -2,9 +2,9 @@
 
 // Caso 606: sin `CAUCE_RUNNER`, el id sale del árbol desde donde corre `ops`, y en `autobuild` cada agente corre en un
 // shell propio. `--runner-id` es lo que el recorrido dicta en cada comando para que el id no dependa de ese `cd`.
-// Sidecar y embebido, sin la clave `tasks`: el defecto no es del modo de tareas.
+// Sidecar y embebido, sin la clave `tasks`: el defecto no es del modo de tareas. El final, `--runner-root` (caso 608).
 
-const { tempRoot, run } = require('../support/environment')
+const { tempRoot, run, discard } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -126,4 +126,59 @@ test('--runner-id manda sobre CAUCE_RUNNER, y un error de línea nombra la bande
   // Con la variable, los mensajes siguen nombrándola (casos 429 y 394).
   const env = as(outer, { CAUCE_RUNNER: 'acme#line/admin' }, 'context', planning, '--line', 'pagos')
   assert.match(env.stderr, /^CAUCE_RUNNER=acme#line\/admin es el id de la línea admin.*export CAUCE_RUNNER=/)
+})
+
+// Caso 608: `--runner-root`, la base que `autobuild` dicta mientras no conoce el id.
+test('con --runner-root, el id es el de la raíz desde cualquier carpeta, también para reclamar', () => {
+  for (const mode of ['sidecar', 'embedded']) {
+    const { outer, app, ops, planning } = bench(mode)
+    const person = read(ops, planning)
+    for (const cwd of [outer, app]) {
+      const seen = read(cwd, planning, '--runner-root', ops)
+      assert.deepEqual([seen.runner, seen.wipFile], [person.runner, person.wipFile], `${mode}, desde ${cwd}`)
+    }
+    const claim = as(outer, {}, 'claim', planning, 'sumar', '--runner-root', ops)
+    assert.equal(claim.status, 0, `${mode}: ${claim.stderr}`)
+    const after = read(ops, planning)
+    assert.deepEqual([after.claimed, after.taken || []], [true, []], `${mode}: es la reserva de quien hizo cd`)
+    // Relativa se resuelve contra el cwd, como cualquier ruta del CLI.
+    assert.equal(read(outer, planning, '--runner-root', path.relative(outer, ops)).runner, person.runner, mode)
+  }
+})
+
+test('--runner-root cede ante CAUCE_RUNNER, ante --runner-id y ante la línea', () => {
+  const { outer, app, ops, planning } = bench('sidecar', { admin: ['app'] })
+  const exported = as(outer, { CAUCE_RUNNER: 'exportado' }, 'context', planning, '--json', '--runner-root', ops)
+  assert.equal(JSON.parse(exported.stdout).runner, 'exportado')
+  assert.equal(read(outer, planning, '--runner-root', ops, '--runner-id', 'dictado').runner, 'dictado')
+  // Con línea la base ya es la raíz de la instancia (caso 411): una raíz dictada distinta no la mueve.
+  const line = read(ops, planning, '--line', 'admin')
+  assert.match(line.runner, /#line\/admin$/)
+  assert.equal(read(outer, planning, '--line', 'admin', '--runner-root', app).runner, line.runner)
+})
+
+test('--runner-root vacía, partida o que no es una carpeta se rechaza sin caer en el cwd', () => {
+  const { ops, planning } = bench('sidecar')
+  const file = path.join(ops, 'ops.config.json')
+  for (const args of [['--runner-root'], ['--runner-root', ' '], ['--runner-root', `${ops}\nx`],
+    ['--runner-root', path.join(ops, 'no-existe')], ['--runner-root', file]]) {
+    const result = as(ops, {}, 'context', planning, '--json', ...args)
+    assert.equal(result.status, 2, JSON.stringify(args))
+    assert.match(result.stderr, /--runner-root /, JSON.stringify(args))
+  }
+  assert.match(as(ops, {}, '--help').stdout, /--runner-root <raíz>: [^]*Con --line no cambia\nnada/)
+})
+
+// El tradeoff del caso 608: la raíz escrita por un enlace, contra el `cd` de una persona.
+test('una raíz escrita a través de un enlace da el mismo id que el cd de una persona, con git y sin git', () => {
+  for (const withGit of [true, false]) {
+    const { outer, ops, planning } = bench('sidecar')
+    if (!withGit) discard(path.join(ops, '.git'))
+    const link = path.join(outer, 'enlace')
+    fs.symlinkSync(ops, link)
+    const person = read(link, planning)
+    assert.equal(person.runner, read(ops, planning).runner, 'la precondición: el cd por el enlace da la ruta física')
+    const seen = read(outer, planning, '--runner-root', link)
+    assert.deepEqual([seen.runner, seen.wipFile], [person.runner, person.wipFile], `git: ${withGit}`)
+  }
 })

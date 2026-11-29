@@ -10,6 +10,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { KEY, NO_TASK, baseScript, ranToEnd, runFlow } = require('../support/autobuild-harness')
+const { tempRoot, run } = require('../support/environment')
+const { spawnSync } = require('node:child_process')
 
 const SOURCE = path.resolve(__dirname, '..', '..', 'automatization', 'workflows', 'autobuild.js')
 
@@ -26,10 +28,13 @@ function dictated(run) {
   const first = run.prompts.findIndex((one) => one.key.endsWith('|planning-context'))
   assert.ok(first >= 0, 'leyó planning')
   assert.doesNotMatch(run.prompts[first].prompt, /--runner-id/, 'la primera lectura no tiene id que dictar')
+  assert.match(run.prompts[first].prompt, / --runner-root \S+ --json"/, 'y dicta de dónde deducirlo (caso 608)')
   return run.prompts.slice(first + 1).flatMap((one) => commands(one.prompt).map((cmd) => ({ ...cmd, key: one.key })))
     .filter((cmd) => !WITHOUT_RUNNER.has(cmd.name))
 }
-const missing = (cmds, word = ID) => cmds.filter((cmd) => !cmd.whole.includes(` --runner-id ${word}`))
+// Un comando con el id dictado no lleva además la raíz (caso 608).
+const missing = (cmds, word = ID) => cmds
+  .filter((cmd) => !cmd.whole.includes(` --runner-id ${word}`) || cmd.whole.includes('--runner-root'))
   .map((cmd) => `${cmd.key}: ${cmd.whole}`)
 
 const FOUND = {
@@ -88,10 +93,12 @@ test('el id se fija una vez, se cita si hace falta, y sin id no se inventa', asy
   const wrapped = await runFlow({}, { contexts: [base(`"${ID}"`), NO_TASK] })
   assert.deepEqual(missing(dictated(wrapped)), [])
 
-  // Un motor que no lo emite deja los comandos como estaban, en vez de dictar un id vacío.
+  // Un `runner` vacío no hace dictar un id vacío: los comandos siguen deduciéndolo de la raíz (caso 608).
   const none = await runFlow({}, { contexts: [base(''), NO_TASK] })
   ranToEnd(none.result)
   assert.ok(!none.prompts.some((one) => one.prompt.includes('--runner-id')))
+  const rootless = dictated(none).filter((cmd) => !cmd.whole.includes(' --runner-root '))
+  assert.deepEqual(rootless.map((cmd) => cmd.whole), [])
 
   // Y la primera lectura fija el id aunque venga vacío: una relectura posterior, que pudo correr desde otra carpeta,
   // no lo pone a mitad de corrida.
@@ -121,4 +128,28 @@ test('en el fuente, todo comando de ops que se le dicta a un agente lleva el id'
   const found = commands(source).filter((cmd) => !WITHOUT_RUNNER.has(cmd.name))
   assert.ok(found.length > 15, `encontró ${found.length}`)
   assert.deepEqual(found.filter((cmd) => !cmd.whole.includes('${runnerFlag()}')).map((cmd) => cmd.whole), [])
+})
+
+// Caso 608: build y review en dos sesiones, sin `CAUCE_RUNNER`, cuando el agente de una corre la primera lectura desde
+// la carpeta de afuera y el de la otra desde la instancia. El comando que el recorrido dicta se ejecuta de verdad.
+test('la primera lectura de dos sesiones da el mismo id aunque cada una la corra desde otra carpeta', async () => {
+  const outer = fs.realpathSync(tempRoot('cauce-608-'))
+  const ops = path.join(outer, 'ops')
+  assert.equal(run(['init', ops, '--name', 'Demo', '--mode', 'sidecar', '--no-install']).status, 0)
+  assert.equal(spawnSync('git', ['-C', ops, 'init', '-q']).status, 0)
+  const firstRead = async (args) => {
+    const flow = await runFlow({}, { root: ops, args, contexts: [NO_TASK] })
+    const read = flow.prompts.find((one) => one.key.endsWith('|planning-context')).prompt
+    const [, argv] = read.match(/"node tools\/ops\.js (context [^"]+)"/)
+    return argv.split(' ')
+  }
+  const idFrom = (cwd, argv) => {
+    const out = run(argv, cwd, { CAUCE_RUNNER: '' })
+    assert.equal(out.status, 0, out.stderr)
+    return JSON.parse(out.stdout).runner
+  }
+  const build = idFrom(outer, await firstRead('--role build'))
+  const review = idFrom(ops, await firstRead('--role review'))
+  assert.equal(build, review)
+  assert.equal(build, idFrom(ops, ['context', path.join(ops, 'planning'), '--json']), 'el id del cd a la raíz')
 })

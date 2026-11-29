@@ -848,12 +848,14 @@ const ON_LINE = LINE ? ` --line ${LINE}` : ''
 // Lo fija la primera lectura de planning, que ya resolvió la variable exportada y la línea (casos 394, 411 y 429), y
 // la fija venga como venga: si llega vacía, la corrida sigue sin id. Esperar a una relectura que lo traiga dejaba
 // fijarlo a una que pudo correr desde otra carpeta, que es el defecto que esto cierra. `null` es «todavía no se leyó».
+//
+// Sin id —esa primera lectura, o una que llegó vacía— se dicta de dónde deducirlo, `--runner-root` con la raíz: dos
+// sesiones cuyo agente corrió la primera lectura desde carpetas distintas fijaban ids distintos (caso 608). Con el id
+// fijado va sólo el id, que manda sobre la raíz: dictar las dos daría el mismo id y sólo agregaría una ruta más que
+// validar.
 let RUNNER = null
-const runnerFlag = () => {
-  if (!RUNNER) return ''
-  const word = /^[\w@%+=:,./-][\w@%+=:,./#-]*$/.test(RUNNER) ? RUNNER : `'${RUNNER.replace(/'/g, `'\\''`)}'`
-  return ` --runner-id ${word}`
-}
+const shellArg = (value) => (/^[\w@%+=:,./-][\w@%+=:,./#-]*$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`)
+const runnerFlag = () => (RUNNER ? ` --runner-id ${shellArg(RUNNER)}` : ` --runner-root ${shellArg(ROOT)}`)
 // Un valor transcripto por un agente: el vacío a veces llega con sus comillas escritas (caso 083).
 const unquoted = (value) => {
   let out = String(value || '').trim()
