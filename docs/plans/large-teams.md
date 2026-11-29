@@ -636,6 +636,9 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
     (caso 602): decidir qué pasa con las reservas que la máquina de antes conserva después de un `--here` —`context`
     le sigue mostrando la suya y `--here` no las lista—, y si `release <hito>`, `done`, `worktree` y el guard de límites
     miran la máquina. Hoy no la miran, así que desde la otra todavía se cierra una tarea ya reservada o se edita el hito.
+    **Hecho** en el caso 620, salvo el guard de límites, que se decidió que no (sección 14). Desde la máquina de antes
+    se niegan `done`, `worktree`, `review` y `release <hito>`, y sólo se suelta la reserva. `context` no la ofrece y
+    dice qué hacer, y `--here` lista las reservas publicadas que quedaron en la otra.
 12. Las quitas de la sección 11: **hechas**, salvo `teamwork.md`, que es de la fase 5. Lo midió el contraste de los casos
     de la 1c, el 2026-11-29:
     - `done` no edita el hito (`engine/cli/done.js:163`, caso 568);

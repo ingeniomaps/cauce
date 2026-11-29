@@ -255,10 +255,13 @@ Lo que el enunciado no preveía:
 
 Anotado, sin arreglar. Ninguno impide entregar.
 
-- **N3**, sale al plan, en el punto 11 de la 1c (`docs/plans/large-teams.md:628-632`). Después de un `--here` desde `m2`, `m1` conserva
+- **N3**, sale al plan, en el punto 11 de la 1c (`docs/plans/large-teams.md:634-641`). Después de un `--here` desde `m2`, `m1` conserva
   sus reservas abiertas, `context` en `m1` le sigue mostrando la suya y `--here` no las lista. `release <hito>`, `done`,
   `worktree` y el guard de límites no miran la máquina. El caso y la sección 7 piden sólo negar la reserva. En el banco
-  se ve: tras el `--here` de `m2`, `m1` corre `ops release cobrar` con exit 0.
+  se ve: tras el `--here` de `m2`, `m1` corre `ops release cobrar` con exit 0. **Lo cierra el caso 620**, que niega
+  desde `m1` `done`, `worktree`, `review` y `release <hito>`, y lista en el `--here` las reservas publicadas que
+  quedaron atrás. `ops release cobrar` con exit 0 se queda a propósito: es la salida para lo que quedó atrás. El guard
+  de límites se decidió que no.
 - **R2-2, se decidió que no** (2026-11-28, quien construye; no toca el producto): `ops.config.local.json.lock` y el
   temporal `.<pid>.tmp` no están en `template/gitignore`. El candado vive milisegundos y se borra en el `finally`;
   queda sólo si el proceso muere ahí adentro, y entonces el mensaje nombra la ruta. Sumar la línea bajaría a todas las
@@ -421,7 +424,7 @@ exit=1   cobrar es del hito ana.cobros, que reclamaste desde la máquina fd0c3ad
 14. hecho: el cierre recorre el caso entero, cada ítem con su destino: Resumen, prioridad, reproducción, causa raíz, los
     cuatro pasos del Fix, las dos mutaciones, las dos máquinas, «Sin la clave», las dos decisiones, los tres tradeoffs,
     contexto y relacionados. Lo que manda a otra parte nombra dónde: N3 en el punto 11 de la 1c del plan
-    (`docs/plans/large-teams.md:628-632`), y la decisión 1 en la sección 14 (`:726-730`).
+    (`docs/plans/large-teams.md:634-641`), y la decisión 1 en la sección 14 (`:726-730`).
 15. hecho: nombra lo corrido con su salida, la corrida de `autobuild` con su costo, lo que el enunciado no preveía, lo
     anotado y la línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado, cambiado después del contraste

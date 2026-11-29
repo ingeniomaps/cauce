@@ -202,6 +202,15 @@ diseño — eso vive en el commit y en el código.
   --resolve <ruta>`.
   `ops context` la muestra con `KEPT`, junto con lo que el índice perdió de stage y lo que apartó un sync que se cortó.
   Sin la clave `tasks` nada cambia.
+- **Un hito pasado a otra máquina con `--here` ya no se trabaja ni se suelta desde la de antes** (caso 620). Desde
+  ahí `ops done` cerraba la tarea y `ops release <hito>` soltaba y publicaba el hito que la otra máquina estaba
+  trabajando, así que otra persona podía reclamarlo y tomar una tarea reservada sin publicar. Ahora `done`,
+  `worktree`, `review` y `release <hito>` se niegan desde la máquina de antes, y nombran el `--here`. `ops release
+  <tarea>` sigue soltando la reserva propia. `ops context` no ofrece esa tarea ni otra, y dice que la reserva o el
+  plan quedaron en esa máquina y cómo salir. `autobuild` para nombrando lo mismo. La reserva de un hito compartido
+  dice ahora su `machine:`, y `--here` lista las reservas publicadas que quedaron en la otra máquina, con el aviso de
+  que lo no publicado no se ve. Un reclamo de hito sin `machine` niega `release <hito>` hasta un `--here`, como ya
+  hacía `claim`. Sin la clave `tasks` nada cambia.
 
 ## [0.124.0] - 2026-11-21
 
