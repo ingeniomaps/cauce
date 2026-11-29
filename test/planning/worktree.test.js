@@ -121,7 +121,7 @@ test('un reclamo viejo cuya rama avanzó no se avisa; uno sin commits sí', () =
   const withoutBranch = JSON.parse(run(['check', planning, '--json']).stdout).warnings
     .filter((one) => /alta/.test(one))
   assert.equal(withoutBranch.length, 1, `esperaba un aviso: ${JSON.stringify(withoutBranch)}`)
-  assert.match(withoutBranch[0], /la rama de la tarea no tiene commits/)
+  assert.match(withoutBranch[0], /no hay commits de la tarea/)
 
   // La misma tarea, con trabajo de hoy en su rama: deja de avisar aunque el reclamo sea de 2020.
   git(repo, 'branch', 'task/alta')

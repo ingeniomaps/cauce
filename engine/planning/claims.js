@@ -26,7 +26,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 // distinción es caro en los dos sentidos: apurar a alguien que está trabajando, o dejar bloqueada para
 // siempre la tarea de quien se fue.
 //
-// Lo que sí distingue es si la rama de la tarea se movió. Con esa señal, tres días sin un solo commit no
+// Lo que sí distingue es si la tarea tiene commits nuevos. Con esa señal, tres días sin un solo commit no
 // es una tarea larga: es una que se detuvo, y el aviso manda a mirar y no a soltar.
 const STALE_DAYS = 3
 
@@ -84,9 +84,18 @@ function runner(line = '', root = '') {
   return runnerOf(result.status === 0 ? (result.stdout || '').trim() : at, line)
 }
 
-// La rama donde vive el trabajo de una tarea. La escriben `worktree` al crearla y `check` al buscar si
-// se movió, y son la misma o el segundo mira una rama que nadie usa.
+// La rama que `ops worktree` crea para una tarea, y la que `ops review` publica si no se le nombra otra. `runners` y
+// `check` la miran además del trailer `Task:` (caso 609).
 const branchOf = (slug) => `task/${slug}`
+
+// La rama donde buscar los commits de una reserva: la que dice, si es un nombre de rama, o la de `ops worktree`. Una
+// reserva la edita cualquiera que commitee en el repositorio de ops, así que lo que no es una rama no llega a git.
+function taskBranch(claim) {
+  const named = claim.branch || ''
+  const checked = named && !named.startsWith('-')
+    ? spawnSync('git', ['check-ref-format', '--branch', named], { encoding: 'utf8' }) : null
+  return checked && checked.status === 0 && checked.stdout.trim() === named ? named : branchOf(claim.slug)
+}
 
 function file(root, slug) {
   return path.join(root, DIR, `${slug}.md`)
@@ -105,6 +114,7 @@ function read(root) {
         runner: field('runner'),
         started: field('started'),
         service: field('service'),
+        branch: field('branch'),
         at: `${DIR}/${name}`,
       }
     })
@@ -178,12 +188,31 @@ function validateMilestones(claims) {
   ].filter(Boolean))
 }
 
+// Desde qué día buscar commits para `check`: el `started` más viejo, menos un día por zonas horarias. `warnings` no
+// mira lo anterior a `started`, y el corte le saca a la búsqueda por trailer la historia entera en cada `stop` (caso
+// 609). `runners` no corta: su último commit sirve aunque sea de antes. Un `2020-00-01` pasa `DATE` y no es una fecha:
+// sin descartarlo, `toISOString` tira y el guard se cae.
+//
+// Lo que no ve: `--since` deja de recorrer un camino en el primer commit más viejo que el corte, así que un commit de
+// la tarea debajo de una punta con fecha de committer vieja —un import, un rebase que conserva fechas— queda afuera.
+// El motor anterior tampoco lo veía. `--since-as-filter` lo vería, pero cuesta unos dos tercios de no cortar: 300 ms
+// contra 79 con el corte y 450 sin él, sobre 100.000 commits.
+//
+// Antes de 1970 no se corta, porque ahí no ahorra nada: `--since=0000-12-31` git lo lee de forma que devuelve vacío
+// para todas las reservas, así que un `started: 0001-01-01` apagaba la búsqueda entera.
+function activitySince(claims) {
+  const oldest = claims.map((claim) => claim.started)
+    .filter((day) => DATE.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`))).sort()[0]
+  const since = oldest ? new Date(Date.parse(`${oldest}T00:00:00Z`) - 86400000).toISOString().slice(0, 10) : ''
+  return since >= '1970-01-01' ? since : ''
+}
+
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`))
   / 86400000)
 
-// `activity` mapea el slug de una tarea a la fecha del último commit de su rama. Llega de afuera porque
+// `activity` mapea el slug de una tarea a la fecha de su último commit. Llega de afuera porque
 // resolverlo exige git y la configuración del proyecto, y este módulo se prueba sin ninguna de las dos.
-// Vacío es un estado legítimo —una tarea recién tomada no tiene rama— y entonces la única señal que
+// Vacío es un estado legítimo —una tarea recién tomada no tiene commits— y entonces la única señal que
 // queda es cuándo se tomó.
 function warnings({ claims, done, today, activity = new Map() }) {
   const lines = []
@@ -193,13 +222,14 @@ function warnings({ claims, done, today, activity = new Map() }) {
       continue
     }
     if (!DATE.test(claim.started)) continue
-    const commit = activity.get(claim.slug) || ''
+    // Lo de antes de tomarla no es avance de esta reserva: así el aviso no depende de cuánto corte `activitySince`.
+    const commit = (activity.get(claim.slug) || '') >= claim.started ? activity.get(claim.slug) : ''
     const lastSeen = commit && commit > claim.started ? commit : claim.started
     const idleDays = daysBetween(lastSeen, today)
     if (idleDays > STALE_DAYS) {
       const signal = commit
         ? `último commit hace ${daysBetween(commit, today)} días`
-        : 'la rama de la tarea no tiene commits'
+        : 'no hay commits de la tarea desde que se tomó'
       lines.push(`${claim.at}: ${claim.slug} sin avanzar hace ${idleDays} días `
         + `(${claim.owner}, tomada hace ${daysBetween(claim.started, today)}; ${signal}); mirá si sigue viva`)
     }
@@ -228,6 +258,7 @@ function releaseCommand(id, root, slug) {
 }
 
 module.exports = {
-  DIR, STALE_DAYS, owner, runner, declare, fromFlag, baseAt, branchOf, file, read, content, validate, warnings,
+  DIR, STALE_DAYS, owner, runner, declare, fromFlag, baseAt, branchOf, taskBranch, activitySince, file, read, content,
+  validate, warnings,
   releaseCommand, readMilestones, milestoneContent, validateMilestones, withMachine, withFields,
 }

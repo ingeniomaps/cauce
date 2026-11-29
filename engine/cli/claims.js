@@ -258,15 +258,14 @@ function runners(dir, cli) {
   const { done, claims } = ST.snapshot(root)
   const open = claims.filter((one) => !done.set.has(one.slug))
   const today = TODAY()
-  const rows = open.map((one) => {
-    const commit = R.lastCommit(R.repoOf(path.join(root, '..'), one.service), CL.branchOf(one.slug))
-    return { runner: one.runner, task: one.slug, owner: one.owner, started: one.started, lastCommit: commit }
-  })
+  const activity = R.taskActivity(path.join(root, '..'), open, CL.taskBranch)
+  const rows = open.map((one) => ({ runner: one.runner, task: one.slug, owner: one.owner, started: one.started,
+    lastCommit: activity.get(one.slug) || '' }))
   if (cli.has('--json')) return console.log(JSON.stringify(rows))
   if (!rows.length) return console.log('= ningún runner tiene trabajo abierto: arrancá con un id propio')
   const width = Math.max(...rows.map((one) => one.runner.length))
   for (const row of rows) {
-    const progress = row.lastCommit ? `último commit ${row.lastCommit}` : 'sin commits en su rama'
+    const progress = row.lastCommit ? `último commit ${row.lastCommit}` : 'sin commits de la tarea'
     console.log(`${row.runner.padEnd(width)}  ${row.task}  (${row.owner}, desde ${row.started}; ${progress})`)
   }
   console.log(`\n${rows.length} runner(s) con trabajo abierto al ${today}. `

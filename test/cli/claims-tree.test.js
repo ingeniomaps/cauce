@@ -145,7 +145,7 @@ test('un reclamo de hito no es una reserva: runners no lo lista y check no lo da
   assert.deepEqual(JSON.parse(as(ANA, at.one, ['runners', at.p1, '--json']).stdout), [])
   const checked = as(ANA, at.one, ['check', at.p1])
   assert.equal(checked.status, 0, checked.stderr)
-  assert.doesNotMatch(checked.stdout + checked.stderr, /ana\.cobros sin avanzar|la rama de la tarea no tiene commits/)
+  assert.doesNotMatch(checked.stdout + checked.stderr, /ana\.cobros sin avanzar|no hay commits de la tarea/)
   const context = as(ANA, at.one, ['context', at.p1]).stdout
   assert.doesNotMatch(context, /^CLAIM {2}.*ana\.cobros/m)
 })

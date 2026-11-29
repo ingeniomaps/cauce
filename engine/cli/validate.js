@@ -215,14 +215,11 @@ function check(dir, cli) {
   // la bloquea para siempre. Lo primero es error; lo segundo avisa, porque abandonar no es un defecto.
   const claims = CL.read(root)
   errors.push(...CL.validate({ claims, milestones, done }))
-  // Si la rama de cada tarea tomada se movió, que es lo único barato que distingue una tarea larga de
+  // Si cada tarea tomada tiene commits nuevos, que es lo único barato que distingue una tarea larga de
   // una abandonada. Sin repositorio resoluble el mapa queda vacío y el aviso vuelve a mirar sólo la
   // fecha, que es lo que había antes: degrada, no rompe.
-  const activity = new Map()
-  for (const claim of claims.filter((one) => !done.set.has(one.slug))) {
-    const at = R.lastCommit(R.repoOf(path.join(root, '..'), claim.service), CL.branchOf(claim.slug))
-    if (at) activity.set(claim.slug, at)
-  }
+  const held = claims.filter((one) => !done.set.has(one.slug))
+  const activity = R.taskActivity(path.join(root, '..'), held, CL.taskBranch, CL.activitySince(held))
   warnings.push(...CL.warnings({ claims, done, today: TODAY(), activity }))
   warnings.push(...closedReservations(view, doneRead))
   const recurring = RC.read(root)

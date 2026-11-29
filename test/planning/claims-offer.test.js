@@ -110,7 +110,8 @@ test('check avisa lo viejo, lo terminado y dos tareas sobre el mismo servicio', 
     { slug: 'c', owner: 'ana@x', started: '2026-09-10', service: 'api', at: 'claims/c.md' },
   ]
   const lines = CL.warnings({ claims, done: done(), today: '2026-09-10' }).join('\n')
-  assert.match(lines, /a sin avanzar hace 9 días \(ana@x, tomada hace 9; la rama de la tarea no tiene commits\)/)
+  assert.match(lines,
+    /a sin avanzar hace 9 días \(ana@x, tomada hace 9; no hay commits de la tarea desde que se tomó\)/)
   assert.match(lines, /2 tareas tomadas sobre web/)
   assert.doesNotMatch(lines, /sobre api/, 'una sola tarea en un servicio no es un aviso')
 
