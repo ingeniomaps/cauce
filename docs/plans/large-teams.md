@@ -636,11 +636,24 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
     (caso 602): decidir qué pasa con las reservas que la máquina de antes conserva después de un `--here` —`context`
     le sigue mostrando la suya y `--here` no las lista—, y si `release <hito>`, `done`, `worktree` y el guard de límites
     miran la máquina. Hoy no la miran, así que desde la otra todavía se cierra una tarea ya reservada o se edita el hito.
-12. Las quitas de la sección 11.
+12. Las quitas de la sección 11: **hechas**, salvo `teamwork.md`, que es de la fase 5. Lo midió el contraste de los casos
+    de la 1c, el 2026-11-29:
+    - `done` no edita el hito (`engine/cli/done.js:163`, caso 568);
+    - `done` no cierra la épica (`done.js:181`, casos 568 y 600; `test/planning/tree-writes.test.js:155-176`);
+    - «está en BACKLOG y DONE» es aviso en el árbol, «cerrada, pendiente de archivar» (`engine/planning/tree-check.js:91`,
+      caso 589);
+    - `owner` es la clave: las entradas de `done/` salen con `owner: ana` (casos 566 y 568);
+    - el reclamo publicado es del hito y la reserva vive en `people/<yo>/claims/` (casos 592 y 602);
+    - `check` y `planning-drift` frenan sólo por lo propio: la misma regla da aviso a otra persona y error al dueño
+      (`engine/cli/validate.js:299-302`, caso 589).
+
+Y archivar lo personal sin tocar en 4 semanas (sección 12, «Archivado», y el intervalo de la sección 14), que ninguna
+fase construía, entra en esta tanda sin número propio: caso 624.
 
 Con lo de arriba, `ops context` muestra lo que `sync` dejó sin integrar en esta máquina —lo modificado en local que
 llegó cambiado, una carpeta que llegó donde hay un archivo, lo que el índice perdió— mientras siga así, y no sólo en la
-salida de ese `sync` (caso 590).
+salida de ese `sync` (caso 590). Es el caso 621, que además impide que el publish siguiente pise lo retenido. Y `ops
+context` integra antes de listar, con `autobuild` a lo sumo cada 10 minutos (sección 8, «Leer lo de otros»): caso 622.
 
 **Fase 2 — los guards.** Va antes de que el modo lo use alguien fuera del piloto. Las piezas de la sección 10 que no
 entraron en la fase 1:
@@ -759,6 +772,43 @@ parada `review-not-ready` (caso 605).
   y el nombre se publicaría a toda la organización. Lo crea y lo lee sólo `engine/config/machine.js`, y es el mismo id
   para el reclamo de un hito (`machine`, sección 7) y para `notes/<máquina>.md` (sección 5). Lo que cuesta: borrar el
   archivo local vuelve a la máquina otra, y sus reclamos le piden `ops claim <hito> --here`.
+- **2026-11-29 — El cierre del día espera al azar sólo en el sync despegado** (caso 610). Un `ops tasks sync` a mano
+  publica sin esperar: la ráfaga que la espera reparte es la de los fines de sesión.
+- **2026-11-29 — El mensaje distingue el cierre del día** (casos 612 y 613): `publish <persona>: … (day close)`,
+  `… (someone waits)`, sin sufijo lo pedido a mano y `claim <hito>… (<persona>)`. Sin eso no se ve quién dispara a
+  pedido, y el historial no se compacta.
+- **2026-11-29 — El aviso de más de 3 commits lo ve también quien lidera, en su `context`** (caso 613).
+- **2026-11-29 — `ops done` integra antes de decidir quién espera** (caso 614). Cuesta una integración por cierre; sin
+  ella, quien espera podía esperar hasta el cierre del día de quien cerró.
+- **2026-11-29 — Codex sincroniza sólo en `SessionEnd`** hasta comprobar si tiene un evento de fin de turno (caso 615).
+  Y el hook despega con `spawn` de node y `detached: true`, no con `setsid(1)`, que no existe en macOS ni en Windows:
+  en Linux da pid = pgid = sid, comprobado con Node 24.18.
+- **2026-11-29 — `ops tasks consolidate` arma la rama de ops y no empuja ni abre el PR** (caso 616): publicar en ops es
+  de la persona (R10).
+- **2026-11-29 — Una épica repartida en varios PR de consolidación se resuelve con un aviso y la guía** (caso 616), no
+  con `check` en el CI del molde, que bajaría a todas las instancias.
+- **2026-11-29 — El nombre reusado del 604 es aviso, y no error, cuando la entrada de ops tiene `owner` igual a quien
+  tiene el hito** (caso 616). Una máquina del dueño que bajó ops sin integrar el árbol frenaba cada sesión.
+- **2026-11-29 — Quien lidera un equipo suelta los reclamos viejos de su equipo; quien lidera lo global, los de lo
+  global y los de cualquier equipo** (caso 618).
+- **2026-11-29 — Una baja se declara con `left` en `organization/people.json`, por PR** (caso 619). Borrar la entrada
+  dejaría sus archivos sin dueño conocido y liberaría la clave.
+- **2026-11-29 — `ops offboard` pasa lo de quien se va a una persona, con `--to` obligatorio** (caso 619).
+- **2026-11-29 — `ops offboard` consolida lo que quien se fue dejó cerrado sin consolidar** (caso 619). Es la única
+  escritura de `done/` ajeno de su excepción.
+- **2026-11-29 — Después de un `--here`, las reservas de la máquina de antes se listan y desde ella sólo se sueltan**
+  (caso 620). La lista sale incompleta con reservas sin publicar; lo que impide dos personas en una tarea es negar
+  `done`, `worktree` y `release <hito>` desde la máquina que no trabaja el hito.
+- **2026-11-29 — El guard de límites no mira la máquina** (caso 620): `done` y `worktree` negados alcanzan, y leer el
+  árbol en cada escritura cuesta.
+- **2026-11-29 — Una ruta que `sync` retuvo se resuelve con `ops tasks sync --resolve <ruta>`, y se libera sola cuando
+  el disco queda igual a lo publicado** (caso 621).
+- **2026-11-29 — `ops context` integra si la última integración tiene más de 60 segundos, y bajo `autobuild` más de 10
+  minutos** (caso 622), que `autobuild` dicta con una bandera.
+- **2026-11-29 — Lo personal que se archiva solo es el inbox, las notas, las acciones humanas resueltas y los hitos sin
+  tareas abiertas; lo abierto sólo se avisa** (caso 624). Archivar un hito abierto lo sacaría de la cola sin que nadie
+  lo decidiera.
+- **2026-11-29 — Las notas de una máquina que ya no existe las archiva cualquier máquina de la persona** (caso 624).
 
 **Abiertas, con lo que las cierra:**
 
