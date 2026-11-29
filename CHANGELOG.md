@@ -185,6 +185,11 @@ diseño — eso vive en el commit y en el código.
   miran el árbol (Build, Review, Verify y QA) reciben ahora «Todo git va con git -C <árbol>, nunca con cd <árbol> &&
   git», también sin la clave `tasks`. En una sola máquina, la búsqueda del commit que revisa pide lo mismo para el
   `log` y la rama. Es prosa nueva en lo que se le dicta a un agente: lo que se busca y dónde no cambia.
+- **`ops runners` y el aviso de reservas quietas de `check` encuentran los commits de una tarea fuera de `task/<slug>`**
+  (caso 609): los buscan por su trailer `Task:` en todas las ramas, además de por la rama, así que una tarea que
+  `autobuild` commiteó en `<tipo>/<slug>` o en otra rama ya no sale «sin commits en su rama». También leen el `branch:`
+  de la reserva, y el aviso de `check` ya no cuenta los commits anteriores a que se tomara: dice «no hay commits de la
+  tarea desde que se tomó».
 
 ## [0.124.0] - 2026-11-21
 
