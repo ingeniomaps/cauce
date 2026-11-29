@@ -132,7 +132,8 @@ test('lo que no bloquea se anota y no manda a tocar código', async () => {
   })
   ranToEnd(result)
   assert.deepEqual(result.done, ['T-1'])
-  assert.equal(writesTo(wrote, 'Review'), 1, 'una sola escritura en Review: la del registro, no una corrección')
+  assert.equal(writesTo(wrote, 'Review'), 0, 'ninguna escritura en Review: ni una corrección, ni el registro')
+  assert.ok(wrote.includes('QA|review-noted'), 'el registro se escribe después de QA (caso 607)')
   assert.ok(
     written.some((text) => text.includes('INBOX') && text.includes('nombre del handler')),
     'lo anotado queda donde alguien lo decide después, sin promover',
@@ -343,7 +344,7 @@ test('lo anotado entra al INBOX con tope, con la forma del molde y sin repetir n
     [KEY.context]: { ...baseScript()[KEY.context], inbox: { propuestas: ['ya-anotado'] } },
   })
   ranToEnd(result)
-  const noted = prompts.find((one) => one.key === 'Review|review-noted').prompt
+  const noted = prompts.find((one) => one.key === 'QA|review-noted').prompt
   assert.match(noted, /hallazgo uno.*hallazgo dos.*hallazgo tres/)
   assert.doesNotMatch(noted, /hallazgo cuatro|hallazgo cinco/, 'el cuarto y el quinto no llegan al agente')
   assert.doesNotMatch(noted, /segunda línea/, 'y cada hallazgo llega en una línea')
@@ -364,7 +365,7 @@ test('lo anotado llega con de qué vía salió: recorrido, tarea y fecha', async
     },
   })
   ranToEnd(result)
-  const noted = prompts.find((one) => one.key === 'Review|review-noted').prompt
+  const noted = prompts.find((one) => one.key === 'QA|review-noted').prompt
   assert.match(noted, /más claro \(autobuild · T-1 · 2026-09-08\)/, 'la línea ya viene con su procedencia')
   assert.match(noted, /procedencia —\(autobuild · T-1 · 2026-09-08\)—/, 'y el pedido la nombra')
   assert.match(noted, /tal cual, sin reescribirla/, 'pidiendo que se copie, no que se redacte')
@@ -378,7 +379,7 @@ test('un hallazgo largo se recorta y su procedencia llega entera', async () => {
       concerns: [{ detail: `hallazgo ${'largo '.repeat(60)}`, blocking: false }],
     },
   })
-  const noted = prompts.find((one) => one.key === 'Review|review-noted').prompt
+  const noted = prompts.find((one) => one.key === 'QA|review-noted').prompt
   const [entry] = JSON.parse(noted.match(/Lo anotado: (\[[\s\S]*\])$/)[1])
   assert.ok(entry.endsWith('(autobuild · T-1 · 2026-09-08)'), `la procedencia se perdió: ${entry}`)
   assert.ok(entry.length <= 240, `la entrada mide ${entry.length} y el tope es 240`)

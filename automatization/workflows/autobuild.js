@@ -1027,7 +1027,11 @@ let cut = false
 // Lo que el cierre de una tarea en una línea no pudo commitear (caso 450). Lo dice el final de la corrida, y también
 // la parada que llegue antes, que si no lo taparía.
 let stranded = ''
+// Lo que Review dejó anotado y todavía no se escribió. Lo escribe cualquier parada, que si no lo perdía (caso 607), y
+// antes de su commit, para que entre en él.
+let unwritten = null
 const halt = async (reason, detail = '', subject = '') => {
+  if (unwritten) await unwritten()
   if (holding) await commitBlocked(holding, subject || undefined)
   return stop(reason, stranded ? `${detail} · ${stranded}` : detail,
     stranded ? { done: completed, count: completed.length } : {})
@@ -2126,6 +2130,34 @@ while (rounds++ < MAX_TASKS) {
   // `express` no convoca a nadie, y ése es el caso que se escribió como si un cargo hubiera aprobado.
   let reviewFact = 'no corrió (el carril express no convoca revisor)'
   if (express && planning.surfacesPending) reviewFact += ' · «Qué no se puede romper» tiene filas sin declarar'
+  // Se declaran acá y no en su fase: lo que Review deja anotado los lee al escribirse, también desde una parada de
+  // Verify, cuando QA todavía no corrió (caso 607).
+  let verified = null
+  let qa = null
+  // Lo que contestó la última pasada de Verify que contestó, y si a Verify y a QA se les preguntó: una pasada sin
+  // respuesta no vuelve «no llegó a correr» a lo que sí corrió.
+  let gatesSeen = null
+  const tried = { verify: false, qa: false }
+  const ranAfterReview = () => {
+    const reds = crossed ? 'la evidencia de Build no viaja desde otra máquina'
+      : build.redFirst.length ? `Build declaró en rojo ${JSON.stringify(build.redFirst)}`
+        : 'Build no declaró ningún rojo'
+    const commands = gatesSeen
+      && JSON.stringify((gatesSeen.commands || []).map(({ cmd, exitCode }) => ({ cmd, exitCode })))
+    const gates = gatesSeen ? `Verify corrió ${commands} y `
+      + (gatesSeen.passed ? 'pasó' : `no pasó (${gatesSeen.details})`)
+      + (verified ? '' : ', y la pasada siguiente no devolvió resultado')
+      : tried.verify ? 'a Verify se le preguntó y no devolvió resultado' : 'Verify no llegó a correr'
+    // En el carril mecánico `qa` es el resultado que reemplaza a QA, no uno que QA haya dado.
+    const checked = mechanical ? `QA no corre en el carril ${lane}`
+      + (unrun.length ? ': las mutaciones que Build declaró quedan sin correr' : '')
+      : qa ? `QA ${qa.passed ? 'pasó' : 'no pasó'}: ${qa.evidence}`
+        + ((qa.mutations || []).length ? `, y de las mutaciones: ${JSON.stringify(qa.mutations)}` : '')
+      : tried.qa ? 'a QA se le preguntó y no devolvió resultado' : 'QA no llegó a correr'
+    return `Lo anotado se escribió en Review, antes de Verify y QA. Lo que corrió: ${reds}; ${gates}; ${checked}. `
+      + 'Descartá sólo la nota que afirma que algo no corrió o no se vio —una prueba en rojo, una mutación, un gate— y '
+      + 'estos hechos muestran que sí; las demás van todas, aunque hablen de lo mismo.'
+  }
   // Con `--role build` la revisión es de otra sesión: correrla acá es revisarse solo (caso 430).
   if (!express && ROLE !== 'build') {
     phase('Review')
@@ -2158,7 +2190,8 @@ while (rounds++ < MAX_TASKS) {
       // pudo haber refinado en esta corrida (caso 210).
       `${asRole(cast.review)}Revisá el diff real de ${task.id} contra su aceptación —${task.acceptance}— y por ` +
       `regresiones, seguridad, arquitectura, código ` +
-      `generado, migraciones y alcance accidental. Cada cargo revisa su dominio, no el ajeno.${WHERE}` +
+      `generado, migraciones y alcance accidental. Cada cargo revisa su dominio, no el ajeno. El rojo previo lo ` +
+      `comprueban Build y QA.${WHERE}` +
       (approved.conditions.length ? ` La crítica aprobó el plan con estas condiciones; comprobá sobre el ` +
         `diff que cada una se cumplió, y la que no, es un hallazgo: ${approved.conditions.join('; ')}.`
         // Una corrida que retoma no pasó por la crítica, así que no las trae en memoria: están en el WIP,
@@ -2405,11 +2438,16 @@ while (rounds++ < MAX_TASKS) {
     if (noted.length > kept.length) {
       reviewFact += ` · ${noted.length - kept.length} anotado(s) sin volcar al INBOX`
     }
+    // Se escribe después de QA y no acá: «no se vio el rojo previo» salía publicado sobre un rojo que Build ya había
+    // declarado o que QA corría minutos después (caso 607). Qué nota contestan los hechos lo decide quien escribe.
     if (kept.length) {
-      await write(`Registrá en ${inboxWhere(notes(), 'Propuestas')} lo que la revisión de ${task.id} dejó ` +
-        `anotado sin frenar la entrega, sin promover ninguna. ${INBOX_FILES} ` +
-        `${inboxAsk(['Propuestas'], planning.inbox, origin)} ` +
-        `Lo anotado: ${JSON.stringify(kept)}`, { label: 'review-noted' })
+      unwritten = async () => {
+        unwritten = null
+        await write(`Registrá en ${inboxWhere(notes(), 'Propuestas')} lo que la revisión de ${task.id} dejó ` +
+          `anotado sin frenar la entrega, sin promover ninguna. ${INBOX_FILES} ` +
+          `${inboxAsk(['Propuestas'], planning.inbox, origin)} ${ranAfterReview()} ` +
+          `Lo anotado: ${JSON.stringify(kept)}`, { label: 'review-noted' })
+      }
     }
   }
 
@@ -2475,7 +2513,13 @@ while (rounds++ < MAX_TASKS) {
     `passed=true exige comandos corridos y ninguna regresión causada por la tarea. Marcá ranTests en el ` +
     `comando que haya corrido las pruebas, sea cual sea su nombre. ` +
     `Aceptación: ${checkable}.`
-  let verified = await run(VERIFY_ASK, { schema: VERIFY, label: 'verify' })
+  const askVerify = async () => {
+    tried.verify = true
+    const answer = await run(VERIFY_ASK, { schema: VERIFY, label: 'verify' })
+    if (answer) gatesSeen = answer
+    return answer
+  }
+  verified = await askVerify()
   if (!verified) return halt('agent-unavailable', 'Verify no devolvió resultado')
   // Un criterio que nadie sabe cómo aserciar no es trabajo que falta sino una definición que falta, y
   // definirla acá sería inventarla. Escribir la prueba que falta, en cambio, es trabajo del recorrido:
@@ -2528,7 +2572,7 @@ while (rounds++ < MAX_TASKS) {
       `previo, y no toques el código de producción: ${missing.join('; ')}`,
       { label: 'missing-tests' })
     asked.push(...missing)
-    verified = await run(VERIFY_ASK, { schema: VERIFY, label: 'verify' })
+    verified = await askVerify()
     if (!verified) {
       return halt('agent-unavailable', 'la pasada de Verify que sigue a las pruebas faltantes no devolvió resultado')
     }
@@ -2574,9 +2618,10 @@ while (rounds++ < MAX_TASKS) {
 
   // QA ejercita comportamiento, y lo mecánico no lo cambia: el valor literal que la aceptación nombra
   // ya lo comprobó Verify contra el test, y en `directo` además lo mira el revisor que nombra el cast.
-  let qa = { passed: true, evidence: 'carril mecánico: la aceptación queda comprobada en Verify' }
+  qa = { passed: true, evidence: 'carril mecánico: la aceptación queda comprobada en Verify' }
   if (!mechanical && ROLE !== 'build') {
     phase('QA')
+    tried.qa = true
     qa = await run(onlyDocument
       ? `${asRole(cast.qa)}${task.id} no tiene superficie ejecutable: comprobá que el documento existe y cubre ` +
         `cada elemento que la aceptación enumera, y en evidence decí cuáles encontraste y dónde. ` +
@@ -2596,6 +2641,7 @@ while (rounds++ < MAX_TASKS) {
     if (ROLE === 'review' && !qa.passed) return handBack([`QA en rojo: ${qa.evidence}`], 'qa-return')
     if (!qa.passed) return halt('qa-failed', qa.evidence)
   }
+  if (unwritten) await unwritten()
 
   // Lo que pasó con cada mutación declarada, dicho siempre: la que se puso roja, la que sobrevivió y la que
   // nadie corrió —porque el carril no pasa por QA, o porque QA no la reportó— se leen distinto en `done/`.
