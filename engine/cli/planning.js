@@ -23,6 +23,7 @@ const HA = require('../planning/human-actions')
 const O = require('../core/ownership')
 const V = require('../planning/view')
 const DP = require('../planning/dependents')
+const RV = require('../planning/reviews')
 const { fail, planningRoot, REFUSED, TODAY, USAGE } = require('./io')
 
 // Estado observable de planning sin mutar nada; base común de `tree` y de sus salidas.
@@ -147,8 +148,14 @@ function context(dir, cli) {
   const view = V.of(root)
   const self = view.tree
   const selves = [me, self && self.me ? self.me.key : ''].filter(Boolean)
-  const { task, skipped, claimed, taken, waiting: waits, manual, manualHeld } = ST.currentTask(state, humanActions,
-    from)
+  const { task: picked, skipped, claimed, taken, waiting: waits, manual, manualHeld } = ST.currentTask(state,
+    humanActions, from)
+  // Mi WIP sobre una tarea ajena en Review es una revisión (caso 605): la tarea sale del árbol, con su aceptación, y no
+  // de lo que `currentTask` arma en blanco desde el WIP.
+  const reviewed = myWip && self && self.me
+    ? RV.reviewing(root).find((one) => one.slug === myWip.task && one.wipFile === `wip/${myWip.runner}.md`) : null
+  const task = reviewed ? { ...reviewed.task, criteria: reviewed.task.criteria || [], hito: reviewed.milestone,
+    file: `backlog/${reviewed.milestone}.md`, base: path.join(self.dir, reviewed.scope) } : picked
   // Sin reserva que lo diga, a quién preguntar es el dueño del hito de la dependencia (caso 593): la reserva de otra
   // persona vive en su carpeta, que esta vista no lee. El árbol entero se lee sólo si hace falta.
   const everyTask = self && self.me && waits.some((one) => !one.owner) ? DP.treeTasks(view) : []
@@ -178,6 +185,7 @@ function context(dir, cli) {
       // También antes de reclamar el hito: `file` es relativo a su carpeta, y sin `base` Classify lo buscaba en ops.
       ...(V.fromTree(where)
         ? { base: task.base, doneFile: path.join(V.doneHome(where, root), 'done', `${task.slug}.md`) } : {}),
+      ...(reviewed ? { base: task.base, doneFile: path.join(self.dir, 'done', `${task.slug}.md`) } : {}),
       // Tomarla reclama su hito compartido entero (caso 592): `claim` lo dice, y `context` lo anuncia.
       ...(V.shared(where) && !where.held ? { claimsMilestone: V.idOf(where) } : {}),
       // Una tarea puede heredar su aceptación del criterio citado; el runner necesita el texto, no la cita.
@@ -192,6 +200,8 @@ function context(dir, cli) {
     // un criterio de cumplir su letra. Viaja acá porque el ejecutor tiene prohibido ir a buscarlo:
     // `autobuild` le dice que lea cuatro archivos una sola vez y nada más, y el roadmap no es ninguno.
     epic: epic ? { num: epic.num, title: epic.title, status: epic.status, context: epic.context } : null,
+    ...(reviewed ? { review: { owner: reviewed.owner, branch: reviewed.branch, pr: reviewed.pr,
+      commit: reviewed.commit, tree: reviewed.tree } } : {}),
     // El WIP que este runner tiene, no el de la instancia: es lo único que le corresponde continuar.
     wip: myWip ? { phase: myWip.phase, complete: myWip.complete, pending: myWip.pending } : null,
     // Dónde va su plan. Lo dice el motor porque el nombre sale del id del runner, y quien escribe el
@@ -338,7 +348,8 @@ function context(dir, cli) {
   console.log(`WIP    ${wip}`)
   if (milestoneSkipped) console.log(`HITO   ${milestoneSkipped}`)
   lines()
-  console.log(report.claimed
+  console.log(reviewed ? `CLAIM  en Review de ${reviewed.owner}: cerrala con ops done <planning> ${task.slug} `
+    + '--fields <archivo> --reviewer' : report.claimed
     ? `CLAIM  tuya desde el reclamo (${report.owner})`
     : `CLAIM  libre — tomala con \`ops claim <planning> ${report.task.slug}\``
       + `${report.task.claimsMilestone ? `: reclama el hito ${report.task.claimsMilestone} entero` : ''}`)

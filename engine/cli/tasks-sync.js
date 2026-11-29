@@ -101,7 +101,8 @@ function fetch(dir, branches) {
   if (listed.status !== 0) return offline(first)
   const heads = listed.stdout.split('\n').map((line) => line.split('\t')[1])
   const present = branches.filter((name) => heads.includes(`refs/heads/${name}`))
-  if (present.length === branches.length) return offline(first)
+  // Están todas y el fetch falló igual: no es la red, y quien pregunta por una sola rama lo dice así (caso 605).
+  if (present.length === branches.length) return { ...offline(first), present: true }
   const missing = branches.filter((name) => !present.includes(name))
   if (!present.length) return { missing }
   const second = pull(present)
@@ -386,4 +387,4 @@ function sync(dir, cli) {
   return result.usage ? fail(message, USAGE) : fail(message, REFUSED)
 }
 
-module.exports = { integrate, sync, settings, lockOf, run, out, blobs, changes, waitMs, networkMs }
+module.exports = { integrate, sync, settings, lockOf, run, out, fetch, blobs, changes, waitMs, networkMs }

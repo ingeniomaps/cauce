@@ -44,6 +44,7 @@ const CK = require('../planning/checkpoints')
 const HA = require('../planning/human-actions')
 const PE = require('../planning/people')
 const V = require('../planning/view')
+const RV = require('../planning/reviews')
 const TC = require('../planning/tree-check')
 const OW = require('../automation/own-workflows')
 const CT = require('./contract')
@@ -182,9 +183,10 @@ function check(dir, cli) {
   // Lo que `done` acaba de cerrar puede estar en el árbol de tareas: se busca en la unión, que sin árbol es lo de ops.
   const view = V.of(root)
   const doneRead = V.doneSources(view, done)
-  // Un WIP sobre una tarea del árbol la nombra donde ops no la tiene: se busca también en la vista (caso 601).
+  // Un WIP sobre una tarea del árbol la nombra donde ops no la tiene: se busca también en la vista (caso 601), y en las
+  // tareas ajenas que se publicaron en Review, que son lo que revisa quien tiene ese WIP (caso 605).
   const treeSlugs = view.tree ? new Set([...V.backlog(view).flatMap((one) => one.tasks).map((task) => task.slug),
-    ...V.done(view, doneRead).set]) : new Set()
+    ...V.done(view, doneRead).set, ...RV.reviewing(root).map((one) => one.slug)]) : new Set()
   errors.push(...PC.validateState({
     epics, milestones, done, wips, roles, adopted: new Set(adopted),
     humanActions: humanActions.filter((row) => !row.file || row.valid), treeSlugs,

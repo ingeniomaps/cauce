@@ -1496,6 +1496,7 @@ primitive
 principal
 print
 printed
+prior
 prioridad
 privacy
 private

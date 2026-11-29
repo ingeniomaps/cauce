@@ -12,6 +12,7 @@ const CL = require('../planning/claims')
 const CS = require('../planning/close')
 const CT = require('../planning/contracts')
 const DP = require('../planning/dependents')
+const { published } = require('../planning/reviews')
 const ST = require('../planning/state')
 const V = require('../planning/view')
 const VA = require('./validate')
@@ -32,13 +33,6 @@ function theirs(view, slug) {
 function foreign(root, slug) {
   const found = theirs(V.of(root), slug)
   return found ? `${slug} es de ${found.owner} (${found.scope}/backlog/${found.milestone}.md). ${ASK}` : ''
-}
-
-// `rel` como está publicado: la rama del árbol en origin, que trajo el último sync. Ni el disco ni `HEAD`, porque en la
-// carpeta de otra persona los dos los puede escribir cualquiera en esta máquina, con un commit local.
-function published(treeDir, branch, rel) {
-  const shown = S.run(treeDir, ['show', `refs/remotes/origin/${branch}:${rel}`])
-  return shown.status === 0 ? shown.stdout : null
 }
 
 // Un fallo pasajero (la red, otro sync en el árbol, otra máquina que empujó a la vez, la entrada que cambió mientras

@@ -614,6 +614,11 @@
     "branches": 86,
     "functions": 100
   },
+  "engine/planning/reviews.js": {
+    "lines": 100,
+    "branches": 86,
+    "functions": 100
+  },
   "engine/planning/sizing.js": {
     "lines": 100,
     "branches": 100,
@@ -768,6 +773,11 @@
     "lines": 100,
     "branches": 68,
     "functions": 100
+  },
+  "engine/cli/review-take.js": {
+    "lines": 92,
+    "branches": 50,
+    "functions": 93
   },
   "engine/hooks/unrecorded.js": {
     "lines": 100,

@@ -44,6 +44,7 @@ const FLAGS = {
   release: ['--line'],
   done: ['--fields', '--line', '--skip-roots', '--reviewer'],
   review: ['--pr', '--branch'],
+  'review-take': ['--json'],
   'review-read': ['--files', '--label', '--session'],
   governed: ['--json', '--service'],
   evidence: ['--json', '--task'],

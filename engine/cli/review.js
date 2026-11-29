@@ -86,4 +86,4 @@ function review(dir, slug, cli) {
     + 'el PR existan no se comprobó: los abriste vos.')
 }
 
-module.exports = { review }
+module.exports = { review, branchProblem }

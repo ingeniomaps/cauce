@@ -13,7 +13,8 @@
 //
 // - **El lugar es uno solo.** No es «cualquier árbol registrado», que cualquiera arma con
 //   `git worktree add <ruta>`, ni el de una línea de trabajo, que es la instancia de otra sesión.
-// - **La tarea está viva.** Sin reclamo no hay árbol que abrir, y al soltarse la tarea se cierra solo.
+// - **La tarea está viva.** Sin reclamo no hay árbol que abrir, y al soltarse la tarea se cierra solo. La excepción es
+//   el árbol de quien revisa una tarea ajena, que no la reserva: ahí lo vivo es su WIP en Review (`reviewedTrees`).
 // - **Es de ese repositorio.** La entrada del registro nombra la carpeta, la carpeta apunta de vuelta a la
 //   entrada, y la entrada es del repositorio de la raíz. Una vecina con el nombre justo no alcanza.
 //
@@ -35,6 +36,7 @@ const { DIR: CLAIMS } = require('../planning/claims')
 const { BRANCH: LINE } = require('../planning/lines')
 const LT = require('./line-trees')
 const V = require('../planning/view')
+const RV = require('../planning/reviews')
 
 const read = (file) => {
   try { return fs.readFileSync(file, 'utf8').trim() } catch { return '' }
@@ -115,15 +117,34 @@ function claimed(planning) {
   return tree && tree.me ? [...own, ...names(path.join(tree.dir, 'people', tree.me.key, CLAIMS))] : own
 }
 
+// El commit en que está un árbol, leído de su entrada en el `.git` común sin lanzar git: '' si no es uno suelto.
+function headOf(tree) {
+  const entry = path.resolve(tree, pointer(path.join(tree, '.git')))
+  const head = read(path.join(entry, 'HEAD'))
+  return /^[0-9a-f]{40,64}$/.test(head) ? head : ''
+}
+
+// Lo que revisa una persona en esta máquina (caso 605): por cada WIP en Review sobre una tarea ajena con la reserva
+// publicada en Review, el árbol que armó `ops review-take`, y sólo mientras siga suelto en el commit que ese WIP dice.
+// Quien revisa no reserva la tarea, así que sin esto Verify y QA no podían escribir en el árbol donde corren.
+function reviewedTrees(planning) {
+  if (!V.treeOf(planning)) return []
+  return RV.reviewing(planning).filter((one) => one.commit)
+    .map((one) => ({ slug: one.slug, commit: one.commit }))
+}
+
 function taskTrees(planning, folders) {
   const slugs = claimed(planning)
+  const reviewed = reviewedTrees(planning)
   const found = new Set()
-  for (const folder of slugs.length ? folders : []) {
+  for (const folder of slugs.length || reviewed.length ? folders : []) {
     const repo = repository(folder)
     if (!repo) continue
-    for (const slug of slugs) {
+    const open = [...slugs.map((slug) => ({ slug })), ...reviewed]
+    for (const { slug, commit } of open) {
       const tree = treeOf(repo.top, slug)
       if (isLine(repo.common, slug) || !registered(tree, repo.common)) continue
+      if (commit && headOf(tree) !== commit) continue
       // Por donde la sesión lo ve y por donde está de verdad: `ops worktree` entrega la segunda cuando git
       // es quien la sabe, y con un enlace en el camino son dos textos para la misma carpeta.
       for (const seen of [tree, real(tree)]) found.add(path.join(seen, repo.inside))

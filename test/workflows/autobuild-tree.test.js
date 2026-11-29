@@ -63,3 +63,116 @@ test('con árbol, --role build nombra ops review con la rama del commit, y sin c
   assert.match(none.result.detail, /sin commit/)
   assert.doesNotMatch(none.result.detail, /empujá/)
 })
+
+// Caso 605: en el árbol, quien revisa nombra la tarea de otra persona con --task. La toma `ops review-take`, se revisa
+// en el árbol suelto que arma, la evidencia se rehace y el cierre es `ops done --reviewer`. Con hallazgos no cierra ni
+// escribe nada: para, para que la persona los lleve al PR.
+const PR = 'https://forge.example.com/acme/api/pull/7'
+const TAKEN = { ok: true, slug: 'T-1', owner: 'ana', branch: 'task/T-1', pr: PR, commit: 'c0ffee1234', repo: '/w/api',
+  path: '/w/api-T-1', work: '/w/api-T-1' }
+const REVIEWED = 'Build (reanudado)'
+const crossing = (changes = {}, options = {}) => {
+  const context = { ...baseScript()[KEY.context], ...TREE }
+  const taken = { ...context, claimed: false, wipActive: true, wip: { phase: 'Review', complete: 1, pending: 0 } }
+  return runFlow({ 'Take|review-take:T-1': TAKEN,
+    [`${REVIEWED}|commit-found`]: { committed: true, hash: 'abc123', branch: 'task/T-1' }, ...changes },
+  { args: '--role review --task T-1', contexts: [{ ...context, hasTask: false, queued: 0 }, taken], ...options })
+}
+const FINDING = { detail: 'divide por cero sin avisar', blocking: true, verified: true, decision: false, fixable: true }
+
+test('con --task, quien revisa toma la tarea ajena, la revisa en el árbol traído y cierra con --reviewer', async () => {
+  const run = await crossing()
+  assert.equal(run.result.stopped, undefined, JSON.stringify(run.result).slice(0, 300))
+  const take = run.prompts.find((one) => one.key === 'Take|review-take:T-1').prompt
+  assert.match(take, /node tools\/ops\.js review-take \S+\/planning T-1 --json/)
+  assert.match(run.prompts.find((one) => one.key === `${REVIEWED}|commit-found`).prompt,
+    /--format='%h %\(trailers:key=Task,valueonly,separator=%x2C\)' c0ffee1234", tal cual; su rama es task\/T-1/)
+  assert.ok(!run.asked.includes(`${REVIEWED}|build-evidence`), 'copió la evidencia de otra máquina')
+  for (const key of [KEY.review, KEY.verify, KEY.qa]) {
+    assert.match(run.prompts.find((one) => one.key === key).prompt, /árbol suelto de \/w\/api en el commit c0ffee1234/)
+  }
+  const closing = run.prompts.find((one) => one.key === 'Done|done').prompt
+  assert.match(closing, /tools\/ops\.js done \S+ T-1 --fields <ruta de \S+> --reviewer", tal cual/)
+  assert.match(closing, /con owner ana y reviewer vos/)
+  assert.match(closing, /no toca la reserva de ana/)
+  assert.doesNotMatch(closing, /suelta la reserva/)
+  for (const key of [KEY.claim, KEY.build, KEY.commit]) assert.ok(!run.asked.includes(key), key)
+  // El hito es de ana: su checkpoint no se escribe acá.
+  const gated = await crossing({ [KEY.contract]: { ...baseScript()[KEY.contract], humanCheckpoint: true } })
+  assert.ok(!gated.asked.some((key) => key.endsWith('|human-checkpoint')), gated.asked.join(', '))
+})
+
+test('con --task, una revisión con hallazgos no cierra ni escribe: para con lo que va al PR', async () => {
+  const cases = {
+    review: { [KEY.review]: { verdict: 'con-condiciones', consulted: ['api/dividir.js'], concerns: [FINDING] } },
+    verify: { [KEY.verify]: { passed: false, details: 'go test: 1 failed', uncovered: [],
+      commands: [{ cmd: 'go test ./...', exitCode: 1 }] } },
+    qa: { [KEY.qa]: { passed: false, evidence: 'divide por cero' } },
+  }
+  for (const [name, changes] of Object.entries(cases)) {
+    const run = await crossing(changes)
+    assert.equal(run.result.reason, 'review-findings', `${name}: ${JSON.stringify(run.result).slice(0, 200)}`)
+    assert.match(run.result.detail, new RegExp(`dejá estos hallazgos en el PR ${PR.replace(/[./]/g, '\\$&')}`), name)
+    assert.match(run.result.detail, /--role review --task T-1/, name)
+    assert.ok(!run.asked.includes('Done|done'), `${name}: cerró`)
+    assert.ok(!run.prompts.some((one) => /## Bloqueos/.test(one.prompt) && !one.schema), `${name}: escribió el WIP`)
+  }
+  const blocked = await crossing({ [KEY.review]: { verdict: 'bloqueado', consulted: ['api/dividir.js'],
+    concerns: [{ ...FINDING, fixable: false }] } })
+  assert.equal(blocked.result.reason, 'review-blocked')
+  assert.match(blocked.result.detail, /No se escribió nada de ana: lo que la bloquea va al PR/)
+  assert.doesNotMatch(blocked.result.detail, /pasá el WIP a phase: Build/)
+})
+
+test('con --task, si review-take no la toma, para con su motivo y no revisa nada', async () => {
+  const run = await crossing({ 'Take|review-take:T-1': { ok: false,
+    details: 'la rama task/T-1 no está en origin de /w/api' } })
+  assert.equal(run.result.reason, 'review-not-ready')
+  assert.match(run.result.detail, /la rama task\/T-1 no está en origin de \/w\/api/)
+  assert.ok(!run.asked.includes(KEY.review))
+})
+
+test('--role review sin --task dice cómo nombrarla sólo en el árbol, y --task va con --role review', async () => {
+  const tree = await runFlow({}, { args: '--role review', contexts: [{ ...baseScript()[KEY.context], ...TREE }] })
+  assert.equal(tree.result.reason, 'review-not-ready')
+  assert.match(tree.result.detail, /la que otra persona pasó a Review se nombra: \/autobuild --role review --task/)
+  assert.ok(!tree.asked.some((key) => key.startsWith('Take|')))
+  const plain = await runFlow({}, { args: '--role review' })
+  assert.equal(plain.result.reason, 'review-not-ready')
+  assert.doesNotMatch(plain.result.detail, /--task/)
+  for (const args of ['--task T-1', '--role build --task T-1', '--role review --task ../x']) {
+    const run = await runFlow({}, { args })
+    assert.equal(run.result.reason, 'task-unknown', args)
+    assert.deepEqual(run.asked, [], args)
+  }
+})
+
+// Revisión independiente 1, C1: el WIP que dejó `ops review-take`, con una corrida sin --task.
+test('un WIP de revisión ajena sin --task para nombrando --task, y review-pending lo nombra', async () => {
+  const context = { ...baseScript()[KEY.context], ...TREE }
+  const taken = { ...context, claimed: false, wipActive: true, reviewOf: 'ana',
+    wip: { phase: 'Review', complete: 1, pending: 0 } }
+  const run = await runFlow({}, { args: '--role review', contexts: [taken] })
+  assert.equal(run.result.reason, 'review-not-ready', JSON.stringify(run.result).slice(0, 200))
+  assert.match(run.result.detail, /revisión de T-1 de ana.*\/autobuild --role review --task T-1/)
+  for (const key of [KEY.review, KEY.verify, KEY.qa, 'Done|done']) assert.ok(!run.asked.includes(key), key)
+  const pending = await runFlow({}, { contexts: [taken] })
+  assert.equal(pending.result.reason, 'review-pending')
+  assert.match(pending.result.detail, /--role review --task T-1/)
+  // El esquema lo declara: sin eso `additionalProperties: false` lo descarta en una corrida real.
+  assert.ok(run.prompts.find((one) => one.key === KEY.context).schema.properties.reviewOf)
+  assert.match(run.prompts.find((one) => one.key === KEY.context).prompt, /reviewOf de review\.owner/)
+})
+
+// Corrida real del 605: con «corrido en <árbol>», el agente armó `cd <árbol> && git log …` y Claude Code lo denegó.
+test('en la revisión cruzada, los comandos de git se dictan con git -C <árbol> y ninguno con cd', async () => {
+  const run = await crossing()
+  const found = run.prompts.find((one) => one.key === `${REVIEWED}|commit-found`).prompt
+  assert.match(found, /"git -C \/w\/api-T-1 log --reverse -F --grep='Task: T-1' --format='[^']*' c0ffee1234"/)
+  assert.doesNotMatch(found, /corrido en/)
+  for (const key of [`${REVIEWED}|commit-found`, 'Review|review-diff', KEY.review, KEY.verify, KEY.qa]) {
+    const prompt = run.prompts.find((one) => one.key === key).prompt
+    assert.doesNotMatch(prompt, /(?:corré|correlo)[^.]*\bcd \//i, key)
+    assert.match(prompt, /git -C \/w\/api-T-1/, `${key}: no dicta git -C sobre el árbol`)
+  }
+})
