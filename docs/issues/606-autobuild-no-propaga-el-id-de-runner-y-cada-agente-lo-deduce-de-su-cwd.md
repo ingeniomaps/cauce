@@ -324,7 +324,8 @@ Anotado, sin arreglar. Ninguno impide entregar.
   consistente **dentro de esa sesión**, pero distinto del de la instancia, y nada lo ata entre dos sesiones. En la
   corrida real de este cierre, las dos primeras lecturas dieron el id de `m1/ops`. En la corrida 3 del 605 no: build
   reintentó su primera lectura sin el `cd` y fijó `…/m1`, review fijó `…/m1/ops`, y review no encontró el WIP de build.
-  Es el caso 608.
+  Es el caso 608, que lo cierra: sin id fijado, `autobuild` dicta `--runner-root` con la raíz de la instancia, así que
+  la primera lectura da el mismo id desde cualquier carpeta.
 - **El `echo` del código de salida frenado por el permiso**: 23 de los 48 denegados de las dos corridas (10 en build y
   13 en review), en 20 de los 32 transcriptos con Bash. El resto, por `cd` antes de un comando de git, variables o
   texto entre comillas que no se pueden comprobar, y otras partes de comandos compuestos (`contraste-606-retry.txt`).
@@ -375,7 +376,8 @@ Lo corrido (scratchpad de la sesión, archivos `606-*` y `606-autobuild/`). El �
 - Que el prefijo `CAUCE_RUNNER=` no pase `Bash(node:*)` en una sesión: documentado, no verificado.
 - Codex, Gemini y Antigravity: no ejecutan `autobuild.js`, y no está medido si sufren el desvío.
 - Una primera lectura corrida desde otra carpeta, en una sesión real: este cierre la midió sólo con el arnés. Después
-  se vio en la corrida 3 del 605, entre dos sesiones, y está en el caso 608.
+  se vio en la corrida 3 del 605, entre dos sesiones, y lo corrige el caso 608 con `--runner-root`, también sin sesión
+  real.
 - `autobuild` con `--line` y en embebido, en una sesión real: sólo el CLI y el arnés.
 - Dos corridas de `autobuild` a la vez sobre la misma instancia, cada una con su id dictado.
 - Windows.

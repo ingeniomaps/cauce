@@ -174,6 +174,12 @@ diseño — eso vive en el commit y en el código.
   otro runner, y la corrida paraba en Pick. Ahora `autobuild` toma el id de la primera lectura de planning y lo pasa
   con `--runner-id <id>`, una bandera nueva que acepta cualquier comando y que manda sobre `CAUCE_RUNNER`; `ops
   context --json` dice con qué id contestó. Sin la bandera, el id se deduce como siempre.
+- **La primera lectura de `autobuild` ya no fija el id de runner según la carpeta del agente** (caso 608). Sin
+  `CAUCE_RUNNER`, si el agente de una sesión la corría desde la instancia y el de otra desde la carpeta de afuera, build
+  y review fijaban ids distintos, y review no encontraba el WIP de build. Ahora, mientras no tiene el id, `autobuild`
+  dicta `--runner-root <raíz>`, una bandera nueva que acepta cualquier comando y hace que el id se deduzca de esa
+  carpeta y no de la actual; `CAUCE_RUNNER`, `--runner-id` y la línea siguen mandando. Sin la bandera, el id se deduce
+  como siempre.
 - **`autobuild` dicta `git -C` donde antes decía en qué carpeta correr git** (caso 605). Claude Code frena un
   `cd <carpeta> && git …`, y una corrida real paró así en la búsqueda del commit. En una línea de trabajo, las fases que
   miran el árbol (Build, Review, Verify y QA) reciben ahora «Todo git va con git -C <árbol>, nunca con cd <árbol> &&
