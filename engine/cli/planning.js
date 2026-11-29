@@ -24,6 +24,7 @@ const O = require('../core/ownership')
 const V = require('../planning/view')
 const DP = require('../planning/dependents')
 const RV = require('../planning/reviews')
+const K = require('./tasks-kept')
 const { fail, planningRoot, REFUSED, TODAY, USAGE } = require('./io')
 
 // Estado observable de planning sin mutar nada; base común de `tree` y de sus salidas.
@@ -250,12 +251,20 @@ function context(dir, cli) {
     // Las superficies críticas que declaró la empresa (caso 205). Viajan acá por lo mismo que `rules`.
     surfaces: SF.criticalSurfaces(path.resolve(root, '..')),
   }
+  // Lo que `ops tasks sync` retuvo en esta máquina (caso 621): antes lo nombraba sólo el sync que lo retuvo.
+  const retained = self && self.mounted ? K.pending(self.dir) : null
+  if (retained) {
+    report.kept = [...retained.kept, ...retained.staged.map((one) => ({ ...one, code: 'staged' })),
+      ...retained.leftovers.map((rel) => ({ path: rel, code: 'leftover' }))]
+    if (retained.error) report.keptError = retained.error
+  }
   if (cli.has('--json')) return console.log(JSON.stringify(report))
   if (staleWip) {
     console.log(`STALE  ${report.wipFile} apunta a ${staleWip}, que ya está en done/. `
       + `${PC.staleAdvice(state.done, staleWip)}${leftClaim(state, staleWip)}`)
   }
   const rules = () => console.log(`RULES  ${report.rules.join(', ') || '(ninguna)'}`)
+  if (retained) for (const one of K.lines(retained)) console.log(one)
 
   if (report.blocked === 'awaiting-review') {
     const body = P.read(path.join(root, held.file)).replace(/^---\n[\s\S]*?\n---\n/, '')

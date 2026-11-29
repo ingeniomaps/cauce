@@ -15,7 +15,9 @@
 // `conflicts`, por cada commit local que chocó al rebasarlo, los nombres de `merge-tree` (`paths`), lo que tocaba
 // (`touched`) y lo que borraba (`deleted`); `rebased` y `dropped`, los commits locales rebasados y los que quedaron
 // vacíos; `staged`, lo que tenía en stage y el índice perdió; `leftovers`, lo que un sync anterior dejó apartado;
-// `attempts`, las vueltas por una rama movida; `ops`, la rama de ops y cuánto está atrás.
+// `attempts`, las vueltas por una rama movida; `ops`, la rama de ops y cuánto está atrás; y lo que esta máquina sigue
+// reteniendo después de la vuelta (`retained`, `retainedStaged`) y lo que dejó de retener (`released`), de
+// `tasks-kept.js` (caso 621).
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -25,7 +27,8 @@ const { decide } = require('../hooks/push-destination')
 const { acquire } = require('../hooks/machine-lock')
 const { env, firstLine } = require('./tasks')
 const D = require('./tasks-disk')
-const { fail, opsRoot, REFUSED, USAGE } = require('./io')
+const K = require('./tasks-kept')
+const { fail, opsRoot, REFUSED, TODAY, USAGE } = require('./io')
 
 // Los topes que el caso 590 propone, a ajustar en el piloto (plan, sección 14). Las variables existen para que las
 // pruebas no esperen un minuto; no apagan nada, sólo acortan o alargan la espera.
@@ -319,16 +322,25 @@ function integrate(instance, { beforeWrite = () => {}, held = false } = {}) {
     // Lo que un sync que murió entre apartar y devolver dejó en el árbol: se dice, y se deja donde está.
     const leftovers = run(treeDir, ['ls-files', '--others', '-z', '--', ':(glob)**/.cauce-sync-*']).stdout
       .split('\0').filter(Boolean).sort()
+    // Lo retenido en vueltas anteriores (caso 621), leído antes de mover nada: si no se puede leer, no se integra.
+    const state = K.read(treeDir)
+    if (state.error) return { outcome: 'refused', reason: K.unreadable(state) }
     const ctx = { treeDir, branch, instance, sidecar: set.mode === 'sidecar', ops: { branch: opsBranch(instance) },
       indexFile: out(treeDir, ['rev-parse', '--path-format=absolute', '--git-path', 'cauce-sync.index']) }
     for (let i = 1; i <= ATTEMPTS; i += 1) {
       const result = attempt(ctx, i === 1 ? beforeWrite : () => {})
       if (result.retry) continue
+      const kept = { retained: [], retainedStaged: [], released: [] }
+      if (['current', 'integrated', 'offline'].includes(result.outcome)) {
+        kept.released = K.reconcile(treeDir, state, result, TODAY(), branch)
+        K.write(state)
+        Object.assign(kept, { retained: K.list(state.kept), retainedStaged: K.list(state.staged) })
+      }
       const { branch: name, error } = ctx.ops
       const behind = name && !error ? Number(out(instance, ['rev-list', '--count',
         `refs/heads/${name}..refs/remotes/origin/${name}`])) || 0 : 0
-      return { arrived: [], kept: [], conflicts: [], staged: [], rebased: 0, ...result, attempts: i, leftovers,
-        ops: name ? { branch: name, behind, error } : null }
+      return { arrived: [], kept: [], conflicts: [], staged: [], rebased: 0, ...result, ...kept, attempts: i,
+        leftovers, ops: name ? { branch: name, behind, error } : null }
     }
     return { outcome: 'refused', reason: `la rama ${branch} se movió ${ATTEMPTS} veces mientras se integraba; no se `
       + 'tocó nada, volvé a correrlo', attempts: ATTEMPTS }
@@ -355,13 +367,34 @@ function report(result) {
         + 'la versión publicada y el disco la tuya')
     }
     if (result.kept.length) {
-      lines.push('  ! llegaron y no quedaron así en disco (lo publicado está en el índice; juntalas a mano):')
+      lines.push('  ! llegaron y no quedaron así en disco (lo publicado está en el índice; juntalas a mano y corré '
+        + 'ops tasks sync --resolve <ruta>):')
       for (const { path: rel, why } of result.kept) lines.push(`    ${rel} (${why})`)
     }
     for (const { path: rel, sha } of result.staged) {
       lines.push(`  ! ${rel} estaba en stage y el índice ahora tiene lo publicado: lo que tenías está en `
         + `git cat-file -p ${sha}`)
     }
+  }
+  // Lo que retuvo una vuelta anterior y ésta no trajo (caso 621).
+  const thisRound = new Set((result.kept || []).map((one) => one.path))
+  const before = (result.retained || []).filter((one) => !thisRound.has(one.path))
+  if (before.length) {
+    lines.push('  ! siguen retenidas de un sync anterior, y no se publican hasta que las resuelvas:')
+    for (const one of before) lines.push(`    ${one.path} (${one.why}, desde ${one.since})`)
+  }
+  // Lo de stage no frena el publish (decisión de la construcción del 621): el renglón no lo puede prometer.
+  const stagedNow = new Set((result.staged || []).map((one) => one.path))
+  const stagedBefore = (result.retainedStaged || []).filter((one) => !stagedNow.has(one.path))
+  if (stagedBefore.length) {
+    lines.push('  ! estaban en stage y el índice tomó lo publicado; quedan anotadas y no frenan nada, así que --now '
+      + 'publica lo que haya en disco:')
+    for (const one of stagedBefore) {
+      lines.push(`    ${one.path} (lo tuyo está en git cat-file -p ${one.sha}, desde ${one.since})`)
+    }
+  }
+  for (const rel of result.released || []) {
+    lines.push(`  · ${rel}: en disco quedó igual a lo publicado y deja de estar retenida`)
   }
   if (result.leftovers && result.leftovers.length) {
     lines.push(`  ! quedaron apartados de un sync anterior: ${result.leftovers.join(', ')}; miralos y borralos a mano`)
@@ -375,7 +408,51 @@ function report(result) {
   return lines.join('\n')
 }
 
+// `ops tasks sync --resolve <ruta>`: la persona juntó las dos versiones y lo declara. Saca la ruta de lo retenido y no
+// publica nada: lo junto sale con lo próximo que se publique.
+function resolve(instance, asked) {
+  const set = settings(instance)
+  if (set.refuse) return { refuse: set.refuse, usage: Boolean(set.usage) }
+  const { tree } = V.of(path.join(instance, 'planning'))
+  if (!tree.mounted) return { refuse: tree.errors[0] }
+  const treeDir = realOf(tree.dir)
+  const lock = lockOf(treeDir)
+  const taken = acquire(waitMs(), lock)
+  if (!taken.release) {
+    return { refuse: `otro ops tasks sync corre en este árbol (pid ${taken.holder}); volvé a correrlo cuando termine, `
+      + `y si ese proceso ya no es un sync, borrá ${lock}` }
+  }
+  try {
+    const state = K.read(treeDir)
+    if (state.error) return { refuse: K.unreadable(state) }
+    const { rel, outside } = K.normalize(treeDir, asked)
+    if (outside) return { refuse: `${outside} no está dentro del árbol de tareas (${treeDir})` }
+    if (!state.kept[rel] && !state.staged[rel]) {
+      const held = [...new Set([...Object.keys(state.kept), ...Object.keys(state.staged)])].sort()
+      return { refuse: `${rel} no está retenida ni anotada en esta máquina; ${held.length
+        ? `lo están: ${held.join(', ')}` : 'no hay ninguna'}` }
+    }
+    const was = state.kept[rel]
+    const noted = state.staged[rel]
+    delete state.kept[rel]
+    delete state.staged[rel]
+    K.write(state)
+    if (!was) return { text: `✓ ${rel} deja de estar anotada: lo de stage no frenaba nada` }
+    return { text: `✓ ${rel} deja de estar retenida${noted ? ' y anotada' : ''}: sale con lo próximo que publiques `
+      + '(ops tasks sync --now lo adelanta)' }
+  } finally { taken.release() }
+}
+
 function sync(dir, cli) {
+  if (cli && cli.has('--resolve')) {
+    const asked = cli.value('--resolve')
+    if (!asked) fail('ops tasks sync --resolve: falta la ruta, relativa a la raíz del árbol de tareas', USAGE)
+    if (cli.has('--now')) fail('ops tasks sync: --resolve no publica; corré --now aparte', USAGE)
+    const resolved = resolve(opsRoot(dir), asked)
+    if (resolved.text) return console.log(resolved.text)
+    const message = `ops tasks sync --resolve: ${resolved.refuse}`
+    return resolved.usage ? fail(message, USAGE) : fail(message, REFUSED)
+  }
   if (cli && cli.has('--now')) {
     const published = require('./tasks-publish').now(opsRoot(dir))
     if (published.ok) return console.log(published.text)

@@ -25,6 +25,7 @@ const { classify, ownerOfPath, missingReview } = require('../planning/publishabl
 const { acquire } = require('../hooks/machine-lock')
 const S = require('./tasks-sync')
 const D = require('./tasks-disk')
+const K = require('./tasks-kept')
 const { firstLine, GITIGNORE } = require('./tasks')
 
 // Cuántas veces se vuelve al `fetch` cuando el push llega junto con el de otra máquina: el tope acota lo que se gasta
@@ -81,10 +82,18 @@ function disk(treeDir, rel) {
 const WHY = {
   leftover: 'la apartó un sync que se cortó y es lo que tenías en disco: miralo y borralo a mano',
   'not-a-file': 'no es un archivo, y sync publica sólo archivos',
-  arrived: 'llegó de otra máquina y también cambió acá: juntalas a mano y volvé a publicar',
+  arrived: 'llegó de otra máquina y también cambió acá: juntalas a mano y corré ops tasks sync --resolve',
   raced: 'cambió en disco mientras se publicaba: sale en la próxima',
   unjudged: 'un commit local la cambió y en disco ya no está como quedó: publicá antes esa versión o deshacé el commit',
 }
+
+// Por qué no sale un commit local que toca lo retenido, con las tres salidas: el commit frena todo el push, y sin
+// decirlas la persona no sabe que tomar la otra versión también hay que commitearlo.
+const keptInCommit = (held, rel, branch) => `${held.path === rel ? '' : `está debajo o encima de ${held.path}, que `}`
+  + `llegó cambiada de otra máquina el ${held.since} y este commit la toca. Hay tres salidas: tomar la de la otra `
+  + `máquina (git checkout origin/${branch} -- ${held.path}, y commitearlo); juntarlas, commitearlas y correr ops `
+  + `tasks sync --resolve ${held.path}; o deshacer el commit. Mientras tanto no se publica nada de lo propio, tampoco `
+  + 'claim ni done'
 const foreignWhy = (owner) => `es de ${owner || 'nadie que se pueda leer'}: no se publica desde esta máquina`
 // Lo que no se publica de una ruta ajena, y por qué: si es un cierre de quien revisa, que la reserva no está en Review,
 // porque su dueño la soltó, la sacó de Review o nunca la pasó.
@@ -103,8 +112,8 @@ const onOrigin = ({ treeDir, branch }) => (S.out(treeDir, ['rev-parse', '--verif
 
 // Los commits locales que van delante de origin, juzgados enteros antes de empujarlos: con `publishable` y el escaneo,
 // y `touched` dice qué rutas tocaron para que `check` mire cómo quedaron. El primero que deja `ops tasks init`, con
-// sólo su `.gitignore`, no es de nadie y sale.
-function ahead(ctx, tree) {
+// sólo su `.gitignore`, no es de nadie y sale. Uno que toca lo retenido (`retained`) no sale.
+function ahead(ctx, tree, retained) {
   const { treeDir, branch, me } = ctx
   const blocked = []
   const touched = new Map()
@@ -123,7 +132,10 @@ function ahead(ctx, tree) {
     for (const row of rows) {
       touched.set(row.path, commit)
       const found = row.after === null ? [] : SS.scan(row.after)
-      if (row.mode && !['100644', '100755'].includes(row.mode)) {
+      const held = K.holder(retained, row.path)
+      if (held) {
+        block(row, 'kept', keptInCommit(held, row.path, branch))
+      } else if (row.mode && !['100644', '100755'].includes(row.mode)) {
         block(row, 'not-a-file', WHY['not-a-file'])
       } else if (verdict.get(row.path) === 'foreign') {
         block(row, 'foreign', whyForeign(row, me, tree))
@@ -144,6 +156,8 @@ function select(ctx, integrated) {
     ...split0(S.run(treeDir, ['ls-files', '--others', '--exclude-standard', '-z']).stdout)])].sort()
   const old = S.blobs(treeDir, names.map((rel) => shas.get(rel)).filter(Boolean))
   const kept = new Set(integrated.kept.map((one) => one.path))
+  // Lo que retuvo una vuelta anterior, aunque ésta no lo haya traído (`tasks-kept.js`, caso 621).
+  const retained = new Map((integrated.retained || []).map((one) => [one.path, one]))
   const left = []
   const lost = []
   const same = []
@@ -153,6 +167,8 @@ function select(ctx, integrated) {
     const before = shas.has(rel) ? old.get(shas.get(rel)).toString() : null
     const { now, exec, problem } = disk(treeDir, rel)
     if (path.basename(rel).startsWith('.cauce-sync-')) { leave(rel, 'leftover'); continue }
+    const held = kept.has(rel) ? null : K.holder(retained, rel)
+    if (held) { leave(rel, 'kept', held.why); continue }
     if (problem) { leave(rel, 'unsafe-parent', `${problem}: sync no publica lo que hay debajo`); continue }
     if (now === 'other') { leave(rel, 'not-a-file'); continue }
     const after = now === null ? null : now.toString()
@@ -166,7 +182,7 @@ function select(ctx, integrated) {
       leave(rel, 'lost', `el hito ${path.basename(rel, '.md')} ya lo tiene ${to}`, { to })
       continue
     }
-    if (kept.has(rel)) { leave(rel, 'arrived'); continue }
+    if (kept.has(rel)) { leave(rel, 'arrived', `${WHY.arrived} ${rel}`); continue }
     rows.push({ path: rel, before, after, buffer: now, exec, sha: shas.get(rel) || '' })
   }
   const verdict = classify(rows, { me, tree })
@@ -176,7 +192,7 @@ function select(ctx, integrated) {
     leave(row.path, 'foreign', whyForeign(row, me, tree), { owner })
     return false
   })
-  const { blocked, touched } = ahead(ctx, tree)
+  const { blocked, touched } = ahead(ctx, tree, retained)
   // Lo que un commit local dejó y en disco sigue igual se juzga ahí; lo que cambió después sale en este commit o no.
   const differs = new Set(names.filter((rel) => !same.includes(rel)))
   const asCommitted = [...touched.keys()].filter((rel) => shas.has(rel) && !differs.has(rel))
@@ -202,7 +218,7 @@ function select(ctx, integrated) {
     return unchanged
   })
   for (const rel of [...touched.keys()].filter((one) => shas.has(one) && differs.has(one)
-    && !sent.some((row) => row.path === one))) {
+    && !sent.some((row) => row.path === one) && !K.holder(retained, one))) {
     blocked.push({ commit: touched.get(rel), path: rel, code: 'unjudged', why: WHY.unjudged })
   }
   return { sent, left, lost, same, blocked }

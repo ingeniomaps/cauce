@@ -214,6 +214,11 @@
     "branches": 93,
     "functions": 100
   },
+  "engine/cli/tasks-kept.js": {
+    "lines": 98,
+    "branches": 95,
+    "functions": 100
+  },
   "engine/cli/tasks-publish.js": {
     "lines": 92,
     "branches": 83,
