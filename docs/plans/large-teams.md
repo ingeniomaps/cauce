@@ -615,8 +615,10 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    (ajeno y propio), nombres únicos, reclamo duplicado y push sin hooks—, el `fetch` de ops, y el candado por worktree.
 7. `ops claim` con hitos, tareas y `--here`, y `ops done` con quién espera buscado en todo el árbol y el cierre de quien
    revisa, los dos también desde un subagente. El cierre de quien revisa es a mano (caso 601): `ops review` publica la
-   reserva en Review con la rama y el PR, y quien revisa cierra con `ops done --reviewer`. Que lo haga
-   `autobuild --role review` desde otra máquina es el caso 605.
+   reserva en Review con la rama y el PR, y quien revisa cierra con `ops done --reviewer`. Desde otra máquina lo hace
+   `autobuild --role review --task <tarea>` (caso 605): `ops review-take` trae de `origin` sólo la rama de la reserva,
+   arma el árbol `<repo>-<tarea>` en ese commit y deja el WIP de quien revisa en Review; con hallazgos, la corrida se
+   detiene sin escribir nada ajeno y los hallazgos van al PR.
 
 *1c — cuándo y quién suelta.*
 
@@ -643,18 +645,26 @@ salida de ese `sync` (caso 590).
 **Fase 2 — los guards.** Va antes de que el modo lo use alguien fuera del piloto. Las piezas de la sección 10 que no
 entraron en la fase 1:
 
-13. El guard por ruta y dueño, con su variante de shell.
+13. El guard por ruta y dueño, con su variante de shell. Con él se revisa la apertura del árbol de una revisión
+    (caso 605): sigue abierto mientras el WIP de quien revisa esté en Review aunque un tercero ya haya cerrado la
+    tarea, la condición del WIP anterior que deja reusar un árbol suelto se puede escribir a mano, y cada escritura con
+    un WIP de revisión pasó de 26,6 a 39,7 ms.
 14. El que frena commit y push a mano y `ops tasks sync` desde un subagente.
 15. Que los guards lean sin integrar, y el aviso de `check` sobre workflows sin filtro.
 
 **Fase 3 — escala.**
 
 16. Las líneas por persona: declaración en el árbol, rama `line/<person>-<line>` y la comprobación de que no choque.
-17. El orden entre alcances en `ops context`, con el resumen de lo que espera (sección 9).
+    `ops review-take` no recibe `--line` y la revisión entre máquinas no se corrió dentro de una línea (caso 605).
+17. El orden entre alcances en `ops context`, con el resumen de lo que espera (sección 9). Ahí entra que quien
+    construyó vea que otra persona le cerró la tarea: hoy lo dice sólo `done/<tarea>.md`, y `check` le pide soltar la
+    reserva (caso 605).
 
 **Fase 4 — ciclo de vida.**
 
-18. `ops tasks move`, `ops tasks repoint` y `ops tasks leave`, cuando haya una instancia que lo necesite.
+18. `ops tasks move`, `ops tasks repoint` y `ops tasks leave`, cuando haya una instancia que lo necesite. Y quién
+    borra los árboles `<repo>-<tarea>` que deja `ops review-take`: hoy nada, y el guard los cierra al pasar el WIP a
+    IDLE (caso 605).
 19. La migración de una instancia existente a modo de tareas.
 
 **Fase 5 — documentación.** La reescritura de `teamwork.md` (la reversión, con la tabla de tamaños y la alternativa
@@ -671,11 +681,17 @@ frene: el límite lo sostiene R10, no un guard (caso 593). Dice cómo revisa otr
 y abre el PR con la autorización de siempre, corre `ops review <planning> <tarea> --pr <url>` (con `--branch` si la
 rama no es `task/<tarea>`), y quien revisa lee el PR y cierra con
 `ops done <planning> <tarea> --fields <archivo> --reviewer`; la reserva la suelta después su dueño, con `ops release`.
-Con `autobuild` la revisión sigue siendo de una sola máquina hasta el caso 605 (caso 601). Con la guía se corrige lo
+Con `autobuild`, quien revisa corre `/autobuild --role review --task <tarea>`: sin `--task` no toma ninguna reserva
+ajena, y la corrida corre `ops review-take <planning> <tarea>`, que trae de `origin` sólo la rama de la reserva —con
+un fork, `review-take` no la encuentra, y se revisa a mano y se cierra con `ops done --reviewer`— y arma el árbol
+`<repo>-<tarea>` en ese commit. Verify y QA rehacen ahí la evidencia, y si aprueba cierra con `ops done --reviewer`; con
+hallazgos se detiene, y los hallazgos los deja la persona en el PR (caso 605). Con la guía se corrige lo
 que el molde dice del modo ops y en el de tareas deja de valer: «No commitea.» sobre `ops done`
 (`template/planning/PROTOCOL.md`, paso 13) y «un subagente no publica con ningún permiso» (`template/AGENTS.md`), que en
 el árbol tienen el canal de R10. Y se suma lo que el molde no dice: `ops review`, y los campos `phase`, `branch` y `pr`
-de la reserva en `template/planning/claims/README.md` (caso 601).
+de la reserva en `template/planning/claims/README.md` (caso 601); y `ops review-take` y `--role review --task` en
+`delivery/teamwork.md` y en el paso 12 de `template/planning/PROTOCOL.md`, que hoy los dicen sólo la ayuda del CLI y la
+parada `review-not-ready` (caso 605).
 
 ## 14. Decisiones
 

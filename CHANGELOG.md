@@ -41,7 +41,7 @@ diseño — eso vive en el commit y en el código.
   persona nueva, un id, un equipo, un rol— (caso 571), como las llaves de `ops.config.json`; lo que angosta pasa.
 
 - **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (casos 567 a 570, 586 a 593, 596, 598, 600 a
-  604). Con la clave `tasks` en `ops.config.json`, el motor lee además un árbol de tareas montado al lado de
+  605). Con la clave `tasks` en `ops.config.json`, el motor lee además un árbol de tareas montado al lado de
   la instancia: la cola propia, la de los equipos y la global, lo hecho y las acciones humanas. Las tareas de los hitos
   propios se toman, se sueltan y se cierran en el árbol —la reserva en la carpeta de la persona, la entrada de `done/`
   con su `owner`, sin editar el hito ni cerrar la épica—. Un hito de equipo o global se reclama entero: `ops claim`
@@ -58,7 +58,13 @@ diseño — eso vive en el commit y en el código.
   --pr <url>` publica en el momento que la tarea pasó a Review, con la rama y el enlace al PR que la persona empujó y
   abrió antes —el comando no empuja nada—, y quien revisa la cierra con `ops done --reviewer`, que escribe la entrada
   con el `owner` de quien tiene el hito y su propio `reviewer` y la publica en el momento; sin `--reviewer`, la tarea de
-  otra persona se niega diciendo de quién es. `autobuild` y `flow` escriben el inbox y las acciones humanas en la
+  otra persona se niega diciendo de quién es. Desde otra máquina lo hace también `autobuild --role review --task
+  <tarea>`: `ops review-take` trae de `origin` sólo la rama de la reserva, arma un árbol aparte en ese commit, que el
+  guard de límites abre mientras dure la revisión, y deja el WIP de quien revisa en Review; Verify y QA rehacen la
+  evidencia ahí, y si la revisión aprueba cierra con `ops done --reviewer`. Con hallazgos, la corrida se detiene sin
+  escribir nada de la otra persona, y los hallazgos los lleva quien revisa al PR. Las paradas `task-unknown` y
+  `review-findings` se suman a la lista de `planning/PROTOCOL.md`, que llega a las instancias con su próximo `upgrade`.
+  `autobuild` y `flow` escriben el inbox y las acciones humanas en la
   carpeta de la persona, y el guard de límites deja escribir ahí, en el hito que la persona tiene reclamado y en nada
   más del árbol, también cuando una raíz declarada lo contiene. Un árbol montado que no es el de la clave —otra rama,
   otro repositorio, una carpeta suelta— se lee como sin montar. Prenderla lo confirma una persona, también sin destino,
@@ -168,6 +174,11 @@ diseño — eso vive en el commit y en el código.
   otro runner, y la corrida paraba en Pick. Ahora `autobuild` toma el id de la primera lectura de planning y lo pasa
   con `--runner-id <id>`, una bandera nueva que acepta cualquier comando y que manda sobre `CAUCE_RUNNER`; `ops
   context --json` dice con qué id contestó. Sin la bandera, el id se deduce como siempre.
+- **`autobuild` dicta `git -C` donde antes decía en qué carpeta correr git** (caso 605). Claude Code frena un
+  `cd <carpeta> && git …`, y una corrida real paró así en la búsqueda del commit. En una línea de trabajo, las fases que
+  miran el árbol (Build, Review, Verify y QA) reciben ahora «Todo git va con git -C <árbol>, nunca con cd <árbol> &&
+  git», también sin la clave `tasks`. En una sola máquina, la búsqueda del commit que revisa pide lo mismo para el
+  `log` y la rama. Es prosa nueva en lo que se le dicta a un agente: lo que se busca y dónde no cambia.
 
 ## [0.124.0] - 2026-11-21
 

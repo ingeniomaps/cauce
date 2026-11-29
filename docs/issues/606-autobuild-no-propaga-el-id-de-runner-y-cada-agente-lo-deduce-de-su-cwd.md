@@ -188,8 +188,10 @@ Contra el caso:
 
 - **Prioridad**, «sube a alta si aparece en una instancia, o en una corrida que pare después de Build»: no apareció en
   ninguna. Con el id dictado, la condición queda posible sólo por el residuo de abajo: la primera lectura de planning
-  corrida desde otra carpeta.
+  corrida desde otra carpeta. **Después de este cierre pasó**: en la corrida 3 del 605 (2026-11-28), build y review en
+  la misma máquina fijaron ids distintos, y review paró en `review-not-ready` después del Build. Salió como el caso 608.
 - **Resumen**: se hizo. `autobuild` ya no deja el id al `cd` de cada agente: lo lee una vez y lo dicta en cada comando.
+  Queda al `cd` la primera lectura de cada sesión, y con ella el id de toda la sesión (caso 608).
   Lo que el Resumen describe del motor, que sin `CAUCE_RUNNER` el id sale del cwd, sigue igual a propósito: es la
   salida B, que se decidió que no.
 - **Reproducción**: se repitió con `HEAD` `227ab829` como línea de base (`606-baseline-sidecar.txt` y
@@ -319,7 +321,10 @@ Anotado, sin arreglar. Ninguno impide entregar.
   lo muestra.
 - **`plan-first` no ve la bandera**: sigue la excepción del 260 (Decisiones, arriba).
 - **El id sale de la primera lectura.** Si ese agente la corre desde otra carpeta, la corrida entera usa ese id. Queda
-  consistente, pero distinto del de la instancia. En la corrida real la primera lectura dio el id de `m1/ops`.
+  consistente **dentro de esa sesión**, pero distinto del de la instancia, y nada lo ata entre dos sesiones. En la
+  corrida real de este cierre, las dos primeras lecturas dieron el id de `m1/ops`. En la corrida 3 del 605 no: build
+  reintentó su primera lectura sin el `cd` y fijó `…/m1`, review fijó `…/m1/ops`, y review no encontró el WIP de build.
+  Es el caso 608.
 - **El `echo` del código de salida frenado por el permiso**: 23 de los 48 denegados de las dos corridas (10 en build y
   13 en review), en 20 de los 32 transcriptos con Bash. El resto, por `cd` antes de un comando de git, variables o
   texto entre comillas que no se pueden comprobar, y otras partes de comandos compuestos (`contraste-606-retry.txt`).
@@ -369,7 +374,8 @@ Lo corrido (scratchpad de la sesión, archivos `606-*` y `606-autobuild/`). El �
 
 - Que el prefijo `CAUCE_RUNNER=` no pase `Bash(node:*)` en una sesión: documentado, no verificado.
 - Codex, Gemini y Antigravity: no ejecutan `autobuild.js`, y no está medido si sufren el desvío.
-- Una primera lectura corrida desde otra carpeta, en una sesión real: sólo con el arnés.
+- Una primera lectura corrida desde otra carpeta, en una sesión real: este cierre la midió sólo con el arnés. Después
+  se vio en la corrida 3 del 605, entre dos sesiones, y está en el caso 608.
 - `autobuild` con `--line` y en embebido, en una sesión real: sólo el CLI y el arnés.
 - Dos corridas de `autobuild` a la vez sobre la misma instancia, cada una con su id dictado.
 - Windows.
