@@ -303,10 +303,12 @@ test('soltar el hito mientras otra máquina lo pasa: no sale, y en disco queda e
   assert.deepEqual(status(at.a), [])
 })
 
+// La máquina 2 lo pasa a ella antes de soltarlo: desde la que no lo trabaja, soltarlo se niega (caso 620).
 test('soltar desde m1 un hito que m2 ya soltó dice que al integrar ya estaba soltado, no que sigue reclamado', () => {
   const at = bench('machine-release-twice')
   assert.equal(as(ANA1, at.one, ['claim', at.p1, 'ana.cobros']).status, 0)
   assert.equal(sync(at.two, ANA2).status, 0)
+  assert.equal(as(ANA2, at.two, ['claim', at.p2, 'ana.cobros', '--here']).status, 0)
   assert.equal(as(ANA2, at.two, ['release', at.p2, 'ana.cobros']).status, 0)
   const again = as(ANA1, at.one, ['release', at.p1, 'ana.cobros'])
   assert.equal(again.status, 0, again.stderr)
@@ -317,6 +319,7 @@ test('soltar desde m1 un hito que m2 ya soltó dice que al integrar ya estaba so
   // Y si después de soltarlo lo reclamó otra persona, lo dice con su nombre.
   assert.equal(as(ANA1, at.one, ['claim', at.p1, 'ana.envios']).status, 0)
   assert.equal(sync(at.two, ANA2).status, 0)
+  assert.equal(as(ANA2, at.two, ['claim', at.p2, 'ana.envios', '--here']).status, 0)
   assert.equal(as(ANA2, at.two, ['release', at.p2, 'ana.envios']).status, 0)
   assert.equal(as(OTHER, at.two, ['claim', at.p2, 'ana.envios']).status, 0)
   const taken = as(ANA1, at.one, ['release', at.p1, 'ana.envios'])

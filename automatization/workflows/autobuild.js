@@ -114,9 +114,14 @@ const CONTEXT = {
       properties: { slug: { type: 'string' }, dep: { type: 'string' }, owner: { type: 'string' } } } },
     // Lo tomado por otro, y de qué hito si lo tiene otra persona: lo de un hito ajeno no se suelta desde acá
     // (caso 592). `away`: el hito es mío, reclamado desde la máquina `machine` (caso 602).
+    // `reserved`: la reservó este runner antes de que el hito pasara a otra máquina, y se suelta desde acá (caso 620).
     taken: { type: 'array', items: { type: 'object', additionalProperties: false,
       properties: { slug: { type: 'string' }, owner: { type: 'string' }, milestone: { type: 'string' },
-        away: { type: 'boolean' }, machine: { type: 'string' } } } },
+        away: { type: 'boolean' }, machine: { type: 'string' }, reserved: { type: 'boolean' } } } },
+    // El WIP de este runner sobre una tarea de un hito que se trabaja desde otra máquina: no está activo (caso 620).
+    strandedWip: { type: 'object', additionalProperties: false,
+      properties: { file: { type: 'string' }, task: { type: 'string' }, milestone: { type: 'string' },
+        machine: { type: 'string' } } },
     // Quién entrega y quiénes miran, decidido al clasificar la tarea y escrito en su línea. Viene
     // siempre, aunque venga vacío: preguntar si el campo existe antes de leerlo es la clase de borde
     // que se olvida en una rama y revienta en la otra.
@@ -1063,8 +1068,9 @@ const readPlanning = () => clerk(
   `hito, service, acceptance, ` +
   `epic, cast, description, file, base y doneFile de task —base y doneFile vacíos si no vienen—, writeTo tal cual ` +
   `—vacío si no viene—, epicContext de epic.context —vacío si no hay épica—, reviewOf de review.owner —vacío si no `
-  + `viene—, waiting con slug, dep y owner de cada entrada, taken con slug, owner, milestone, away y machine de cada `
-  + `entrada —milestone y machine vacíos y away false si no vienen—, manual, manualHeld e inbox tal `
+  + `viene—, waiting con slug, dep y owner de cada entrada, taken con slug, owner, milestone, away, machine y reserved `
+  + `de cada entrada —milestone y machine vacíos y away y reserved false si no vienen—, strandedWip tal cual si viene `
+  + `—omitilo si no—, manual, manualHeld e inbox tal `
   + `cual. surfaces sale de surfaces.declared, una entrada por fila con la forma "<surface> (<lives>)", y `
   + `surfacesPending de surfaces.pending. El comando es ` +
   `la fuente de ` +
@@ -1181,6 +1187,14 @@ while (rounds++ < MAX_TASKS) {
           + `devuelve ${planning.slug || 'ninguna tarea'}`)
       }
     }
+    // El plan propio sobre un hito que se trabaja desde otra máquina no se revisa desde ésta (caso 620).
+    if (planning.strandedWip && planning.strandedWip.file) {
+      return halt('review-not-ready', `${P}/${planning.strandedWip.file} apunta a ${planning.strandedWip.task}, del `
+        + `hito ${planning.strandedWip.milestone}, que se trabaja desde ${planning.strandedWip.machine
+          ? `la máquina ${planning.strandedWip.machine}` : 'una máquina que el reclamo no dice'}: o se pasa el hito `
+        + `a ésta con "ops claim <planning> ${planning.strandedWip.milestone} --here", o una persona escribe `
+        + 'status: IDLE en ese plan.')
+    }
     if (!planning.wipActive || !/^review$/i.test(unquoted((planning.wip || {}).phase))) {
       return halt('review-not-ready', `esta sesión no tiene una tarea en phase: Review en `
         + `${P}/${planning.wipFile || 'wip/'}: la deja ahí quien construye, con `
@@ -1222,19 +1236,25 @@ while (rounds++ < MAX_TASKS) {
         const [milestone, owner] = key.split('\t')
         const of = taken.filter((one) => one.milestone === milestone)
         return { milestone, owner, slugs: of.map((one) => one.slug), away: of.some((one) => one.away),
-          machine: (of.find((one) => one.machine) || {}).machine || '' }
+          machine: (of.find((one) => one.machine) || {}).machine || '',
+          reserved: of.filter((one) => one.reserved).map((one) => one.slug) }
       })
     // El hito de otra persona lo suelta ella: mandar a `ops release` desde acá contestaba «no está tomada». El mío
     // desde otra máquina lo pasa una persona con `--here`, que sabe si allá sigue corriendo algo (caso 602).
     const foreign = held.map((one) => `${one.slugs.join(' y ')} ${one.slugs.length > 1 ? 'son' : 'es'} del hito `
       + `${one.milestone}, ${one.away ? `que tenés reclamado desde ${one.machine ? `la máquina ${one.machine}`
-        : 'otra máquina'}: si se trabaja desde ésta, lo pasa una persona con "ops claim <planning> ${one.milestone} `
-        + '--here"; esta corrida no lo mueve.'
+        : 'una máquina que el reclamo no dice'}: si se trabaja desde ésta, lo pasa una persona con "ops claim `
+        + `<planning> ${one.milestone} --here"; esta corrida no lo mueve.`
+        + (one.reserved.length ? ` Tu reserva de ${one.reserved.join(' y ')} `
+          + `quedó en esta máquina: si no, soltala con "ops release <planning> ${one.reserved[0]}".` : '')
         : `que tiene ${one.owner}: lo suelta quien lo reclamó, no esta corrida.`}`)
       .join(' ')
     const loose = taken.length > held.reduce((total, one) => total + one.slugs.length, 0)
+    const lost = planning.strandedWip && planning.strandedWip.file ? ` ${P}/${planning.strandedWip.file} apunta a `
+      + `${planning.strandedWip.task}, del hito ${planning.strandedWip.milestone}: o se pasa el hito a ésta, o una `
+      + 'persona escribe status: IDLE en ese plan para tomar otra tarea.' : ''
     return halt('queue-unavailable', `la cola tiene ${planning.queued} tarea(s) y ninguna disponible para `
-      + `este runner.${foreign ? ` ${foreign}` : ''}`
+      + `este runner.${foreign ? ` ${foreign}` : ''}${lost}`
       + (loose || !held.length ? ' Mirá la línea TAKEN de "ops context": lo reclamado por otro se suelta con '
         + '"ops release" o se retoma desde el runner que lo tiene; lo que espera una dependencia, no.' : '')
       + (onSession.length ? ` ${onSession.map((one) => `${one.slug} espera a ${one.dep}`).join(', ')}, que hace `

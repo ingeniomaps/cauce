@@ -113,7 +113,10 @@ function claimTask(root, slug, cli, state, view) {
   const home = V.claimsHome(milestone, root)
   const target = CL.file(home, slug)
   fs.mkdirSync(path.dirname(target), { recursive: true })
-  const body = CL.content({ task: slug, owner: me, runner: from, started: TODAY(), service: task.service })
+  // La de un hito compartido dice desde qué máquina se reservó: la del reclamo, que es ésta (caso 620).
+  const onMachine = V.shared(milestone) ? (claiming ? here.id : milestone.held.machine) : ''
+  const body = CL.content({ task: slug, owner: me, runner: from, started: TODAY(), service: task.service,
+    machine: onMachine })
   try {
     // Reservar **es** crear el archivo, así que el único juez de quién la tiene es el archivo. `wx` falla
     // si ya está, y de ahí sale la respuesta entera: propia, ajena o perdida en la carrera.

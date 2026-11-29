@@ -57,6 +57,7 @@ function worktree(dir, slug, cli) {
   // dónde puede escribir (caso 422) sin que nadie lo aprobara.
   const milestone = state.milestones.find((one) => one.tasks.includes(task))
   if (V.heldByOther(milestone)) return fail(V.HELD(slug, milestone), REFUSED)
+  if (V.elsewhere(milestone)) return fail(V.AWAY(slug, milestone), REFUSED)
   if (V.fromTree(milestone) && state.done.set.has(slug)) return fail(V.CLOSED(slug), REFUSED)
   if (LN.scope([milestone], asked.line).hidden.length) {
     return fail(`${slug} ${LN.whereToTake(milestone)}.`, REFUSED)

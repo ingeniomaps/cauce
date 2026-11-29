@@ -115,16 +115,19 @@ function read(root) {
         started: field('started'),
         service: field('service'),
         branch: field('branch'),
+        machine: field('machine'),
         at: `${DIR}/${name}`,
       }
     })
 }
 
 // El cuerpo de un reclamo. Es corto a propósito: todo lo que crezca acá vuelve a viajar por git en cada
-// cambio, que es de lo que este archivo vino a separarse.
-function content({ task, owner, runner: from, started, service }) {
+// cambio, que es de lo que este archivo vino a separarse. `machine` va sólo en la de un hito compartido: es lo que
+// `--here` lee para decir qué quedó reservado en otra máquina (caso 620).
+function content({ task, owner, runner: from, started, service, machine = '' }) {
   return `---\ntask: ${task}\nowner: ${owner}\nrunner: ${from}\nstarted: ${started}\n`
-    + `service: ${service || ''}\n---\n\nTomada. El plan vive en el \`wip/\` de quien la tomó.\n`
+    + `service: ${service || ''}\n${machine ? `machine: ${machine}\n` : ''}---\n\n`
+    + 'Tomada. El plan vive en el `wip/` de quien la tomó.\n'
 }
 
 function validate({ claims, milestones, done }) {

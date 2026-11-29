@@ -149,7 +149,7 @@ function context(dir, cli) {
   const view = V.of(root)
   const self = view.tree
   const selves = [me, self && self.me ? self.me.key : ''].filter(Boolean)
-  const { task: picked, skipped, claimed, taken, waiting: waits, manual, manualHeld } = ST.currentTask(state,
+  const { task: picked, skipped, claimed, taken, waiting: waits, manual, manualHeld, stranded } = ST.currentTask(state,
     humanActions, from)
   // Mi WIP sobre una tarea ajena en Review es una revisión (caso 605): la tarea sale del árbol, con su aceptación, y no
   // de lo que `currentTask` arma en blanco desde el WIP.
@@ -204,7 +204,10 @@ function context(dir, cli) {
     ...(reviewed ? { review: { owner: reviewed.owner, branch: reviewed.branch, pr: reviewed.pr,
       commit: reviewed.commit, tree: reviewed.tree } } : {}),
     // El WIP que este runner tiene, no el de la instancia: es lo único que le corresponde continuar.
-    wip: myWip ? { phase: myWip.phase, complete: myWip.complete, pending: myWip.pending } : null,
+    // Uno sobre un hito que se trabaja desde otra máquina no está activo acá y va aparte (caso 620): contado como
+    // activo, `autobuild` recibía un plan en vuelo sin tarea.
+    wip: myWip && !stranded ? { phase: myWip.phase, complete: myWip.complete, pending: myWip.pending } : null,
+    ...(stranded ? { strandedWip: { file: `wip/${P.wipName(from)}.md`, ...stranded } } : {}),
     // Dónde va su plan. Lo dice el motor porque el nombre sale del id del runner, y quien escribe el
     // plan —un workflow— no tiene por qué saber cómo se deriva.
     // Y con qué id contestó: `autobuild` lo dicta con `--runner-id` en cada comando (caso 606).
@@ -285,8 +288,11 @@ function context(dir, cli) {
   const mine = (one) => Boolean(one.owner) && selves.includes(one.owner)
   const ownerLabel = (one) => (mine(one) ? `${one.owner} — vos, desde otro runner` : one.owner)
   // Lo de un hito mío reclamado desde otra máquina no es de otro runner: se toma pasándolo a ésta (caso 602).
+  // Y si la reservó este runner, la reserva quedó acá y es lo único que se puede hacer desde ésta (caso 620).
   const awayLabel = (one) => `${one.owner} — vos, hito ${one.milestone} desde ${one.machine
-    ? `la máquina ${one.machine}` : 'una máquina que el reclamo no dice'}: ops claim <planning> ${one.milestone} --here`
+    ? `la máquina ${one.machine}` : 'una máquina que el reclamo no dice'}: ${one.reserved ? 'tu reserva quedó en esta '
+    + `máquina: soltala con ops release <planning> ${one.slug}, o pasá el hito con ` : ''}ops claim <planning> `
+    + `${one.milestone} --here`
   // Que el reclamo sea tuyo desde otro id ya se decía; que además haya un **plan escrito** bajo ese id, no.
   // Esa es la mitad que cuesta la sesión: los pasos ya hechos están en un archivo que nadie nombra, y el id
   // que lo recupera es justo el que esta sesión no supo deducir. Los dos datos están en el reclamo.
@@ -325,6 +331,10 @@ function context(dir, cli) {
   }
   if (!report.task) {
     console.log('TASK   (sin tarea disponible)')
+    const lost = report.strandedWip
+    if (lost) console.log(`WIP    ${lost.file} apunta a ${lost.task}, del hito ${lost.milestone}, que se trabaja desde `
+      + `${lost.machine ? `la máquina ${lost.machine}` : 'una máquina que el reclamo no dice'}: pasá el hito a ésta `
+      + `con ops claim <planning> ${lost.milestone} --here, o escribí status: IDLE en ese plan para tomar otra tarea`)
     lines()
     const { nextEpic: next } = report
     if (next) console.log(`EPIC   ${next.num}: ${next.title} — sin promover`)

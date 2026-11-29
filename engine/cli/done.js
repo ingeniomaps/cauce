@@ -141,6 +141,9 @@ function done(dir, slug, cli) {
   // Una tarea de un hito compartido la cierra quien lo tiene reclamado (caso 592), o quien la revisa (caso 601).
   if (V.heldByOther(milestone)) return fail(`${V.HELD(slug, milestone)} ${DR.ASK}`, REFUSED)
   if (V.shared(milestone) && !milestone.mine) return fail(V.UNCLAIMED(slug, milestone), REFUSED)
+  // Mío desde otra máquina: la que lo trabaja es la otra, y una tarea cerrada desde ésta no la cierra quien la hace
+  // (caso 620). Lo de quien revisa salió arriba, por `--reviewer`.
+  if (V.elsewhere(milestone)) return fail(V.AWAY(slug, milestone), REFUSED)
   // Un hito propio o reclamado del árbol: la entrada va a la raíz del árbol con su dueño, y el hito y la épica no se
   // tocan (abajo).
   const tree = V.workable(milestone)

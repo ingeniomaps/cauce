@@ -170,6 +170,14 @@ function releaseMilestone(root, milestone) {
   if (!milestone.held) return fail(`${id} no está reclamado por nadie.`, USAGE)
   if (!milestone.mine) return fail(`${id} lo tiene ${milestone.held.owner} desde ${milestone.held.started}: lo suelta `
     + 'quien lo reclamó.', REFUSED)
+  // La máquina que lo trabaja puede tener reservas sin publicar: soltado desde ésta, otra persona lo reclama y toma
+  // esas tareas (caso 620).
+  if (V.elsewhere(milestone)) {
+    const here = `pasalo a ésta con ops claim <planning> ${id} --here y soltalo después`
+    return fail(milestone.held.machine ? `${id} lo trabaja la máquina ${milestone.held.machine}: soltarlo desde ésta `
+      + `dejaría sin hito a la que lo trabaja. Soltalo desde allá, o ${here}.` : `${id} se reclamó antes de que el `
+      + `reclamo dijera desde qué máquina, así que no se sabe si ésta lo trabaja: ${here}.`, REFUSED)
+  }
   // Una tarea en curso del hito quedaría reservada a mi nombre en un hito que ya no tengo, y otra persona podría
   // reclamarlo y tomarla.
   const state = ST.snapshot(root)
@@ -255,8 +263,36 @@ function moveHere(root, names) {
     return fail(`${result.outcome === 'offline' ? 'sin red, ' : ''}pasar ${ids} a esta máquina no salió `
       + `(${result.reason}): quedó como en el árbol integrado. Volvé a correrlo.`, REFUSED)
   }
-  return console.log(`✓ ${ids} ${moving.length > 1 ? 'pasan' : 'pasa'} a esta máquina (${here.id}) y se publicó en el `
+  console.log(`✓ ${ids} ${moving.length > 1 ? 'pasan' : 'pasa'} a esta máquina (${here.id}) y se publicó en el `
     + `árbol de tareas${short(result.commit)}: sus tareas se toman desde acá`)
+  return leftBehind(root, away, here.id)
+}
+
+// Las reservas mías de esos hitos que llegaron hechas desde otra máquina (caso 620, decisión 1). Sale de lo integrado,
+// así que lo que esa máquina reservó y no publicó no está: es un aviso, y lo que protege es que desde allá `done` y
+// `release <hito>` se nieguen. Una reserva sin `machine`, de antes del caso, no se puede ubicar y se nombra aparte.
+function leftBehind(root, milestones, here) {
+  const view = V.of(root)
+  const slugs = new Set(milestones.flatMap((one) => one.tasks.map((task) => task.slug)))
+  const closed = V.done(view).set
+  const open = CL.read(path.join(view.tree.dir, 'people', view.tree.me.key))
+    .filter((one) => slugs.has(one.slug) && !closed.has(one.slug))
+  const left = open.filter((one) => one.machine && one.machine !== here)
+  const unknown = open.filter((one) => !one.machine)
+  const unplaced = unknown.length ? ` ${unknown.map((one) => `${one.slug} (${one.runner})`).join(', ')} `
+    + `${unknown.length > 1 ? 'no dicen' : 'no dice'} desde qué máquina se reservó, porque es de antes de que la `
+    + 'reserva lo dijera: si no es de ésta, se suelta desde la suya.' : ''
+  const ids = milestones.map(V.idOf).join(', ')
+  if (!left.length && !unknown.length) {
+    return console.log(`= ninguna reserva publicada de ${ids} quedó en otra máquina; lo que se haya reservado allá `
+      + 'sin publicar no se ve desde acá.')
+  }
+  const named = left.map((one) => `${one.slug} (${one.runner}, máquina ${one.machine})`).join(', ')
+  const where = left.length ? `quedan reservadas desde otra máquina: ${named}. Se sueltan desde allá con ops `
+    + 'release <planning> <tarea>, o pasá el hito de vuelta con --here.'
+    : `hay reservas publicadas de ${ids} que no se pueden ubicar.`
+  return console.log(`⚠ ${where} La lista es de lo publicado: lo que esa máquina reservó y no publicó no `
+    + `aparece.${unplaced}`)
 }
 
 module.exports = {

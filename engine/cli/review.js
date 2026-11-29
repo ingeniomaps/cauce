@@ -66,6 +66,9 @@ function review(dir, slug, cli) {
     return fail(`${slug} no tiene una reserva tuya en el árbol de tareas (${home}/claims/${slug}.md): pasa a Review `
       + 'lo que reservaste con ops claim.', REFUSED)
   }
+  // Pasarla a Review avanza la tarea hacia su cierre, y desde la máquina de antes sólo se suelta (caso 620).
+  const milestone = state.milestones.find((one) => one.tasks.some((task) => task.slug === slug))
+  if (V.elsewhere(milestone)) return fail(V.AWAY(slug, milestone), REFUSED)
   const file = path.join(claim.base, claim.at)
   const rel = `${home}/${claim.at}`
   const before = fs.readFileSync(file, 'utf8')

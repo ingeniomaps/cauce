@@ -51,6 +51,12 @@ function ownWip({ wips = [], done }, runner) {
   return { wip: stale ? null : own, stale }
 }
 
+// La tarea de un WIP que quedó en un hito trabajado desde otra máquina, con ese hito y esa máquina (caso 620).
+function strandedOf(milestones, slug) {
+  const milestone = milestones.find((one) => one.tasks.some((task) => task.slug === slug))
+  return { task: slug, milestone: V.idOf(milestone), machine: milestone.held.machine || '' }
+}
+
 function currentTask({ milestones, done, wips = [], claims = [] }, blockers = [], runner = '') {
   // El plan de otro runner no es asunto de éste: leerlo como propio era lo que le entregaba a un agente
   // la tarea que otro estaba construyendo, con el WIP ajeno adentro y diciéndole que estaba libre.
@@ -81,7 +87,11 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
   // soltarla— se nombra aparte: sin eso, el reclamo siguiente se niega con «este runner ya tiene» sobre una
   // tarea que ninguna línea de `context` mostraba.
   const manualHeld = manual.filter((slug) => mine.has(slug))
-  if (wip) {
+  // Lo que este runner reservó, o planeó, en un hito que ahora se trabaja desde otra máquina no es su tarea: `done` lo
+  // niega (caso 620). Tampoco se le ofrece otra, porque `claim` la negaría por la que ya tiene.
+  const awayTasks = new Set(milestones.filter(V.elsewhere).flatMap((one) => one.tasks.map((task) => task.slug)))
+  const stuck = wip ? awayTasks.has(wip.task) : [...mine].some((slug) => awayTasks.has(slug) && !done.set.has(slug))
+  if (wip && !stuck) {
     const active = queue.find((task) => task.slug === wip.task)
       || {
         slug: wip.task, hito: '', tier: wip.lane || '', cast: { build: '', review: [] },
@@ -95,9 +105,11 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
   // le ofrece a nadie, y en particular no a otro runner: lo que sigue a una tarea en vuelo es trabajo
   // del que la tiene, y dárselo a otro produce dos ramas que se van a pisar al integrar.
   const ready = (task) => (task.depends || []).every((dep) => done.set.has(dep))
-  const claimed = pending.find((task) => mine.has(task.slug))
+  const claimed = stuck ? null : pending.find((task) => mine.has(task.slug))
   return {
-    task: claimed || pending.find((task) => !others.has(task.slug) && ready(task)) || null,
+    task: stuck ? null : claimed || pending.find((task) => !others.has(task.slug) && ready(task)) || null,
+    // El plan en vuelo que quedó así, con su hito: `context` lo nombra, porque no lo ofrece y sin eso calla.
+    stranded: stuck && wip ? strandedOf(milestones, wip.task) : null,
     // Que la tarea devuelta ya sea mía o esté libre cambia lo que corresponde hacer con ella, y desde
     // afuera las dos se ven igual.
     claimed: Boolean(claimed),
@@ -112,7 +124,8 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
       const plan = claim.runner && wips.find((one) => one.task === task.slug && one.runner === P.wipName(claim.runner))
       return { slug: task.slug, owner: claim.owner, runner: claim.runner, wip: plan ? `${plan.runner}.md` : '',
         ...(claim.milestone ? { milestone: claim.milestone } : {}),
-        ...(claim.away ? { away: true, machine: claim.machine } : {}) }
+        ...(claim.away ? { away: true, machine: claim.machine, ...(mine.has(task.slug) ? { reserved: true } : {}) }
+          : {}) }
     }),
     // Lo que espera a otra tarea, con cuál y quién la tiene: la tercera causa por la que una cola puede
     // no ofrecer nada, y `context` las distingue por la misma razón que distingue las otras dos.
