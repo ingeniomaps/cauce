@@ -632,8 +632,9 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
 10. La consolidación de `done/` y del cierre de épicas en ops por PR, con `status: consolidated` escrito por cada dueño:
     sin ella, en el piloto ninguna épica se cierra. **Hecha** la consolidación en el caso 616: `ops tasks consolidate
     <ops-root> <hito>` archiva el hito, lo publica en el árbol y arma `consolidate/<persona>/<hito>` sobre el `main` de
-    ops con las entradas y el cierre de cada épica que completa, sin empujar. Falta `status: consolidated`, que es del
-    caso 617.
+    ops con las entradas y el cierre de cada épica que completa, sin empujar. **Hecho** `status: consolidated` en el
+    caso 617: lo que integra el árbol marca y archiva en `archive/<fecha>/done/` las entradas propias que el `main` de
+    ops traído tiene con el mismo `owner`, y `check` avisa de una marcada que ops ya no tiene.
 11. El reclamo viejo y soltarlo por quien lidera, y `ops offboard`: sin ellos, alguien de vacaciones bloquea su hito.
     Y lo que falta de «un hito se trabaja desde una sola máquina a la vez» (sección 7), que hoy niega sólo la reserva
     (caso 602): decidir qué pasa con las reservas que la máquina de antes conserva después de un `--here` —`context`
@@ -721,7 +722,11 @@ corre `ops tasks consolidate <ops-root> <hito>`, que publica lo que falte, archi
 imprime y contra el `main` de ese mismo remoto. El PR lo revisa quien lidera el alcance y se mergea con squash. Si la
 épica tiene historias en hitos de otras personas, la cierra quien consolide la última, y cuando el comando avisa de otra
 rama `consolidate/*` con la misma épica, el último en mergear actualiza su rama y vuelve a correrlo antes del merge
-(caso 616).
+(caso 616). Después del merge no hay que hacer nada: el próximo `ops tasks sync` de cada dueño —o cualquier comando que
+integre el árbol— marca `status: consolidated` y archiva lo que ops ya tiene, y sale con la publicación siguiente. Una
+corrección a una entrada hecha después de consolidarla no llega sola a ops, ni lo que se cambie en el PR vuelve al
+árbol: el sync que la archiva avisa una vez que los textos difieren, y la corrección se lleva a ops con un PR a mano
+(caso 617).
 
 ## 14. Decisiones
 

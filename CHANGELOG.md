@@ -99,6 +99,15 @@ diseño — eso vive en el commit y en el código.
   por quien tiene el hito pasa de error a aviso: es la misma tarea, que ops trajo antes que el árbol, y la salida dice
   que se integre. Sin la clave `tasks`, se niega como cualquier subcomando que no aplica.
 
+- **Lo que ops ya consolidó se marca y se archiva en el árbol** (caso 617). Cuando un comando que integra el árbol
+  —`ops tasks sync`, `--now`, `claim`, `done`, `review`, `consolidate`— ve en el `main` de ops que trajo una entrada de
+  `done/` propia, con el mismo `owner`, le escribe `status: consolidated` y la mueve a `archive/<fecha>/done/`, y lo
+  marcado sale con la publicación siguiente; así `done/` del árbol deja de crecer. Lee lo traído de origin, no el
+  checkout de la persona, que no se toca. No marca lo ajeno ni lo que en disco difiere de lo publicado; esto último lo
+  dice `ops tasks sync`, que lo reintenta en cada vuelta. Si el texto de ops difiere del del árbol, archiva el del árbol
+  y avisa una vez qué difiere: una corrección posterior a la consolidación se lleva a ops con un PR a mano. `check` avisa de una entrada marcada que ops ya no tiene, como la de
+  un PR revertido. Sin la clave `tasks`, nada cambia.
+
 - **Lo que un guard del proyecto le puede pedir al motor está escrito** (caso 575). Que `said()`, `wordsOf()` y
   `unauthorizedNow()` de `chat.js`, `HOW` de `approval.js` y `native()` de `confirm.js` son API para esos guards se decidió en el 556 y quedó sólo en su
   cierre: quien escribía un guard no lo encontraba y terminaba frenando también lo que pedía la persona. Ahora lo dicen
