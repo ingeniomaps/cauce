@@ -214,6 +214,23 @@ function inbox(view) {
   })
 }
 
+// Dónde está el archivo de una fila para quien la lee: lo del árbol, relativo a su raíz; lo de ops, a `planning/`.
+const shownFile = (view, one, file) => (fromTree(one) ? path.relative(view.tree.dir, path.join(one.base, file)) : file)
+
+// Las entradas del INBOX de cada alcance, para listarlas y para no repetir un nombre (caso 623). Con la clave `tasks`
+// cada una dice de cuál salió y `heads` junta los nombres sin repetirlos, también cuando el árbol no se pudo leer y
+// sólo hay ops; sin la clave todo es lo de siempre, y `heads` repite un nombre que esté dos veces.
+function inboxSections(view) {
+  if (!view.tree) return P.inboxSections(view.root)
+  const read = scopes(view).map(({ base, scope }) => ({ ...P.inboxSections(base), base, scope }))
+  const section = (key) => read.flatMap((one) => one.entries[key]
+    .map(({ name, text, file }) => ({ name, text, file: shownFile(view, one, file), scope: one.scope })))
+  const entries = Object.fromEntries(Object.keys(read[0].entries).map((key) => [key, section(key)]))
+  const heads = Object.fromEntries(Object.entries(entries)
+    .map(([key, found]) => [key, [...new Set(found.map((one) => one.name))]]))
+  return { heads, skipped: read.reduce((sum, one) => sum + one.skipped, 0), entries }
+}
+
 const errors = (view) => (view.tree ? view.tree.errors : [])
 
 // Un hito del árbol es propio (`people/<yo>/`, la única carpeta de persona que la vista lee) o compartido (un equipo
@@ -254,7 +271,8 @@ const ownerOf = (milestone) => (personal(milestone) ? milestone.scope.slice('peo
   : (workable(milestone) ? milestone.held.owner : ''))
 
 module.exports = {
-  of, treeOf, local, scopes, backlog, milestoneClaims, doneSources, done, claims, human, inbox, errors, fromTree,
+  of, treeOf, local, scopes, backlog, milestoneClaims, doneSources, done, claims, human, inbox, inboxSections,
+  shownFile, errors, fromTree,
   personal, shared, idOf, workable, heldByOther, elsewhere, FROM, HELD, AWAY, UNCLAIMED, claimsHome, doneHome, ownerOf,
   CLOSED,
 }

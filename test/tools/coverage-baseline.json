@@ -169,6 +169,11 @@
     "branches": 64,
     "functions": 100
   },
+  "engine/cli/inbox-human.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/cli/instance.js": {
     "lines": 95,
     "branches": 71,

@@ -19,7 +19,6 @@ const BK = require('../planning/backlog')
 const RN = require('../planning/renumber')
 const LN = require('../planning/lines')
 const CK = require('../planning/checkpoints')
-const HA = require('../planning/human-actions')
 const O = require('../core/ownership')
 const V = require('../planning/view')
 const DP = require('../planning/dependents')
@@ -246,8 +245,8 @@ function context(dir, cli) {
     // mismo criterio. Por qué no la encola una máquina está en la fase Pick de `autobuild`.
     nextEpic: (!task && [...state.epics].filter((one) => one.status === 'open')
       .sort((a, b) => String(a.num).localeCompare(String(b.num)))[0]) || null,
-    // Sólo en el JSON: lo leen los recorridos que escriben en el INBOX, para no repetir un nombre.
-    inbox: P.inboxHeads(root),
+    // Sólo en el JSON: lo leen los recorridos que escriben en el INBOX, para no repetir un nombre, tampoco del árbol.
+    inbox: V.inboxSections(view).heads,
     // Las reglas que rigen, con los overrides resueltos. Van acá porque `autobuild` ya lee este comando y
     // tiene prohibido abrir otros archivos para completar su contrato (caso 105).
     rules: O.effectiveRules(path.resolve(root, '..')),
@@ -427,33 +426,6 @@ function lessons(dir, cli) {
   }
 }
 
-// El INBOX entero, para quien promueve: desde el caso 216 vive en `INBOX.md` y en una carpeta por sección,
-// y leerlo a mano pierde la sección y el archivo que hay que borrar después.
-function inbox(dir, cli) {
-  const { entries, skipped } = P.inboxSections(planningRoot(dir))
-  if (cli.has('--json')) return console.log(JSON.stringify({ ...entries, skipped }))
-  const all = Object.values(entries).flat()
-  if (!all.length && !skipped) return console.log('= el INBOX está vacío')
-  for (const [section, found] of Object.entries(entries)) {
-    console.log(`${section[0].toUpperCase()}${section.slice(1)} (${found.length})`)
-    for (const one of found) console.log(`  - ${one.text}\n    ${one.file}`)
-  }
-  if (skipped) console.log(`\n${skipped} sin contar: falta el nombre en **negrita**`)
-}
-
-// La tabla entera, de sus dos fuentes y en un solo lugar. Las pendientes primero, que es lo que alguien viene
-// a buscar.
-function human(dir, cli) {
-  const rows = HA.read(planningRoot(dir))
-  const listed = [...rows.filter((row) => !row.resolved), ...rows.filter((row) => row.resolved)]
-    .map((row) => ({ task: row.task, state: row.state, origin: row.origin, action: row.action,
-      file: row.file || 'HUMAN_ACTIONS.md' }))
-  if (cli.has('--json')) return console.log(JSON.stringify(listed))
-  if (!listed.length) return console.log('= no hay acciones humanas registradas')
-  console.log('| Tarea | Estado | Origen | Acción concreta y condición de desbloqueo | Dónde |\n|---|---|---|---|---|')
-  for (const row of listed) console.log(`${HA.asRow({ ...row, raw: '' }).replace(/ \|$/, '')} | ${row.file} |`)
-}
-
 // Mueve una épica a otro número con las tareas que la citan (caso 217). Lo corre una persona al ver el
 // duplicado en `check`; el porqué de cada paso está en `engine/planning/renumber.js`.
 function renumberEpic(dir, epic, num) {
@@ -495,4 +467,4 @@ function splitBacklog(dir) {
   console.log(`${files.length} hito(s) pasaron a backlog/. Corré "ops check" y commiteá el cambio.`)
 }
 
-module.exports = { tree, context, recurring, lessons, inbox, human, renumberEpic, splitBacklog }
+module.exports = { tree, context, recurring, lessons, renumberEpic, splitBacklog }
