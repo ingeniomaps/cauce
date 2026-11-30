@@ -230,6 +230,15 @@ diseño — eso vive en el commit y en el código.
   dice ahora su `machine:`, y `--here` lista las reservas publicadas que quedaron en la otra máquina, con el aviso de
   que lo no publicado no se ve. Un reclamo de hito sin `machine` niega `release <hito>` hasta un `--here`, como ya
   hacía `claim`. Sin la clave `tasks` nada cambia.
+- **`ops human` y `ops inbox` listan también lo del árbol de tareas** (caso 623). Leían sólo el `planning/` de ops: con
+  una acción abierta en `teams/<t>/human/`, `human` decía «no hay acciones humanas registradas» mientras `context` la
+  mostraba, e `inbox` listaba menos ideas de las que contaba `ops tree`. Ahora leen ops, lo propio, los equipos propios
+  y global, y cada fila dice de qué alcance salió: una columna «Alcance» en `human`, `(<alcance>)` después de la ruta en
+  `inbox` y `scope` en `--json`. Las rutas del árbol son relativas a su raíz, que la salida de texto nombra en una línea
+  y `inbox --json` en `tree`. Con el árbol sin leer, los dos avisan por stderr que sólo se leyó ops. El `inbox` de
+  `context --json` junta los nombres de todos los alcances sin repetirlos, así que los recorridos que escriben en el
+  INBOX reciben también los nombres del árbol para no repetirlos. Sin la clave `tasks`, la salida es la de antes, byte
+  por byte.
 
 ## [0.124.0] - 2026-11-21
 
