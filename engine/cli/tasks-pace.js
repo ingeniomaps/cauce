@@ -72,7 +72,8 @@ const today = (treeDir, branch, person, now = new Date()) => tally(published(tre
 function warning(pace) {
   if (!pace || pace.count <= MANY) return ''
   return `⚠ es tu ${pace.count}.º commit del día en el árbol de tareas (${breakdown(pace.kinds)}): no frena nada, y `
-    + 'si nadie lo esperaba, lo propio puede quedar en esta máquina y salir con lo próximo que se publique'
+    + 'si nadie lo esperaba, lo propio puede quedar en esta máquina y salir con el cierre del día —el primer ops tasks '
+    + `sync desde ${pace.closedToday ? 'mañana a ' : ''}la hora de cierre— o con ops tasks sync --now`
 }
 
 // Las personas que lidera `me` según el registro: todas con `global`, o las de sus equipos.

@@ -861,6 +861,9 @@ const ON_LINE = LINE ? ` --line ${LINE}` : ''
 let RUNNER = null
 const shellArg = (value) => (/^[\w@%+=:,./-][\w@%+=:,./#-]*$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`)
 const runnerFlag = () => (RUNNER ? ` --runner-id ${shellArg(RUNNER)}` : ` --runner-root ${shellArg(ROOT)}`)
+// Cada `context` integra el árbol de tareas si la última vez fue hace más de este intervalo (caso 622, decisión 1):
+// bajo autobuild, 10 minutos, y no en cada lectura de cada fase. Bandera y no variable, por lo mismo que `--runner-id`.
+const SYNC_EVERY = ' --sync-every 10m'
 // Un valor transcripto por un agente: el vacío a veces llega con sus comillas escritas (caso 083).
 const unquoted = (value) => {
   let out = String(value || '').trim()
@@ -969,7 +972,7 @@ const registerHuman = async (prompt, label, slug = '') => {
   if (!slug) return ''
   const pending = async () => {
     const row = await clerk(
-      `Corré "node tools/ops.js context ${P}${ON_LINE}${runnerFlag()} ` +
+      `Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}${runnerFlag()} ` +
       `--json" desde ${ROOT}. Copiá en tasks el campo task de cada `
       + 'fila de humanActions, entero y tal cual, sin recortarlo ni corregirlo; si no hay ninguna, tasks va '
       + 'vacío. Poné readOk en true sólo si el comando salió con código 0 y devolvió JSON. El comando es la '
@@ -1055,7 +1058,7 @@ const readContext = () => readPlanning().then((read) => {
   return read
 })
 const readPlanning = () => clerk(
-  `Corré "node tools/ops.js context ${P}${ON_LINE}${runnerFlag()} --json" desde ${ROOT} ` +
+  `Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}${runnerFlag()} --json" desde ${ROOT} ` +
   `y reportá sólo lo que imprimió. ` +
   // Sin nombrarlos, un agente los dedujo: con el WIP en phase: Review contestó `awaiting-review` sobre un comando que
   // había dicho `""`, y la corrida paró buscando un checkpoint que no existía (caso 430).
@@ -1881,7 +1884,7 @@ while (rounds++ < MAX_TASKS) {
       (critiqued ? `Escribí en el WIP una sección ## Crítica con esto, tal cual: ${JSON.stringify(critiqued)}. ` : '') +
       `Registrá el reparto de cargos ${JSON.stringify(cast)} en las decisiones del WIP, para que después se ` +
       `pueda auditar quién revisó qué. Seguí el contrato de WIP exactamente. Al terminar corré ` +
-      `"node tools/ops.js context ${P}${ON_LINE}${runnerFlag()} ` +
+      `"node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}${runnerFlag()} ` +
       `--json" desde ${ROOT} y reportá con qué status quedó y, en steps, ` +
       `cuántos pasos pendientes cuenta ese comando en su campo wip. Tienen que ser ${plan.steps.length}: si ` +
       `cuenta otra cantidad, el formato de los pasos está mal; corregilo sin cambiar su texto y volvé a correrlo.`,
@@ -3025,7 +3028,7 @@ if (completed.length && contract.humanCheckpoint && !cut && !crossed) {
   )
   const holds = async () => {
     const read = await clerk(
-      `Corré "node tools/ops.js context ${P}${ON_LINE}${runnerFlag()} ` +
+      `Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}${runnerFlag()} ` +
       `--json" desde ${ROOT}. Copiá blocked y checkpoints de ` +
       `sus campos, ` +
       'tal cual. Poné readOk en true sólo si el comando salió con código 0 y devolvió JSON. El comando es la ' +

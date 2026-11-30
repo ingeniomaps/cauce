@@ -15,6 +15,8 @@ const LT = require('../core/line-trees')
 const P = require('../planning/parser')
 const V = require('../planning/view')
 const CT = require('./claims-tree')
+const S = require('./tasks-sync')
+const TS = require('./tasks-state')
 const { fail, planningRoot, shellWord, TODAY, USAGE, REFUSED } = require('./io')
 
 function claim(dir, names, cli) {
@@ -142,7 +144,7 @@ function claimTask(root, slug, cli, state, view) {
     // la lanzó: su rol le prohíbe empujar, y la orden contraria cada una la anotaba como desvío (caso 471). El reclamo
     // de un hito sí sale desde ella, por el canal del árbol y no por un push suyo (caso 592), y con él la reserva.
     if (process.env.CAUCE_DELEGATED !== '1' && !published) {
-      console.log(`  ${V.fromTree(milestone) ? TREE_ADVICE : publishAdvice(root, `${CL.DIR}/${slug}.md`)}`)
+      console.log(`  ${V.fromTree(milestone) ? treeAdvice(root) : publishAdvice(root, `${CL.DIR}/${slug}.md`)}`)
     }
     // Y con qué id volver. Este dato lo imprimía `ops worktree` al crear el árbol; en sidecar no se crea
     // ninguno, así que ese comando no corre nunca y el id no quedaba escrito en el único momento en que
@@ -180,9 +182,13 @@ function occupied({ root, home, target, slug, from, me, milestone }) {
     + `${at} a mano: soltar lo de otro es una decisión, no un comando.` }
 }
 
-// La reserva de una tarea del árbol la ven los runners de esta máquina, y los demás con la publicación siguiente.
-const TREE_ADVICE = 'reservada en tu carpeta del árbol de tareas: la ven tus runners de esta máquina, y sale con lo '
-  + 'próximo que publiques (ops tasks sync --now lo adelanta)'
+// La reserva de una tarea del árbol la ven los runners de esta máquina, y los demás con la publicación siguiente: el
+// cierre del día (caso 610) u otra antes. Es el texto paralelo al de `ops done` para lo que nadie espera.
+function treeAdvice(root) {
+  const when = TS.nextClosing(V.of(root).tree.dir, S.settings(path.resolve(root, '..')).tasks)
+  return 'reservada en tu carpeta del árbol de tareas: la ven tus runners de esta máquina, y sale con tu cierre del '
+    + `día —${when}— o con lo próximo que publiques (ops tasks sync --now lo adelanta)`
+}
 
 // Qué hacer con el reclamo para que el equipo lo vea. Sin remoto no hay a dónde empujarlo, y con
 // `runner.allowPush` apagado el push lo pide una persona: decirle al agente «empujá» lo mandaba contra un guard.

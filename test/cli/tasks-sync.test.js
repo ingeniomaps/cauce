@@ -103,8 +103,9 @@ test('con la clave del disco distinta de la de HEAD, nombra las dos, dice que fa
   const tracked = rev(bench.a, 'refs/remotes/origin/tasks')
   const refused = sync(bench.one)
   assert.equal(refused.status, 1)
-  assert.match(refused.stderr, /en disco \(\{"branch":"tasks","repo":"\/otro\/lado\.git"\}\) no es la de HEAD /)
-  assert.match(refused.stderr, /\(\{"branch":"tasks","repo":".*ops\.git"\}\): falta commitearla/)
+  assert.match(refused.stderr,
+    /en disco \(\{"branch":"tasks","closing":"23:59","repo":"\/otro\/lado\.git"\}\) no es la de HEAD /)
+  assert.match(refused.stderr, /\(\{"branch":"tasks","closing":"23:59","repo":".*ops\.git"\}\): falta commitearla/)
   assert.equal(rev(bench.a, 'refs/remotes/origin/tasks'), tracked, 'sin fetch')
 })
 

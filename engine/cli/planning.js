@@ -25,6 +25,8 @@ const DP = require('../planning/dependents')
 const RV = require('../planning/reviews')
 const K = require('./tasks-kept')
 const PACE = require('./tasks-pace')
+const F = require('./tasks-fresh')
+const TS = require('./tasks-state')
 const { fail, planningRoot, REFUSED, TODAY, USAGE } = require('./io')
 
 // Estado observable de planning sin mutar nada; base común de `tree` y de sus salidas.
@@ -106,6 +108,12 @@ function leftClaim(state, slug) {
 // Contexto mínimo suficiente para ejecutar una tarea, en lugar de releer roadmap, BACKLOG y WIP enteros.
 function context(dir, cli) {
   const root = planningRoot(dir)
+  const every = F.interval(cli.value('--sync-every'))
+  if (every === null) {
+    return fail(`--sync-every ${cli.value('--sync-every')}: va en segundos o minutos (45s, 10m), hasta 10m`, USAGE)
+  }
+  // Lo que se lista es el árbol de ahora y no el de la última vez que algo integró (caso 622).
+  const fresh = F.freshen(path.resolve(root, '..'), { every })
   const state = ST.snapshot(root)
   const everyMilestone = state.milestones
   // Acotar la cola a un hito es como un equipo se reparte trabajo sin coordinarse: dos personas en hitos
@@ -264,6 +272,14 @@ function context(dir, cli) {
   // Quien lidera ve quién de su alcance pasó de 3 commits en un día de la semana (caso 613, decisión 2).
   const pace = self && self.mounted && self.me ? PACE.crowded(path.resolve(root, '..'), self) : null
   if (pace) report.pace = pace
+  if (fresh.outcome !== 'off') {
+    report.treeSync = { outcome: fresh.outcome, at: fresh.at ? new Date(fresh.at).toISOString() : '',
+      failure: fresh.failure }
+  }
+  const missing = fresh.outcome === 'off' ? null : F.missing(path.resolve(root, '..'), view)
+  if (missing) report.opsMissing = missing
+  // Lo propio que lleva días sin salir, y el cierre del día que está esperando (caso 610).
+  if (self && self.mounted) report.local = TS.local(self.dir, new Date())
   if (cli.has('--json')) return console.log(JSON.stringify(report))
   if (staleWip) {
     console.log(`STALE  ${report.wipFile} apunta a ${staleWip}, que ya está en done/. `
@@ -272,6 +288,7 @@ function context(dir, cli) {
   const rules = () => console.log(`RULES  ${report.rules.join(', ') || '(ninguna)'}`)
   if (retained) for (const one of K.lines(retained)) console.log(one)
   for (const one of PACE.lines(report.pace)) console.log(one)
+  for (const one of [...F.lines(fresh), ...F.opsLines(missing), ...TS.lines(report.local || {})]) console.log(one)
 
   if (report.blocked === 'awaiting-review') {
     const body = P.read(path.join(root, held.file)).replace(/^---\n[\s\S]*?\n---\n/, '')

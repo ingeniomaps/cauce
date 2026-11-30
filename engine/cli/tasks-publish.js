@@ -27,6 +27,7 @@ const S = require('./tasks-sync')
 const PACE = require('./tasks-pace')
 const D = require('./tasks-disk')
 const K = require('./tasks-kept')
+const ST = require('./tasks-state')
 const { firstLine, GITIGNORE } = require('./tasks')
 
 // Cuántas veces se vuelve al `fetch` cuando el push llega junto con el de otra máquina: el tope acota lo que se gasta
@@ -222,7 +223,7 @@ function select(ctx, integrated) {
     && !sent.some((row) => row.path === one) && !K.holder(retained, one))) {
     blocked.push({ commit: touched.get(rel), path: rel, code: 'unjudged', why: WHY.unjudged })
   }
-  return { sent, left, lost, same, blocked }
+  return { sent, left, lost, same, blocked, touched }
 }
 
 const LABELS = [
@@ -378,11 +379,40 @@ function attempts(ctx, { atomic, reason, beforePush }) {
     + 'volvé a correrlo' })
 }
 
+// Lo que `publishOwn` publicaría ahora, sin commitear nada, para el cierre del día (caso 610): `paths` va de cada ruta
+// al día más viejo que se le conoce, su `mtime` o la fecha del commit local que la trae. Si un commit que va delante no
+// puede salir no sale nada (`blocked`): las rutas siguen contando para lo que `context` avisa, pero no disparan el
+// cierre (decisión 4 del 610). Corre con el candado tomado, desde `then` de `integrate`; null si no se sabe quién sos.
+function outgoing(instance, integrated) {
+  const { tree } = V.of(path.join(instance, 'planning'))
+  if (!tree.me) return null
+  const treeDir = fs.realpathSync(tree.dir)
+  const roles = new Set(require('../agents/catalog').list(instance).map((role) => role.slug))
+  const ctx = { instance, treeDir, branch: S.settings(instance).tasks.branch, me: tree.me, roles,
+    beforeCommit: () => {} }
+  const pick = select(ctx, integrated)
+  const paths = new Map()
+  const stuck = new Set(pick.blocked.map((one) => one.path))
+  const older = (rel, date) => {
+    const day = ST.dayOf(date)
+    if (!paths.has(rel) || day < paths.get(rel)) paths.set(rel, day)
+  }
+  for (const row of pick.sent) {
+    try { older(row.path, fs.lstatSync(path.join(treeDir, row.path)).mtime) } catch { older(row.path, new Date()) }
+  }
+  for (const [rel, sha] of [...pick.touched].filter(([one]) => !stuck.has(one))) {
+    older(rel, new Date(Number(S.out(treeDir, ['log', '-1', '--format=%ct', sha])) * 1000))
+  }
+  return { treeDir, paths, blocked: stuck.size > 0 }
+}
+
 // Publica lo propio del árbol de la instancia `instance`. `atomic`: rutas que salen o no quedan. `reason`: `claim`,
 // `waits`, `now` o `closing` (el cierre del día, que dispara el caso 610), que arma el mensaje. `beforeCommit` corre
 // después de las comprobaciones y `beforePush` antes de cada push: existen para que una prueba cambie un archivo o
-// haga empujar a la otra máquina en ese instante. Lo publicado trae `pace`, los commits de la persona en el día.
-function publishOwn(instance, { atomic = [], reason = 'now', beforeCommit = () => {}, beforePush = () => {} } = {}) {
+// haga empujar a la otra máquina en ese instante. `closes` es el día que queda cerrado si sale algo: lo pasa el cierre
+// del día sólo pasada la hora de cierre (caso 610). Lo publicado trae `pace`, los commits de la persona en el día.
+function publishOwn(instance, { atomic = [], reason = 'now', closes = '', beforeCommit = () => {},
+  beforePush = () => {} } = {}) {
   if (!REASONS.includes(reason)) throw new Error(`publishOwn: reason ${reason} no es ${REASONS.join(', ')}`)
   const set = S.settings(instance)
   if (set.refuse) return { outcome: 'refused', reason: set.refuse, usage: Boolean(set.usage) }
@@ -403,9 +433,14 @@ function publishOwn(instance, { atomic = [], reason = 'now', beforeCommit = () =
   const ctx = { instance, treeDir, branch: set.tasks.branch, me: tree.me, roles, beforeCommit }
   try {
     const result = attempts(ctx, { atomic, reason, beforePush })
+    if (result.outcome !== 'published') return result
+    const went = Boolean(result.commit || result.pushed)
+    ST.settle(treeDir, { left: result.left, closed: went ? closes : '' })
     // Contado con lo que acaba de salir: lo que no salió no es un commit del día (caso 613).
-    if (result.outcome !== 'published' || !(result.commit || result.pushed)) return result
-    return { ...result, pace: PACE.today(treeDir, ctx.branch, tree.me.key) }
+    if (!went) return result
+    // Si esta máquina ya hizo hoy su cierre, el aviso de más de 3 lo manda al de mañana (caso 610).
+    const closedToday = ST.read(treeDir).closedOn === ST.dayOf(new Date())
+    return { ...result, pace: { ...PACE.today(treeDir, ctx.branch, tree.me.key), closedToday } }
   } finally { taken.release() }
 }
 
@@ -435,4 +470,4 @@ function now(instance) {
   return { ok: false, usage: result.usage, text: `ops tasks sync --now: ${prefix}${result.reason}${kept}` }
 }
 
-module.exports = { publishOwn, now, report }
+module.exports = { publishOwn, outgoing, now, report }

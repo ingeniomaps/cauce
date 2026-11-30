@@ -30,6 +30,7 @@ const { env, firstLine } = require('./tasks')
 const D = require('./tasks-disk')
 const K = require('./tasks-kept')
 const M = require('./tasks-mark')
+const ST = require('./tasks-state')
 const { fail, opsRoot, REFUSED, TODAY, USAGE } = require('./io')
 
 // Los topes que el caso 590 propone, a ajustar en el piloto (plan, sección 14). Las variables existen para que las
@@ -45,7 +46,7 @@ const INDEX_TRIES = 3
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 const run = (dir, args, { input, network = false, extra = {} } = {}) => spawnSync('git', ['-C', dir, ...args],
   { encoding: input instanceof Buffer ? 'buffer' : 'utf8', input, env: { ...env(), ...extra },
-    maxBuffer: 256 * 1024 * 1024, ...(network ? { timeout: networkMs() } : {}) })
+    maxBuffer: 256 * 1024 * 1024, ...(network ? { timeout: network === true ? networkMs() : network } : {}) })
 const out = (dir, args) => {
   const result = run(dir, args)
   return result.status === 0 ? result.stdout.trim() : ''
@@ -92,17 +93,17 @@ function opsBranch(instance) {
 }
 
 // Trae `branches` de `origin`. Una rama que el remoto no tiene no es falta de red: se pregunta cuáles tiene sólo cuando
-// el `fetch` falló rápido, así un remoto colgado cuesta un tope y no dos.
-function fetch(dir, branches) {
+// el `fetch` falló rápido, así un remoto colgado cuesta un tope (`limit`) y no dos.
+function fetch(dir, branches, limit = networkMs()) {
   const spec = (names) => names.map((name) => `+refs/heads/${name}:refs/remotes/origin/${name}`)
   const pull = (names) => run(dir, ['fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin', ...spec(names)],
-    { network: true })
+    { network: limit })
   const offline = (result) => ({ offline: result.error && result.error.code === 'ETIMEDOUT'
-    ? `no respondió en ${Math.round(networkMs() / 1000)} s` : firstLine(result) })
+    ? `no respondió en ${Math.round(limit / 1000)} s` : firstLine(result) })
   const first = pull(branches)
   if (first.status === 0) return { missing: [] }
   if (first.error) return offline(first)
-  const listed = run(dir, ['ls-remote', '--heads', 'origin'], { network: true })
+  const listed = run(dir, ['ls-remote', '--heads', 'origin'], { network: limit })
   if (listed.status !== 0) return offline(first)
   const heads = listed.stdout.split('\n').map((line) => line.split('\t')[1])
   const present = branches.filter((name) => heads.includes(`refs/heads/${name}`))
@@ -209,10 +210,10 @@ function attempt(ctx, beforeWrite) {
   const { treeDir, branch, sidecar, instance, ops } = ctx
   const old = out(treeDir, ['rev-parse', '--verify', `refs/heads/${branch}`])
   if (!old) return { outcome: 'refused', reason: `${treeDir} no tiene la rama ${branch} con commits` }
-  const fetched = fetch(treeDir, sidecar && ops.branch ? [branch, ops.branch] : [branch])
+  const fetched = fetch(treeDir, sidecar && ops.branch ? [branch, ops.branch] : [branch], ctx.network)
   if (fetched.offline) return { outcome: 'offline', reason: `no se pudo traer ${branch} de origin: ${fetched.offline}` }
   if (!sidecar && ops.branch) {
-    const own = fetch(instance, [ops.branch])
+    const own = fetch(instance, [ops.branch], ctx.network)
     if (own.offline) ops.error = own.offline
     else if (own.missing.includes(ops.branch)) ops.error = `origin no tiene ${ops.branch}`
   }
@@ -294,70 +295,80 @@ function attempt(ctx, beforeWrite) {
 const lockOf = (treeDir) => out(treeDir, ['rev-parse', '--path-format=absolute', '--git-path', 'cauce-sync.lock'])
 
 // Integra el árbol de la instancia `instance`. `held` dice que quien llama ya tiene el candado y lo suelta él (el 598
-// lo sostiene integrando y empujando). `beforeWrite` corre antes de mover la rama: existe para que una prueba pueda
-// moverla en ese instante.
-function integrate(instance, { beforeWrite = () => {}, held = false, announce = true } = {}) {
+// lo sostiene integrando y empujando); `wait`, cuánto se espera el candado si no, y `network`, cada pedido al remoto.
+// `beforeWrite` corre antes de mover la rama: existe para que una prueba pueda moverla en ese instante. `then` corre
+// con el resultado y el candado todavía tomado, si no se negó: el cierre del día lee ahí qué publicaría (caso 610).
+function integrate(instance, { beforeWrite = () => {}, held = false, announce = true, wait = waitMs(),
+  network = networkMs(), then = () => {} } = {}) {
   const set = settings(instance)
   if (set.refuse) return { outcome: 'refused', reason: set.refuse, usage: Boolean(set.usage) }
   const { tree } = V.of(path.join(instance, 'planning'))
   if (!tree.mounted) return { outcome: 'refused', reason: tree.errors[0] }
   const treeDir = realOf(tree.dir)
-  const { branch } = set.tasks
   const lock = lockOf(treeDir)
-  const taken = held ? { release: () => {} } : acquire(waitMs(), lock)
+  const taken = held ? { release: () => {} } : acquire(wait, lock)
   if (!taken.release) {
     return { outcome: 'busy', reason: `otro ops tasks sync corre en este árbol (pid ${taken.holder}) y no terminó en `
-      + `${Math.round(waitMs() / 1000)} s; volvé a correrlo cuando termine, y si ese proceso ya no es un sync, borrá `
+      + `${Math.round(wait / 1000)} s; volvé a correrlo cuando termine, y si ese proceso ya no es un sync, borrá `
       + `${lock}` }
   }
   try {
-    // `--all`: con dos `pushurl`, `git push origin` empuja a los dos, y cada uno tiene que ser el de la clave.
-    const urls = [out(treeDir, ['remote', 'get-url', 'origin']),
-      ...out(treeDir, ['remote', 'get-url', '--push', '--all', 'origin']).split('\n')]
-    const destinations = [...new Set(urls)].map((url) => ({ url: url && resolved(url, treeDir), branch }))
-    const key = { repo: resolved(set.tasks.repo, instance), branch }
-    const verdict = decide(destinations, { channel: 'sync', tasks: key })
-    if (verdict.verdict !== 'allow') {
-      const off = verdict.off.map((one) => `${one.url || 'ninguno'}, rama ${one.branch}`).join('; ')
-      return { outcome: 'refused', reason: `el origin del árbol (${off}) no es el de la clave tasks (${key.repo}, rama `
-        + `${key.branch}): igualalos antes de integrar` }
-    }
-    // Lo que un sync que murió entre apartar y devolver dejó en el árbol: se dice, y se deja donde está.
-    const leftovers = run(treeDir, ['ls-files', '--others', '-z', '--', ':(glob)**/.cauce-sync-*']).stdout
-      .split('\0').filter(Boolean).sort()
-    // Lo retenido en vueltas anteriores (caso 621), leído antes de mover nada: si no se puede leer, no se integra.
-    const state = K.read(treeDir)
-    if (state.error) return { outcome: 'refused', reason: K.unreadable(state) }
-    const ctx = { treeDir, branch, instance, sidecar: set.mode === 'sidecar', ops: { branch: opsBranch(instance) },
-      indexFile: out(treeDir, ['rev-parse', '--path-format=absolute', '--git-path', 'cauce-sync.index']) }
-    for (let i = 1; i <= ATTEMPTS; i += 1) {
-      const result = attempt(ctx, i === 1 ? beforeWrite : () => {})
-      if (result.retry) continue
-      const kept = { retained: [], retainedStaged: [], released: [] }
-      if (['current', 'integrated', 'offline'].includes(result.outcome)) {
-        kept.released = K.reconcile(treeDir, state, result, TODAY(), branch)
-        K.write(state)
-        Object.assign(kept, { retained: K.list(state.kept), retainedStaged: K.list(state.staged) })
-      }
-      const { branch: name, error } = ctx.ops
-      const behind = name && !error ? Number(out(instance, ['rev-list', '--count',
-        `refs/heads/${name}..refs/remotes/origin/${name}`])) || 0 : 0
-      // Sin el `main` de ops traído en esta vuelta no se marca: marcar es haber visto la entrada ahí.
-      const settled = ['current', 'integrated'].includes(result.outcome) && name && !error && tree.me
-        ? M.mark({ instance, treeDir, me: tree.me.key, main: name, today: TODAY() }) : { marked: [], left: [] }
-      // Lo marcado se dice acá y no en cada comando que integra: así ninguno lo calla (revisión 3 del caso 617).
-      // Sin decir cuándo salen: con `--now`, `claim` o `done` salen en esa misma publicación, y con `consolidate`
-      // puede que no.
-      if (announce) for (const line of M.lines(settled)) process.stderr.write(`${line}\n`)
-      return { arrived: [], kept: [], conflicts: [], staged: [], rebased: 0, ...result, ...kept, attempts: i,
-        leftovers, ops: name ? { branch: name, behind, error } : null, consolidated: settled }
-    }
-    return { outcome: 'refused', reason: `la rama ${branch} se movió ${ATTEMPTS} veces mientras se integraba; no se `
-      + 'tocó nada, volvé a correrlo', attempts: ATTEMPTS }
+    const result = locked({ instance, set, tree, treeDir, beforeWrite, announce, network })
+    ST.stamp(treeDir, result)
+    if (['current', 'integrated', 'offline'].includes(result.outcome)) then(result)
+    return result
   } finally { taken.release() }
 }
 
-function report(result) {
+function locked({ instance, set, tree, treeDir, beforeWrite, announce, network }) {
+  const { branch } = set.tasks
+  // `--all`: con dos `pushurl`, `git push origin` empuja a los dos, y cada uno tiene que ser el de la clave.
+  const urls = [out(treeDir, ['remote', 'get-url', 'origin']),
+    ...out(treeDir, ['remote', 'get-url', '--push', '--all', 'origin']).split('\n')]
+  const destinations = [...new Set(urls)].map((url) => ({ url: url && resolved(url, treeDir), branch }))
+  const key = { repo: resolved(set.tasks.repo, instance), branch }
+  const verdict = decide(destinations, { channel: 'sync', tasks: key })
+  if (verdict.verdict !== 'allow') {
+    const off = verdict.off.map((one) => `${one.url || 'ninguno'}, rama ${one.branch}`).join('; ')
+    return { outcome: 'refused', reason: `el origin del árbol (${off}) no es el de la clave tasks (${key.repo}, rama `
+      + `${key.branch}): igualalos antes de integrar` }
+  }
+  // Lo que un sync que murió entre apartar y devolver dejó en el árbol: se dice, y se deja donde está.
+  const leftovers = run(treeDir, ['ls-files', '--others', '-z', '--', ':(glob)**/.cauce-sync-*']).stdout
+    .split('\0').filter(Boolean).sort()
+  // Lo retenido en vueltas anteriores (caso 621), leído antes de mover nada: si no se puede leer, no se integra.
+  const state = K.read(treeDir)
+  if (state.error) return { outcome: 'refused', reason: K.unreadable(state) }
+  const ctx = { treeDir, branch, instance, network, sidecar: set.mode === 'sidecar',
+    ops: { branch: opsBranch(instance) },
+    indexFile: out(treeDir, ['rev-parse', '--path-format=absolute', '--git-path', 'cauce-sync.index']) }
+  for (let i = 1; i <= ATTEMPTS; i += 1) {
+    const result = attempt(ctx, i === 1 ? beforeWrite : () => {})
+    if (result.retry) continue
+    const kept = { retained: [], retainedStaged: [], released: [] }
+    if (['current', 'integrated', 'offline'].includes(result.outcome)) {
+      kept.released = K.reconcile(treeDir, state, result, TODAY(), branch)
+      K.write(state)
+      Object.assign(kept, { retained: K.list(state.kept), retainedStaged: K.list(state.staged) })
+    }
+    const { branch: name, error } = ctx.ops
+    const behind = name && !error ? Number(out(instance, ['rev-list', '--count',
+      `refs/heads/${name}..refs/remotes/origin/${name}`])) || 0 : 0
+    // Sin el `main` de ops traído en esta vuelta no se marca: marcar es haber visto la entrada ahí.
+    const settled = ['current', 'integrated'].includes(result.outcome) && name && !error && tree.me
+      ? M.mark({ instance, treeDir, me: tree.me.key, main: name, today: TODAY() }) : { marked: [], left: [] }
+    // Lo marcado se dice acá y no en cada comando que integra: así ninguno lo calla (revisión 3 del caso 617).
+    // Sin decir cuándo salen: con `--now`, `claim` o `done` salen en esa misma publicación, y con `consolidate`
+    // puede que no.
+    if (announce) for (const line of M.lines(settled)) process.stderr.write(`${line}\n`)
+    return { arrived: [], kept: [], conflicts: [], staged: [], rebased: 0, ...result, ...kept, attempts: i,
+      leftovers, ops: name ? { branch: name, behind, error } : null, consolidated: settled }
+  }
+  return { outcome: 'refused', reason: `la rama ${branch} se movió ${ATTEMPTS} veces mientras se integraba; no se `
+    + 'tocó nada, volvé a correrlo', attempts: ATTEMPTS }
+}
+
+function report(result, marked = ': salen con lo próximo que publiques') {
   const lines = []
   if (result.outcome === 'current') {
     lines.push(result.unpublished ? '✓ origin todavía no tiene la rama del árbol: no hay nada que traer'
@@ -410,7 +421,7 @@ function report(result) {
     lines.push(`  ! quedaron apartados de un sync anterior: ${result.leftovers.join(', ')}; miralos y borralos a mano`)
   }
   const { left } = result.consolidated || { left: [] }
-  lines.push(...M.lines(result.consolidated, ': salen con lo próximo que publiques'))
+  lines.push(...M.lines(result.consolidated, marked))
   for (const one of left) lines.push(`  ! ${one.path}: ops ya la tiene y no se marcó (${one.why})`)
   const { ops } = result
   if (ops && ops.error) lines.push(`  ! no se pudo traer ${ops.branch} de ops: ${ops.error}`)
@@ -457,6 +468,10 @@ function resolve(instance, asked) {
 }
 
 function sync(dir, cli) {
+  // La espera al azar es sólo del cierre despegado (caso 610): --now y --resolve no tienen cierre que esperar.
+  if (cli && cli.has('--background') && (cli.has('--now') || cli.has('--resolve'))) {
+    fail('ops tasks sync: --background es del cierre del día y no va con --now ni con --resolve', USAGE)
+  }
   if (cli && cli.has('--resolve')) {
     const asked = cli.value('--resolve')
     if (!asked) fail('ops tasks sync --resolve: falta la ruta, relativa a la raíz del árbol de tareas', USAGE)
@@ -471,8 +486,11 @@ function sync(dir, cli) {
     if (published.ok) return console.log(published.text)
     return published.usage ? fail(published.text, USAGE) : fail(published.text, REFUSED)
   }
-  const result = integrate(opsRoot(dir), { announce: false })
-  if (result.outcome === 'current' || result.outcome === 'integrated') return console.log(report(result))
+  const C = require('./tasks-closing')
+  const closed = C.closing(opsRoot(dir), { background: Boolean(cli && cli.has('--background')) })
+  const result = closed.integrated
+  const ok = result.outcome === 'current' || result.outcome === 'integrated'
+  if (ok) return C.print(closed, report(result, C.marked(closed)))
   const message = `ops tasks sync: ${result.outcome === 'offline' ? 'sin red: ' : ''}${result.reason}`
   return result.usage ? fail(message, USAGE) : fail(message, REFUSED)
 }

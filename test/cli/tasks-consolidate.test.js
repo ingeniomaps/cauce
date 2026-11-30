@@ -238,7 +238,7 @@ test('con la instancia en una subcarpeta del repositorio de ops, la rama cierra 
   assert.equal(run(['init', one, '--name', 'acme', '--mode', 'embedded', '--no-install']).status, 0)
   const file = path.join(one, 'ops.config.json')
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-    tasks: { repo: path.join(root, 'tareas.git'), branch: 'tasks' } }, null, 2))
+    tasks: { repo: path.join(root, 'tareas.git'), branch: 'tasks', closing: '23:59' } }, null, 2))
   fs.writeFileSync(path.join(one, 'organization', 'people.json'), JSON.stringify(TEAM, null, 2))
   write(one, 'planning/roadmap/epic-001-sumas.md', epic('001', 'sumas', ['sumar']))
   write(mono, 'README.md', 'mono\n')

@@ -19,7 +19,10 @@ const ST = require('../planning/state')
 const V = require('../planning/view')
 const VA = require('./validate')
 const R = require('../core/repos')
+const F = require('./tasks-fresh')
+const S = require('./tasks-sync')
 const TP = require('./tasks-publish')
+const TS = require('./tasks-state')
 const { fail, planningRoot, TODAY, USAGE, REFUSED } = require('./io')
 
 // La aceptación como la recibe el runner: la propia o, si la tarea la hereda, el texto de los criterios que cita
@@ -89,21 +92,33 @@ function writeEntry(root, task, { cli, home, lane, extra }) {
   return target
 }
 
-const LATER = 'sale con lo próximo que publiques (ops tasks sync --now lo adelanta)'
+// Lo que nadie espera sale en el cierre del día de quien cierra (caso 610), o antes si publica otra cosa.
+function later(instance, treeDir) {
+  const when = TS.nextClosing(treeDir, S.settings(instance).tasks)
+  return `sale con tu cierre del día —${when}— o con lo próximo que publiques (ops tasks sync --now lo adelanta)`
+}
 
 // Un cierre que otra persona espera sale en el momento, con todo lo propio pendiente (plan, sección 8); el que nadie
 // espera queda en esta máquina. Lo que no sale no es un error: la entrada ya vale acá. El aviso depende de por qué no
 // salió: lo que pasa solo (sin red, el candado, la carrera) sale con la publicación siguiente; un rechazo, o una
 // entrada frenada por `check` o por un secreto, no sale hasta que se corrija.
 function publishClosed(root, slug, done, touched) {
+  const instance = path.resolve(root, '..')
+  // Quién espera se busca en el árbol de ahora (caso 614): lo que otra persona publicó después de la última
+  // integración también cuenta. Sin poder integrar se decide sobre lo local, y se dice.
+  const fresh = F.freshen(instance)
+  if (fresh.failure) {
+    console.warn(`⚠ no se pudo integrar (${fresh.failure}): se buscó quién espera en el árbol de esta máquina`)
+  }
   const view = V.of(root)
+  const after = later(instance, view.tree.dir)
   const waiters = DP.waitersOf(DP.treeTasks(view), slug, view.tree.me.key, done)
   if (!waiters.length) {
-    if (touched) console.log(`Queda en el árbol de tareas de esta máquina: nadie la espera, y ${LATER}.`)
+    if (touched) console.log(`Queda en el árbol de tareas de esta máquina: nadie la espera, y ${after}.`)
     return
   }
   const who = `${waiters.map((one) => `${one.slug} (${one.owner})`).join(', ')} espera ${slug}`
-  const result = TP.publishOwn(path.resolve(root, '..'), { reason: 'waits' })
+  const result = TP.publishOwn(instance, { reason: 'waits' })
   const entry = (result.left || []).find((one) => one.path === `done/${slug}.md`)
   const local = result.commit ? `el commit ${result.commit.slice(0, 8)} queda local` : ''
   if (result.outcome === 'published') {
@@ -117,7 +132,7 @@ function publishClosed(root, slug, done, touched) {
   if (result.outcome === 'published') return undefined
   if (result.outcome === 'offline' || result.outcome === 'busy' || result.race) {
     return console.warn(`⚠ ${who} y no se publicó: ${result.outcome === 'offline' ? 'sin red, ' : ''}`
-      + `${result.reason}: ${local || 'queda en el árbol de tareas de esta máquina'} y ${LATER}`)
+      + `${result.reason}: ${local || 'queda en el árbol de tareas de esta máquina'} y ${after}`)
   }
   return console.warn(`⚠ ${who} y no se publicó: ${result.reason}${local ? `; ${local}` : ''}`)
 }

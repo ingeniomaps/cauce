@@ -64,6 +64,27 @@ test('después del merge, el sync de ana marca y archiva lo que ops tiene, con e
     }
   })
 
+// Caso 610, revisión 1: si el mismo sync que marca publica el cierre del día, lo marcado ya salió con él.
+test('cuando el sync que marca publica el cierre del día, no promete que lo marcado sale después', (t) => {
+  const now = new Date()
+  if (now.getHours() * 60 + now.getMinutes() === 0) return t.skip('minuto de medianoche')
+  const at = bench('mark-closing')
+  at.close('sumar')
+  at.close('contar')
+  assert.equal(consolidate(at).status, 0)
+  merge(at)
+  const file = path.join(at.one, 'ops.config.json')
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'))
+  fs.writeFileSync(file, JSON.stringify({ ...config, tasks: { ...config.tasks, closing: '00:00' } }, null, 2))
+  ok(at.one, '-c', 'user.email=t@e', '-c', 'user.name=t', 'commit', '-q', '-m', 'hora de cierre', '--', file)
+  const synced = sync(at.one, ANA)
+  assert.equal(synced.status, 0, said(synced))
+  assert.match(synced.stdout, /\((contar, sumar|sumar, contar)\): salieron con el cierre del día$/m)
+  assert.doesNotMatch(synced.stdout, /salen con lo próximo que publiques/)
+  assert.equal(onBare(at.remote, 'tasks', archived('sumar')).status, 0, 'el archivado salió con el cierre')
+  return undefined
+})
+
 test('sin la entrada en ops, o con la de beto en planning/done/sumar.md, la de ana queda sin marcar y en done/', () => {
   const at = bench('mark-not-in-ops')
   at.close('sumar')

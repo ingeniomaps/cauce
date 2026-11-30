@@ -170,7 +170,7 @@ function usage() {
   ops onboard [ops-root] [--json]
   ops check <planning-dir> [--json] [--skip-roots] [--closed <tarea>[,<tarea>]]
   ops tree <planning-dir> [--no-color] [--json]
-  ops context <planning-dir> [--hito <slug>] [--line <nombre>] [--json]
+  ops context <planning-dir> [--hito <slug>] [--line <nombre>] [--sync-every <45s|10m>] [--json]
   ops contract <ops-root> [--json]
   ops bench <suelto|tarea|sidecar> [--force]
   ops copy <repo> [destino] [--max-mb N]
@@ -183,7 +183,7 @@ function usage() {
   ops renumber-epic <planning-dir> <epic-NNN-slug> <NNN>
   ops line <ops-root> <nombre> [<repo>...] [--env] [--json]
   ops tasks init <ops-root>
-  ops tasks sync <ops-root> [--now | --resolve <ruta>]
+  ops tasks sync <ops-root> [--now | --resolve <ruta> | --background]
   ops tasks consolidate <ops-root> <hito>
   ops lines <ops-root> [--json]
   ops lines join <ops-root> <nombre> [--apply] [--json]

@@ -224,6 +224,16 @@
     "branches": 93,
     "functions": 100
   },
+  "engine/cli/tasks-closing.js": {
+    "lines": 100,
+    "branches": 90,
+    "functions": 80
+  },
+  "engine/cli/tasks-fresh.js": {
+    "lines": 100,
+    "branches": 92,
+    "functions": 100
+  },
   "engine/cli/tasks-kept.js": {
     "lines": 98,
     "branches": 95,
@@ -243,6 +253,11 @@
     "lines": 92,
     "branches": 83,
     "functions": 93
+  },
+  "engine/cli/tasks-state.js": {
+    "lines": 100,
+    "branches": 98,
+    "functions": 100
   },
   "engine/cli/tasks-sync.js": {
     "lines": 97,

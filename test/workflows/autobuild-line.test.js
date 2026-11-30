@@ -171,7 +171,8 @@ test('la línea sale del argumento, y los comandos que contestan por la sesión 
     const commands = asked(prompts, /tools\/ops\.js (context|claim|release|done) /)
     assert.ok(commands.length > 1, JSON.stringify(args))
     for (const prompt of commands) {
-      const asks = /tools\/ops\.js (context|claim|release|done) \S+( T-1)?( --fields <[^>]+>)? --line pagos[" ]/
+      const asks = new RegExp('tools/ops\\.js (context|claim|release|done) \\S+( T-1)?( --fields <[^>]+>)?'
+        + '( --sync-every 10m)? --line pagos[" ]')
       assert.match(prompt, asks, JSON.stringify(args))
     }
     // El cierre suelta la reserva de la línea por `ops done` (caso 538).

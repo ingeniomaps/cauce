@@ -4,6 +4,7 @@
 // temporal, y lo que las pruebas de `tasks-sync` y `tasks-disk` hacen sobre él.
 
 const { outsideTempRoot, run } = require('./environment')
+const { fakeCommand } = require('./fakes')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -24,6 +25,8 @@ const commitAll = (dir, message) => { ok(dir, 'add', '-A'); ok(dir, 'commit', '-
 
 // Dos máquinas de una instancia en modo de tareas: la primera crea el árbol con dos carpetas y lo publica, la segunda
 // lo monta. En embebido el árbol es un repositorio propio. `people`, si viene, es el registro que se commitea en ops.
+// La hora de cierre es `23:59` y no la de por defecto: con `17:00`, cada sync con algo propio pendiente publicaba el
+// cierre del día (caso 610) según la hora a la que corriera la suite. Una prueba del cierre fija la suya.
 function machines(label, mode = 'sidecar', { people = null } = {}) {
   const root = outsideTempRoot(label)
   const remote = path.join(root, mode === 'sidecar' ? 'ops.git' : 'tareas.git')
@@ -34,7 +37,7 @@ function machines(label, mode = 'sidecar', { people = null } = {}) {
   assert.equal(run(['init', one, '--name', 'acme', '--mode', mode, '--no-install']).status, 0)
   const file = path.join(one, 'ops.config.json')
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
-    tasks: { repo: remote, branch: 'tasks' } }, null, 2))
+    tasks: { repo: remote, branch: 'tasks', closing: '23:59' } }, null, 2))
   if (people) fs.writeFileSync(path.join(one, 'organization', 'people.json'), JSON.stringify(people, null, 2))
   ok(one, 'init', '-q', '-b', 'main')
   commitAll(one, 'inicio')
@@ -74,4 +77,11 @@ function snapshot(dir) {
   return files
 }
 
-module.exports = { WHO, git, ok, rev, status, write, sync, commitAll, machines, publish, snapshot }
+// Deja colgado el remoto de las dos raíces de la máquina 1: un upload-pack que acepta y no contesta en 30 s. Es la red
+// de verdad colgada, que un remoto que falla rápido no muestra (caso 622, revisión 1).
+function hang(at) {
+  const pack = fakeCommand(path.join(at.root, 'bin'), 'upload-pack', '#!/bin/sh\nsleep 30\nexec git upload-pack "$@"\n')
+  for (const dir of [at.a, at.one]) ok(dir, 'config', 'remote.origin.uploadpack', pack)
+}
+
+module.exports = { WHO, git, ok, rev, status, write, sync, commitAll, machines, publish, snapshot, hang }

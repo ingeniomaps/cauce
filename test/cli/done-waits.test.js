@@ -85,7 +85,9 @@ test('un cierre que nadie espera no llega al bare y lo dice', () => {
   const before = rev(at.remote, 'tasks')
   const closed = close(at, 'restar')
   assert.equal(closed.status, 0, said(closed))
-  assert.match(closed.stdout, /^Queda en el árbol de tareas de esta máquina: nadie la espera, y sale con lo próximo /m)
+  assert.match(closed.stdout, new RegExp('^Queda en el árbol de tareas de esta máquina: nadie la espera, y sale con '
+    + 'tu cierre del día —el primer ops tasks sync desde las 23:59— o con lo próximo que publiques \\(ops tasks sync '
+    + '--now lo adelanta\\)\\.$', 'm'))
   assert.doesNotMatch(said(closed), OLD)
   assert.equal(rev(at.remote, 'tasks'), before, 'la rama tasks del bare no se movió')
   assert.equal(onBare(at, 'done/restar.md').status, 128)
@@ -125,7 +127,7 @@ test('con CAUCE_DELEGATED=1 el cierre que otro espera llega al bare', () => {
   assert.equal(onBare(at, 'done/sumar.md').status, 0)
 })
 
-test('sin red el cierre esperado queda como commit local, lo dice, y sale con lo próximo que se publique', () => {
+test('sin red el cierre esperado queda como commit local, lo dice, y sale en el cierre del día o antes', () => {
   const at = bench('done-waits-offline')
   const away = `${at.remote}-fuera`
   fs.renameSync(at.remote, away)
@@ -133,7 +135,8 @@ test('sin red el cierre esperado queda como commit local, lo dice, y sale con lo
   try { closed = close(at, 'sumar') } finally { fs.renameSync(away, at.remote) }
   assert.equal(closed.status, 0, said(closed))
   assert.match(closed.stderr, /^⚠ facturar \(beto\) espera sumar y no se publicó: sin red, .*: el commit [0-9a-f]{8} /m)
-  assert.match(closed.stderr, /queda local y sale con lo próximo que publiques \(ops tasks sync --now lo adelanta\)/)
+  assert.match(closed.stderr, /queda local y sale con tu cierre del día —el primer ops tasks sync desde las 23:59— o /)
+  assert.match(closed.stderr, /con lo próximo que publiques \(ops tasks sync --now lo adelanta\)$/m)
   assert.equal(fs.existsSync(path.join(at.a, 'done', 'sumar.md')), true, 'la entrada vale en esta máquina')
   assert.equal(onBare(at, 'done/sumar.md').status, 128)
   const later = as(ANA, at.one, ['tasks', 'sync', at.one, '--now'])
@@ -141,7 +144,7 @@ test('sin red el cierre esperado queda como commit local, lo dice, y sale con lo
   assert.equal(onBare(at, 'done/sumar.md').status, 0, 'el sync siguiente lo lleva')
 })
 
-const LATER = /sale con lo próximo que publiques|queda local/
+const LATER = /cierre del día|con lo próximo que publiques|queda local/
 
 test('si un secreto frena la entrada, lo demás sale, se dice qué quedó afuera y no se promete que sale después', () => {
   const at = bench('done-waits-secret')

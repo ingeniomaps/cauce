@@ -9,6 +9,7 @@ const VALUED_FLAGS = new Set([
   '--name', '--mode', '--fixture', '--payload', '--period', '--record', '--runner', '--integration',
   '--task', '--promote', '--hito', '--reason', '--service', '--line', '--hash', '--closed', '--fields', '--max-mb',
   '--files', '--label', '--session', '--pr', '--branch', '--runner-id', '--runner-root', '--resolve',
+  '--sync-every',
 ])
 
 // Las que valen en cualquier comando y por eso no declara ninguno. `--runner-id` fija el id del runner como
@@ -25,7 +26,7 @@ const FLAGS = {
   onboard: ['--json'],
   check: ['--json', '--skip-roots', '--closed'],
   tree: ['--json', '--no-color'],
-  context: ['--json', '--hito', '--line'],
+  context: ['--json', '--hito', '--line', '--sync-every'],
   contract: ['--json'],
   bench: ['--force'],
   copy: ['--max-mb'],
@@ -41,7 +42,7 @@ const FLAGS = {
   claim: ['--json', '--line', '--here'],
   runners: ['--json'],
   worktree: ['--json', '--line'],
-  tasks: ['--now', '--resolve'],
+  tasks: ['--now', '--resolve', '--background'],
   release: ['--line'],
   done: ['--fields', '--line', '--skip-roots', '--reviewer'],
   review: ['--pr', '--branch'],

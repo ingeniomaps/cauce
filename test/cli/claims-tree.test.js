@@ -54,7 +54,7 @@ test('tomar una tarea de un hito libre reclama el hito y reserva la tarea, en lo
     assert.equal(subjects(at.remote)[0], 'claim ana.cobros (ana)', mode)
     assert.equal(shown(at.remote, 'tasks', 'claims/ana.cobros.md').stdout, claim, `${mode}: salió el reclamo`)
     assert.equal(shown(at.remote, 'tasks', 'people/ana/claims/cobrar.md').status, 0, `${mode}: y la reserva con él`)
-    assert.doesNotMatch(taken.stdout, /sale con lo próximo que publiques/, `${mode}: la reserva ya salió`)
+    assert.doesNotMatch(taken.stdout, /cierre del día/, `${mode}: la reserva ya salió`)
     assert.deepEqual(status(at.a), [], mode)
     assert.doesNotMatch(taken.stdout + taken.stderr, NOT_YET, mode)
   }
@@ -134,7 +134,9 @@ test('dos runners de una persona no reciben la misma tarea de un hito reclamado'
   const second = as(R2, at.one, ['claim', at.p1, 'reembolsar'])
   assert.equal(second.status, 0, second.stderr)
   assert.doesNotMatch(second.stdout, /reclamado entero/, 'el hito ya era suyo: no se vuelve a publicar')
-  assert.match(second.stdout, /reservada en tu carpeta del árbol de tareas/)
+  assert.match(second.stdout, new RegExp('reservada en tu carpeta del árbol de tareas: la ven tus runners de esta '
+    + 'máquina, y sale con tu cierre del día —el primer ops tasks sync desde las 23:59— o con lo próximo que '
+    + 'publiques \\(ops tasks sync --now lo adelanta\\)$', 'm'))
 })
 
 test('un reclamo de hito no es una reserva: runners no lo lista y check no lo da por abandonado', () => {
