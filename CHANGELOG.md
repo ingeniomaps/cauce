@@ -89,6 +89,16 @@ diseño — eso vive en el commit y en el código.
   no existen—, así que no conviene prenderla; sin la clave, la salida de cada comando y lo que se le dicta a un agente
   son los de siempre.
 
+- **`ops tasks consolidate <ops-root> <hito>` lleva a ops lo cerrado en un hito del árbol** (caso 616). Integra, se
+  niega nombrando lo que falta —una tarea sin cerrar, una entrada que no le toca, una retenida por `sync`, un hito que
+  tiene otra persona—, archiva el hito y lo publica en el árbol, y arma `consolidate/<persona>/<hito>` sobre el `main`
+  de ops con las entradas de `done/` y el cierre de cada épica que ese PR completa, sin tocar el checkout. No empuja ni
+  abre el PR: dice el comando, porque publicar en ops es de la persona. Avisa de la épica que queda abierta, con lo que
+  le falta y de quién es, y de otra rama `consolidate/*` que trae historias de la misma épica. En un hito compartido,
+  quien lo tiene lleva también lo que cerró quien lo tuvo antes. Y la tarea del árbol con el nombre de una consolidada
+  por quien tiene el hito pasa de error a aviso: es la misma tarea, que ops trajo antes que el árbol, y la salida dice
+  que se integre. Sin la clave `tasks`, se niega como cualquier subcomando que no aplica.
+
 - **Lo que un guard del proyecto le puede pedir al motor está escrito** (caso 575). Que `said()`, `wordsOf()` y
   `unauthorizedNow()` de `chat.js`, `HOW` de `approval.js` y `native()` de `confirm.js` son API para esos guards se decidió en el 556 y quedó sólo en su
   cierre: quien escribía un guard no lo encontraba y terminaba frenando también lo que pedía la persona. Ahora lo dicen

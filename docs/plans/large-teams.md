@@ -630,7 +630,10 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
 9. Los disparos de fin de sesión y de fin de turno: sumar `SessionEnd` al adaptador de Gemini, y el hook que despega
    `sync`. Con ellos se mide la firma desde el proceso despegado, que puede no tener agente de gpg ni pinentry (caso 598).
 10. La consolidación de `done/` y del cierre de épicas en ops por PR, con `status: consolidated` escrito por cada dueño:
-    sin ella, en el piloto ninguna épica se cierra.
+    sin ella, en el piloto ninguna épica se cierra. **Hecha** la consolidación en el caso 616: `ops tasks consolidate
+    <ops-root> <hito>` archiva el hito, lo publica en el árbol y arma `consolidate/<persona>/<hito>` sobre el `main` de
+    ops con las entradas y el cierre de cada épica que completa, sin empujar. Falta `status: consolidated`, que es del
+    caso 617.
 11. El reclamo viejo y soltarlo por quien lidera, y `ops offboard`: sin ellos, alguien de vacaciones bloquea su hito.
     Y lo que falta de «un hito se trabaja desde una sola máquina a la vez» (sección 7), que hoy niega sólo la reserva
     (caso 602): decidir qué pasa con las reservas que la máquina de antes conserva después de un `--here` —`context`
@@ -712,7 +715,13 @@ que el molde dice del modo ops y en el de tareas deja de valer: «No commitea.»
 el árbol tienen el canal de R10. Y se suma lo que el molde no dice: `ops review`, y los campos `phase`, `branch` y `pr`
 de la reserva en `template/planning/claims/README.md` (caso 601); y `ops review-take` y `--role review --task` en
 `delivery/teamwork.md` y en el paso 12 de `template/planning/PROTOCOL.md`, que hoy los dicen sólo la ayuda del CLI y la
-parada `review-not-ready` (caso 605).
+parada `review-not-ready` (caso 605). Dice cómo se consolida: con todas las tareas del hito cerradas, quien lo tiene
+corre `ops tasks consolidate <ops-root> <hito>`, que publica lo que falte, archiva el hito y arma
+`consolidate/<persona>/<hito>` sobre el `main` de ops; **el push y el PR los hace la persona**, con el comando que
+imprime y contra el `main` de ese mismo remoto. El PR lo revisa quien lidera el alcance y se mergea con squash. Si la
+épica tiene historias en hitos de otras personas, la cierra quien consolide la última, y cuando el comando avisa de otra
+rama `consolidate/*` con la misma épica, el último en mergear actualiza su rama y vuelve a correrlo antes del merge
+(caso 616).
 
 ## 14. Decisiones
 
@@ -797,6 +806,10 @@ parada `review-not-ready` (caso 605).
   con `check` en el CI del molde, que bajaría a todas las instancias.
 - **2026-11-29 — El nombre reusado del 604 es aviso, y no error, cuando la entrada de ops tiene `owner` igual a quien
   tiene el hito** (caso 616). Una máquina del dueño que bajó ops sin integrar el árbol frenaba cada sesión.
+- **2026-11-29 — En un hito compartido, quien lo tiene consolida todas las entradas de sus tareas, también las de quien
+  lo tuvo antes, cada una con su `owner`** (caso 616). Sin eso, un hito que cambió de manos no lo consolidaba nadie. La
+  entrada ajena viaja sólo si su `owner` tuvo el hito según lo publicado de `claims/<hito>.md` y su nombre no está en
+  otro hito vivo del árbol.
 - **2026-11-29 — Quien lidera un equipo suelta los reclamos viejos de su equipo; quien lidera lo global, los de lo
   global y los de cualquier equipo** (caso 618).
 - **2026-11-29 — Una baja se declara con `left` en `organization/people.json`, por PR** (caso 619). Borrar la entrada
