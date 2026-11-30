@@ -455,15 +455,17 @@ Cómo se dispara:
 
 - **Al cerrar la sesión,** en el evento de fin de sesión de cada runner: `SessionEnd` en Claude Code —documentado en su
   referencia de hooks—, en Codex, que ya lo instala (`automatization/runners/codex/hooks.json:24`), y en Gemini CLI,
-  cuya referencia oficial lo documenta como «cuando el CLI sale o se limpia la sesión» (hoy el adaptador de Cauce instala
-  sólo `BeforeTool`, `BeforeAgent` y `AfterAgent`). Integra, y publica si pasó la hora de cierre o hay algo de un día
-  anterior. **El hook despega `sync` con `setsid` y vuelve:** Claude Code cancela un hook de fin de sesión a los 1.500 ms
-  y Gemini no deja salir mientras corre (sección 2, medido). Corre al cerrar la terminal y con `SIGTERM`; con `SIGKILL`
+  cuya referencia oficial lo documenta como «cuando el CLI sale o se limpia la sesión»; el adaptador de Cauce lo suma
+  desde el caso 615. Integra, y publica si pasó la hora de cierre o hay algo de un día
+  anterior. **El hook despega `sync` y vuelve:** Claude Code cancela un hook de fin de sesión a los 1.500 ms
+  y Gemini no deja salir mientras corre (sección 2, medido). Despega con un `spawn` de node y `detached: true`, no con
+  `setsid(1)`: es de util-linux y no existe en macOS ni en Windows, y en Linux el hijo queda igual líder de su propia
+  sesión, con pid = pgid = sid (caso 615). Corre al cerrar la terminal y con `SIGTERM`; con `SIGKILL`
   no, y lo cubre el sync siguiente. Dos fines de sesión a la vez en un worktree los ordena el candado.
 - **Al fin de turno, en segundo plano,** donde no hay fin de sesión —`Stop` en Antigravity
-  (`automatization/runners/antigravity/hooks.json:26`)— y como respaldo en los demás, sólo si pasaron 30 minutos desde el
-  último, salvo una `urgent` pendiente, que no espera. Igual que el fin de sesión: integra, y publica si pasó la hora de
-  cierre o hay algo de un día anterior.
+  (`automatization/runners/antigravity/hooks.json:26`)— y como respaldo en los demás salvo Codex, que sólo tiene
+  `SessionEnd` (sección 14), sólo si pasaron 30 minutos desde el último, salvo una `urgent` pendiente, que no espera.
+  Igual que el fin de sesión: integra, y publica si pasó la hora de cierre o hay algo de un día anterior.
 - **No corre como guard:** ningún guard escribe en el repositorio (`approval.js:15-16`, R26), y el error de un guard de
   `stop` no frena (`run.js:366-372`): un `sync` fallido se perdería. Es un hook aparte que lo lanza y deja el último
   error donde `ops context` lo muestra.
@@ -634,11 +636,16 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    la clave del mensaje y con su día local. **Hecho** el cierre del día y lo de un día anterior en el caso 610:
    `ops tasks sync` sin `--now` publica con `reason: 'closing'` en el primer sync pasada la hora que tenga algo propio
    pendiente, y lo pendiente desde un día anterior en cualquier sync; con `--background` espera al azar fuera del
-   candado, y `ops context` dice `LOCAL` lo que lleva más de un día sin salir. Falta el disparo, que es el punto 9 (caso
-   615), y las `urgent` (caso 611). **Hecha** la mitad de «quién espera» en el caso 614: `ops done` integra antes de
-   decidir, con la espera corta de la lectura, y sin red decide sobre lo local y lo dice.
+   candado, y `ops context` dice `LOCAL` lo que lleva más de un día sin salir. **Hecho** el disparo, que es el punto 9
+   (caso 615); faltan las `urgent` (caso 611). **Hecha** la mitad de «quién espera» en el caso 614: `ops done` integra
+   antes de decidir, con la espera corta de la lectura, y sin red decide sobre lo local y lo dice.
 9. Los disparos de fin de sesión y de fin de turno: sumar `SessionEnd` al adaptador de Gemini, y el hook que despega
    `sync`. Con ellos se mide la firma desde el proceso despegado, que puede no tener agente de gpg ni pinentry (caso 598).
+   **Hecho** en el caso 615: `automatization/hooks/tasks-sync.sh` llama a `engine/hooks/sync-launch.js`, que lanza
+   `ops tasks sync --background` despegado y vuelve. Claude Code y Gemini lo instalan en `SessionEnd` —el de Claude Code
+   tampoco estaba— y en su fin de turno; Codex, en `SessionEnd`; Antigravity, en el `Stop` de su puente. Lo que devolvió
+   queda en `<git-dir>/cauce-sync.background`, y `ops context` dice `SYNC` si el cierre no salió. La firma se midió:
+   firma con la frase en la caché de gpg-agent y con ssh-agent, y sin caché `pinentry-curses` falla sin terminal.
 10. La consolidación de `done/` y del cierre de épicas en ops por PR, con `status: consolidated` escrito por cada dueño:
     sin ella, en el piloto ninguna épica se cierra. **Hecha** la consolidación en el caso 616: `ops tasks consolidate
     <ops-root> <hito>` archiva el hito, lo publica en el árbol y arma `consolidate/<persona>/<hito>` sobre el `main` de
@@ -715,6 +722,15 @@ anterior, y que el disparo de fin de sesión lo lanza con `--background`, que es
 publica en el momento. Que `ops context` dice `LOCAL` lo que lleva más de un día sin publicar, y a qué hora sale un
 cierre que está esperando; `ÁRBOL local`, con la hora y la causa, cuando lista sin haber podido integrar; y `OPS`, la
 épica o las entradas de `done/` que el `main` local de ops no tiene, con qué traerlas (casos 610, 622 y 614).
+Dice quién lanza el cierre: un hook que no es un guard, `automatization/hooks/tasks-sync.sh`, en Claude Code y Gemini al
+fin de sesión y, como mucho cada 30 minutos, al de turno; en Codex sólo al fin de sesión, y en Antigravity en su `Stop`.
+Lanza `ops tasks sync --background` despegado, vuelve siempre con 0 y sin la clave `tasks` no hace nada; su salida va a
+`<git-dir>/cauce-sync.log`. Si el cierre no salió, `ops context` lo dice en una línea `SYNC` mientras quede algo propio
+sin publicar —con qué hacer, si fue la firma u otro rechazo—, hasta que algo propio salga o, si fue un error al ver qué
+publicaría, hasta el próximo sync que lo vea: «SYNC   el cierre de las 17:42 (fin de sesión) no se publicó porque no se
+pudo firmar (…): sin terminal, gpg no pudo pedir la frase…; corré ops tasks sync --now en una terminal». Sin terminal
+firma con la frase en la caché de gpg-agent o con la clave en ssh-agent. Y en Codex, después del `upgrade`, el hook
+nuevo se vuelve a confiar con `/hooks` (caso 615).
 Y dice que hasta la fase 2 (punto 14) un subagente puede correr `ops tasks sync` completo sin que nada lo
 frene: el límite lo sostiene R10, no un guard (caso 593). Dice que lo que `sync` retuvo vive por worktree, en
 `<git-dir>/cauce-sync.kept`, así que volver a montar el árbol sobre lo que quedó modificado lo suelta, y el próximo
@@ -880,9 +896,26 @@ y un commit escrito a mano con la forma del motor cuenta igual (caso 613).
   anexo); un corte por tiempo se nombra «no respondió en 15 s» y no «sin red».
 - **2026-11-30 — Mientras nada dispare el cierre solo, `done`, `claim` y el aviso de más de 3 dicen que lo hace el
   primer `ops tasks sync` pasada la hora de cierre** (caso 610), y «desde mañana» si esta máquina ya cerró hoy. Lo
-  cambia el disparo de fin de sesión (caso 615).
+  cambia el disparo de fin de sesión (caso 615). Cumplida el mismo día: con el 615, los tres textos suman quién lanza
+  ese sync en cada runner.
 - **2026-11-30 — Un cierre de un día anterior publicado antes de la hora no cuenta como el cierre de hoy** (caso 610):
   el de la tarde sale igual. Cuesta dos commits `(day close)` ese día.
+- **2026-11-30 — Lo que devolvió el sync despegado va en `<git-dir>/cauce-sync.background`, aparte de
+  `cauce-sync.last`** (caso 615). `stamp` reescribe `cauce-sync.last` entero con el candado tomado y el lanzador escribe
+  sin candado; y un lanzamiento que tocara `tried` movería el intervalo con que `context` integra (caso 622).
+- **2026-11-30 — `context` dice `SYNC` sólo para lo que hay que hacer** (caso 615): un cierre despegado que no salió,
+  mientras quede algo propio sin publicar y ninguna publicación propia posterior lo haya dejado viejo, y el aviso de más
+  de 3 de un cierre publicado hoy. Un error al ver qué publicaría lo borra además el próximo sync que sí lo vea. Lo
+  que no integró lo dice `ÁRBOL`.
+- **2026-11-30 — Sólo el sync que intentó publicar, o no pudo ver qué publicaría, escribe su resultado** (caso 615).
+  Con `-p`, el fin de turno y el de sesión lanzan dos syncs con unos 290 ms de diferencia, y el que no hizo nada
+  pisaba al que publicó. El doble lanzamiento se acepta: lo ordena el candado y cuesta una vuelta de red.
+- **2026-11-30 — El texto de una firma fallida sale de lo medido** (caso 615): nombra la caché de gpg-agent y ssh-agent
+  sólo cuando gpg no pudo pedir la frase, y no nombra el pinentry gráfico, que no se midió.
+- **2026-11-30 — Antigravity no lanza el sync con la entrada vacía** (caso 615): es la sonda de `install` y `doctor`, y
+  lanzar ahí publicaba el cierre del día al instalar.
+- **2026-11-30 — La `urgent` que salta los 30 minutos del fin de turno la conecta el 611** (caso 615; decidido por quien
+  coordina): el lanzador deja el punto, y su prueba se movió allá.
 
 **Abiertas, con lo que las cierra:**
 

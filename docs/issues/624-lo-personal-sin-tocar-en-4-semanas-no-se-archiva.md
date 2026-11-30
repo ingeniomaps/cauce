@@ -121,3 +121,8 @@ después del contraste independiente, que lo pidió como caso.
   pendiente (`engine/cli/tasks-state.js:71`). Lo que se archiva es justo lo que nadie toca hace semanas, así que en una
   máquina sin nada nuevo que publicar no hay cierre y el archivado del fix 2 no corre: tiene que contar como pendiente,
   o correr aunque no haya otra cosa.
+- 615 (construido el 2026-11-30, todavía `abierto`): el cierre del día ya no espera a que alguien escriba `ops tasks
+  sync`. Con la clave `tasks`, el fin de sesión y, como mucho cada 30 minutos, el de turno lanzan `ops tasks sync
+  --background` despegado (`engine/hooks/sync-launch.js:28`); Codex sólo en el de sesión, y Antigravity sólo en el de
+  turno. El archivado del fix 2 corre entonces sin que nadie lo pida, pero sólo cuando ese sync publica: sigue el hueco
+  de arriba, una máquina sin nada nuevo no cierra.

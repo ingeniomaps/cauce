@@ -158,3 +158,7 @@ Redacción de los casos de la fase 1c, 2026-11-29, sobre `a3ff0210`.
   `due({ now, closing, closedOn, pendingSince })`; la llama `closing()` (`engine/cli/tasks-closing.js:28`), que publica
   con `reason: 'closing'`. Lo pendiente que mira sale de `outgoing` (`engine/cli/tasks-publish.js:386`), y con un commit
   local que no puede salir el cierre no se intenta. Una `urgent` que `due` mire entra por ahí, y publica con `waits`.
+- 615 (construido el 2026-11-30, todavía `abierto`): el lanzador deja el punto donde entra la `urgent`,
+  `urgentPending` en `engine/hooks/sync-launch.js:24`, que hoy devuelve que no hay ninguna. Con una pendiente, el fin de
+  turno lanza aunque no hayan pasado 30 minutos. La prueba de la tabla del 615 «con una `urgent` pendiente, el fin de
+  turno lanza aunque no pasaron 30 minutos» se movió acá, junto a la de `test/cli/tasks-launch.test.js:122`.

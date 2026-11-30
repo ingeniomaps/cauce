@@ -85,9 +85,11 @@ diseño — eso vive en el commit y en el código.
   para su dueño, porque nacería hecha, y un nombre repetido entre dos personas es un aviso para las dos. `check` avisa
   además de lo que parece una credencial —un token de GitHub, GitLab, AWS o Slack, o una clave privada— en lo que la
   persona publica del árbol, con el archivo, la línea y el formato y nunca el valor; avisa y no frena. Fuera de los
-  reclamos y de lo que otra persona espera, todavía nada publica solo —el cierre del día lo corre un `ops tasks sync`
-  escrito a mano, y los disparos de fin de sesión no existen—, así que no conviene prenderla; sin la clave, la salida de
-  cada comando y lo que se le dicta a un agente son los de siempre.
+  reclamos y de lo que otra persona espera, lo propio sale con el cierre del día, que lanzan los fines de sesión y de
+  turno (caso 615, abajo). Todavía no conviene prenderla: faltan piezas de la fase 1c —sin el reclamo viejo y `ops
+  offboard` (casos 618 y 619), alguien de vacaciones bloquea su hito—, y los guards de la fase 2 van antes de que el
+  modo lo use alguien fuera del piloto. Sin la clave, la salida de cada comando y lo que se le dicta a un agente son los
+  de siempre.
 
 - **`ops tasks consolidate <ops-root> <hito>` lleva a ops lo cerrado en un hito del árbol** (caso 616). Integra, se
   niega nombrando lo que falta —una tarea sin cerrar, una entrada que no le toca, una retenida por `sync`, un hito que
@@ -124,10 +126,10 @@ diseño — eso vive en el commit y en el código.
   cualquier sync lo que lleva pendiente desde un día anterior. Lo que esa publicación no llevaría —lo de otra persona,
   lo que frena `check`, un secreto, lo retenido— no lo dispara, y sin nada propio no hay commit. Lo pendiente y desde
   cuándo quedan escritos por máquina, fuera del repositorio, y `ops context` dice `LOCAL` cuando algo lleva más de un
-  día sin salir. Con `--background`, que va a poner el disparo de fin de sesión, antes de publicar espera al azar hasta
-  5 s por persona del registro, con tope de 10 minutos, fuera del candado, y `context` dice a qué hora sale; a mano
-  publica en el momento. Hasta que exista ese disparo, el cierre lo corre quien escribe `ops tasks sync`, y `ops done`,
-  `ops claim` y el aviso de más de 3 lo dicen así. `ops context` integra antes de listar si la última vez fue hace más
+  día sin salir. Con `--background`, que pone el disparo de fin de sesión y de turno (caso 615), antes de publicar
+  espera al azar hasta 5 s por persona del registro, con tope de 10 minutos, fuera del candado, y `context` dice a qué
+  hora sale; a mano publica en el momento. `ops done`, `ops claim` y el aviso de más de 3 dicen cuándo sale y quién lo
+  lanza. `ops context` integra antes de listar si la última vez fue hace más
   de 60 segundos —`--sync-every`, hasta 10 minutos, y `autobuild` lo dicta en 10—, y si no puede, lista lo local con una
   línea `ÁRBOL` que dice desde cuándo y por qué; una línea `OPS` nombra la épica que citan las tareas del árbol y el
   `main` local de ops no tiene, y las entradas de `done/` consolidadas que le faltan. `ops done` integra antes de buscar
@@ -155,6 +157,21 @@ diseño — eso vive en el commit y en el código.
 - **`automation doctor` repite el límite de los repos de producto con git propio** (caso 578). Lo decía sólo `install`,
   una vez: abierta en un repo así, una sesión no corre los guards de Cauce. Ahora `doctor` lo avisa mientras la
   instancia declare uno, con la salida y dónde está escrito el límite, y el aviso de `install` remite ahí.
+
+- **El cierre del día se lanza solo al terminar una sesión o un turno** (caso 615). Con la clave `tasks`, un hook
+  nuevo, `automatization/hooks/tasks-sync.sh`, lanza `ops tasks sync --background` despegado y vuelve enseguida, siempre
+  con 0: en Claude Code y Gemini, al fin de sesión y, como mucho cada 30 minutos, al de turno; en Codex, sólo al fin de
+  sesión; en Antigravity, en su `Stop`. No es un guard y no frena nada. Lo que devolvió ese sync queda en el git-dir del
+  árbol, y si el cierre no salió —una firma que falló, un error al ver qué publicaría— `ops context` lo dice en una
+  línea `SYNC` mientras quede algo propio sin publicar —con qué hacer, si fue la firma u otro rechazo—, hasta que algo
+  propio salga o, si fue un error al ver qué publicaría, hasta el próximo sync que lo vea. Medido desde el proceso
+  despegado, gpg firma si la frase está en la caché de gpg-agent, y la firma SSH con la clave en `ssh-agent`; sin caché,
+  `pinentry-curses` no puede pedir la frase, no se publica nada y la línea lo dice. `ops done`, `ops claim` y el aviso
+  de más de 3 nombran quién lanza el cierre en cada runner. **El próximo `upgrade` agrega el hook**: `SessionEnd` en
+  Claude Code y en Gemini, que el adaptador no instalaba, y una entrada más en su fin de turno y en el `SessionEnd` de
+  Codex. Después del `upgrade` hay que reinstalar el adaptador con `automation install`, que `doctor` pide; y **en Codex
+  hay que volver a confiar los hooks** con `/hooks`, porque el nuevo llega sin confiar y Codex no lo corre hasta
+  entonces. Sin la clave `tasks`, el hook sale con 0 sin crear nada y la salida de cada runner es la de siempre.
 
 ### Corregido
 

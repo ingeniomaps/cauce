@@ -157,3 +157,9 @@ Redacción de los casos de la fase 1c, 2026-11-29, sobre `a3ff0210`.
   pendiente (`engine/cli/tasks-state.js:71`). El `wip/` del runner no vive en el árbol, así que un día en que la sesión
   trabajó una tarea sin escribir nada publicable no hay cierre y el `seen:` del fix 2 no se renueva: la renovación tiene
   que contar como pendiente, o correr aunque no haya otra cosa.
+- 615 (construido el 2026-11-30, todavía `abierto`): el cierre del día ya no espera a que alguien escriba `ops tasks
+  sync`. Con la clave `tasks`, el fin de sesión y, como mucho cada 30 minutos, el de turno lanzan `ops tasks sync
+  --background` despegado (`engine/hooks/sync-launch.js:28`); Codex sólo en el de sesión, y Antigravity sólo en el de
+  turno. Cada lanzamiento corre `closing()`, pero publica sólo si `due` ve algo propio pendiente, así que el hueco de
+  arriba sigue: el `seen:` no se renueva en un día sin nada publicable. Si la renovación corre en cada sync y no sólo
+  en el que publica, este disparo la hace llegar sin que nadie la pida.
