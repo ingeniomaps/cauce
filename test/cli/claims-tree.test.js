@@ -135,8 +135,9 @@ test('dos runners de una persona no reciben la misma tarea de un hito reclamado'
   assert.equal(second.status, 0, second.stderr)
   assert.doesNotMatch(second.stdout, /reclamado entero/, 'el hito ya era suyo: no se vuelve a publicar')
   assert.match(second.stdout, new RegExp('reservada en tu carpeta del árbol de tareas: la ven tus runners de esta '
-    + 'máquina, y sale con tu cierre del día —el primer ops tasks sync desde las 23:59— o con lo próximo que '
-    + 'publiques \\(ops tasks sync --now lo adelanta\\)$', 'm'))
+    + 'máquina, y sale con tu cierre del día —el primer ops tasks sync desde las 23:59, que lanzan el fin de sesión y, '
+    + 'como mucho cada 30 minutos, el de turno \\(Codex sólo tiene el de sesión, y Antigravity sólo el de turno\\)— o '
+    + 'con lo próximo que publiques \\(ops tasks sync --now lo adelanta\\)$', 'm'))
 })
 
 test('un reclamo de hito no es una reserva: runners no lo lista y check no lo da por abandonado', () => {

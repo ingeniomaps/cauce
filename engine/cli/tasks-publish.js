@@ -283,8 +283,14 @@ function commit(ctx, sent, text) {
     const made = S.run(treeDir, ['commit-tree', ...(sign ? ['-S'] : []), tree, '-p', parent, '-F', '-'],
       { input: text })
     if (made.status !== 0) {
-      return { refuse: `no se pudo hacer el commit${sign ? ' firmado (commit.gpgsign)' : ''}: ${firstLine(made)}; `
-        + 'no se publicó nada' }
+      // La primera línea de git es «gpg failed to sign the data:», y el porqué viene después, en la de gpg (caso 615).
+      const why = sign && String(made.stderr).split('\n').find((line) => line.startsWith('gpg: '))
+      // Que gpg no pudo pedir la frase lo dicen sus mensajes, traducidos salvo «ioctl» y «pinentry». Las líneas de
+      // estado no: `PINENTRY_LAUNCHED` prueba que la pidió, y la persona pudo cancelarla (revisión 2 del caso 615).
+      const passphrase = sign && String(made.stderr).split('\n')
+        .some((line) => !line.startsWith('[GNUPG:]') && /pinentry|ioctl|\btty\b/i.test(line))
+      return { refuse: `no se pudo hacer el commit${sign ? ' firmado (commit.gpgsign)' : ''}: ${firstLine(made)}`
+        + `${why ? ` ${why}` : ''}; no se publicó nada`, passphrase }
     }
     const sha = made.stdout.trim()
     if (S.run(treeDir, ['update-ref', `refs/heads/${branch}`, sha, parent]).status !== 0) {
@@ -358,7 +364,9 @@ function attempts(ctx, { atomic, reason, beforePush }) {
       return { outcome: 'refused', reason: `no sale ${missing.join(', ')}: ${why.join('; ')}`, left: pick.left }
     }
     made = pick.sent.length ? commit(ctx, pick.sent, message(reason, ctx.me.key, pick.sent, atomic)) : null
-    if (made && made.refuse) return { outcome: 'refused', reason: made.refuse, left: pick.left }
+    if (made && made.refuse) {
+      return { outcome: 'refused', reason: made.refuse, left: pick.left, passphrase: Boolean(made.passphrase) }
+    }
     const done = { sent: pick.sent.map((row) => row.path), left: pick.left, attempts: i }
     if (integrated.outcome === 'offline') return end({ outcome: 'offline', reason: integrated.reason, ...done })
     const ahead = Number(S.out(ctx.treeDir, ['rev-list', '--count', `refs/heads/${ctx.branch}`,
@@ -435,7 +443,7 @@ function publishOwn(instance, { atomic = [], reason = 'now', closes = '', before
     const result = attempts(ctx, { atomic, reason, beforePush })
     if (result.outcome !== 'published') return result
     const went = Boolean(result.commit || result.pushed)
-    ST.settle(treeDir, { left: result.left, closed: went ? closes : '' })
+    ST.settle(treeDir, { left: result.left, closed: went ? closes : '', published: went ? Date.now() : 0 })
     // Contado con lo que acaba de salir: lo que no salió no es un commit del día (caso 613).
     if (!went) return result
     // Si esta máquina ya hizo hoy su cierre, el aviso de más de 3 lo manda al de mañana (caso 610).

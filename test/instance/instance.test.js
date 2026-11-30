@@ -94,7 +94,7 @@ test('init produce una instancia autocontenida y no sobrescribe', () => {
   // Recién instalado, nadie confió los hooks ni el proyecto, y sin eso Codex no corre ninguno: son los dos únicos
   // errores (casos 434 y 583).
   const doctor = run(['automation', 'doctor', target, 'codex'])
-  assert.match(doctor.stderr + doctor.stdout, /✗ codex: 4 hook\(s\) de .* sin confiar/)
+  assert.match(doctor.stderr + doctor.stdout, /✗ codex: 5 hook\(s\) de .* sin confiar/)
   assert.match(doctor.stderr + doctor.stdout, /✗ codex: .* no es un proyecto confiado/)
   assert.match(doctor.stderr + doctor.stdout, /codex: 2 error\(es\)/)
   assert.equal(run(['automation', 'install', target, 'gemini']).status, 0)

@@ -280,6 +280,10 @@ function context(dir, cli) {
   if (missing) report.opsMissing = missing
   // Lo propio que lleva días sin salir, y el cierre del día que está esperando (caso 610).
   if (self && self.mounted) report.local = TS.local(self.dir, new Date())
+  // Lo que dejó el último sync despegado (caso 615): sin esto, su error no lo ve nadie.
+  const background = self && self.mounted ? TS.backgroundLines(TS.backgroundOf(self.dir),
+    { paths: report.local.paths, published: TS.read(self.dir).published }) : []
+  if (background.length) report.backgroundSync = background
   if (cli.has('--json')) return console.log(JSON.stringify(report))
   if (staleWip) {
     console.log(`STALE  ${report.wipFile} apunta a ${staleWip}, que ya está en done/. `
@@ -288,7 +292,9 @@ function context(dir, cli) {
   const rules = () => console.log(`RULES  ${report.rules.join(', ') || '(ninguna)'}`)
   if (retained) for (const one of K.lines(retained)) console.log(one)
   for (const one of PACE.lines(report.pace)) console.log(one)
-  for (const one of [...F.lines(fresh), ...F.opsLines(missing), ...TS.lines(report.local || {})]) console.log(one)
+  for (const one of [...F.lines(fresh), ...F.opsLines(missing), ...TS.lines(report.local || {}), ...background]) {
+    console.log(one)
+  }
 
   if (report.blocked === 'awaiting-review') {
     const body = P.read(path.join(root, held.file)).replace(/^---\n[\s\S]*?\n---\n/, '')

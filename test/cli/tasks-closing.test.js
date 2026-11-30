@@ -274,11 +274,11 @@ test('con algo de hace dos días, context dice LOCAL con la fecha y los días', 
 test('el aviso de más de 3 commits manda lo que nadie espera al cierre del día', () => {
   const PACE = require('../../engine/cli/tasks-pace')
   const said = PACE.warning({ count: 4, kinds: { now: 4 } })
-  assert.match(said, /salir con el cierre del día —el primer ops tasks sync desde la hora de cierre— o con ops tasks /)
+  assert.match(said, /el primer ops tasks sync desde la hora de cierre, que lanzan el fin de sesión y el de turno— o /)
   assert.match(said, /sync --now$/)
   assert.doesNotMatch(said, /con lo próximo que se publique/)
   assert.match(PACE.warning({ count: 4, kinds: { closing: 4 }, closedToday: true }),
-    /salir con el cierre del día —el primer ops tasks sync desde mañana a la hora de cierre— o con ops tasks /)
+    /cierre del día —el primer ops tasks sync desde mañana a la hora de cierre, que lanzan el fin de sesión /)
 })
 
 test('si hoy ya salió el cierre, done y claim dicen que lo que queda sale mañana', (t) => {
@@ -288,7 +288,7 @@ test('si hoy ya salió el cierre, done y claim dicen que lo que queda sale maña
   assert.equal(sync(at).status, 0)
   assert.equal(state(at).closedOn, dayOf(new Date()), 'hoy ya cerró')
   const claimed = as(ANA, at.one, ['claim', at.p1, 'restar'])
-  assert.match(claimed.stdout, /sale con tu cierre del día —el primer ops tasks sync desde mañana a las 00:00— o /)
+  assert.match(claimed.stdout, /sale con tu cierre del día —el primer ops tasks sync desde mañana a las 00:00, que /)
   const closed = as(ANA, at.one, ['done', at.p1, 'restar', '--fields', at.fields])
   assert.equal(closed.status, 0, said(closed))
   assert.match(closed.stdout, /nadie la espera, y sale con tu cierre del día —el primer ops tasks sync desde mañana a /)

@@ -7,9 +7,14 @@
 // (decisión 1).
 //
 // La espera va antes del candado del worktree, porque con el candado tomado las demás sesiones de la máquina
-// quedarían en `busy`. Queda escrita en `waiting`, que es lo que `ops context` lee para decir cuándo sale.
+// quedarían en `busy`. Queda escrita en `waiting`, que es lo que `ops context` lee para decir cuándo sale. Y lo que
+// devolvió el sync despegado queda en `cauce-sync.background`: nadie mira su salida (caso 615).
 
+const fs = require('node:fs')
+const path = require('node:path')
 const PE = require('../planning/people')
+const V = require('../planning/view')
+const PACE = require('./tasks-pace')
 const S = require('./tasks-sync')
 const ST = require('./tasks-state')
 const TP = require('./tasks-publish')
@@ -25,7 +30,17 @@ const peopleOf = (instance) => {
 // Integra y, si toca, publica el cierre: `{ integrated, cause, published, skipped }`. `now`, `random` y `sleep` son
 // opciones y no variables de entorno: sólo una prueba en el mismo proceso las cambia, así que ninguna sirve para
 // adelantar el cierre ni para apagar la espera.
-function closing(instance, { background = false, now = new Date(), random = Math.random, sleep = pause } = {}) {
+function closing(instance, options = {}) {
+  const closed = decide(instance, options)
+  if (!options.background) return closed
+  const { tree } = V.of(path.join(instance, 'planning'))
+  if (tree && tree.mounted) {
+    ST.settleBackground(fs.realpathSync(tree.dir), closed, PACE.warning(closed.published && closed.published.pace))
+  }
+  return closed
+}
+
+function decide(instance, { background = false, now = new Date(), random = Math.random, sleep = pause } = {}) {
   let state = null
   let treeDir = ''
   let blocked = false

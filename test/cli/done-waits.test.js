@@ -86,8 +86,9 @@ test('un cierre que nadie espera no llega al bare y lo dice', () => {
   const closed = close(at, 'restar')
   assert.equal(closed.status, 0, said(closed))
   assert.match(closed.stdout, new RegExp('^Queda en el árbol de tareas de esta máquina: nadie la espera, y sale con '
-    + 'tu cierre del día —el primer ops tasks sync desde las 23:59— o con lo próximo que publiques \\(ops tasks sync '
-    + '--now lo adelanta\\)\\.$', 'm'))
+    + 'tu cierre del día —el primer ops tasks sync desde las 23:59, que lanzan el fin de sesión y, como mucho cada 30 '
+    + 'minutos, el de turno \\(Codex sólo tiene el de sesión, y Antigravity sólo el de turno\\)— o con lo próximo que '
+    + 'publiques \\(ops tasks sync --now lo adelanta\\)\\.$', 'm'))
   assert.doesNotMatch(said(closed), OLD)
   assert.equal(rev(at.remote, 'tasks'), before, 'la rama tasks del bare no se movió')
   assert.equal(onBare(at, 'done/restar.md').status, 128)
@@ -135,7 +136,8 @@ test('sin red el cierre esperado queda como commit local, lo dice, y sale en el 
   try { closed = close(at, 'sumar') } finally { fs.renameSync(away, at.remote) }
   assert.equal(closed.status, 0, said(closed))
   assert.match(closed.stderr, /^⚠ facturar \(beto\) espera sumar y no se publicó: sin red, .*: el commit [0-9a-f]{8} /m)
-  assert.match(closed.stderr, /queda local y sale con tu cierre del día —el primer ops tasks sync desde las 23:59— o /)
+  assert.match(closed.stderr, /queda local y sale con tu cierre del día —el primer ops tasks sync desde las 23:59, /)
+  assert.match(closed.stderr, /sólo el de turno\)— o /)
   assert.match(closed.stderr, /con lo próximo que publiques \(ops tasks sync --now lo adelanta\)$/m)
   assert.equal(fs.existsSync(path.join(at.a, 'done', 'sumar.md')), true, 'la entrada vale en esta máquina')
   assert.equal(onBare(at, 'done/sumar.md').status, 128)

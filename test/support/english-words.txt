@@ -643,6 +643,7 @@ empty
 enable
 enabled
 end
+ended
 ends
 enforcing
 engine
@@ -876,6 +877,7 @@ govern
 governance
 governed
 governing
+gpg
 grant
 granted
 graphql
@@ -1809,6 +1811,7 @@ scripts
 seal
 search
 second
+seconds
 secret
 secrets
 section
@@ -2175,6 +2178,7 @@ upgraded
 upgrades
 ups
 upstream
+urgent
 uri
 url
 urls

@@ -4,9 +4,12 @@
 // no la presencia del archivo.
 //
 // - `cauce-sync.pending` (caso 610): cada ruta propia que se puede publicar y todavía no salió, con el primer día en
-//   que un sync la vio así; `closedOn`, el día de la última publicación de cierre de esta máquina; y `waiting`, hasta
-//   cuándo espera un cierre despegado antes de publicar.
+//   que un sync la vio así; `closedOn`, el día de la última publicación de cierre de esta máquina; `waiting`, hasta
+//   cuándo espera un cierre despegado antes de publicar; y `published`, cuándo salió lo último propio (caso 615).
 // - `cauce-sync.last` (caso 622): cuándo integró esta máquina por última vez, cuándo lo intentó y por qué falló.
+// - `cauce-sync.background` (caso 615): cuándo y con qué evento lanzó el hook el último sync despegado, y qué devolvió
+//   ese sync. Va aparte del anterior y no como campos suyos: `stamp` lo reescribe entero con el candado tomado, y un
+//   lanzamiento que tocara `tried` movería el intervalo con que `context` integra (caso 622).
 //
 // Un archivo que no se puede leer cuenta como vacío. A diferencia de lo retenido (`tasks-kept.js`), acá perder el
 // estado no publica nada de más: adelanta un cierre o repite el de hoy, y la fecha se recupera del `mtime`.
@@ -17,6 +20,7 @@ const { env } = require('./tasks')
 
 const PENDING = 'cauce-sync.pending'
 const LAST = 'cauce-sync.last'
+const BACKGROUND = 'cauce-sync.background'
 // La hora de cierre si `tasks.closing` no la dice (plan, sección 8).
 const CLOSING = '17:00'
 // La espera del cierre despegado: uniforme entre 0 y 5 s por persona del registro, con tope (plan, sección 8).
@@ -46,10 +50,12 @@ function read(treeDir) {
   const raw = load(file)
   const pending = raw.pending && typeof raw.pending === 'object' && !Array.isArray(raw.pending) ? raw.pending : {}
   return { file, pending: Object.fromEntries(Object.entries(pending).filter(([, day]) => /^\d{4}-\d{2}-\d{2}$/
-    .test(day))), closedOn: text(raw.closedOn), waiting: text(raw.waiting) }
+    .test(day))), closedOn: text(raw.closedOn), waiting: text(raw.waiting),
+  published: Number.isFinite(raw.published) ? raw.published : 0 }
 }
 
-const write = (state) => save(state.file, { pending: state.pending, closedOn: state.closedOn, waiting: state.waiting })
+const write = (state) => save(state.file, { pending: state.pending, closedOn: state.closedOn, waiting: state.waiting,
+  published: state.published })
 
 // El día local de `date`: el cierre es a la hora local de cada máquina (plan, sección 8).
 const dayOf = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
@@ -84,10 +90,12 @@ function refresh(state, found, today) {
     .map(([rel, day]) => [rel, [state.pending[rel], day, today].filter(Boolean).sort()[0]]))
 }
 
-// Después de publicar: sigue pendiente sólo lo que no salió (`left`), y si fue el cierre, hoy queda cerrado.
-function settle(treeDir, { left, closed }) {
+// Después de publicar: sigue pendiente sólo lo que no salió (`left`), si fue el cierre hoy queda cerrado, y si salió
+// algo, `published` es cuándo.
+function settle(treeDir, { left, closed, published = 0 }) {
   const state = read(treeDir)
-  if (!closed && !fs.existsSync(state.file)) return
+  if (!closed && !published && !fs.existsSync(state.file)) return
+  if (published) state.published = published
   const kept = new Set(left.map((one) => one.path))
   state.pending = Object.fromEntries(Object.entries(state.pending).filter(([rel]) => kept.has(rel)))
   if (closed) state.closedOn = closed
@@ -138,12 +146,91 @@ const failureOf = (result) => (result.outcome === 'offline'
   ? (/no respondió en \d+ s/.exec(text(result.reason)) || ['sin red'])[0] : result.outcome === 'busy'
     ? 'otro ops tasks sync tiene el candado' : text(result.reason))
 
+const LAUNCHED_BY = 'que lanzan el fin de sesión y, como mucho cada 30 minutos, el de turno (Codex sólo tiene el de '
+  + 'sesión, y Antigravity sólo el de turno)'
+
 // Cuándo sale lo que queda sin publicar, en las palabras de `done` y `claim`: el primer sync pasada la hora de cierre
-// (caso 610), que es mañana si esta máquina ya hizo hoy la suya. Hasta el caso 615 nada lo corre solo.
+// (caso 610), que es mañana si esta máquina ya hizo hoy la suya, y quién lo lanza en cada runner (caso 615).
 function nextClosing(treeDir, tasks, now = new Date()) {
   const day = read(treeDir).closedOn === dayOf(now) ? 'mañana a ' : ''
-  return `el primer ops tasks sync desde ${day}las ${closingOf(tasks)}`
+  return `el primer ops tasks sync desde ${day}las ${closingOf(tasks)}, ${LAUNCHED_BY}`
+}
+
+// El registro del sync despegado: `launched`, `event` y `pid` los escribe el lanzador, y `finished` y `result` el sync
+// al terminar. Cada uno lee y reescribe el archivo entero para no pisar la mitad del otro.
+function backgroundOf(treeDir) {
+  const raw = load(where(treeDir, BACKGROUND))
+  const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : null)
+  return { launched: Number.isFinite(raw.launched) ? raw.launched : 0, event: text(raw.event),
+    pid: Number.isInteger(raw.pid) ? raw.pid : 0, finished: object(raw.finished), result: object(raw.result) }
+}
+
+function noteBackground(treeDir, fields) {
+  const file = where(treeDir, BACKGROUND)
+  save(file, { ...load(file), ...fields })
+}
+
+// Lo que dejó el cierre despegado (`closed`, lo que devuelve `closing` de `tasks-closing.js`), para `context`. `signed`
+// mira el commit y no la configuración: es lo que salió, no lo que se pidió (`gpgsig-sha256` en un repositorio
+// SHA-256). El evento es el del lanzamiento sólo si ese lanzamiento es este proceso: un `--background` a mano no tiene.
+//
+// `finished` lo escribe todo sync despegado; `result`, sólo el que intentó publicar o no pudo ver qué publicaría. Con
+// `-p`, el fin de turno y el de sesión lanzan dos syncs juntos, y el que no hizo nada pisaba el aviso o el error del
+// que publicó (sesiones reales del caso 615). Lo que no integró ya queda en `cauce-sync.last`. Uno que integró sin
+// error sí vio qué publicaría, así que un `error` anterior deja de ser cierto y se borra.
+function settleBackground(treeDir, closed, warning = '', at = Date.now()) {
+  const { integrated, cause, published, skipped, error } = closed
+  const commit = (published && published.commit) || ''
+  const signed = Boolean(commit) && /^gpgsig(-sha256)? /m.test(spawnSync('git', ['-C', treeDir, 'cat-file', 'commit',
+    commit], { encoding: 'utf8', env: env() }).stdout || '')
+  const launched = backgroundOf(treeDir)
+  const event = launched.pid === process.pid ? launched.event : ''
+  const ok = ['current', 'integrated'].includes(integrated.outcome)
+  const outcome = error ? 'error' : !ok ? integrated.outcome : skipped ? 'skipped'
+    : published ? published.outcome : integrated.outcome
+  const reason = error || (!ok ? failureOf(integrated) : text(published && published.reason))
+  const finished = { at, event, outcome }
+  if (!published && !error) {
+    const stale = ok && launched.result && launched.result.outcome === 'error'
+    return noteBackground(treeDir, stale ? { finished, result: null } : { finished })
+  }
+  return noteBackground(treeDir, { finished, result: { at, event, outcome, reason, closing: Boolean(cause), commit,
+    signed, passphrase: Boolean(published && published.passphrase), warning } })
+}
+
+// El rechazo de `commit` en `tasks-publish.js` cuando la firma falla, con lo que dijo git.
+const UNSIGNED_REFUSAL = /^no se pudo hacer el commit firmado \(commit\.gpgsign\): (.*); no se publicó nada$/
+const EVENTS = { 'session-end': 'fin de sesión', 'turn-end': 'fin de turno' }
+
+// Las líneas `SYNC` de `context`: un cierre despegado que no salió, mientras siga habiendo algo propio sin publicar, y
+// el aviso de más de 3 commits (caso 613) de uno que salió hoy. Lo que no integró lo dice ya la línea `ÁRBOL`. Una
+// publicación propia posterior (`published`, de `cauce-sync.pending`) lo deja viejo: no se dice.
+function backgroundLines(record, { paths = 0, published = 0 } = {}, now = new Date()) {
+  const result = record.result
+  if (!result || !Number.isFinite(result.at) || published > result.at) return []
+  const at = new Date(result.at)
+  const when = `${dayOf(at) === dayOf(now) ? '' : `del ${dayOf(at)} `}de las ${clock(at).slice(0, 5)}`
+  const by = EVENTS[result.event] ? ` (${EVENTS[result.event]})` : ''
+  if (result.outcome === 'error' && paths) {
+    return [`SYNC   el sync despegado ${when}${by} no pudo ver qué publicaría el cierre: ${result.reason}`]
+  }
+  if (result.closing && !['published', 'skipped'].includes(result.outcome) && paths) {
+    const unsigned = UNSIGNED_REFUSAL.exec(text(result.reason))
+    if (!unsigned) {
+      return [`SYNC   el cierre ${when}${by} no se publicó: ${result.reason || result.outcome}; corré ops tasks sync `
+        + '--now']
+    }
+    // Medido desde el proceso despegado (caso 615): firma con la frase en la caché de gpg-agent y con ssh-agent; sin
+    // caché, pinentry-curses falla sin terminal. El pinentry gráfico no se midió, y por eso no se nombra.
+    const why = result.passphrase ? ': sin terminal, gpg no pudo pedir la frase. Firma si la frase está en la caché '
+      + 'de gpg-agent, y con la clave en ssh-agent' : ''
+    return [`SYNC   el cierre ${when}${by} no se publicó porque no se pudo firmar (${unsigned[1]})${why}; corré ops `
+      + 'tasks sync --now en una terminal']
+  }
+  const today = dayOf(at) === dayOf(now)
+  return result.outcome === 'published' && result.warning && today ? [`SYNC   ${result.warning}`] : []
 }
 
 module.exports = { read, write, dayOf, closingOf, oldest, passed, due, jitter, refresh, settle, local, lines, lastOf,
-  stamp, failureOf, clock, nextClosing }
+  stamp, failureOf, clock, nextClosing, gitPath: where, backgroundOf, noteBackground, settleBackground,
+  backgroundLines }

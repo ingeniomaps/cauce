@@ -31,6 +31,8 @@ function groupWrappers() {
 function expectedHooks() {
   return [
     'run-hook.sh',
+    // No es un guard y no está en el registro: lanza el sync del árbol de tareas (caso 615).
+    'tasks-sync.sh',
     ...groupWrappers().map(([, wrapper]) => wrapper),
     ...GUARD_NAMES.map((name) => `guard-${name}.sh`),
   ]
