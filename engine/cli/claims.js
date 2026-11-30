@@ -153,7 +153,9 @@ function claimTask(root, slug, cli, state, view) {
     const plan = path.join(root, 'wip', `${P.wipName(from)}.md`)
     console.log(`  plan: ${path.relative(process.cwd(), plan) || plan}`)
   }
-  if (published) CT.warnTooMany(root, me)
+  if (!published) return
+  CT.warnPace(published)
+  CT.warnTooMany(root, me)
 }
 
 // La reserva ya existía: propia desde este runner (reintentar), propia desde otro, ajena, o soltada en el medio.

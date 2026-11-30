@@ -65,7 +65,7 @@ test('ops review publica en el momento la reserva en Review, con la rama y el PR
     for (const one of ['phase: review', 'branch: task/dividir', `pr: ${PR}`, 'owner: ana']) {
       assert.match(shown, new RegExp(`^${one.replace(/[.?/]/g, '\\$&')}$`, 'm'), `${mode}: ${one}`)
     }
-    assert.equal(subject(at), 'publish ana: 1 reservation', mode)
+    assert.equal(subject(at), 'publish ana: 1 reservation (someone waits)', mode)
     const again = as(ANA, at.one, ['review', at.p1, 'dividir', '--pr', PR])
     assert.match(again.stdout, /^= dividir ya estaba publicada en Review/m, `${mode}: repetirlo no publica`)
     assert.equal(sync(at.two, REVIEWER).status, 0)

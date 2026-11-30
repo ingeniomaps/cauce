@@ -24,6 +24,7 @@ const V = require('../planning/view')
 const { classify, ownerOfPath, missingReview } = require('../planning/publishable')
 const { acquire } = require('../hooks/machine-lock')
 const S = require('./tasks-sync')
+const PACE = require('./tasks-pace')
 const D = require('./tasks-disk')
 const K = require('./tasks-kept')
 const { firstLine, GITIGNORE } = require('./tasks')
@@ -32,7 +33,7 @@ const { firstLine, GITIGNORE } = require('./tasks')
 // reintentando con muchas máquinas empujando a la vez.
 const PUSH_ATTEMPTS = 3
 const INDEX_TRIES = 3
-const REASONS = ['claim', 'waits', 'now']
+const REASONS = ['claim', 'waits', 'now', 'closing']
 
 const split0 = (text) => text.split('\0').filter(Boolean)
 const short = (sha) => sha.slice(0, 8)
@@ -232,7 +233,8 @@ const LABELS = [
 ]
 const archived = (rel) => rel.replace(/^archive\/\d{4}-\d{2}-\d{2}\//, '')
 
-// El mensaje dice qué publica, no qué comando lo hizo (plan, sección 8; decisión 1 del caso).
+// El mensaje dice qué publica, no qué comando lo hizo (plan, sección 8; decisión 1 del 598 y del 612). Su forma es
+// contrato: `tasks-pace.js` cuenta y clasifica los commits de cada persona leyéndola.
 function message(reason, me, sent, atomic) {
   const claimed = sent.filter((row) => /^claims\/[^/]+\.md$/.test(row.path) && row.after !== null
     && (!atomic.length || atomic.includes(row.path))).map((row) => path.basename(row.path, '.md'))
@@ -241,7 +243,7 @@ function message(reason, me, sent, atomic) {
     const count = sent.filter((row) => LABELS.find(([first]) => first.test(archived(row.path)))[0] === pattern).length
     return count ? `${count} ${count === 1 ? one : many}` : ''
   }).filter(Boolean)
-  return `publish ${me}: ${counts.join(', ')}`
+  return `publish ${me}: ${counts.join(', ')}${PACE.SUFFIX[reason] || ''}`
 }
 
 // Alinea el índice real con `HEAD` en `paths`; un `git add` de otra sesión puede tenerlo tomado un momento.
@@ -377,8 +379,9 @@ function attempts(ctx, { atomic, reason, beforePush }) {
 }
 
 // Publica lo propio del árbol de la instancia `instance`. `atomic`: rutas que salen o no quedan. `reason`: `claim`,
-// `waits` o `now`, que arma el mensaje. `beforeCommit` corre después de las comprobaciones y `beforePush` antes de cada
-// push: existen para que una prueba cambie un archivo o haga empujar a la otra máquina en ese instante.
+// `waits`, `now` o `closing` (el cierre del día, que dispara el caso 610), que arma el mensaje. `beforeCommit` corre
+// después de las comprobaciones y `beforePush` antes de cada push: existen para que una prueba cambie un archivo o
+// haga empujar a la otra máquina en ese instante. Lo publicado trae `pace`, los commits de la persona en el día.
 function publishOwn(instance, { atomic = [], reason = 'now', beforeCommit = () => {}, beforePush = () => {} } = {}) {
   if (!REASONS.includes(reason)) throw new Error(`publishOwn: reason ${reason} no es ${REASONS.join(', ')}`)
   const set = S.settings(instance)
@@ -398,7 +401,12 @@ function publishOwn(instance, { atomic = [], reason = 'now', beforeCommit = () =
   }
   const roles = new Set(require('../agents/catalog').list(instance).map((role) => role.slug))
   const ctx = { instance, treeDir, branch: set.tasks.branch, me: tree.me, roles, beforeCommit }
-  try { return attempts(ctx, { atomic, reason, beforePush }) } finally { taken.release() }
+  try {
+    const result = attempts(ctx, { atomic, reason, beforePush })
+    // Contado con lo que acaba de salir: lo que no salió no es un commit del día (caso 613).
+    if (result.outcome !== 'published' || !(result.commit || result.pushed)) return result
+    return { ...result, pace: PACE.today(treeDir, ctx.branch, tree.me.key) }
+  } finally { taken.release() }
 }
 
 function report(result) {
@@ -413,6 +421,8 @@ function report(result) {
     lines.push(`  ! ${rel} estaba en stage y el índice ahora tiene lo publicado: lo que tenías está en `
       + `git cat-file -p ${sha}`)
   }
+  const pace = PACE.warning(result.pace)
+  if (pace) lines.push(pace)
   return lines.join('\n')
 }
 

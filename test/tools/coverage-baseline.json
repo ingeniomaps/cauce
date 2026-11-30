@@ -234,6 +234,11 @@
     "branches": 75,
     "functions": 93
   },
+  "engine/cli/tasks-pace.js": {
+    "lines": 100,
+    "branches": 92,
+    "functions": 95
+  },
   "engine/cli/tasks-publish.js": {
     "lines": 92,
     "branches": 83,

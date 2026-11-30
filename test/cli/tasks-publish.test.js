@@ -220,7 +220,7 @@ test('cada reason da su mensaje, y crear y borrar el reclamo propio sale; el de 
   assert.deepEqual(claimed.left.map((one) => [one.path, one.code]), [['claims/beto.otro.md', 'foreign']])
   fs.rmSync(path.join(at.a, 'claims/beto.cobros.md'))
   assert.equal(as(ANA, () => publishOwn(at.one, { reason: 'waits' })).outcome, 'published')
-  assert.equal(subjects(at.remote)[0], 'publish ana: 1 claim')
+  assert.equal(subjects(at.remote)[0], 'publish ana: 1 claim (someone waits)')
   assert.equal(shown(at.remote, 'tasks', 'claims/beto.cobros.md').status, 128, 'soltarlo salió')
   write(at.a, 'people/ana/notes/m1.md', 'tres\n')
   assert.equal(as(ANA, () => publishOwn(at.one, { reason: 'now' })).outcome, 'published')

@@ -24,6 +24,7 @@ const V = require('../planning/view')
 const DP = require('../planning/dependents')
 const RV = require('../planning/reviews')
 const K = require('./tasks-kept')
+const PACE = require('./tasks-pace')
 const { fail, planningRoot, REFUSED, TODAY, USAGE } = require('./io')
 
 // Estado observable de planning sin mutar nada; base común de `tree` y de sus salidas.
@@ -260,6 +261,9 @@ function context(dir, cli) {
       ...retained.leftovers.map((rel) => ({ path: rel, code: 'leftover' }))]
     if (retained.error) report.keptError = retained.error
   }
+  // Quien lidera ve quién de su alcance pasó de 3 commits en un día de la semana (caso 613, decisión 2).
+  const pace = self && self.mounted && self.me ? PACE.crowded(path.resolve(root, '..'), self) : null
+  if (pace) report.pace = pace
   if (cli.has('--json')) return console.log(JSON.stringify(report))
   if (staleWip) {
     console.log(`STALE  ${report.wipFile} apunta a ${staleWip}, que ya está en done/. `
@@ -267,6 +271,7 @@ function context(dir, cli) {
   }
   const rules = () => console.log(`RULES  ${report.rules.join(', ') || '(ninguna)'}`)
   if (retained) for (const one of K.lines(retained)) console.log(one)
+  for (const one of PACE.lines(report.pace)) console.log(one)
 
   if (report.blocked === 'awaiting-review') {
     const body = P.read(path.join(root, held.file)).replace(/^---\n[\s\S]*?\n---\n/, '')

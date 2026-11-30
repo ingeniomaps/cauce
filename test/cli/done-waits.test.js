@@ -60,7 +60,7 @@ test('un cierre que beto espera en su hito personal sale en el momento y beto lo
     assert.match(closed.stdout, /^✓ publicado en el árbol de tareas: [0-9a-f]{8}, 1 ruta\(s\)$/m, mode)
     assert.doesNotMatch(said(closed), OLD, `${mode}: el aviso de antes se fue`)
     assert.equal(onBare(at, 'done/sumar.md').status, 0, `${mode}: la entrada llegó al bare`)
-    assert.equal(subject(at), 'publish ana: 1 done', mode)
+    assert.equal(subject(at), 'publish ana: 1 done (someone waits)', mode)
     assert.deepEqual(status(at.a), [], `${mode}: nada queda sin publicar`)
     assert.equal(sync(at.two, OTHER).status, 0)
     const seen = JSON.parse(as(OTHER, at.two, ['context', at.p2, '--json', '--hito', 'suyo']).stdout)
@@ -105,7 +105,7 @@ test('una tarea de un hito compartido sin reclamar no espera; reclamado por beto
   assert.match(claimed.stdout, /^✓ reembolsar \(beto\) espera dividir: se publicó en el momento$/m)
   assert.equal(onBare(at, 'done/dividir.md').status, 0)
   assert.equal(onBare(at, 'done/restar.md').status, 0, 'lo propio pendiente sale en el mismo commit')
-  assert.equal(subject(at), 'publish ana: 2 done')
+  assert.equal(subject(at), 'publish ana: 2 done (someone waits)')
 })
 
 test('el commit de un cierre lleva sólo lo propio', () => {

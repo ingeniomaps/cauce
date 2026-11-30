@@ -22,6 +22,7 @@ const DP = require('../planning/dependents')
 const V = require('../planning/view')
 const S = require('./tasks-sync')
 const TP = require('./tasks-publish')
+const PACE = require('./tasks-pace')
 const K = require('./tasks-kept')
 const { firstLine } = require('./tasks')
 const { fail, opsRoot, REFUSED, TODAY, USAGE } = require('./io')
@@ -367,6 +368,8 @@ function run(instance, id) {
   const { at, published: pushed } = archiveAndPublish(instance, treeDir, found, bring)
   const lines = [pushed ? `✓ hito ${id} archivado en ${at} y publicado en el árbol de tareas${pushed.commit
     ? `: ${short(pushed.commit)}` : ''}` : `✓ el hito ${id} ya estaba archivado en ${at}`]
+  const pace = PACE.warning(pushed && pushed.pace)
+  if (pace) lines.push(pace)
   const brought = published(treeDir, S.settings(instance).tasks.branch, bring)
   const epics = epicsOf(V.of(path.join(instance, 'planning')), ops, found.tasks, brought)
   const rows = [...brought.map((one) => ({ path: `${prefix}planning/done/${one.slug}.md`, text: one.text })),

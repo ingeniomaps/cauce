@@ -14,6 +14,7 @@ const ST = require('../planning/state')
 const V = require('../planning/view')
 const TP = require('./tasks-publish')
 const S = require('./tasks-sync')
+const PACE = require('./tasks-pace')
 const { machine } = require('../config/machine')
 const { env } = require('./tasks')
 const { fail, TODAY, USAGE, REFUSED } = require('./io')
@@ -76,7 +77,7 @@ function undo(created) {
 // Publica `created` con todo lo propio pendiente; si no sale, deshace también las reservas de `reserved`.
 function publish(root, created, reserved, task) {
   const result = TP.publishOwn(path.resolve(root, '..'), { atomic: created.map((one) => one.rel), reason: 'claim' })
-  if (result.outcome === 'published') return { ok: true, commit: result.commit }
+  if (result.outcome === 'published') return { ok: true, commit: result.commit, pace: result.pace }
   for (const file of reserved) fs.rmSync(file, { force: true })
   undo(created)
   const ids = created.map((one) => idOfRel(one.rel)).join(', ')
@@ -125,6 +126,12 @@ function warnTooMany(root, me) {
   }
 }
 
+// Un reclamo, soltarlo o pasarlo de máquina es un commit del día más (caso 613).
+function warnPace(published) {
+  const text = PACE.warning(published.pace)
+  if (text) console.warn(text)
+}
+
 // El id de esta máquina, creado si todavía no tiene: lo escribe todo reclamo de hito (caso 602).
 const machineHere = (root) => machine(path.resolve(root, '..'), { create: true })
 
@@ -158,6 +165,7 @@ function claimMilestones(root, milestones, cli, view) {
   const published = publish(root, taking.created, [], '')
   if (!published.ok) return fail(published.text, REFUSED)
   console.log(`✓ ${claimedLine(fresh, published)}`)
+  warnPace(published)
   return warnTooMany(root, me)
 }
 
@@ -200,8 +208,8 @@ function releaseMilestone(root, milestone) {
     return fail(`${result.outcome === 'offline' ? 'sin red, ' : ''}soltar ${id} no salió (${result.reason}): sigue `
       + 'reclamado a tu nombre. Volvé a correrlo.', REFUSED)
   }
-  return console.log(`✓ ${id} soltado y publicado en el árbol de tareas${short(result.commit)}: sus tareas quedan `
-    + 'libres')
+  console.log(`✓ ${id} soltado y publicado en el árbol de tareas${short(result.commit)}: sus tareas quedan libres`)
+  return warnPace(result)
 }
 
 // `ops claim <hito>… --here`: los hitos que reclamé pasan a esta máquina, en un commit que sale en el momento (caso
@@ -265,6 +273,7 @@ function moveHere(root, names) {
   }
   console.log(`✓ ${ids} ${moving.length > 1 ? 'pasan' : 'pasa'} a esta máquina (${here.id}) y se publicó en el `
     + `árbol de tareas${short(result.commit)}: sus tareas se toman desde acá`)
+  warnPace(result)
   return leftBehind(root, away, here.id)
 }
 
@@ -296,6 +305,6 @@ function leftBehind(root, milestones, here) {
 }
 
 module.exports = {
-  classify, writeClaims, undo, publish, claimedLine, warnTooMany, claimMilestones, releaseMilestone, machineHere,
-  moveHere,
+  classify, writeClaims, undo, publish, claimedLine, warnTooMany, warnPace, claimMilestones, releaseMilestone,
+  machineHere, moveHere,
 }
