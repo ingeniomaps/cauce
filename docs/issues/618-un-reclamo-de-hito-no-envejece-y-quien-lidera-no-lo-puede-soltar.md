@@ -9,9 +9,9 @@ version-detectada: 0.125.0
 # 618 — Un hito reclamado por alguien que se fue de vacaciones queda tomado: nada lo avisa y nadie más lo puede soltar
 
 **🔴 abierto** · detectado en 0.125.0 · prioridad **alta**: es la primera parte del punto 11 de la fase 1c
-(`docs/plans/large-teams.md:634`: «sin ellos, alguien de vacaciones bloquea su hito»; §7, `:250`, `:267-270`; §12,
+(`docs/plans/large-teams.md:643`: «sin ellos, alguien de vacaciones bloquea su hito»; §7, `:250`, `:267-270`; §12,
 `:565-568`). El 592 lo dejó dicho en la guía del piloto («un reclamo de hito no envejece en ninguna salida», plan
-`:673-674`) hasta que llegara este caso.
+`:699-700`) hasta que llegara este caso.
 
 ## Resumen
 

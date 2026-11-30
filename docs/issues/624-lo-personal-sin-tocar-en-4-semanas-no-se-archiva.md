@@ -10,7 +10,7 @@ version-detectada: 0.125.0
 
 **🔴 abierto** · detectado en 0.125.0 · prioridad **baja**: §12 lo pide (`docs/plans/large-teams.md:570-571`: «lo personal
 sin tocar en 4 semanas se archiva. Archiva sólo el dueño, y `ops` lee sólo lo activo»), y §14 fijó el intervalo
-(«Intervalos iniciales», `:746-750`: «4 semanas sin tocar para archivar lo personal (un ciclo mensual…)»). Pero ninguna
+(«Intervalos iniciales», `:793-797`: «4 semanas sin tocar para archivar lo personal (un ciclo mensual…)»). Pero ninguna
 fase de §13 lo construye: es una decisión sin unidad de trabajo, la marca de R15 que no apunta a nada. Es baja porque no
 pierde ni rompe nada. Lo que cuesta es ruido: lo viejo se sigue ofreciendo y se sigue leyendo en cada `context` y en
 cada `check`, y con sesenta personas el árbol crece con lo que nadie mira.

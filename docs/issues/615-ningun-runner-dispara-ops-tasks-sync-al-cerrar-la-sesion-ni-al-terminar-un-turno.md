@@ -8,7 +8,7 @@ version-detectada: 0.125.0
 
 # 615 — No hay hook que despegue `sync`: ni el cierre del día ni las `urgent` tienen quién los dispare
 
-**🔴 abierto** · detectado en 0.125.0 · prioridad **alta**: es el punto 9 de la fase 1c (`docs/plans/large-teams.md:630-631`;
+**🔴 abierto** · detectado en 0.125.0 · prioridad **alta**: es el punto 9 de la fase 1c (`docs/plans/large-teams.md:635-636`;
 §8 «Cómo se dispara», `:454-469`). El plan descartó un temporizador del sistema (§14, 2026-11-23), así que sin este
 hook el cierre del día del 610 corre sólo cuando alguien escribe `ops tasks sync`.
 
@@ -163,6 +163,8 @@ adaptador de Claude Code no tenga `SessionEnd` no estaba en el plan.
 ## Relacionados
 
 - 610, la decisión de publicar que este hook dispara; 611, la `urgent` que salta los 30 minutos.
+- 613 (cierre del 2026-11-30): el registro del sync despegado, el que `context` muestra, lleva el aviso de más de 3
+  commits del día cuando lo publicado lo trae (`pace` en el resultado de `publishOwn`, texto de `PACE.warning`).
 - 598, la firma (Tradeoffs) y `--no-verify`.
 - 590, los topes y el candado del worktree.
 - 622, `context` que integra antes de listar: comparte el estado de cuándo se integró por última vez.

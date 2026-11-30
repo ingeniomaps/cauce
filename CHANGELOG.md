@@ -108,6 +108,16 @@ diseño — eso vive en el commit y en el código.
   y avisa una vez qué difiere: una corrección posterior a la consolidación se lleva a ops con un PR a mano. `check` avisa de una entrada marcada que ops ya no tiene, como la de
   un PR revertido. Sin la clave `tasks`, nada cambia.
 
+- **El commit del árbol de tareas dice por qué salió, y desde el cuarto del día `ops` avisa** (casos 612 y 613). Lo que
+  otra persona espera —el cierre que alguien espera, el paso a Review, el cierre de quien revisa— sale como `publish
+  ana: 1 done (someone waits)`; lo pedido a mano, sin sufijo, y el reclamo, `claim <hito> (ana)`, como antes. El motor
+  ya escribe ` (day close)` para el cierre del día, que todavía no existe. Cada comando que publica en el árbol —`done`,
+  `review`, `--now`, `claim`, `release`, `--here` y `consolidate`— cuenta los commits de la persona en el día sobre lo
+  publicado, por la clave que dice el mensaje y no por el autor de git, así que dos máquinas de la misma persona suman.
+  Desde el cuarto lo dice, con el desglose —«2 que alguien esperaba, 2 a pedido»—, y no frena nada. Quien lidera un
+  equipo, o toda la organización, ve en `ops context` una línea `PACE` —`pace` en `--json`— por cada persona de su
+  alcance que pasó de 3 en un día de los últimos 7. Sin la clave `tasks`, nada cambia.
+
 - **Lo que un guard del proyecto le puede pedir al motor está escrito** (caso 575). Que `said()`, `wordsOf()` y
   `unauthorizedNow()` de `chat.js`, `HOW` de `approval.js` y `native()` de `confirm.js` son API para esos guards se decidió en el 556 y quedó sólo en su
   cierre: quien escribía un guard no lo encontraba y terminaba frenando también lo que pedía la persona. Ahora lo dicen

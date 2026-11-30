@@ -627,6 +627,11 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    publica. Y la mitad que le queda a «quién espera» (caso 593): `ops done` decide si alguien espera antes de integrar,
    así que una tarea que otra persona publicó y esta máquina no trajo no lo hace publicar, y ese cierre sale recién con
    lo próximo que se publique. Se decide acá si se integra antes de decidir o si alcanza con el cierre del día.
+   **Hecho** el mensaje que dice qué publica, con su sufijo, en el caso 612: lo que otra persona espera sale con
+   `(someone waits)`, lo pedido a mano sin sufijo, y `publishOwn` ya escribe `(day close)` con `reason: 'closing'`, que
+   falta que use el cierre del día. **Hecho** el aviso de más de 3 en el caso 613: desde el cuarto commit del día, el
+   comando que publicó lo dice con el desglose por clase, y quien lidera lo ve en `ops context` como `PACE`. Lo cuenta
+   cada máquina sobre lo publicado, por la clave del mensaje y con su día local.
 9. Los disparos de fin de sesión y de fin de turno: sumar `SessionEnd` al adaptador de Gemini, y el hook que despega
    `sync`. Con ellos se mide la firma desde el proceso despegado, que puede no tener agente de gpg ni pinentry (caso 598).
 10. La consolidación de `done/` y del cierre de épicas en ops por PR, con `status: consolidated` escrito por cada dueño:
@@ -726,7 +731,14 @@ rama `consolidate/*` con la misma épica, el último en mergear actualiza su ram
 integre el árbol— marca `status: consolidated` y archiva lo que ops ya tiene, y sale con la publicación siguiente. Una
 corrección a una entrada hecha después de consolidarla no llega sola a ops, ni lo que se cambie en el PR vuelve al
 árbol: el sync que la archiva avisa una vez que los textos difieren, y la corrección se lleva a ops con un PR a mano
-(caso 617).
+(caso 617). Dice qué significa el final de cada mensaje del árbol: `(someone waits)`, que salió en el momento porque
+otra persona lo esperaba; `(day close)`, el cierre del día; sin sufijo, lo pedido a mano, y `claim <hito>…
+(<persona>)`, un reclamo. Soltar un hito sale `publish <persona>: 1 claim`, sin sufijo, y cuenta como pedido a mano
+(caso 612). Y dice que desde el cuarto commit del día en el árbol el comando que publicó avisa, con cuántos fueron de
+cada clase, y no frena nada; que quien lidera ve en `ops context` una línea `PACE` por cada persona de su alcance que
+pasó de 3 en un día de los últimos 7; y que se cuenta sobre lo publicado, por la persona que dice el mensaje y con el
+día local de la máquina que cuenta, así que dos máquinas de una persona suman, quien lidera agrupa por su propio día,
+y un commit escrito a mano con la forma del motor cuenta igual (caso 613).
 
 ## 14. Decisiones
 
@@ -835,6 +847,15 @@ corrección a una entrada hecha después de consolidarla no llega sola a ops, ni
   tareas abiertas; lo abierto sólo se avisa** (caso 624). Archivar un hito abierto lo sacaría de la cola sin que nadie
   lo decidiera.
 - **2026-11-29 — Las notas de una máquina que ya no existe las archiva cualquier máquina de la persona** (caso 624).
+- **2026-11-30 — Mientras no exista el cierre del día, el aviso de más de 3 dice que lo propio sale con lo próximo que
+  se publique** (caso 613; decidido por quien coordina). Prometer el cierre del día sería falso hasta el 610, que
+  cambia la frase.
+- **2026-11-30 — Soltar un hito sale `publish <persona>: 1 claim`, sin sufijo, y cuenta como pedido a mano** (casos 612
+  y 613; decidido por quien coordina). Ninguna forma de §8 lo cubre; la clase se calcula al leer, así que se puede
+  cambiar sin tocar el historial.
+- **2026-11-30 — El conteo de commits del día usa el día local de la máquina que cuenta** (caso 613; decidido por quien
+  coordina), como pide «el día de cada persona es el suyo». El resto del motor fecha con `TODAY()`, en la zona del
+  proyecto o UTC, y las dos nociones conviven: no se comparan en ningún lado.
 
 **Abiertas, con lo que las cierra:**
 

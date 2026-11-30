@@ -150,5 +150,7 @@ Redacción de los casos de la fase 1c, 2026-11-29, sobre `a3ff0210`.
 
 - 615, el disparo de fin de turno, del que depende; 610, la función que decide publicar, al lado de la cual vive ésta.
 - 612, el sufijo `(someone waits)` que también lleva este commit.
+- 613 (cierre del 2026-11-30): el conteo semanal de `urgent` puede reusar `published` de `engine/cli/tasks-pace.js:45`,
+  que lee y clasifica los commits publicados de los últimos días; hoy no se exporta, y hay que exportarlo.
 - 623, `ops human` no lista el árbol: quien recibe una `urgent` la tiene que poder listar.
 - 569, los workflows que escriben acciones humanas en el alcance de la persona.

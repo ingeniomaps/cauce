@@ -9,7 +9,7 @@ version-detectada: 0.125.0
 # 619 — `ops offboard` no existe: los hitos, el inbox y las acciones humanas de quien se va quedan a su nombre para siempre
 
 **🔴 abierto** · detectado en 0.125.0 · prioridad **media**: es la segunda parte del punto 11 de la fase 1c
-(`docs/plans/large-teams.md:634`; §7, `:255`; §12, `:562-563`). No es alta porque en un piloto la primera baja tarda en
+(`docs/plans/large-teams.md:643`; §7, `:255`; §12, `:562-563`). No es alta porque en un piloto la primera baja tarda en
 llegar, y el 618 ya suelta los reclamos viejos. Lo que queda sin él es lo personal: los hitos, el inbox, las acciones
 humanas y las `for:` dirigidas a esa persona.
 

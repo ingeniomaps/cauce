@@ -183,6 +183,9 @@ Redacción de los casos de la fase 1c del plan de equipos grandes, 2026-11-29, s
 - 598, `publishOwn` y `--now`: este caso suma la razón `closing`, con el canal de siempre.
 - 590, `integrate`: este caso le suma el registro de lo pendiente.
 - 615, el hook que lo dispara; 611, las `urgent`; 612, el mensaje; 613, el aviso de más de 3.
+- 612 y 613 (cierre del 2026-11-30): el cierre del día publica con `publishOwn(…, { reason: 'closing' })`, que ya
+  escribe ` (day close)`, y cambia el texto del aviso de más de 3 en `warning` (`engine/cli/tasks-pace.js:72`): de
+  «salir con lo próximo que se publique» al cierre del día.
 - 621, lo retenido que el próximo publish pisa: va antes.
 - 618, el reclamo viejo: el cierre del día es quien renueva `seen:` en las reservas.
 - 593, el texto de «nadie la espera».
