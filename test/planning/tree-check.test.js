@@ -323,6 +323,21 @@ test('el slug consolidado en ops es error para el dueño de la tarea: con él na
   assert.match(active.said, PENDING)
 })
 
+// Caso 616, decisión 4: una máquina del dueño que bajó el `main` de ops antes que su propia entrada del árbol.
+test('la consolidada en ops con owner de quien tiene el hito es aviso con las dos salidas; con otro, error', () => {
+  const { planning } = instance('tree-check-unique-ops-owner')
+  write(path.join(planning, 'done', 'ordenar.md'), done('ordenar', 'ana'))
+  const ana = check(planning, ANA)
+  assert.equal(ana.status, 0, ana.said)
+  assert.deepEqual(lines(ana.said, '⚠ people/ana'), ['⚠ people/ana/backlog/propio.md — BACKLOG ordenar: cerrada en '
+    + 'ops por ana: integrá el árbol (ops tasks sync); si es otra tarea, renombrala'])
+  assert.doesNotMatch(ana.said, /nace hecha/)
+  write(path.join(planning, 'done', 'ordenar.md'), done('ordenar', 'beto'))
+  const other = check(planning, ANA)
+  assert.equal(other.status, 1, other.said)
+  assert.deepEqual(lines(other.said, '✗'), [REUSED])
+})
+
 // La entrada se archiva antes que el hito: sigue siendo la misma tarea, cerrada, y no un nombre reusado.
 test('la tarea consolidada cuya entrada ya se archivó en el árbol no es un reuso', () => {
   const { planning, tree } = instance('tree-check-unique-archived')

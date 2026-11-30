@@ -193,9 +193,16 @@ function unique(read, context) {
       const add = (text, as = 'error') => found.push({ owner: one.owner, at: one.at, rule: 'unique', level: as,
         text: `${one.at} — ${one.kind} ${text}` })
       if (all.length > 1) add(`${name}: ${one.kind === 'hito' ? 'repetido' : 'repetida'} en la cola (${where})`, level)
-      if (context.reused(name, one.holder)) {
-        add(`${name}: ya está cerrada en ops (planning/${context.consolidated.get(name)}) y con ese nombre nace hecha; `
-          + `${one.kind === 'hito' ? 'renombralo' : 'renombrala'}`)
+      const rename = one.kind === 'hito' ? 'renombralo' : 'renombrala'
+      const closer = context.reused(name, one.holder) && context.consolidated.get(name).owner
+      // La de quien tiene el hito es casi siempre la misma tarea, que ops trajo antes que el árbol (caso 616,
+      // decisión 4): avisa con las dos salidas, y el reuso propio de un nombre lo sigue mostrando.
+      if (closer && one.holder.includes(closer)) {
+        add(`${name}: cerrada en ops por ${closer}: integrá el árbol (ops tasks sync); si es otra tarea, ${rename}`,
+          'warning')
+      } else if (context.reused(name, one.holder)) {
+        add(`${name}: ya está cerrada en ops (planning/${context.consolidated.get(name).source}) y con ese nombre nace `
+          + `hecha; ${rename}`)
       }
     }
   }
@@ -207,7 +214,7 @@ function findings(dir, { epics = [], roles = new Set(), registry = {}, done } = 
   const tree = done.find((one) => one.scope === 'tree')
   // Lo cerrado en el árbol, activo o archivado, es contra lo que se mira la tarea pendiente de archivar.
   const closed = new Set(done.filter((one) => one.scope !== 'ops').flatMap((one) => [...one.set]))
-  const consolidated = new Map(done.find((one) => one.scope === 'ops').entries.map((one) => [one.slug, one.source]))
+  const consolidated = new Map(done.find((one) => one.scope === 'ops').entries.map((one) => [one.slug, one]))
   // Una consolidada en ops es la misma tarea viva sólo si el árbol tiene su entrada, activa o archivada, de quien tiene
   // el hito: archivar la entrada antes que el hito no la vuelve otra, y la de otra persona es otra tarea con el nombre.
   const closers = new Map()

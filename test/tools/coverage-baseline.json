@@ -209,6 +209,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/cli/tasks-consolidate.js": {
+    "lines": 86,
+    "branches": 64,
+    "functions": 92
+  },
   "engine/cli/tasks-disk.js": {
     "lines": 100,
     "branches": 93,

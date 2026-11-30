@@ -337,6 +337,7 @@ clone
 cloning
 close
 closed
+closer
 closes
 closing
 closure
@@ -1465,6 +1466,7 @@ planning
 plans
 platform
 plugin
+plural
 pnpm
 poc
 point

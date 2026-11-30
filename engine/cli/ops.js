@@ -183,6 +183,7 @@ function usage() {
   ops line <ops-root> <nombre> [<repo>...] [--env] [--json]
   ops tasks init <ops-root>
   ops tasks sync <ops-root> [--now | --resolve <ruta>]
+  ops tasks consolidate <ops-root> <hito>
   ops lines <ops-root> [--json]
   ops lines join <ops-root> <nombre> [--apply] [--json]
   ops lines migrate <ops-root> <nombre> <repo>... [--apply] [--json]
