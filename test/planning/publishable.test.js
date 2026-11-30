@@ -4,7 +4,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { publishable, classify, ownerOfPath } = require('../../engine/planning/publishable')
+const { publishable, classify, ownerOfPath, consolidated } = require('../../engine/planning/publishable')
 
 const ANA = { key: 'ana', teams: ['pagos'], leads: [], roles: ['qa'] }
 const LEAD = { ...ANA, leads: ['pagos'] }
@@ -154,6 +154,22 @@ test('archivar: la copia en archive/<fecha>/ vale lo que la ruta original', () =
   assert.equal(classify([original, { ...copy, after: 'otro' }], { me: ANA }).get(copy.path), 'foreign',
     'con otro contenido no es mover')
   assert.equal(classify([copy], { me: ANA }).get(copy.path), 'foreign', 'sin el original borrado es crear')
+})
+
+// Caso 617: archivar una entrada ya consolidada es moverla con la marca sumada.
+test('archivar la entrada marcada consolidated vale lo que el original, aunque el hito lo tenga otra persona', () => {
+  const holders = tree({ holders: new Map([['cobrar', 'beto']]) })
+  const original = { path: 'done/cobrar.md', before: entry('ana'), after: null }
+  const copy = { path: 'archive/2026-11-30/done/cobrar.md', before: null, after: consolidated(entry('ana')) }
+  assert.match(copy.after, /^ {2}owner: ana\n {2}status: consolidated\n$/m)
+  assert.equal(classify([original, copy], { me: ANA, tree: holders }).get(copy.path), 'own')
+  assert.equal(classify([copy], { me: ANA, tree: holders }).get(copy.path), 'foreign', 'sin el original es crear')
+  assert.equal(classify([original, { ...copy, after: `${copy.after}  qa: otra\n` }], { me: ANA, tree: holders })
+    .get(copy.path), 'foreign', 'con algo más que la marca no es mover')
+  const milestone = { path: 'global/backlog/ana.plan.md', before: 'x\n', after: null }
+  assert.equal(classify([milestone, { path: `archive/2026-11-30/${milestone.path}`, before: null,
+    after: consolidated('x\n') }], { me: ANA }).get(`archive/2026-11-30/${milestone.path}`), 'foreign',
+  'la marca vale sólo para done/')
 })
 
 test('ownerOfPath dice a quién le toca lo que no se publica', () => {

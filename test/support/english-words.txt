@@ -1738,6 +1738,7 @@ returns
 reuse
 rev
 revert
+reverted
 review
 reviewed
 reviewer
@@ -1904,6 +1905,7 @@ spans
 spawn
 spec
 specific
+specs
 spending
 spent
 split
@@ -1992,6 +1994,7 @@ symbol
 symlink
 symlinks
 sync
+synced
 syncs
 system
 systems

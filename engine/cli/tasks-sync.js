@@ -17,7 +17,8 @@
 // vacíos; `staged`, lo que tenía en stage y el índice perdió; `leftovers`, lo que un sync anterior dejó apartado;
 // `attempts`, las vueltas por una rama movida; `ops`, la rama de ops y cuánto está atrás; y lo que esta máquina sigue
 // reteniendo después de la vuelta (`retained`, `retainedStaged`) y lo que dejó de retener (`released`), de
-// `tasks-kept.js` (caso 621).
+// `tasks-kept.js` (caso 621); y `consolidated`, lo propio que ops ya tiene, marcado y archivado (`marked`) o no
+// (`left`), de `tasks-mark.js` (caso 617). Lo único que imprime es lo marcado, por stderr, salvo con `announce: false`.
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -28,6 +29,7 @@ const { acquire } = require('../hooks/machine-lock')
 const { env, firstLine } = require('./tasks')
 const D = require('./tasks-disk')
 const K = require('./tasks-kept')
+const M = require('./tasks-mark')
 const { fail, opsRoot, REFUSED, TODAY, USAGE } = require('./io')
 
 // Los topes que el caso 590 propone, a ajustar en el piloto (plan, sección 14). Las variables existen para que las
@@ -212,6 +214,7 @@ function attempt(ctx, beforeWrite) {
   if (!sidecar && ops.branch) {
     const own = fetch(instance, [ops.branch])
     if (own.offline) ops.error = own.offline
+    else if (own.missing.includes(ops.branch)) ops.error = `origin no tiene ${ops.branch}`
   }
   if (fetched.missing.includes(ops.branch)) ops.error = `origin no tiene ${ops.branch}`
   if (fetched.missing.includes(branch)) return { outcome: 'current', from: old, to: old, unpublished: true }
@@ -293,7 +296,7 @@ const lockOf = (treeDir) => out(treeDir, ['rev-parse', '--path-format=absolute',
 // Integra el árbol de la instancia `instance`. `held` dice que quien llama ya tiene el candado y lo suelta él (el 598
 // lo sostiene integrando y empujando). `beforeWrite` corre antes de mover la rama: existe para que una prueba pueda
 // moverla en ese instante.
-function integrate(instance, { beforeWrite = () => {}, held = false } = {}) {
+function integrate(instance, { beforeWrite = () => {}, held = false, announce = true } = {}) {
   const set = settings(instance)
   if (set.refuse) return { outcome: 'refused', reason: set.refuse, usage: Boolean(set.usage) }
   const { tree } = V.of(path.join(instance, 'planning'))
@@ -339,8 +342,15 @@ function integrate(instance, { beforeWrite = () => {}, held = false } = {}) {
       const { branch: name, error } = ctx.ops
       const behind = name && !error ? Number(out(instance, ['rev-list', '--count',
         `refs/heads/${name}..refs/remotes/origin/${name}`])) || 0 : 0
+      // Sin el `main` de ops traído en esta vuelta no se marca: marcar es haber visto la entrada ahí.
+      const settled = ['current', 'integrated'].includes(result.outcome) && name && !error && tree.me
+        ? M.mark({ instance, treeDir, me: tree.me.key, main: name, today: TODAY() }) : { marked: [], left: [] }
+      // Lo marcado se dice acá y no en cada comando que integra: así ninguno lo calla (revisión 3 del caso 617).
+      // Sin decir cuándo salen: con `--now`, `claim` o `done` salen en esa misma publicación, y con `consolidate`
+      // puede que no.
+      if (announce) for (const line of M.lines(settled)) process.stderr.write(`${line}\n`)
       return { arrived: [], kept: [], conflicts: [], staged: [], rebased: 0, ...result, ...kept, attempts: i,
-        leftovers, ops: name ? { branch: name, behind, error } : null }
+        leftovers, ops: name ? { branch: name, behind, error } : null, consolidated: settled }
     }
     return { outcome: 'refused', reason: `la rama ${branch} se movió ${ATTEMPTS} veces mientras se integraba; no se `
       + 'tocó nada, volvé a correrlo', attempts: ATTEMPTS }
@@ -399,6 +409,9 @@ function report(result) {
   if (result.leftovers && result.leftovers.length) {
     lines.push(`  ! quedaron apartados de un sync anterior: ${result.leftovers.join(', ')}; miralos y borralos a mano`)
   }
+  const { left } = result.consolidated || { left: [] }
+  lines.push(...M.lines(result.consolidated, ': salen con lo próximo que publiques'))
+  for (const one of left) lines.push(`  ! ${one.path}: ops ya la tiene y no se marcó (${one.why})`)
   const { ops } = result
   if (ops && ops.error) lines.push(`  ! no se pudo traer ${ops.branch} de ops: ${ops.error}`)
   else if (ops && ops.behind) {
@@ -458,10 +471,10 @@ function sync(dir, cli) {
     if (published.ok) return console.log(published.text)
     return published.usage ? fail(published.text, USAGE) : fail(published.text, REFUSED)
   }
-  const result = integrate(opsRoot(dir))
+  const result = integrate(opsRoot(dir), { announce: false })
   if (result.outcome === 'current' || result.outcome === 'integrated') return console.log(report(result))
   const message = `ops tasks sync: ${result.outcome === 'offline' ? 'sin red: ' : ''}${result.reason}`
   return result.usage ? fail(message, USAGE) : fail(message, REFUSED)
 }
 
-module.exports = { integrate, sync, settings, lockOf, run, out, fetch, blobs, changes, waitMs, networkMs }
+module.exports = { integrate, sync, settings, lockOf, run, out, fetch, blobs, changes, waitMs, networkMs, opsBranch }

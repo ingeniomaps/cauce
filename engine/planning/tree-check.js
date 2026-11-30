@@ -209,8 +209,23 @@ function unique(read, context) {
   return found
 }
 
+// Una entrada del árbol, activa o archivada, que dice `status: consolidated` y que ops no tiene ni en el checkout ni en
+// lo que dé `remote` (el `origin/<main>` traído, que es contra lo que se marcó): un PR revertido (caso 617). `remote`
+// se pide sólo si hace falta, porque lee git en cada `check`.
+function unconsolidated(done, consolidated, remote) {
+  const marked = done.filter((one) => one.scope !== 'ops').flatMap((source) => source.entries
+    .filter((one) => P.doneField(one.raw, 'status') === 'consolidated' && !consolidated.has(one.slug))
+    .map((one) => ({ ...one, at: source.scope === 'tree' ? one.source : `${source.scope}/${one.source}` })))
+  if (!marked.length) return []
+  const there = (remote && remote()) || { slugs: new Set(), name: '' }
+  return marked.filter((one) => !there.slugs.has(one.slug)).map((one) => ({ owner: one.owner, at: one.at,
+    level: 'warning', text: `${one.at}: dice status: consolidated y ops no tiene ${one.slug} en done/ (ni el checkout`
+      + `${there.name ? ` ni ${there.name}` : ''}): si se revirtió el PR que la llevó, sigue contando como hecha por `
+      + 'el árbol; llevala de nuevo a ops' }))
+}
+
 // `done` son las lecturas de `V.doneSources` que `check` ya hizo para la vista.
-function findings(dir, { epics = [], roles = new Set(), registry = {}, done } = {}) {
+function findings(dir, { epics = [], roles = new Set(), registry = {}, done, remote } = {}) {
   const tree = done.find((one) => one.scope === 'tree')
   // Lo cerrado en el árbol, activo o archivado, es contra lo que se mira la tarea pendiente de archivar.
   const closed = new Set(done.filter((one) => one.scope !== 'ops').flatMap((one) => [...one.set]))
@@ -229,6 +244,7 @@ function findings(dir, { epics = [], roles = new Set(), registry = {}, done } = 
   const all = scopes(dir)
   const read = all.map((scope) => ({ scope, milestones: BK.readBacklog(scope.base) }))
   const found = [...aggregates(dir), ...root(dir, context), ...unique(read, context),
+    ...unconsolidated(done, consolidated, remote),
     ...read.flatMap(({ scope, milestones }) => [...backlog(scope, milestones, context), ...inbox(scope),
       ...human(scope)])]
   // Una clave que el registro no conoce es aviso, no error (plan, sección 10), también si lo suyo está sano.

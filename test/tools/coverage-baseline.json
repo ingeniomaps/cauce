@@ -224,6 +224,11 @@
     "branches": 95,
     "functions": 100
   },
+  "engine/cli/tasks-mark.js": {
+    "lines": 97,
+    "branches": 75,
+    "functions": 93
+  },
   "engine/cli/tasks-publish.js": {
     "lines": 92,
     "branches": 83,

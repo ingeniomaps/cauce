@@ -134,9 +134,14 @@ function ownerOfPath(rel, before, after) {
   return (parts[parts.length - 1].match(PREFIXED) || [])[1] || ''
 }
 
+// La entrada de `done/` con la marca que su dueño escribe cuando ops ya la tiene (plan, §7; caso 617). Vive acá porque
+// archivarla así sigue siendo mover, y `classify` lo reconoce con el mismo texto que escribe `ops tasks sync`.
+const consolidated = (text) => `${text.trimEnd()}\n  status: consolidated\n`
+
 // Clasifica `rows` (`{ path, before, after }`) en tres pasadas: los borrados de inbox miran los hitos que la primera
 // pasada dejó salir, porque promover una entrada es editar el hito al que va. Y archivar es mover: la copia nueva en
-// `archive/<fecha>/` con el contenido de un original que se borra vale lo que vale borrar ese original.
+// `archive/<fecha>/` con el contenido de un original que se borra —o, en `done/`, con la marca sumada— vale lo que
+// vale borrar ese original.
 function classify(rows, options) {
   const verdict = new Map()
   const isInbox = (row) => /^(teams\/[^/]+|global)\/inbox\//.test(row.path)
@@ -147,10 +152,10 @@ function classify(rows, options) {
   for (const row of rows.filter((one) => one.before === null)) {
     const original = (row.path.match(/^archive\/\d{4}-\d{2}-\d{2}\/(.+)$/) || [])[1]
     const moved = original && rows.find((one) => one.path === original && one.after === null
-      && one.before === row.after)
+      && (one.before === row.after || (original.startsWith('done/') && consolidated(one.before) === row.after)))
     if (moved) verdict.set(row.path, verdict.get(original))
   }
   return verdict
 }
 
-module.exports = { publishable, classify, ownerOfPath, missingReview }
+module.exports = { publishable, classify, ownerOfPath, missingReview, consolidated }

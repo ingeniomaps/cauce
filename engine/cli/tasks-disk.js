@@ -147,6 +147,34 @@ function one(treeDir, row, content) {
   return same(current(file), blob) ? null : { code: 'raced', why: 'cambió en disco al escribirla' }
 }
 
+// Mueve `from` a `to` con el contenido `text`, por el mismo camino que `one`: se aparta `from` y se compara con `was`;
+// `to` se escribe con `wx`, y si no se puede, lo apartado vuelve a su lugar. Devuelve `{ code, why }` si no movió nada.
+function relocate(treeDir, from, to, was, text) {
+  const problem = parentProblem(chainOf(treeDir, from)) || parentProblem(chainOf(treeDir, to))
+  if (problem) return { code: 'unsafe-parent', why: problem }
+  const file = path.join(treeDir, from)
+  const target = path.join(treeDir, to)
+  if (kindOf(file) !== 'file') return RACED
+  asides += 1
+  const aside = path.join(path.dirname(file), `.cauce-sync-${process.pid}-${asides}`)
+  fs.renameSync(file, aside)
+  const back = (kept) => {
+    try { fs.linkSync(aside, file) } catch { return { ...kept, why: `${kept.why}; lo tuyo quedó en ${aside}` } }
+    fs.rmSync(aside)
+    return kept
+  }
+  if (!same(current(aside), was)) return back(RACED)
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.writeFileSync(target, text, { flag: 'wx' })
+  } catch (error) {
+    return back(error.code === 'EEXIST' ? { code: 'exists', why: `${to} ya existe` }
+      : { code: 'write-failed', why: `no se pudo escribir: ${error.code || error.message}` })
+  }
+  fs.rmSync(aside)
+  return null
+}
+
 // Aplica lo que `align` decidió: el índice primero, de una vez; después los borrados, de adentro hacia afuera, y las
 // escrituras, de afuera hacia adentro, así una carpeta que llega donde había un archivo encuentra el lugar libre.
 // `staged` son las rutas cuyo cambio en stage el índice deja de tener, con su blob para recuperarlo.
@@ -179,4 +207,4 @@ function apply(git, treeDir, rows, content, tries) {
   return { left, staged }
 }
 
-module.exports = { align, invalid, escapes, parentProblem, chainOf, diskHashes, apply }
+module.exports = { align, invalid, escapes, parentProblem, chainOf, diskHashes, apply, relocate }

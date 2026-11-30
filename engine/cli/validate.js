@@ -297,7 +297,13 @@ function check(dir, cli) {
   if (people) errors.push(...(people.error ? [people.error] : PE.errors(people.registry)))
   // Sin «yo» no hay reparto entre lo propio y lo ajeno, y lo que lo impide ya es un error de arriba.
   if (view.tree && view.tree.mounted && view.tree.me) {
-    const tree = TC.check(view.tree.dir, view.tree.me.key, { epics, roles, registry: people.registry, done: doneRead })
+    const remote = () => {
+      const main = require('./tasks-sync').opsBranch(path.resolve(root, '..'))
+      const read = main && require('./tasks-mark').opsDone(path.resolve(root, '..'), main)
+      return read ? { slugs: read.slugs, name: `origin/${main}` } : null
+    }
+    const tree = TC.check(view.tree.dir, view.tree.me.key, { epics, roles, registry: people.registry, done: doneRead,
+      remote })
     errors.push(...tree.errors)
     warnings.push(...tree.warnings)
   }

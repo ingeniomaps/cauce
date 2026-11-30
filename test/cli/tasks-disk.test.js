@@ -4,6 +4,7 @@
 // máquinas: no pisa lo local, no escribe afuera del árbol ni a través de un symlink, y lo que no pudo dejar como llegó
 // lo nombra.
 
+const { outsideTempRoot } = require('../support/environment')
 const { WHO, git, ok, rev, status, write, sync, commitAll, machines, publish } = require('../support/tasks-bench')
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -275,4 +276,50 @@ test('align decide el archivo por lo que hay en disco, y las rutas y sus padres 
   assert.equal(D.parentProblem([{ rel: 'a', kind: 'dir' }, { rel: 'a/b', kind: null }]), '')
   assert.equal(D.parentProblem([{ rel: 'a', kind: 'symlink' }]), 'a es un symlink')
   assert.equal(D.parentProblem([{ rel: 'a', kind: 'dir' }, { rel: 'a/b', kind: 'file' }]), 'a/b no es una carpeta')
+})
+
+// Caso 617: `relocate` mueve la entrada marcada al archivo sin escribir a través de un symlink ni pisar nada.
+test('relocate no mueve si el destino existe o aparece, si cambió en disco, si no puede escribir o si un padre es un '
+  + 'symlink, y deja el original', () => {
+  const root = path.join(outsideTempRoot('tasks-disk-relocate'), 'arbol')
+  const was = Buffer.from('- [x] **a** — a\n  owner: ana\n')
+  write(root, 'done/a.md', was.toString())
+  const intact = () => assert.equal(fs.readFileSync(path.join(root, 'done/a.md'), 'utf8'), was.toString())
+  write(root, 'archive/d1/done/a.md', 'otra\n')
+  assert.equal(D.relocate(root, 'done/a.md', 'archive/d1/done/a.md', was, 'x').code, 'exists')
+  intact()
+  assert.equal(fs.readFileSync(path.join(root, 'archive/d1/done/a.md'), 'utf8'), 'otra\n')
+  assert.equal(D.relocate(root, 'done/a.md', 'archive/d2/done/a.md', Buffer.from('antes\n'), 'x').code, 'raced')
+  intact()
+  const outside = path.join(path.dirname(root), 'afuera')
+  fs.mkdirSync(outside)
+  fs.symlinkSync(outside, path.join(root, 'archive', 'd3'))
+  assert.equal(D.relocate(root, 'done/a.md', 'archive/d3/done/a.md', was, 'x').code, 'unsafe-parent')
+  intact()
+  assert.deepEqual(fs.readdirSync(outside), [])
+  assert.deepEqual(fs.readdirSync(path.join(root, 'done')), ['a.md'], 'sin restos apartados')
+  assert.equal(D.relocate(root, 'done/b.md', 'archive/d4/done/b.md', was, 'x').code, 'raced', 'sin el original')
+  // Otra sesión que crea el destino y vuelve a escribir el original en el instante de crear la carpeta.
+  const file = path.join(root, 'done/a.md')
+  let restore = interleave(path.join(root, 'archive/d5/done'), () => {
+    write(root, 'archive/d5/done/a.md', 'suya\n')
+    fs.writeFileSync(file, 'otra sesión\n')
+  })
+  let kept
+  try { kept = D.relocate(root, 'done/a.md', 'archive/d5/done/a.md', was, 'x') } finally { restore() }
+  assert.equal(kept.code, 'exists')
+  assert.match(kept.why, /; lo tuyo quedó en .+\.cauce-sync-/)
+  assert.equal(fs.readFileSync(file, 'utf8'), 'otra sesión\n')
+  const aside = fs.readdirSync(path.join(root, 'done')).find((one) => one.startsWith('.cauce-sync-'))
+  fs.rmSync(file)
+  fs.renameSync(path.join(root, 'done', aside), file)
+  intact()
+  restore = interleave(path.join(root, 'archive/d6/done'), () => fs.mkdirSync(path.join(root, 'archive/d6'),
+    { mode: 0o500 }))
+  try { kept = D.relocate(root, 'done/a.md', 'archive/d6/done/a.md', was, 'x') } finally { restore() }
+  assert.equal(kept.code, 'write-failed', JSON.stringify(kept))
+  intact()
+  assert.equal(D.relocate(root, 'done/a.md', 'archive/d4/done/a.md', was, 'marcada\n'), null)
+  assert.equal(fs.existsSync(path.join(root, 'done/a.md')), false)
+  assert.equal(fs.readFileSync(path.join(root, 'archive/d4/done/a.md'), 'utf8'), 'marcada\n')
 })
