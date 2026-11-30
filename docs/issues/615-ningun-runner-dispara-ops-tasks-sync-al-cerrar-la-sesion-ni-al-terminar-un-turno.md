@@ -8,7 +8,7 @@ version-detectada: 0.125.0
 
 # 615 — No hay hook que despegue `sync`: ni el cierre del día ni las `urgent` tienen quién los dispare
 
-**🔴 abierto** · detectado en 0.125.0 · prioridad **alta**: es el punto 9 de la fase 1c (`docs/plans/large-teams.md:635-636`;
+**🔴 abierto** · detectado en 0.125.0 · prioridad **alta**: es el punto 9 de la fase 1c (`docs/plans/large-teams.md:640-641`;
 §8 «Cómo se dispara», `:454-469`). El plan descartó un temporizador del sistema (§14, 2026-11-23), así que sin este
 hook el cierre del día del 610 corre sólo cuando alguien escribe `ops tasks sync`.
 
@@ -168,3 +168,13 @@ adaptador de Claude Code no tenga `SessionEnd` no estaba en el plan.
 - 598, la firma (Tradeoffs) y `--no-verify`.
 - 590, los topes y el candado del worktree.
 - 622, `context` que integra antes de listar: comparte el estado de cuándo se integró por última vez.
+- 610 y 622 (construidos el 2026-11-30, todavía `abierto`), lo que este caso recibe hecho y lo que le toca cambiar:
+  - `ops tasks sync --background` existe: espera al azar fuera del candado, deja `waiting` en `cauce-sync.pending`,
+    que `context` muestra como «LOCAL  el cierre del día sale a las HH:MM:SS», y no va con `--now` ni con `--resolve`
+    (USAGE). El hook sólo tiene que lanzarlo.
+  - `<git-dir>/cauce-sync.last` ya existe con otra forma: lo escribe cada `integrate` (`ST.stamp`,
+    `engine/cli/tasks-state.js:129`) con `{ integrated, tried, failure }`, y `context` lo lee para su intervalo y su
+    línea `ÁRBOL`. El registro del sync despegado (paso 3) se suma a ese archivo sin pisar esos campos, o va a otro.
+  - Los textos de `done`, `claim` y el aviso de más de 3 dicen que el cierre lo hace «el primer ops tasks sync» pasada
+    la hora (`nextClosing`, `tasks-state.js:143-146`), y el comentario de `tasks-state.js:141-142` dice que hasta este
+    caso nada lo corre solo. Con el disparo, cambian.

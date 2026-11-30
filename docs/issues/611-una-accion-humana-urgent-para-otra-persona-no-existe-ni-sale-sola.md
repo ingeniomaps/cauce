@@ -154,3 +154,7 @@ Redacción de los casos de la fase 1c, 2026-11-29, sobre `a3ff0210`.
   que lee y clasifica los commits publicados de los últimos días; hoy no se exporta, y hay que exportarlo.
 - 623, `ops human` no lista el árbol: quien recibe una `urgent` la tiene que poder listar.
 - 569, los workflows que escriben acciones humanas en el alcance de la persona.
+- 610 (construido el 2026-11-30, todavía `abierto`): `due` es pura y vive en `engine/cli/tasks-state.js:70`,
+  `due({ now, closing, closedOn, pendingSince })`; la llama `closing()` (`engine/cli/tasks-closing.js:28`), que publica
+  con `reason: 'closing'`. Lo pendiente que mira sale de `outgoing` (`engine/cli/tasks-publish.js:386`), y con un commit
+  local que no puede salir el cierre no se intenta. Una `urgent` que `due` mire entra por ahí, y publica con `waits`.

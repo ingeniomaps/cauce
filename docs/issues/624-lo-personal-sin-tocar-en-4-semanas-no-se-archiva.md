@@ -10,7 +10,7 @@ version-detectada: 0.125.0
 
 **🔴 abierto** · detectado en 0.125.0 · prioridad **baja**: §12 lo pide (`docs/plans/large-teams.md:570-571`: «lo personal
 sin tocar en 4 semanas se archiva. Archiva sólo el dueño, y `ops` lee sólo lo activo»), y §14 fijó el intervalo
-(«Intervalos iniciales», `:793-797`: «4 semanas sin tocar para archivar lo personal (un ciclo mensual…)»). Pero ninguna
+(«Intervalos iniciales», `:806-810`: «4 semanas sin tocar para archivar lo personal (un ciclo mensual…)»). Pero ninguna
 fase de §13 lo construye: es una decisión sin unidad de trabajo, la marca de R15 que no apunta a nada. Es baja porque no
 pierde ni rompe nada. Lo que cuesta es ruido: lo viejo se sigue ofreciendo y se sigue leyendo en cada `context` y en
 cada `check`, y con sesenta personas el árbol crece con lo que nadie mira.
@@ -116,3 +116,8 @@ después del contraste independiente, que lo pidió como caso.
 - 610, el cierre del día que lo corre.
 - 617, el archivado de lo consolidado: el otro camino a `archive/`.
 - 567, la vista que lee `archive/` sólo para `done/`.
+- 610 (construido el 2026-11-30, todavía `abierto`): la publicación de cierre es `publishOwn(instance, { reason:
+  'closing', closes })` desde `closing()` (`engine/cli/tasks-closing.js:28`), y corre sólo si `due` ve algo propio
+  pendiente (`engine/cli/tasks-state.js:71`). Lo que se archiva es justo lo que nadie toca hace semanas, así que en una
+  máquina sin nada nuevo que publicar no hay cierre y el archivado del fix 2 no corre: tiene que contar como pendiente,
+  o correr aunque no haya otra cosa.

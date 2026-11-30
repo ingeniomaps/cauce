@@ -85,9 +85,9 @@ diseño — eso vive en el commit y en el código.
   para su dueño, porque nacería hecha, y un nombre repetido entre dos personas es un aviso para las dos. `check` avisa
   además de lo que parece una credencial —un token de GitHub, GitLab, AWS o Slack, o una clave privada— en lo que la
   persona publica del árbol, con el archivo, la línea y el formato y nunca el valor; avisa y no frena. Fuera de los
-  reclamos y de lo que otra persona espera, todavía nada publica solo —el cierre del día y los disparos de fin de sesión
-  no existen—, así que no conviene prenderla; sin la clave, la salida de cada comando y lo que se le dicta a un agente
-  son los de siempre.
+  reclamos y de lo que otra persona espera, todavía nada publica solo —el cierre del día lo corre un `ops tasks sync`
+  escrito a mano, y los disparos de fin de sesión no existen—, así que no conviene prenderla; sin la clave, la salida de
+  cada comando y lo que se le dicta a un agente son los de siempre.
 
 - **`ops tasks consolidate <ops-root> <hito>` lleva a ops lo cerrado en un hito del árbol** (caso 616). Integra, se
   niega nombrando lo que falta —una tarea sin cerrar, una entrada que no le toca, una retenida por `sync`, un hito que
@@ -110,13 +110,30 @@ diseño — eso vive en el commit y en el código.
 
 - **El commit del árbol de tareas dice por qué salió, y desde el cuarto del día `ops` avisa** (casos 612 y 613). Lo que
   otra persona espera —el cierre que alguien espera, el paso a Review, el cierre de quien revisa— sale como `publish
-  ana: 1 done (someone waits)`; lo pedido a mano, sin sufijo, y el reclamo, `claim <hito> (ana)`, como antes. El motor
-  ya escribe ` (day close)` para el cierre del día, que todavía no existe. Cada comando que publica en el árbol —`done`,
+  ana: 1 done (someone waits)`; lo pedido a mano, sin sufijo, y el reclamo, `claim <hito> (ana)`, como antes; el cierre
+  del día sale con ` (day close)`. Cada comando que publica en el árbol —`done`,
   `review`, `--now`, `claim`, `release`, `--here` y `consolidate`— cuenta los commits de la persona en el día sobre lo
   publicado, por la clave que dice el mensaje y no por el autor de git, así que dos máquinas de la misma persona suman.
   Desde el cuarto lo dice, con el desglose —«2 que alguien esperaba, 2 a pedido»—, y no frena nada. Quien lidera un
   equipo, o toda la organización, ve en `ops context` una línea `PACE` —`pace` en `--json`— por cada persona de su
   alcance que pasó de 3 en un día de los últimos 7. Sin la clave `tasks`, nada cambia.
+
+- **El cierre del día, y lo que se lee del árbol se integra antes** (casos 610, 622 y 614). `ops tasks sync` sin `--now`
+  integra y, pasada la hora de `tasks.closing` (17:00 si falta), publica lo propio pendiente como `publish ana: … (day
+  close)`: el primer sync pasada la hora que tenga algo propio pendiente, una vez por día en esta máquina, y en
+  cualquier sync lo que lleva pendiente desde un día anterior. Lo que esa publicación no llevaría —lo de otra persona,
+  lo que frena `check`, un secreto, lo retenido— no lo dispara, y sin nada propio no hay commit. Lo pendiente y desde
+  cuándo quedan escritos por máquina, fuera del repositorio, y `ops context` dice `LOCAL` cuando algo lleva más de un
+  día sin salir. Con `--background`, que va a poner el disparo de fin de sesión, antes de publicar espera al azar hasta
+  5 s por persona del registro, con tope de 10 minutos, fuera del candado, y `context` dice a qué hora sale; a mano
+  publica en el momento. Hasta que exista ese disparo, el cierre lo corre quien escribe `ops tasks sync`, y `ops done`,
+  `ops claim` y el aviso de más de 3 lo dicen así. `ops context` integra antes de listar si la última vez fue hace más
+  de 60 segundos —`--sync-every`, hasta 10 minutos, y `autobuild` lo dicta en 10—, y si no puede, lista lo local con una
+  línea `ÁRBOL` que dice desde cuándo y por qué; una línea `OPS` nombra la épica que citan las tareas del árbol y el
+  `main` local de ops no tiene, y las entradas de `done/` consolidadas que le faltan. `ops done` integra antes de buscar
+  quién espera, así que una dependencia que otra persona publicó después de la última integración lo hace publicar en el
+  momento; sin red lo decide sobre lo local y lo dice. Las dos lecturas esperan el candado 2 s y la red 15 s, no el
+  minuto y los 120 s de `sync`. Sin la clave `tasks`, nada cambia.
 
 - **Lo que un guard del proyecto le puede pedir al motor está escrito** (caso 575). Que `said()`, `wordsOf()` y
   `unauthorizedNow()` de `chat.js`, `HOW` de `approval.js` y `native()` de `confirm.js` son API para esos guards se decidió en el 556 y quedó sólo en su

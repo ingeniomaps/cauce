@@ -9,9 +9,9 @@ version-detectada: 0.125.0
 # 618 — Un hito reclamado por alguien que se fue de vacaciones queda tomado: nada lo avisa y nadie más lo puede soltar
 
 **🔴 abierto** · detectado en 0.125.0 · prioridad **alta**: es la primera parte del punto 11 de la fase 1c
-(`docs/plans/large-teams.md:643`: «sin ellos, alguien de vacaciones bloquea su hito»; §7, `:250`, `:267-270`; §12,
+(`docs/plans/large-teams.md:648`: «sin ellos, alguien de vacaciones bloquea su hito»; §7, `:250`, `:267-270`; §12,
 `:565-568`). El 592 lo dejó dicho en la guía del piloto («un reclamo de hito no envejece en ninguna salida», plan
-`:699-700`) hasta que llegara este caso.
+`:706-707`) hasta que llegara este caso.
 
 ## Resumen
 
@@ -152,3 +152,8 @@ Redacción de los casos de la fase 1c, 2026-11-29, sobre `a3ff0210`.
 - 602, `machine` y `--here`: la otra edición legítima de un reclamo.
 - 610, el cierre del día, que renueva `seen:`.
 - 619, `ops offboard`, que usa el mismo rol de quien lidera para lo demás de una persona que se fue.
+- 610 (construido el 2026-11-30, todavía `abierto`): la publicación de cierre es `publishOwn(instance, { reason:
+  'closing', closes })` desde `closing()` (`engine/cli/tasks-closing.js:28`), y corre sólo si `due` ve algo propio
+  pendiente (`engine/cli/tasks-state.js:71`). El `wip/` del runner no vive en el árbol, así que un día en que la sesión
+  trabajó una tarea sin escribir nada publicable no hay cierre y el `seen:` del fix 2 no se renueva: la renovación tiene
+  que contar como pendiente, o correr aunque no haya otra cosa.

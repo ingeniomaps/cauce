@@ -628,10 +628,15 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    así que una tarea que otra persona publicó y esta máquina no trajo no lo hace publicar, y ese cierre sale recién con
    lo próximo que se publique. Se decide acá si se integra antes de decidir o si alcanza con el cierre del día.
    **Hecho** el mensaje que dice qué publica, con su sufijo, en el caso 612: lo que otra persona espera sale con
-   `(someone waits)`, lo pedido a mano sin sufijo, y `publishOwn` ya escribe `(day close)` con `reason: 'closing'`, que
-   falta que use el cierre del día. **Hecho** el aviso de más de 3 en el caso 613: desde el cuarto commit del día, el
-   comando que publicó lo dice con el desglose por clase, y quien lidera lo ve en `ops context` como `PACE`. Lo cuenta
-   cada máquina sobre lo publicado, por la clave del mensaje y con su día local.
+   `(someone waits)`, lo pedido a mano sin sufijo, y `publishOwn` ya escribe `(day close)` con `reason: 'closing'`.
+   **Hecho** el aviso de más de 3 en el caso 613: desde el cuarto commit del día, el comando que publicó lo dice con el
+   desglose por clase, y quien lidera lo ve en `ops context` como `PACE`. Lo cuenta cada máquina sobre lo publicado, por
+   la clave del mensaje y con su día local. **Hecho** el cierre del día y lo de un día anterior en el caso 610:
+   `ops tasks sync` sin `--now` publica con `reason: 'closing'` en el primer sync pasada la hora que tenga algo propio
+   pendiente, y lo pendiente desde un día anterior en cualquier sync; con `--background` espera al azar fuera del
+   candado, y `ops context` dice `LOCAL` lo que lleva más de un día sin salir. Falta el disparo, que es el punto 9 (caso
+   615), y las `urgent` (caso 611). **Hecha** la mitad de «quién espera» en el caso 614: `ops done` integra antes de
+   decidir, con la espera corta de la lectura, y sin red decide sobre lo local y lo dice.
 9. Los disparos de fin de sesión y de fin de turno: sumar `SessionEnd` al adaptador de Gemini, y el hook que despega
    `sync`. Con ellos se mide la firma desde el proceso despegado, que puede no tener agente de gpg ni pinentry (caso 598).
 10. La consolidación de `done/` y del cierre de épicas en ops por PR, con `status: consolidated` escrito por cada dueño:
@@ -666,7 +671,9 @@ Con lo de arriba, `ops context` muestra lo que `sync` dejó sin integrar en esta
 llegó cambiado, una carpeta que llegó donde hay un archivo, lo que el índice perdió— mientras siga así, y no sólo en la
 salida de ese `sync` (caso 590). **Hecho** en el caso 621, que además impide que el publish siguiente pise lo retenido.
 Y `ops context` integra antes de listar, con `autobuild` a lo sumo cada 10 minutos (sección 8, «Leer lo de otros»):
-caso 622.
+caso 622. **Hecho**: integra si la última vez fue hace más de 60 segundos, o del intervalo que diga `--sync-every`, que
+`autobuild` dicta en 10 minutos; si no puede, lista lo local y lo dice en una línea `ÁRBOL`, y una línea `OPS` nombra lo
+que el `main` local de ops no tiene. Ni los guards ni `check` integran.
 
 **Fase 2 — los guards.** Va antes de que el modo lo use alguien fuera del piloto. Las piezas de la sección 10 que no
 entraron en la fase 1:
@@ -701,8 +708,14 @@ tiene, con `ops release`, hasta que llegue el reclamo viejo del punto 11 (caso 5
 global a otra máquina es `ops claim <hito> --here`, y que el hito personal trabajado desde dos máquinas de la misma
 persona no lleva `machine`: las dos pueden reservar la misma tarea entre publicaciones, y `sync` lo ve recién al
 integrar, como un archivo que cambió en las dos (caso 602). Dice que `ops done` publica en el momento sólo el cierre
-que otra persona espera, también desde un subagente, y que en el piloto lo que nadie espera queda en la máquina hasta lo
-próximo que se publique. Y dice que hasta la fase 2 (punto 14) un subagente puede correr `ops tasks sync` completo sin que nada lo
+que otra persona espera, también desde un subagente, y que antes de decidirlo integra; sin red decide sobre lo que tiene
+la máquina y lo dice. Dice que lo que nadie espera sale con el cierre del día: el primer `ops tasks sync` pasada la hora
+de `tasks.closing` (17:00 si falta) que tenga algo propio pendiente, o cualquier sync si lleva pendiente desde un día
+anterior, y que el disparo de fin de sesión lo lanza con `--background`, que espera al azar antes de publicar; a mano,
+publica en el momento. Que `ops context` dice `LOCAL` lo que lleva más de un día sin publicar, y a qué hora sale un
+cierre que está esperando; `ÁRBOL local`, con la hora y la causa, cuando lista sin haber podido integrar; y `OPS`, la
+épica o las entradas de `done/` que el `main` local de ops no tiene, con qué traerlas (casos 610, 622 y 614).
+Y dice que hasta la fase 2 (punto 14) un subagente puede correr `ops tasks sync` completo sin que nada lo
 frene: el límite lo sostiene R10, no un guard (caso 593). Dice que lo que `sync` retuvo vive por worktree, en
 `<git-dir>/cauce-sync.kept`, así que volver a montar el árbol sobre lo que quedó modificado lo suelta, y el próximo
 `--now` publicaría lo local; y que un commit a mano sobre una ruta retenida frena todo lo propio hasta que se tome la
@@ -849,13 +862,27 @@ y un commit escrito a mano con la forma del motor cuenta igual (caso 613).
 - **2026-11-29 — Las notas de una máquina que ya no existe las archiva cualquier máquina de la persona** (caso 624).
 - **2026-11-30 — Mientras no exista el cierre del día, el aviso de más de 3 dice que lo propio sale con lo próximo que
   se publique** (caso 613; decidido por quien coordina). Prometer el cierre del día sería falso hasta el 610, que
-  cambia la frase.
+  cambia la frase. Cumplida el mismo día: con el 610, el aviso nombra el cierre del día y el primer `ops tasks sync`
+  pasada la hora de cierre, o `--now`.
 - **2026-11-30 — Soltar un hito sale `publish <persona>: 1 claim`, sin sufijo, y cuenta como pedido a mano** (casos 612
   y 613; decidido por quien coordina). Ninguna forma de §8 lo cubre; la clase se calcula al leer, así que se puede
   cambiar sin tocar el historial.
 - **2026-11-30 — El conteo de commits del día usa el día local de la máquina que cuenta** (caso 613; decidido por quien
   coordina), como pide «el día de cada persona es el suyo». El resto del motor fecha con `TODAY()`, en la zona del
   proyecto o UTC, y las dos nociones conviven: no se comparan en ningún lado.
+- **2026-11-30 — `--sync-every` acepta de 0 a 10 minutos** (caso 622; decidido por quien coordina). Más que el
+  intervalo de `autobuild` ya no sería un intervalo sino una forma de apagar la integración (R27), y sale como error de
+  uso.
+- **2026-11-30 — El consejo de `ops claim` para una reserva del árbol cambia junto con el de `ops done`** (caso 610;
+  decidido por quien coordina): los dos nombran el cierre del día con el mismo texto.
+- **2026-11-30 — La integración de lectura espera la red 15 segundos, y no los 120 de `sync`** (casos 622 y 614;
+  decidido por quien coordina). Es 2,5 veces el p95 de una publicación entera bajo la ráfaga (sección 2, punto 1 del
+  anexo); un corte por tiempo se nombra «no respondió en 15 s» y no «sin red».
+- **2026-11-30 — Mientras nada dispare el cierre solo, `done`, `claim` y el aviso de más de 3 dicen que lo hace el
+  primer `ops tasks sync` pasada la hora de cierre** (caso 610), y «desde mañana» si esta máquina ya cerró hoy. Lo
+  cambia el disparo de fin de sesión (caso 615).
+- **2026-11-30 — Un cierre de un día anterior publicado antes de la hora no cuenta como el cierre de hoy** (caso 610):
+  el de la tarde sale igual. Cuesta dos commits `(day close)` ese día.
 
 **Abiertas, con lo que las cierra:**
 
