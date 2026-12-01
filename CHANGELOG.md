@@ -86,10 +86,12 @@ diseño — eso vive en el commit y en el código.
   además de lo que parece una credencial —un token de GitHub, GitLab, AWS o Slack, o una clave privada— en lo que la
   persona publica del árbol, con el archivo, la línea y el formato y nunca el valor; avisa y no frena. Fuera de los
   reclamos y de lo que otra persona espera, lo propio sale con el cierre del día, que lanzan los fines de sesión y de
-  turno (caso 615, abajo). Todavía no conviene prenderla: faltan piezas de la fase 1c —sin el reclamo viejo y `ops
-  offboard` (casos 618 y 619), alguien de vacaciones bloquea su hito—, y los guards de la fase 2 van antes de que el
-  modo lo use alguien fuera del piloto. Sin la clave, la salida de cada comando y lo que se le dicta a un agente son los
-  de siempre.
+  turno (caso 615, abajo). Con el reclamo viejo, `ops offboard` y el archivado de lo personal (casos 618, 619 y 624,
+  abajo), la fase 1c del plan queda completa, salvo la reescritura de `teamwork.md`, que es de la fase 5. Lo que falta
+  antes de que el modo lo use alguien fuera de un piloto son los guards de la fase 2: el que frena por ruta y dueño,
+  también desde el shell; el que frena el commit y el push a mano dentro del árbol, y `ops tasks sync` desde un
+  subagente, que hasta entonces sostiene sólo R10; que los guards lean sin integrar; y el aviso de `check` sobre los
+  workflows sin filtro. Sin la clave, la salida de cada comando y lo que se le dicta a un agente son los de siempre.
 
 - **`ops tasks consolidate <ops-root> <hito>` lleva a ops lo cerrado en un hito del árbol** (caso 616). Integra, se
   niega nombrando lo que falta —una tarea sin cerrar, una entrada que no le toca, una retenida por `sync`, un hito que
@@ -183,6 +185,32 @@ diseño — eso vive en el commit y en el código.
   vos, urgente)`, también por un rol suyo, y todos ven una línea `URGENT` —`urgent` en `--json`— con cuántas puso cada
   persona en los últimos 7 días. `autobuild` y `flow` le dictan esa forma al agente cuando escriben en el árbol. Sin la
   clave `tasks`, `check`, `context` y lo que se le dicta a un agente son los de siempre.
+
+- **Un reclamo de hito envejece, y quien lidera lo suelta** (caso 618). En el árbol de tareas, el reclamo de un hito de
+  equipo o global está viejo cuando su dueño no publica nada de sus tareas —un cierre, o una reserva renovada— en más
+  de 5 días laborales, de lunes a viernes. Quien lidera ese equipo, o lo global, lo ve en `ops context` como `STALE`, y
+  `ops release <planning> <hito>` lo suelta y lo publica en el momento, como `release <hito> of <dueño> (<quien
+  lidera>)`; antes de que envejezca, la negativa le dice desde cuándo puede. Quien lo tiene ve en su `context` cuándo
+  envejece (`AGE`). El cierre del día renueva `seen:` en las reservas que una sesión trabajó, haya o no otra cosa que
+  publicar, así que una tarea larga no se lee como abandono. Las reservas que quedan de un hito que su dueño ya no
+  tiene dejan de ocupar la tarea, y `check` le pide al dueño que las suelte. Sin la clave `tasks`, nada cambia.
+
+- **Lo personal sin tocar en 4 semanas se archiva solo** (caso 624). El primer `ops tasks sync` del día pasada la hora
+  de cierre —nunca `--now`— mueve a `archive/<fecha>/people/<persona>/` lo de la carpeta propia cuyo último commit
+  tiene más de 28 días: el inbox, las notas, las acciones humanas resueltas y los hitos sin tareas abiertas. Lo publica
+  con el cierre del día, haya o no otra cosa, y `ops` deja de leerlo. Un hito con tareas abiertas o una acción
+  pendiente no se mueve: `ops context` lo avisa con una línea `HITO` u `OLD`. Lo modificado en disco no se archiva.
+  Sin la clave `tasks`, nada cambia.
+
+- **`ops offboard <ops-root> <persona> --to <persona>`, la baja de una persona del árbol de tareas** (caso 619). La baja
+  se declara con `left: "AAAA-MM-DD"` en `organization/people.json`, por PR en ops, y `check` valida la fecha. Después
+  de bajar ese merge, quien lidera un equipo de esa persona o lo global corre el comando. Pasa a `--to` sus hitos
+  personales, su inbox y sus acciones humanas abiertas, con los mismos nombres; suelta sus reclamos; reasigna a `--to`
+  las acciones dirigidas a ella; y archiva su carpeta. Todo sale en un commit, en el momento, como `offboard <persona>
+  → <to> (<quien lidera>)`. Se niega sin `left`, si quien lo corre no lidera, si algo choca con lo de `--to` o si hay
+  cambios sin publicar en lo que toca, y no escribe nada. Lo que la persona dejó cerrado sin consolidar va a una rama
+  `consolidate/<quien lidera>/offboard-<persona>` sobre el `main` de ops, que no se empuja sola, y después del merge
+  lo marca el sync de quien lidera. Correrlo otra vez no mueve nada y rehace la rama. Sin la clave `tasks`, se niega.
 
 ### Corregido
 

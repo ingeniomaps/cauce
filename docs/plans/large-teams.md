@@ -1,8 +1,9 @@
 # Plan — el árbol de tareas compartido
 
-Estado: **propuesto, sin construir** (2026-11-23). Cada fase de «Qué construir» entra como casos propios en
-`docs/issues/` cuando se tome; el paso 1 de cada caso —reproducir contra el fuente— es donde se encuentran las
-interacciones con el motor que este documento no alcance a ver.
+Estado: **en construcción** (propuesto el 2026-11-23). Hecha la fase 0, construidas las tandas 1a y 1b, y completa la
+1c el 2026-12-01 con los casos 618, 619 y 624; sigue la fase 2, los guards. Cada fase de «Qué construir» entra como
+casos propios en `docs/issues/` cuando se tome; el paso 1 de cada caso —reproducir contra el fuente— es donde se
+encuentran las interacciones con el motor que este documento no alcance a ver.
 
 Está escrito en el modelo de Cauce: hitos (`backlog/<hito>.md`), tareas con slug, `(depende: slug)`, `claims/<hito>.md`,
 `done/<slug>.md`, las secciones de inbox y `human/`. Los nombres nuevos van en inglés porque los lee el código
@@ -624,7 +625,8 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    arma el árbol `<repo>-<tarea>` en ese commit y deja el WIP de quien revisa en Review; con hallazgos, la corrida se
    detiene sin escribir nada ajeno y los hallazgos van al PR.
 
-*1c — cuándo y quién suelta.*
+*1c — cuándo y quién suelta.* **Completa** el 2026-12-01 con los casos 618, 619 y 624, salvo `teamwork.md` del punto
+12, que es de la fase 5.
 
 8. Cuándo publica (sección 8): el cierre del día disparado por el fin de sesión o de turno, con su espera al azar; lo de
    un día anterior en el primer sync; las `urgent` en el fin de turno; el aviso de más de 3; y el mensaje que dice qué
@@ -664,7 +666,12 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
     miran la máquina. Hoy no la miran, así que desde la otra todavía se cierra una tarea ya reservada o se edita el hito.
     **Hecho** en el caso 620, salvo el guard de límites, que se decidió que no (sección 14). Desde la máquina de antes
     se niegan `done`, `worktree`, `review` y `release <hito>`, y sólo se suelta la reserva. `context` no la ofrece y
-    dice qué hacer, y `--here` lista las reservas publicadas que quedaron en la otra.
+    dice qué hacer, y `--here` lista las reservas publicadas que quedaron en la otra. **Hecho** el reclamo viejo en el
+    caso 618: está viejo sin publicaciones de su dueño sobre sus tareas en más de 5 días laborales, quien lidera el
+    alcance o lo global lo ve en `ops context` como `STALE` y lo suelta con `ops release`, el cierre del día renueva
+    `seen:`, y las reservas que quedan de un hito que su dueño ya no tiene dejan de ocupar. **Hecho** `ops offboard` en
+    el caso 619: la baja se declara con `left` en el registro, y quien lidera pasa lo de esa persona a otra, suelta sus
+    reclamos y archiva su carpeta en un commit.
 12. Las quitas de la sección 11: **hechas**, salvo `teamwork.md`, que es de la fase 5. Lo midió el contraste de los casos
     de la 1c, el 2026-11-29:
     - `done` no edita el hito (`engine/cli/done.js:163`, caso 568);
@@ -677,7 +684,8 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
       (`engine/cli/validate.js:299-302`, caso 589).
 
 Y archivar lo personal sin tocar en 4 semanas (sección 12, «Archivado», y el intervalo de la sección 14), que ninguna
-fase construía, entra en esta tanda sin número propio: caso 624.
+fase construía, entra en esta tanda sin número propio: caso 624. **Hecho**: el cierre del día archiva lo que se archiva
+solo, y `ops context` avisa lo que no.
 
 Con lo de arriba, `ops context` muestra lo que `sync` dejó sin integrar en esta máquina —lo modificado en local que
 llegó cambiado, una carpeta que llegó donde hay un archivo, lo que el índice perdió— mientras siga así, y no sólo en la
@@ -715,8 +723,14 @@ entraron en la fase 1:
 **Fase 5 — documentación.** La reescritura de `teamwork.md` (la reversión, con la tabla de tamaños y la alternativa
 descartada de la sección 1) y una guía del modo, con el CI y el modelo de amenaza. La guía dice que `sync` empuja sin
 los hooks de la instancia, así que un control de la empresa sobre el árbol va en un workflow del repositorio y no en un
-hook local (caso 598). Y dice que en el piloto un reclamo de hito no envejece en ninguna salida: lo suelta quien lo
-tiene, con `ops release`, hasta que llegue el reclamo viejo del punto 11 (caso 592). Dice que pasar un hito de equipo o
+hook local (caso 598). Y dice cuándo envejece un reclamo de hito: cuando su dueño no publica nada de sus tareas —un
+cierre, o una reserva con `seen:` renovado— en más de 5 días laborales, de lunes a viernes y sin feriados. Quien lidera
+el equipo del hito, o lo global, lo ve en `ops context` como `STALE` y lo suelta con `ops release <planning> <hito>`,
+que lo publica en el momento como `release <hito> of <dueño> (<quien lidera>)`; antes, la negativa le dice desde cuándo
+puede. Quien lo tiene ve en su `context` cuándo envejece (`AGE`). El cierre del día renueva `seen:` en las reservas cuyo
+`wip/` de esta máquina apunta a esa tarea, con el día en que se modificó el plan, así que una fase larga que no
+reescribe el plan no renueva. Las reservas que el dueño dejó en un hito que ya no tiene no ocupan la tarea; `check` se
+lo avisa y las suelta él con `ops release` (casos 592 y 618). Dice que pasar un hito de equipo o
 global a otra máquina es `ops claim <hito> --here`, y que el hito personal trabajado desde dos máquinas de la misma
 persona no lleva `machine`: las dos pueden reservar la misma tarea entre publicaciones, y `sync` lo ve recién al
 integrar, como un archivo que cambió en las dos (caso 602). Dice que `ops done` publica en el momento sólo el cierre
@@ -781,7 +795,21 @@ propio pendiente—. Quien la recibe la ve en `ops context` como `HUMAN  <tarea>
 días, contadas de los últimos 2000 commits de la rama: es el freno de que el agente las marque por su cuenta. `check`
 frena una `urgent` en la carpeta personal, sin `for` o para uno mismo, y avisa de un `for` que el registro no conoce.
 `ops human` lista las del árbol sin decir para quién son; quien trabaja sin agente las escribe a mano con la misma
-forma (caso 611).
+forma (caso 611). Dice que el primer `ops tasks sync` del día pasada la hora de cierre, nunca `--now`, mueve a
+`archive/<fecha>/people/<persona>/` lo de la carpeta propia cuyo último commit tiene más de 28 días —el inbox, las
+notas, las acciones humanas resueltas y los hitos sin tareas abiertas— y lo publica con el cierre; que lo modificado en
+disco no se archiva; que un hito abierto o una acción pendiente sólo se avisan en `ops context`, como `HITO` u `OLD`,
+con la lista que dejó el último cierre; y que retomar algo archivado es moverlo de vuelta a mano (caso 624). Y dice cómo
+se da de baja a una persona: se le agrega `left: "AAAA-MM-DD"` en `organization/people.json` por PR en ops —la clave
+queda reservada—, y después de bajar ese merge, quien lidera uno de sus equipos o lo global corre `ops offboard
+<ops-root> <persona> --to <persona>`. Pasa a `--to` sus hitos personales —con `owner` nuevo—, su inbox y sus acciones
+humanas abiertas, con los mismos nombres; suelta sus reclamos sin esperar la edad; reasigna las acciones con `for:` a
+ella, sin `urgent` si quedan para quien las abrió; archiva su carpeta, y lo publica en el momento como `offboard
+<persona> → <to> (<quien lidera>)`. Se niega sin `left` en el registro local, si quien lo corre no lidera, si algo choca
+con lo de `--to` o si hay cambios sin publicar en lo que toca. Los hitos de equipo que esa persona creó se quedan, y los
+edita quien los reclame. Lo que dejó cerrado sin consolidar va a `consolidate/<quien lidera>/offboard-<persona>` sobre
+el `main` de ops, sin empujar: el push y el PR los hace quien lidera, y después del merge lo marca el sync de quien
+lidera. De lo de quien se fue, quien lidera sólo borra o mueve: editarlo o crearle algo no sale (caso 619).
 
 ## 14. Decisiones
 
@@ -948,6 +976,27 @@ forma (caso 611).
   569. Y un `urgent` que no es `true` ni `false` es error, para que no quede ambiguo.
 - **2026-12-01 — El 611 se cierra sin una sesión real que escriba una `urgent` con el texto dictado** (decidido por la
   persona: «Cerrar sin ella»). El texto lo miden el arnés de `autobuild` y de `flow`.
+- **2026-12-01 — El cierre del día renueva `seen:` y archiva lo personal en un paso aparte, `upkeep`** (casos 618 y 624;
+  decidido por quien coordina). Corre dentro de la integración y antes de ver qué se publica, en cada `ops tasks sync`
+  sin `--now` pasada la hora, sin mirar si había algo pendiente ni por qué publica; archivar, una vez por día. Lo que
+  escribe queda como algo propio pendiente y sale con esa misma vuelta. Colgado de la publicación de cierre, no corría
+  en un día sin nada pendiente (610 y 615) ni en uno cerrado por una `urgent` (611).
+- **2026-12-01 — `seen:` toma el día en que se modificó el `wip/` de la tarea, no el del cierre** (caso 618): un plan de
+  ayer que recién ve el cierre de hoy no se corre hacia adelante.
+- **2026-12-01 — El último cambio de lo personal sale de un solo `git log` de `HEAD`, y cuenta sólo lo que `HEAD`
+  tiene** (caso 624): una ruta borrada hace meses y recreada hoy es nueva.
+- **2026-12-01 — De lo de una persona que se fue, quien lidera sólo borra, y nunca un hito compartido** (caso 619).
+  Mover y marcar `consolidated` son ese borrado más una copia que `publishable` reconoce; una acción de otra persona
+  dirigida a quien se fue cambia sólo `for` y `urgent`. Con la fila abierta a cualquier escritura, quien lidera podía
+  editar el hito que otra persona activa tiene reclamado.
+- **2026-12-01 — Lo cerrado sin consolidar de quien se fue lo arma `ops offboard` con las piezas de `ops tasks
+  consolidate`, sin un `--for` público, y lo marca el sync de quien lidera** (caso 619; el marcado lo confirmó quien
+  coordina como parte de la decisión 3). `consolidate` es por hito y se niega con lo de otra persona.
+- **2026-12-01 — Soltar el reclamo viejo y la baja comparten la tabla de `publishable` y quién lidera, no el código de
+  suelta** (casos 618 y 619): una mira la edad y la otra `left`, y cada una sale en su propio commit.
+- **2026-12-01 — `ops release <hito>` busca el reclamo en el árbol, no en la vista** (caso 618): quien lidera lo global
+  no lee los hitos de los equipos que no son suyos. Un reclamo propio de un hito que la vista ya no lee se suelta desde
+  su máquina, y uno sin `machine`, de antes del 602, desde la actual (decidido por quien coordina).
 
 **Abiertas, con lo que las cierra:**
 
