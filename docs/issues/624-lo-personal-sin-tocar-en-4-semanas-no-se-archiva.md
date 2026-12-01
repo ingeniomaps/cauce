@@ -126,3 +126,7 @@ después del contraste independiente, que lo pidió como caso.
   --background` despegado (`engine/hooks/sync-launch.js:28`); Codex sólo en el de sesión, y Antigravity sólo en el de
   turno. El archivado del fix 2 corre entonces sin que nadie lo pida, pero sólo cuando ese sync publica: sigue el hueco
   de arriba, una máquina sin nada nuevo no cierra.
+- 611 (construido el 2026-11-30, todavía `abierto`): una `urgent` publicada pasada la hora de cierre deja el día cerrado
+  (`closes`, `engine/cli/tasks-closing.js:81`, no mira la causa) y sale con `reason: 'waits'`, no `'closing'`. Si el
+  archivado del fix 2 se cuelga del `reason` del cierre, ese día no corre y no vuelve a intentarse hasta el siguiente:
+  tiene que colgarse de `closes`.

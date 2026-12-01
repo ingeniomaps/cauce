@@ -430,7 +430,8 @@ commitea y corre cuantas veces haga falta. Publicar sí es un commit, y pasa só
   personal de otra persona con `(depende: slug)` también cuenta. Una dependencia declarada después del cierre no la ve
   nadie hasta el cierre del día de quien cerró; quien la declara ve la tarea como pendiente y a quién preguntar.
 - **Una acción humana `urgent` sale aunque nadie corra un comando:** las escribe el agente como archivos
-  (`automatization/shared/human.js`, y `ops human` a mano), así que el fin de turno revisa lo pendiente y, si hay una
+  (`automatization/shared/human.js`), y quien trabaja sin agente, a mano con la misma forma: `ops human` sólo las
+  lista (caso 611). Así que el fin de turno revisa lo pendiente y, si hay una
   `urgent` para otra persona o rol, publica en ese momento. `ops context` muestra cuántas `urgent` puso cada persona en
   la semana, para que se vea si alguien las usa de más.
 - **La hora de cierre** va en la clave `tasks` (por defecto 17:00, hora local de cada máquina; el día de cada persona es
@@ -464,7 +465,8 @@ Cómo se dispara:
   no, y lo cubre el sync siguiente. Dos fines de sesión a la vez en un worktree los ordena el candado.
 - **Al fin de turno, en segundo plano,** donde no hay fin de sesión —`Stop` en Antigravity
   (`automatization/runners/antigravity/hooks.json:26`)— y como respaldo en los demás salvo Codex, que sólo tiene
-  `SessionEnd` (sección 14), sólo si pasaron 30 minutos desde el último, salvo una `urgent` pendiente, que no espera.
+  `SessionEnd` (sección 14), sólo si pasaron 30 minutos desde el último, salvo una `urgent` pendiente, que no espera
+  —una vez por contenido: la que no puede salir no vuelve a saltear la espera hasta que cambia (caso 611)—.
   Igual que el fin de sesión: integra, y publica si pasó la hora de cierre o hay algo de un día anterior.
 - **No corre como guard:** ningún guard escribe en el repositorio (`approval.js:15-16`, R26), y el error de un guard de
   `stop` no frena (`run.js:366-372`): un `sync` fallido se perdería. Es un hook aparte que lo lanza y deja el último
@@ -637,7 +639,10 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    `ops tasks sync` sin `--now` publica con `reason: 'closing'` en el primer sync pasada la hora que tenga algo propio
    pendiente, y lo pendiente desde un día anterior en cualquier sync; con `--background` espera al azar fuera del
    candado, y `ops context` dice `LOCAL` lo que lleva más de un día sin salir. **Hecho** el disparo, que es el punto 9
-   (caso 615); faltan las `urgent` (caso 611). **Hecha** la mitad de «quién espera» en el caso 614: `ops done` integra
+   (caso 615). **Hechas** las `urgent` en el caso 611: una propia sin publicar hace lanzar el fin de turno aunque no
+   pasaron 30 minutos, una vez por contenido, y cualquier `sync` la publica sin la espera al azar, con `(someone
+   waits)`; `check` valida `for` y `urgent`, quien la recibe la ve `(para vos, urgente)` y `ops context` dice `URGENT`
+   cuántas puso cada persona en 7 días. **Hecha** la mitad de «quién espera» en el caso 614: `ops done` integra
    antes de decidir, con la espera corta de la lectura, y sin red decide sobre lo local y lo dice.
 9. Los disparos de fin de sesión y de fin de turno: sumar `SessionEnd` al adaptador de Gemini, y el hook que despega
    `sync`. Con ellos se mide la firma desde el proceso despegado, que puede no tener agente de gpg ni pinentry (caso 598).
@@ -767,7 +772,16 @@ otra persona lo esperaba; `(day close)`, el cierre del día; sin sufijo, lo pedi
 cada clase, y no frena nada; que quien lidera ve en `ops context` una línea `PACE` por cada persona de su alcance que
 pasó de 3 en un día de los últimos 7; y que se cuenta sobre lo publicado, por la persona que dice el mensaje y con el
 día local de la máquina que cuenta, así que dos máquinas de una persona suman, quien lidera agrupa por su propio día,
-y un commit escrito a mano con la forma del motor cuenta igual (caso 613).
+y un commit escrito a mano con la forma del motor cuenta igual (caso 613). Y dice cómo se pide algo a otra persona: una
+acción humana en el `human/` del equipo o en `global/human/`, con el prefijo propio y `for:` con la clave de la persona
+o el rol, que sale con el cierre del día; con `urgent: true`, sólo si la bloquea, sale en el momento —el fin de turno la
+lanza aunque no pasaron 30 minutos, y cualquier `ops tasks sync` la publica sin la espera al azar, junto con todo lo
+propio pendiente—. Quien la recibe la ve en `ops context` como `HUMAN  <tarea>: … (para vos, urgente)`, también si
+`for` es un rol suyo, y todos ven una línea `URGENT` por persona con cuántas `urgent` agregó al árbol en los últimos 7
+días, contadas de los últimos 2000 commits de la rama: es el freno de que el agente las marque por su cuenta. `check`
+frena una `urgent` en la carpeta personal, sin `for` o para uno mismo, y avisa de un `for` que el registro no conoce.
+`ops human` lista las del árbol sin decir para quién son; quien trabaja sin agente las escribe a mano con la misma
+forma (caso 611).
 
 ## 14. Decisiones
 
@@ -916,6 +930,24 @@ y un commit escrito a mano con la forma del motor cuenta igual (caso 613).
   lanzar ahí publicaba el cierre del día al instalar.
 - **2026-11-30 — La `urgent` que salta los 30 minutos del fin de turno la conecta el 611** (caso 615; decidido por quien
   coordina): el lanzador deja el punto, y su prueba se movió allá.
+- **2026-11-30 — Lo que dispara una `urgent` se decide con una función pura sobre filas** (caso 611):
+  `urgentPending(rows, me)` recibe `{ path, text }` y la usan lo que `sync` publicaría y el fin de turno. El fin de
+  turno compara el contenido en disco con el de `origin/<rama>`, así que un commit local sin empujar sigue pendiente.
+- **2026-11-30 — Una `urgent` saltea los 30 minutos una vez por contenido** (caso 611, revisiones 1 y 2): lo intentado
+  se guarda por ruta y blob en `<git-dir>/cauce-sync.background` (`urgentTried`), no por `mtime`, que integrar también
+  mueve; lo que ya salió se olvida en el turno que saltea y al terminar el sync. Sin eso, una que no puede salir hacía
+  lanzar un sync en cada turno.
+- **2026-11-30 — Una `urgent` no espera al azar y, pasada la hora de cierre, cierra el día** (caso 611): lleva todo lo
+  propio pendiente, así que equivale al cierre, que sale con `(someone waits)` y no con `(day close)`. En el desglose
+  del 613 cuenta como `waits`.
+- **2026-11-30 — `URGENT` lo ve todo el que tenga el árbol, no sólo quien lidera** (caso 611; sección 8, «para que se
+  vea»). Cuenta los archivos que nacen con `urgent: true` en los últimos 2000 commits de la rama, por la clave del
+  nombre y no por el autor; no reusa `published` del 613, que lee asuntos de commit y no archivos.
+- **2026-11-30 — `humanForm` recibe el modo de tareas explícito** (caso 611): deducirlo de la ruta confundiría una
+  instancia bajo `…/people/planning`. Lo dictan `autobuild` y `flow`, que escribe acciones humanas en el árbol desde el
+  569. Y un `urgent` que no es `true` ni `false` es error, para que no quede ambiguo.
+- **2026-12-01 — El 611 se cierra sin una sesión real que escriba una `urgent` con el texto dictado** (decidido por la
+  persona: «Cerrar sin ella»). El texto lo miden el arnés de `autobuild` y de `flow`.
 
 **Abiertas, con lo que las cierra:**
 

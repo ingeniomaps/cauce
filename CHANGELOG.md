@@ -173,6 +173,17 @@ diseño — eso vive en el commit y en el código.
   hay que volver a confiar los hooks** con `/hooks`, porque el nuevo llega sin confiar y Codex no lo corre hasta
   entonces. Sin la clave `tasks`, el hook sale con 0 sin crear nada y la salida de cada runner es la de siempre.
 
+- **Una acción humana que bloquea a otra persona sale en el momento** (caso 611). En el árbol de tareas, una acción
+  para otra persona va en el `human/` del equipo o en `global/human/`, con el prefijo de quien la escribe, `for:` con la
+  clave de una persona o un rol del registro y, si la bloquea, `urgent: true`. Una `urgent` propia sin publicar hace
+  lanzar el fin de turno aunque no hayan pasado 30 minutos, y cualquier `ops tasks sync` la publica sin la espera al
+  azar, como `publish ana: … (someone waits)`, junto con todo lo propio pendiente; una que no puede salir se intenta una
+  vez por contenido, y no en cada turno. `check` avisa de un `for` que el registro no conoce, y es error una `urgent` en
+  la carpeta personal, sin `for` o para uno mismo. Quien la recibe la ve en `ops context` como `HUMAN  cobrar: … (para
+  vos, urgente)`, también por un rol suyo, y todos ven una línea `URGENT` —`urgent` en `--json`— con cuántas puso cada
+  persona en los últimos 7 días. `autobuild` y `flow` le dictan esa forma al agente cuando escriben en el árbol. Sin la
+  clave `tasks`, `check`, `context` y lo que se le dicta a un agente son los de siempre.
+
 ### Corregido
 
 - **`automation doctor` de Codex da error si el proyecto no está confiado** (caso 583). Con `codex-cli` 0.169.0,

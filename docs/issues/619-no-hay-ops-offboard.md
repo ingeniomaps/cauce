@@ -114,5 +114,9 @@ Redacción de los casos de la fase 1c, 2026-11-29, sobre `a3ff0210`.
 
 - 618, el reclamo viejo y el rol de quien lidera.
 - 616 y 617, consolidar y marcar, que la baja usa para lo cerrado.
-- 611, las `for:`.
+- 611, las `for:` (construido el 2026-11-30, todavía `abierto`). `check` valida ahora `for` contra las personas y los
+  roles del registro (`engine/planning/tree-check.js:143`), y una `urgent: true` cuyo `for` es quien la escribió es
+  error. Reasignar a `--to` las acciones de quien se va puede producir justo eso —una `urgent` de la persona que se va
+  para `--to`, que pasa al prefijo de `--to` con `for: <to>`—, así que el paso 2 tiene que decidir qué hace con ella:
+  sacarle `urgent`, o dejarla a nombre de quien lidera. Lo mismo con `for: <persona>` → `for: <to>` en una de `--to`.
 - 566, el registro de personas.

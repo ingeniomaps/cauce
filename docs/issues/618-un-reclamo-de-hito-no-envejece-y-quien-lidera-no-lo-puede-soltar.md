@@ -163,3 +163,7 @@ Redacción de los casos de la fase 1c, 2026-11-29, sobre `a3ff0210`.
   turno. Cada lanzamiento corre `closing()`, pero publica sólo si `due` ve algo propio pendiente, así que el hueco de
   arriba sigue: el `seen:` no se renueva en un día sin nada publicable. Si la renovación corre en cada sync y no sólo
   en el que publica, este disparo la hace llegar sin que nadie la pida.
+- 611 (construido el 2026-11-30, todavía `abierto`): una `urgent` publicada pasada la hora de cierre deja el día cerrado
+  (`closes`, `engine/cli/tasks-closing.js:81`, no mira la causa) y sale con `reason: 'waits'`, no `'closing'`. Si la
+  renovación de `seen:` se cuelga del `reason` del cierre, ese día no corre: tiene que colgarse de `closes`, o de cada
+  publicación propia.
