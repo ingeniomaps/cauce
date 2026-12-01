@@ -10,12 +10,12 @@ const { spawnSync } = require('node:child_process')
 const path = require('node:path')
 const {
   patchOf, filesOf, contentOf, cwdOf, block, configOf, opsRoot,
-  writableRoots, outsideRoots, DECLARE_IT, runnerScratch,
+  writableRoots, outsideRoots, DECLARE_IT, runnerScratch, treeZone,
 } = require('./input')
 const { claudeHome } = require('../core/claude-home')
 const { landing } = require('../core/files')
 const { patchMoves } = require('../core/migrations')
-const { beyond, reached, refusal, inTemp } = require('./boundary')
+const { beyond, reached, real, refusal, inTemp } = require('./boundary')
 const AP = require('./approval')
 const CHAT = require('./chat')
 const { unrecordedNote } = require('./unrecorded')
@@ -202,6 +202,11 @@ function opsOwned(root, file) {
   return OPS_OWNED.some((prefix) => relative.startsWith(prefix))
 }
 
+// El árbol de tareas es planificación: en sidecar cuelga de la raíz `..` y sin esto contaba como producto (caso 626).
+// Se exime lo escrito en él que cae en él; lo que sale por un enlace se juzga donde cae, también en embebido.
+const under = (dir, at) => at === dir || at.startsWith(`${dir}${path.sep}`)
+const writtenInTree = (zone, file) => Boolean(zone) && (under(zone.dir, file) || under(zone.named, file))
+
 // Producto es el código de una raíz declarada, y la instancia sidecar no lo es aunque viva dentro de una:
 // `init` escribe `..` como raíz en sidecar, así que la carpeta de la instancia cae adentro. En embedded la
 // raíz de ops **es** una raíz de producto, y ahí sólo se exime lo que la instancia posee. Lo que queda
@@ -212,8 +217,14 @@ function opsOwned(root, file) {
 // editarlo, y frenar esa edición era el candado de arriba con otra forma.
 const INSTANCE_CONFIG = 'ops.config.json'
 
-function isProduct(root, file) {
+// `lands` sale de la ruta tal como llegó, con `landing`: `path.resolve` aplica un `..` antes que el enlace que lo
+// precede, y el disco al revés. Donde cae se compara contra las raíces reales, porque `lands` ya no pasa por ningún
+// enlace: ni el de la raíz de ops ni el de una raíz declarada.
+function isProduct(root, file, zone = null, lands = file, resolveRoot = (dir) => dir) {
   if (opsOwned(root, file) || file === path.join(root, INSTANCE_CONFIG)) return false
+  if (writtenInTree(zone, file)) {
+    return !under(zone.dir, lands) && isProduct(real(root), lands, null, lands, real)
+  }
   if (lineAt(root, file)) return true
   // La instancia en otro árbol responde como en el principal (caso 465). Va después de `lineAt`: en embedded, el árbol
   // de una línea también comparte el repositorio.
@@ -222,7 +233,7 @@ function isProduct(root, file) {
   const declared = configOf(root).workspaceRoots
   const roots = (Array.isArray(declared) ? declared : [])
     .filter((entry) => entry && typeof entry.path === 'string')
-    .map((entry) => path.resolve(root, entry.path))
+    .map((entry) => resolveRoot(path.resolve(root, entry.path)))
   // Sin raíces legibles no hay contra qué comparar, y se juzga como antes: frenar de más.
   if (!roots.length) return true
   if (outsideRoots(file, roots)) return false
@@ -306,9 +317,10 @@ function planFirst(input) {
     : `${state}, así que el plan todavía no está escrito.\n`
       + 'Escribí en tu planning/wip/<runner>.md la tarea y su plan aprobado —pasos numerados, cada uno con '
       + 'un estado verificable— y volvé al cambio. Si esto no es trabajo de una tarea, aprobá la ruta.\n'
+  const zone = treeZone(input)
   for (const raw of filesOf(input)) {
     const file = path.resolve(cwdOf(input), raw)
-    if (!isProduct(root, file)) continue
+    if (!isProduct(root, file, zone, landing(cwdOf(input), raw))) continue
     const lined = linePlan(root, planning, file)
     if (lined && lined.complete + lined.pending > 0) continue
     if (approved(input, raw)) continue

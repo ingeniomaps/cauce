@@ -11,7 +11,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { execute } = require('../../engine/hooks/run')
+const { execute, executeAll } = require('../../engine/hooks/run')
 
 const TEMPLATE = path.resolve(__dirname, '..', '..', 'template')
 const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text) }
@@ -314,25 +314,27 @@ test('en sidecar, el árbol tiene que ser un worktree del repositorio de la inst
   assert.doesNotMatch(check().stderr, /no es el árbol de tareas/)
 })
 
+// La raíz `..` que siembra `init`; `mounted` deja montar el árbol con otro nombre para llegar a él por un enlace.
+const sidecar = (tasks, label = `tree-sidecar-${tasks ? 'on' : 'off'}`, mounted = 'acme-ops-tasks') => {
+  const made = instance(label, { tasks })
+  const config = JSON.parse(fs.readFileSync(path.join(made.ops, 'ops.config.json'), 'utf8'))
+  write(path.join(made.ops, 'ops.config.json'), JSON.stringify({ ...config, mode: 'sidecar',
+    workspaceRoots: [{ name: 'app', path: '..' }] }))
+  const git = (dir, ...args) => require('node:child_process').spawnSync('git',
+    ['-C', dir, '-c', 'user.email=t@e', '-c', 'user.name=t', ...args], { encoding: 'utf8' })
+  const tree = path.join(made.root, mounted)
+  const kept = path.join(made.root, 'guardado')
+  fs.renameSync(path.join(made.root, 'acme-ops-tasks'), kept)
+  git(made.ops, 'init', '-q', '-b', 'main')
+  git(made.ops, 'commit', '-q', '--allow-empty', '-m', 'inicio')
+  assert.equal(git(made.ops, 'worktree', 'add', '-q', '--orphan', '-b', 'tasks', tree).status, 0)
+  fs.cpSync(kept, tree, { recursive: true, filter: (from) => path.basename(from) !== '.git' })
+  return made
+}
+
 // Caso 596: `init --mode sidecar` siembra la raíz `..`, que contiene el árbol montado al lado de la instancia; con eso
 // los dos guards dejaban escribir el árbol entero, no sólo la carpeta propia.
 test('en una sidecar de raíz .., el árbol sigue cerrado salvo la carpeta propia', () => {
-  const sidecar = (tasks) => {
-    const made = instance(`tree-sidecar-${tasks ? 'on' : 'off'}`, { tasks })
-    const config = JSON.parse(fs.readFileSync(path.join(made.ops, 'ops.config.json'), 'utf8'))
-    write(path.join(made.ops, 'ops.config.json'), JSON.stringify({ ...config, mode: 'sidecar',
-      workspaceRoots: [{ name: 'app', path: '..' }] }))
-    const git = (dir, ...args) => require('node:child_process').spawnSync('git',
-      ['-C', dir, '-c', 'user.email=t@e', '-c', 'user.name=t', ...args], { encoding: 'utf8' })
-    const tree = path.join(made.root, 'acme-ops-tasks')
-    const kept = path.join(made.root, 'guardado')
-    fs.renameSync(tree, kept)
-    git(made.ops, 'init', '-q', '-b', 'main')
-    git(made.ops, 'commit', '-q', '--allow-empty', '-m', 'inicio')
-    assert.equal(git(made.ops, 'worktree', 'add', '-q', '--orphan', '-b', 'tasks', tree).status, 0)
-    fs.cpSync(kept, tree, { recursive: true, filter: (from) => path.basename(from) !== '.git' })
-    return made
-  }
   const { root, ops } = sidecar(true)
   const shell = (command) => ({ cwd: ops, tool_input: { command } })
   fs.symlinkSync(path.join(root, 'acme-ops-tasks', 'people'), path.join(root, 'atajo'))
@@ -355,4 +357,111 @@ test('en una sidecar de raíz .., el árbol sigue cerrado salvo la carpeta propi
   withOwner('ana@example.com', () => {
     assert.doesNotThrow(() => execute('workspace-boundary', at(off.ops, '../acme-ops-tasks/people/beto/x.md')))
   })
+})
+
+// Caso 626: `plan-first` tomaba el árbol por producto en una sidecar, porque cuelga de la raíz `..`, y con el WIP en
+// IDLE frenaba la carpeta propia.
+const said = (run, ops, file) => {
+  const input = { cwd: ops, tool_input: { file_path: file, content: '- **x** — y\n' } }
+  try { run(input) } catch (error) { return error.message }
+  return ''
+}
+const group = (ops, file) => said((input) => executeAll(['pre-files'], input), ops, file)
+const planFirstAlone = (ops, file) => said((input) => execute('plan-first', input), ops, file)
+const PLAN_FIRST_BLOCK = /cambia el producto sin plan/
+const OWN = '../acme-ops-tasks/people/ana/inbox/ideas/una-idea.md'
+
+test('en una sidecar, el árbol no es producto para plan-first y el producto sí', () => {
+  const { root, ops } = sidecar(true, 'tree-plan-sidecar')
+  const tree = path.join(root, 'acme-ops-tasks')
+  write(path.join(tree, 'people', 'beto', 'backlog', 'suyo.md'), '---\norder: 1\n---\n\n## Hito suyo — Suyo\n\n'
+    + '- [ ] **pulir** [lite] — Pule. _Aceptación: queda pulido._ (service: api)\n')
+  fs.mkdirSync(path.join(root, 'producto'))
+  fs.symlinkSync(path.join(tree, 'people'), path.join(root, 'atajo'))
+  fs.symlinkSync(path.join(root, 'producto'), path.join(tree, 'people', 'ana', 'al-producto'))
+  withOwner('ana@example.com', () => {
+    // La ausencia: el freno de plan-first ya no sale para la carpeta propia, que es todo lo que juzga el grupo.
+    assert.equal(group(ops, OWN), '')
+    assert.equal(group(ops, '../acme-ops-tasks/people/ana/human/cuenta.md'), '')
+    // Lo ajeno del árbol lo sigue frenando el guard de límites, no plan-first.
+    for (const file of ['../acme-ops-tasks/people/beto/x.md', '../acme-ops-tasks/done/x.md']) {
+      assert.match(group(ops, file), /fuera de tu carpeta/)
+      assert.equal(planFirstAlone(ops, file), '', file)
+    }
+    assert.match(group(ops, '../producto/x.js'), PLAN_FIRST_BLOCK)
+    // Se exime sólo lo que se escribe en el árbol y termina en él: `atajo` entra desde la raíz y `al-producto` sale.
+    assert.match(group(ops, '../atajo/ana/n.md'), PLAN_FIRST_BLOCK)
+    assert.match(group(ops, '../acme-ops-tasks/people/ana/al-producto/y.js'), PLAN_FIRST_BLOCK)
+    // El `..` se aplica después del enlace, como en el disco: esto escribe `<raíz>/z.js`, que es producto.
+    assert.match(group(ops, '../acme-ops-tasks/people/ana/al-producto/../z.js'), PLAN_FIRST_BLOCK)
+  })
+  withOwner('beto@example.com', () => assert.equal(group(ops, '../acme-ops-tasks/people/beto/inbox/ideas/b.md'), ''))
+})
+
+test('el árbol entero enlazado se exime, y en embebido un enlace del árbol al producto no esquiva el plan', () => {
+  const linked = sidecar(true, 'tree-plan-linked', 'real-tasks')
+  fs.symlinkSync(path.join(linked.root, 'real-tasks'), path.join(linked.root, 'acme-ops-tasks'))
+  withOwner('ana@example.com', () => {
+    assert.equal(group(linked.ops, OWN), '')
+    assert.equal(group(linked.ops, OWN.replace('acme-ops-tasks', 'real-tasks')), '')
+  })
+  const { root, ops } = instance('tree-plan-embedded')
+  fs.symlinkSync(ops, path.join(root, 'acme-ops-tasks', 'people', 'ana', 'a-ops'))
+  withOwner('ana@example.com', () => {
+    assert.equal(group(ops, OWN), '')
+    assert.match(group(ops, '../acme-ops-tasks/people/ana/a-ops/src/y.js'), PLAN_FIRST_BLOCK)
+  })
+})
+
+test('sin la clave tasks, la carpeta <repo>-tasks de una sidecar sigue siendo producto', () => {
+  const { ops } = sidecar(false, 'tree-plan-off')
+  write(path.join(ops, 'planning', 'BACKLOG.md'), '# Backlog\n\n## Hito h — H\n\n'
+    + '- [ ] **en-ops** [lite] — En ops. _Aceptación: anda._ (service: api)\n')
+  withOwner('ana@example.com', () => assert.match(group(ops, OWN), PLAN_FIRST_BLOCK))
+})
+
+test('con la carpeta de trabajo detrás de un enlace, lo que sale del árbol al producto sigue frenando', () => {
+  const sidecarBench = sidecar(true, 'tree-plan-alias-side')
+  fs.mkdirSync(path.join(sidecarBench.root, 'producto'))
+  const ana = path.join(sidecarBench.root, 'acme-ops-tasks', 'people', 'ana')
+  fs.symlinkSync(path.join(sidecarBench.root, 'producto'), path.join(ana, 'al-producto'))
+  const embedded = instance('tree-plan-alias-embedded')
+  fs.symlinkSync(embedded.ops, path.join(embedded.root, 'acme-ops-tasks', 'people', 'ana', 'a-ops'))
+  // Como `~/Code -> /data/Code`, o `/var -> /private/var` en macOS: la sesión entra por el alias.
+  const alias = (root) => {
+    const to = `${root}-alias`
+    fs.symlinkSync(root, to)
+    return path.join(to, 'acme-ops')
+  }
+  const [sidecarOps, embeddedOps] = [alias(sidecarBench.root), alias(embedded.root)]
+  withOwner('ana@example.com', () => {
+    assert.equal(group(sidecarOps, OWN), '')
+    assert.match(group(sidecarOps, '../acme-ops-tasks/people/ana/al-producto/y.js'), PLAN_FIRST_BLOCK)
+    assert.equal(group(embeddedOps, OWN), '')
+    assert.match(group(embeddedOps, '../acme-ops-tasks/people/ana/a-ops/src/y.js'), PLAN_FIRST_BLOCK)
+  })
+})
+
+test('lo que sale del árbol hacia una raíz declarada que es un enlace sigue frenando', () => {
+  const linkedRoot = ({ root, ops }) => {
+    const outside = path.join(`${root}-ext`, 'app')
+    fs.mkdirSync(outside, { recursive: true })
+    fs.symlinkSync(outside, path.join(root, 'app'))
+    const config = JSON.parse(fs.readFileSync(path.join(ops, 'ops.config.json'), 'utf8'))
+    write(path.join(ops, 'ops.config.json'), JSON.stringify({ ...config,
+      workspaceRoots: [...config.workspaceRoots, { name: 'app2', path: '../app' }] }))
+    const ana = path.join(root, 'acme-ops-tasks', 'people', 'ana')
+    fs.symlinkSync(path.join(root, 'app'), path.join(ana, 'al-app'))
+    fs.symlinkSync(outside, path.join(ana, 'al-app-real'))
+    return ops
+  }
+  for (const ops of [linkedRoot(sidecar(true, 'tree-plan-rootlink')), linkedRoot(instance('tree-plan-rootlink-emb'))]) {
+    withOwner('ana@example.com', () => {
+      assert.equal(group(ops, OWN), '', ops)
+      for (const file of ['../app/y.js', '../acme-ops-tasks/people/ana/al-app/y.js',
+        '../acme-ops-tasks/people/ana/al-app-real/y.js']) {
+        assert.match(group(ops, file), PLAN_FIRST_BLOCK, `${ops} ${file}`)
+      }
+    })
+  }
 })

@@ -404,13 +404,14 @@ const viewOf = (input, root) => {
 }
 
 // El árbol de tareas montado, por dónde cae de verdad, y la carpeta propia si se abre: una raíz declarada que lo
-// contiene —la `..` que siembra una sidecar— no lo vuelve escribible entero (caso 596). Null sin árbol.
+// contiene —la `..` que siembra una sidecar— no lo vuelve escribible entero (caso 596). `named` es la ruta declarada,
+// por la que se escribe si el árbol entero es un enlace. Null sin árbol.
 function treeZone(input) {
   const root = opsRoot(input)
   const { tree } = root ? viewOf(input, root) : {}
   if (!tree || !tree.mounted) return null
   const [own] = ownTreeFolder(input, root)
-  return { dir: landing(path.sep, tree.dir), own: own ? landing(path.sep, own) : '',
+  return { dir: landing(path.sep, tree.dir), named: tree.dir, own: own ? landing(path.sep, own) : '',
     held: claimedMilestones(input, root).map((file) => landing(path.sep, file)) }
 }
 
