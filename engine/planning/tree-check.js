@@ -120,7 +120,7 @@ function inbox(scope) {
   return found
 }
 
-function human(scope) {
+function human(scope, context) {
   const rows = HA.read(scope.base).filter((row) => row.file)
   const found = files(path.join(scope.base, HA.DIR)).filter((name) => !ownerOf(scope, name))
     .map((name) => ({ owner: '', at: `${scope.rel}/${HA.DIR}/${name}`, level: 'error',
@@ -133,6 +133,28 @@ function human(scope) {
       || (text.match(/^human\/([^:\s/]+)/) || [])[1] || ''
     found.push({ owner: ownerOf(scope, name), at: `${scope.rel}/${HA.DIR}/${name}`, level: 'error',
       text: `${scope.rel}/${text}` })
+  }
+  return [...found, ...rows.flatMap((row) => forAndUrgent(scope, row, context))]
+}
+
+// `for` y `urgent` (caso 611; plan, secciones 3, 5 y 8). Una `urgent` publica en el momento, así que sólo vale la que
+// bloquea a otra persona o rol desde un alcance compartido: en la carpeta propia o para uno mismo, dispararía un commit
+// que nadie espera. Un `for` que el registro local no conoce es aviso, como un `owner`: el registro llega por PR.
+function forAndUrgent(scope, row, { known }) {
+  const name = row.file.slice(`${HA.DIR}/`.length)
+  const owner = ownerOf(scope, name)
+  const at = `${scope.rel}/${row.file}`
+  const found = []
+  const add = (level, text) => found.push({ owner, at, level, text: `${at}: ${text}` })
+  if (row.for && !known.has(row.for)) add('warning', `for «${row.for}» no es una persona ni un rol de ${PE.FILE}`)
+  if (!['', 'true', 'false'].includes(row.urgent)) add('error', `urgent «${row.urgent}» no es true ni false`)
+  if (row.urgent !== 'true') return found
+  if (scope.owner !== null) {
+    add('error', 'urgent: true en una carpeta personal no le llega a nadie más; una acción para otra persona va en '
+      + `el ${HA.DIR}/ de su equipo o en ${PE.GLOBAL}/${HA.DIR}/, con for`)
+  } else if (!row.for || row.for === owner) {
+    add('error', 'urgent: true sin un for de otra persona o rol no bloquea a nadie y publicaría en el momento: poné '
+      + 'en for a quien la tiene que hacer, o sacá urgent')
   }
   return found
 }
@@ -240,15 +262,17 @@ function findings(dir, { epics = [], roles = new Set(), registry = {}, done, rem
     && !(closers.get(slug) || []).some((owner) => owner && holder.includes(owner))
   const claimed = new Map(files(path.join(dir, 'claims'))
     .map((name) => [path.basename(name, '.md'), P.frontmatter(P.read(path.join(dir, 'claims', name)))('owner')]))
-  const context = { epics, roles, closed, tree, consolidated, reused, claimed }
+  const people = registry && typeof registry.people === 'object' && registry.people ? registry.people : {}
+  const named = registry && typeof registry.roles === 'object' && registry.roles ? registry.roles : {}
+  const known = new Set([...Object.keys(people), ...Object.keys(named)])
+  const context = { epics, roles, closed, tree, consolidated, reused, claimed, known }
   const all = scopes(dir)
   const read = all.map((scope) => ({ scope, milestones: BK.readBacklog(scope.base) }))
   const found = [...aggregates(dir), ...root(dir, context), ...unique(read, context),
     ...unconsolidated(done, consolidated, remote),
     ...read.flatMap(({ scope, milestones }) => [...backlog(scope, milestones, context), ...inbox(scope),
-      ...human(scope)])]
+      ...human(scope, context)])]
   // Una clave que el registro no conoce es aviso, no error (plan, sección 10), también si lo suyo está sano.
-  const people = registry && typeof registry.people === 'object' && registry.people ? registry.people : {}
   const owners = [...found.map((one) => one.owner), ...all.map((one) => one.owner), ...prefixes(all)]
   const unknown = [...new Set(owners.filter((one) => one && !Object.hasOwn(people, one)))].sort()
   return [...unknown.map((owner) => ({ owner, level: 'warning', text: `no está en ${PE.FILE}, y el árbol tiene `

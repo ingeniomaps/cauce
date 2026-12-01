@@ -269,9 +269,9 @@ function context(dir, cli) {
       ...retained.leftovers.map((rel) => ({ path: rel, code: 'leftover' }))]
     if (retained.error) report.keptError = retained.error
   }
-  // Quien lidera ve quién de su alcance pasó de 3 commits en un día de la semana (caso 613, decisión 2).
-  const pace = self && self.mounted && self.me ? PACE.crowded(path.resolve(root, '..'), self) : null
-  if (pace) report.pace = pace
+  // Quien lidera ve quién de su alcance pasó de 3 commits en un día de la semana (caso 613, decisión 2), y todos, quién
+  // puso acciones humanas urgentes en la semana (caso 611).
+  if (self && self.mounted && self.me) Object.assign(report, PACE.context(path.resolve(root, '..'), self))
   if (fresh.outcome !== 'off') {
     report.treeSync = { outcome: fresh.outcome, at: fresh.at ? new Date(fresh.at).toISOString() : '',
       failure: fresh.failure }
@@ -291,7 +291,7 @@ function context(dir, cli) {
   }
   const rules = () => console.log(`RULES  ${report.rules.join(', ') || '(ninguna)'}`)
   if (retained) for (const one of K.lines(retained)) console.log(one)
-  for (const one of PACE.lines(report.pace)) console.log(one)
+  for (const one of [...PACE.lines(report.pace), ...PACE.urgentLines(report.urgent)]) console.log(one)
   for (const one of [...F.lines(fresh), ...F.opsLines(missing), ...TS.lines(report.local || {}), ...background]) {
     console.log(one)
   }
@@ -370,7 +370,7 @@ function context(dir, cli) {
     takenOnes()
     wait()
     byHand()
-    for (const action of report.humanActions) console.log(`HUMAN  ${action.task}: ${action.action}`)
+    for (const action of report.humanActions) console.log(ST.humanLine(action, self && self.me))
     due()
     return rules()
   }
@@ -403,7 +403,7 @@ function context(dir, cli) {
   wait()
   byHand()
   if (report.blockedTasks.length) console.log(`SKIP   ${report.blockedTasks.join(', ')} (acción humana abierta)`)
-  for (const action of report.humanActions) console.log(`HUMAN  ${action.task}: ${action.action}`)
+  for (const action of report.humanActions) console.log(ST.humanLine(action, self && self.me))
   due()
   rules()
 }

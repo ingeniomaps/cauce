@@ -133,6 +133,78 @@ test('dos fines de turno en 30 minutos lanzan un solo sync, y el fin de sesión 
   for (const pid of new Set(pids)) settle(pid)
 })
 
+// Caso 611: la urgent propia sin publicar salta los 30 minutos; ya publicada, el fin de turno vuelve a esperarlos.
+test('con una urgent pendiente, el fin de turno lanza aunque no pasaron 30 minutos, y sale con (someone waits)', () => {
+  const at = bench('launch-urgent', { people: { ...PEOPLE.people, beto: { ids: ['beto@example.com'],
+    teams: ['pagos'] } } })
+  assert.equal(hook(at, 'turn-end').status, 0)
+  settle(record(at).pid)
+  write(at.a, 'teams/pagos/human/ana.permiso.md', '---\ntask: cobrar\nstatus: pendiente\norigin: manual\nfor: beto\n'
+    + 'urgent: true\n---\nDarle a ana acceso a la cuenta de pagos.\n')
+  assert.equal(hook(at, 'turn-end').status, 0)
+  assert.equal(launches(at), 2, 'el segundo fin de turno lanzó, a segundos del primero')
+  assert.equal(settle(record(at).pid), true)
+  assert.equal(git(at.remote, 'log', '-1', '--format=%s', 'tasks').stdout.trim(),
+    'publish ana: 1 human action (someone waits)')
+  assert.deepEqual(record(at).urgentTried, [], 'el sync que la publicó olvidó haberla intentado')
+  assert.equal(hook(at, 'turn-end').status, 0)
+  assert.equal(launches(at), 2, 'ya publicada, el tercero espera los 30 minutos')
+  // Una que ningún lanzamiento intentó y salió a mano tampoco lo hace lanzar: se mira el remoto, no sólo lo intentado.
+  write(at.a, 'teams/pagos/human/ana.firma.md', '---\ntask: firmar\nstatus: pendiente\norigin: manual\nfor: beto\n'
+    + 'urgent: true\n---\nFirmar.\n')
+  assert.equal(run(['tasks', 'sync', at.one, '--now'], at.one, { ...WHO, ...ANA }).status, 0)
+  assert.equal(hook(at, 'turn-end').status, 0)
+  assert.equal(launches(at), 2, 'publicada a mano, el cuarto también espera')
+})
+
+test('una urgent que no puede salir lanza una vez, el turno siguiente espera, y editada vuelve a lanzar', () => {
+  const at = bench('launch-urgent-stuck', { people: { ...PEOPLE.people, beto: { ids: ['beto@example.com'],
+    teams: ['pagos'] } } })
+  assert.equal(hook(at, 'turn-end').status, 0)
+  settle(record(at).pid)
+  const file = 'teams/pagos/human/ana.permiso.md'
+  write(at.a, file, '---\ntask: cobrar\nstatus: pendiente\norigin: manual\nfor: beto\nurgent: true\n---\nDar acceso.\n')
+  // Sin remoto, como sin red: la urgent no sale en ninguna vuelta.
+  fs.renameSync(at.remote, `${at.remote}.lejos`)
+  for (const expected of [2, 2, 2]) {
+    assert.equal(hook(at, 'turn-end').status, 0)
+    settle(record(at).pid)
+    assert.equal(launches(at), expected, fs.readFileSync(gitPath(at.a, 'cauce-sync.log'), 'utf8'))
+  }
+  write(at.a, file, '---\ntask: cobrar\nstatus: pendiente\norigin: manual\nfor: beto\nurgent: true\n---\nOtra vez.\n')
+  assert.equal(hook(at, 'turn-end').status, 0)
+  settle(record(at).pid)
+  assert.equal(launches(at), 3, 'editada, es otro contenido y vuelve a saltear los 30 minutos')
+})
+
+test('una urgent que salió, se resolvió y se reabre igual vuelve a saltear los 30 minutos', () => {
+  const at = bench('launch-urgent-reopened', { people: { ...PEOPLE.people, beto: { ids: ['beto@example.com'],
+    teams: ['pagos'] } } })
+  assert.equal(hook(at, 'turn-end').status, 0)
+  settle(record(at).pid)
+  const file = 'teams/pagos/human/ana.permiso.md'
+  const open = '---\ntask: cobrar\nstatus: pendiente\norigin: manual\nfor: beto\nurgent: true\n---\nDar acceso.\n'
+  write(at.a, file, open)
+  // El remoto la rechaza: el sync del turno la intenta y no sale, así que queda como intentada.
+  const refuse = path.join(at.remote, 'hooks', 'pre-receive')
+  fs.writeFileSync(refuse, '#!/bin/sh\nexit 1\n')
+  fs.chmodSync(refuse, 0o755)
+  assert.equal(hook(at, 'turn-end').status, 0)
+  settle(record(at).pid)
+  assert.equal(record(at).urgentTried.length, 1)
+  // Sale a mano, y la resuelve: el turno siguiente saltea y olvida lo intentado que ya no está sin publicar.
+  fs.rmSync(refuse)
+  assert.equal(run(['tasks', 'sync', at.one, '--now'], at.one, { ...WHO, ...ANA }).status, 0)
+  write(at.a, file, open.replace('pendiente', 'resuelta'))
+  assert.equal(run(['tasks', 'sync', at.one, '--now'], at.one, { ...WHO, ...ANA }).status, 0)
+  assert.equal(hook(at, 'turn-end').status, 0)
+  assert.deepEqual(record(at).urgentTried, [])
+  write(at.a, file, open)
+  assert.equal(hook(at, 'turn-end').status, 0)
+  settle(record(at).pid)
+  assert.equal(launches(at), 3, 'reabierta con el mismo contenido, lanzó')
+})
+
 test('un sync despegado que falla deja su error, y context lo muestra hasta que algo propio sale', (t) => {
   const now = new Date()
   if (now.getHours() * 60 + now.getMinutes() === 0) return t.skip('minuto de medianoche')
@@ -196,8 +268,8 @@ test('el registro del sync despegado guarda qué devolvió, y context dice sólo
   ok(repo, 'init', '-q')
   const settle = (closed, warning) => { ST.settleBackground(repo, closed, warning, 1000); return ST.backgroundOf(repo) }
   const integrated = { outcome: 'integrated' }
-  assert.deepEqual(ST.backgroundOf(repo), { launched: 0, event: '', pid: 0, finished: null, result: null },
-    'sin archivo, vacío')
+  assert.deepEqual(ST.backgroundOf(repo), { launched: 0, event: '', pid: 0, finished: null, result: null,
+    urgentTried: [] }, 'sin archivo, vacío')
   ST.noteBackground(repo, { launched: 5, event: 'turn-end', pid: 7 })
   const pick = (one) => [one.result.outcome, one.result.reason, one.result.closing]
   assert.deepEqual(pick(settle({ integrated, error: 'roto' })), ['error', 'roto', false])

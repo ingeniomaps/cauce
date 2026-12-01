@@ -13,7 +13,8 @@ const TREE = {
   file: 'backlog/propio.md', base: OWN, doneFile: '/w/acme-ops-tasks/done/T-1.md', writeTo: OWN,
 }
 const DISCOVERED = {
-  ...baseScript()[KEY.build], discovered: [{ kind: 'debt', detail: 'algo que no es de esta tarea' }],
+  ...baseScript()[KEY.build], discovered: [{ kind: 'debt', detail: 'algo que no es de esta tarea' },
+    { kind: 'open', detail: 'quién aprueba el límite de cobro' }],
 }
 
 const after = (prompts) => prompts.slice(prompts.findIndex((one) => one.key === KEY.context) + 1)
@@ -32,6 +33,11 @@ test('con árbol, las acciones humanas, el inbox, la cola y el cierre van a dond
   assert.match(closing, new RegExp('ops done publica solo el cierre que otra persona espera; si avisa que no se '
     + 'publicó o sugiere ops tasks sync --now, no lo corras ni lo arregles desde acá: decilo\\.'))
   assert.doesNotMatch(later, /planning\/human\/|planning\/inbox\//, 'nada al planning de ops')
+  // Caso 611: una acción para otra persona va al alcance compartido, con for, y urgent sólo si la bloquea.
+  const shared = '/w/acme-ops-tasks/teams/<tu equipo>/human/ o en /w/acme-ops-tasks/global/human/, '
+  assert.ok(later.includes(`va en ${shared}`), 'el human/ del equipo o lo global')
+  assert.match(later, /\(ana\.<nombre>\.md\), y suma "for:" con la clave de esa persona o el nombre del rol/)
+  assert.match(later, /Agregá "urgent: true" sólo si la acción bloquea a esa persona/)
   // El arnés no aplica el esquema; una corrida real sí, y un campo sin declarar no llega (`additionalProperties`).
   const schema = prompts.find((one) => one.key === KEY.context).schema
   assert.deepEqual(['base', 'doneFile', 'writeTo'].filter((one) => !schema.properties[one]), [])
@@ -42,6 +48,7 @@ test('sin árbol, dicta el planning de siempre', async () => {
   const later = after(prompts).map((one) => one.prompt).join('\n')
   assert.match(later, /registrá los bloqueos externos en \S+\/planning\/human\//)
   assert.match(later, /Registrá en \S+\/planning\/inbox\/deuda\//)
+  assert.doesNotMatch(later, /"for:"|urgent/, 'sin árbol, la forma de siempre')
   const closing = prompts.find((one) => one.key.startsWith('Done|')).prompt
   assert.match(closing, /escribe \S+\/planning\/done\/T-1\.md, saca la tarea de la cola/)
   assert.doesNotMatch(closing, /publica solo el cierre que otra persona espera/)

@@ -1052,7 +1052,7 @@ const readContext = () => readPlanning().then((read) => {
   if (read && read.readOk && RUNNER === null) RUNNER = /[\r\n]/.test(unquoted(read.runner)) ? '' : unquoted(read.runner)
   if (read && read.writeTo) {
     HUMAN = humanWhere(read.writeTo)
-    HUMAN_FORM = humanForm(read.writeTo)
+    HUMAN_FORM = humanForm(read.writeTo, true)
     BASE = baseText()
   }
   return read

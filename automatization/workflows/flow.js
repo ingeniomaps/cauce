@@ -41,6 +41,8 @@ const ROADMAP = `${P}/roadmap`
 let NOTES = P
 let HUMAN = humanWhere(P)
 let INBOX = `${P}/inbox/`
+// Con `writeTo`, una acción para otra persona va al alcance compartido (caso 611).
+let SHARED = false
 const REPORTS = `${P}/reports`
 
 // Tres formas de invocarlo, porque escribir JSON en un slash command no es razonable:
@@ -261,6 +263,7 @@ const contract = await agent(
 if (!contract) return stop('contract-unavailable', `no se pudo leer el manifiesto de ${CANDIDATE}`)
 if (contract.writeTo) {
   NOTES = contract.writeTo
+  SHARED = true
   HUMAN = humanWhere(NOTES)
   INBOX = `${NOTES}/inbox/`
 }
@@ -447,7 +450,7 @@ if (blocked.length) {
       .join('\n')}`
     : 'Ninguna etapa anterior cerró: el bloqueo es de la primera.'
   await agent(
-    `${RULES}\n\n${humanForm(NOTES)}\n\n` +
+    `${RULES}\n\n${humanForm(NOTES, SHARED)}\n\n` +
     `Registrá en ${HUMAN} una fila por cada bloqueo, con la tarea, el estado pendiente, el ` +
     `origen (etapa ${blocked[0].stage}) y la acción humana exacta que lo desbloquea. No inventes ` +
     `responsables ni fechas. Bloqueos: ${JSON.stringify(blocked)}\n\n${established}\n\nIncluí en la fila un ` +
@@ -538,7 +541,7 @@ const CONDITIONS = pending.length
   : ''
 if (pending.length) {
   await agent(
-    `${RULES}\n\n${humanForm(NOTES)}\n\n` +
+    `${RULES}\n\n${humanForm(NOTES, SHARED)}\n\n` +
     `Registrá en ${HUMAN} una fila por cada condición que las etapas dejaron abierta, con la ` +
     `etapa que la levantó y qué decisión la cierra. No inventes responsables ni fechas, y no las des por ` +
     `resueltas: ${JSON.stringify(pending)}`,
@@ -562,7 +565,7 @@ if (contract.outcome === 'report') {
     `va en lo que queda abierto del informe y además en followUps, del más al menos importante, con la ` +
     `sección que le toca por su sujeto: un cambio del producto va a Propuestas, lo aprendido sobre cómo ` +
     `trabajamos va a Lecciones. No escribas en ${P}/INBOX.md ni en ${INBOX}: eso lo hace el paso siguiente. ` +
-    `Toda acción que requiera una persona, en ${HUMAN}. ${humanForm(NOTES)}`,
+    `Toda acción que requiera una persona, en ${HUMAN}. ${humanForm(NOTES, SHARED)}`,
     { schema: { type: 'object', required: ['file', 'followUps'], properties: {
       file: { type: 'string' }, summary: { type: 'string' },
       followUps: { type: 'array', items: { type: 'object', additionalProperties: false,
@@ -633,7 +636,7 @@ if (epic.outcome === 'no-hacer') {
 // presupuestar sobre lo que nadie sabe todavía. Lo que no puede es salir disfrazado de épica.
 if (epic.outcome === 'investigar') {
   await agent(
-    `${RULES}\n\n${humanForm(NOTES)}\n\n` +
+    `${RULES}\n\n${humanForm(NOTES, SHARED)}\n\n` +
     `Registrá en ${HUMAN} qué hay que averiguar antes de poder decidir esta intención y quién ` +
     `puede hacerlo, sin inventar responsables ni fechas, y dejá la conclusión en ` +
     `${inboxWhere(NOTES, 'Ideas')} sin promoverla. ${INBOX_FILES} ${inboxAsk(['Ideas'], contract.inbox, ORIGIN)} ` +

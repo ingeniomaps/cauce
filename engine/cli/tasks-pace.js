@@ -9,8 +9,10 @@
 // de la máquina y no la clave (sección 3). El día es el local de la máquina que cuenta: «el día de cada persona es el
 // suyo» (sección 8).
 
+const HA = require('../planning/human-actions')
 const PE = require('../planning/people')
 const S = require('./tasks-sync')
+const ST = require('./tasks-state')
 
 // Por qué salió en ese momento, al final del mensaje (caso 612). Lo pedido a mano no lleva sufijo.
 const SUFFIX = { waits: ' (someone waits)', closing: ' (day close)' }
@@ -41,11 +43,13 @@ function classify(subject) {
 const dayOf = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
   .map((part) => String(part).padStart(2, '0')).join('-')
 
+const startOf = (now, days) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1))
+
 // Los commits publicados desde la medianoche local de hace `days - 1` días, con su persona, su clase y su día.
 function published(treeDir, branch, now, days) {
   const ref = `refs/remotes/origin/${branch}`
   if (!S.out(treeDir, ['rev-parse', '--verify', '--quiet', ref])) return []
-  const since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1))
+  const since = startOf(now, days)
   // Por cantidad y no con `--since`: git deja de recorrer en el primer commit más viejo que el corte, y uno con la
   // fecha atrasada escondía los de hoy que quedaban detrás. La ventana la decide el filtro de abajo.
   return S.out(treeDir, ['log', '--format=%ct%x09%s', `--max-count=${READ}`, ref]).split('\n')
@@ -105,4 +109,44 @@ function crowded(instance, tree, now = new Date()) {
 const lines = (found) => (found || []).map((one) => `PACE   ${one.person}: ${one.count} commits en el árbol de tareas `
   + `el ${one.day} (${breakdown(one.kinds)}): pasó de ${MANY}`)
 
-module.exports = { SUFFIX, MANY, classify, today, warning, crowded, lines }
+// Cuántas acciones humanas `urgent` puso cada persona en los últimos 7 días (caso 611; plan, sección 8), para que se
+// vea quién las usa de más: los archivos que nacen con `urgent: true` en lo publicado. Sale del `git log`, que ya trae
+// la fecha, y la persona es la clave del nombre, no el autor del commit.
+function urgent(treeDir, branch, now = new Date()) {
+  const ref = `refs/remotes/origin/${branch}`
+  if (!S.out(treeDir, ['rev-parse', '--verify', '--quiet', ref])) return []
+  const since = startOf(now, DAYS)
+  const added = []
+  let at = null
+  // Los últimos `READ` commits de la rama, como en `published`, pero acotados con un rango: con el pathspec,
+  // `--max-count` cuenta sólo los commits que tocan `human/`, y con pocos git recorría la historia entera.
+  const floor = S.out(treeDir, ['rev-parse', '--verify', '--quiet', `${ref}~${READ}`])
+  for (const line of S.out(treeDir, ['-c', 'core.quotePath=false', 'log', '--diff-filter=A', '--no-renames', '--raw',
+    '--no-abbrev', '--format=%x01%ct', floor ? `${floor}..${ref}` : ref, '--', 'teams/*/human/*.md',
+    'global/human/*.md']).split('\n')) {
+    if (line.startsWith('\x01')) { at = new Date(Number(line.slice(1)) * 1000); continue }
+    const raw = line.match(/^:\S+ \S+ \S+ ([0-9a-f]+) A\t(.+)$/)
+    const person = raw && at >= since && (raw[2].match(ST.SHARED_HUMAN) || [])[2]
+    if (person) added.push({ sha: raw[1], name: raw[2].split('/').pop(), person })
+  }
+  const content = S.blobs(treeDir, added.map((one) => one.sha))
+  const counts = new Map()
+  for (const one of added.filter((row) => HA.parse(row.name, content.get(row.sha).toString()).urgent === 'true')) {
+    counts.set(one.person, (counts.get(one.person) || 0) + 1)
+  }
+  return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([person, count]) => ({ person, count }))
+}
+
+const urgentLines = (found) => (found || []).map((one) => `URGENT ${one.person}: ${one.count} ${one.count === 1
+  ? 'acción humana urgente' : 'acciones humanas urgentes'} en el árbol de tareas en los últimos ${DAYS} días`)
+
+// Lo que `context` suma del árbol: quién pasó de 3 commits, para quien lidera (caso 613), y las `urgent` de la semana,
+// para todos (caso 611). Cada campo sólo si tiene algo que decir.
+function context(instance, tree, now = new Date()) {
+  const pace = crowded(instance, tree, now)
+  const branch = S.out(tree.dir, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+  const put = branch ? urgent(tree.dir, branch, now) : []
+  return { ...(pace ? { pace } : {}), ...(put.length ? { urgent: put } : {}) }
+}
+
+module.exports = { SUFFIX, MANY, classify, today, warning, crowded, lines, urgent, urgentLines, context }

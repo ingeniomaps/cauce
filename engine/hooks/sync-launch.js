@@ -20,11 +20,13 @@ const TURN_EVERY_MS = 30 * 60000
 // Pasado este tamaño el log se vacía al lanzar: guarda las últimas corridas, no la historia.
 const LOG_LIMIT = 256 * 1024
 
-// La acción humana urgente propia, que no espera los 30 minutos, la suma el caso 611; hasta entonces no hay ninguna.
-const urgentPending = () => false
-
 // Lanza `ops tasks sync <root> --background` despegado y devuelve qué hizo: `{ launched: pid }`, o `{ skipped }` con
-// el porqué. El fin de turno no lanza si el lanzamiento anterior, de cualquier evento, fue hace menos de 30 minutos.
+// el porqué. El fin de turno no lanza si el lanzamiento anterior, de cualquier evento, fue hace menos de 30 minutos,
+// salvo que haya una acción humana propia que bloquea a otra persona sin publicar y que ningún lanzamiento intentó
+// todavía en ese contenido (caso 611). Lo intentado se recuerda por ruta y blob, no por `mtime`: una `urgent` que no
+// puede salir —sin red, un commit retenido, un push rechazado, `check`— seguiría sin salir en cada turno y anularía
+// los 30 minutos; una nueva o editada trae otro blob y vuelve a saltearlos, y `mtime` lo mueve también integrar. Lo
+// intentado que ya salió se olvida en el turno que saltea y al terminar el sync despegado (`pruneTried`).
 function launch(root, event) {
   if (!EVENTS.includes(event)) return { skipped: 'event' }
   const now = Date.now()
@@ -34,7 +36,12 @@ function launch(root, event) {
   const treeDir = fs.realpathSync(tree.dir)
   const ST = require('../cli/tasks-state')
   const last = ST.backgroundOf(treeDir)
-  if (event === 'turn-end' && now - last.launched < TURN_EVERY_MS && !urgentPending(root)) return { skipped: 'recent' }
+  const urgent = ST.urgentWaiting(treeDir, tree.me)
+  const fresh = urgent.some((one) => !last.urgentTried.includes(one))
+  if (event === 'turn-end' && now - last.launched < TURN_EVERY_MS && !fresh) {
+    ST.pruneTried(treeDir, urgent)
+    return { skipped: 'recent' }
+  }
   const log = ST.gitPath(treeDir, 'cauce-sync.log')
   try { if (fs.statSync(log).size > LOG_LIMIT) fs.truncateSync(log) } catch { /* todavía no hay log */ }
   const fd = fs.openSync(log, 'a')
@@ -43,7 +50,7 @@ function launch(root, event) {
     const child = spawn(process.execPath, [path.join(__dirname, '..', 'cli', 'ops.js'), 'tasks', 'sync', root,
       '--background'], { cwd: root, detached: true, stdio: ['ignore', fd, fd] })
     child.unref()
-    ST.noteBackground(treeDir, { launched: now, event, pid: child.pid })
+    ST.noteBackground(treeDir, { launched: now, event, pid: child.pid, urgentTried: urgent })
     return { launched: child.pid }
   } finally { fs.closeSync(fd) }
 }

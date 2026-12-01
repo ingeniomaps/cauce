@@ -488,7 +488,7 @@ test('con árbol de tareas, la acción humana y la lección van a la carpeta de 
   const blocked = await runFlow({ 'flow-contract': contract, 'stage:encuadre': { gate: 'no-cumplido', summary: 'x',
     analysis: '/w/planning/reports/x-analisis.md', missing: 'a quién le pasa', humanAction: 'preguntarle a soporte' } })
   const row = blocked.prompts.find((one) => one.prompt.includes('una fila por cada bloqueo')).prompt
-  assert.ok(row.includes(`${own}/human/`) && !row.includes('/planning/human/'), row.slice(0, 300))
+  assert.ok(row.includes(`${own}/human/`) && !row.includes('/planning/human/') && row.includes('equipo>/human/'), row)
   const lesson = await runFlow({ 'flow-contract': contract,
     'epic-draft': { outcome: 'no-hacer', title: 'x', reason: 'no hay usuarios que lo pidan' } })
   const text = lesson.prompts.find((one) => one.key === 'inbox-lesson').prompt

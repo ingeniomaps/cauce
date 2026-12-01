@@ -15,7 +15,9 @@
 // estado no publica nada de más: adelanta un cierre o repite el de hoy, y la fecha se recupera del `mtime`.
 
 const fs = require('node:fs')
+const path = require('node:path')
 const { spawnSync } = require('node:child_process')
+const HA = require('../planning/human-actions')
 const { env } = require('./tasks')
 
 const PENDING = 'cauce-sync.pending'
@@ -71,13 +73,50 @@ function passed(now, closing) {
   return now.getHours() * 60 + now.getMinutes() >= hours * 60 + minutes
 }
 
-// Si hay que publicar el cierre: `hour` si pasó la hora de cierre de hoy y esta máquina no cerró hoy, `earlier` si
-// algo pendiente es de un día anterior, '' si no, o si no hay nada pendiente.
-function due({ now, closing, closedOn, pendingSince }) {
+// Si hay que publicar: `urgent` si lo pendiente trae una acción humana que bloquea a otra persona (caso 611), `hour`
+// si pasó la hora de cierre de hoy y esta máquina no cerró hoy, `earlier` si algo pendiente es de un día anterior, ''
+// si no, o si no hay nada pendiente.
+function due({ now, closing, closedOn, pendingSince, urgent = false }) {
   if (!pendingSince) return ''
+  if (urgent) return 'urgent'
   const today = dayOf(now)
   if (pendingSince < today) return 'earlier'
   return passed(now, closing) && closedOn !== today ? 'hour' : ''
+}
+
+// `<equipo o global>/human/<clave>.<nombre>.md`: una acción para otra persona vive ahí (plan, sección 5). No lo
+// archivado en `human/done/`. Captura el nombre y la clave.
+const SHARED_HUMAN = /^(?:teams\/[^/]+|global)\/human\/(([a-z0-9][a-z0-9_-]*)\.[^/]+\.md)$/
+
+// Si entre `rows` (`{ path, text }`, rutas del árbol) hay una acción humana de `me` que bloquea a otra persona o rol.
+// Es pura: la usan lo que `sync` publicaría (`outgoing`) y el lanzador del fin de turno, cada uno con lo suyo.
+function urgentPending(rows, me) {
+  if (!me) return false
+  return rows.some(({ path: rel, text }) => {
+    const name = (SHARED_HUMAN.exec(rel) || [])[1]
+    return Boolean(name) && name.startsWith(`${me.key}.`) && text !== null
+      && HA.blocksOther(HA.parse(name, text), me.key)
+  })
+}
+
+// Las `urgent` de `me` en disco que el remoto todavía no tiene, como `<ruta>@<blob>`: lo que mira el fin de turno antes
+// de saltear un lanzamiento por los 30 minutos (caso 615). Lee sólo los `human/` compartidos y, si hay alguna, compara
+// su contenido con el de `origin/<rama>`; un commit local sin empujar sigue sin publicar.
+function urgentWaiting(treeDir, me) {
+  if (!me) return []
+  const list = (rel) => { try { return fs.readdirSync(path.join(treeDir, rel)) } catch { return [] } }
+  const rows = [...list('teams').map((team) => `teams/${team}/human`), 'global/human']
+    .flatMap((dir) => list(dir).filter((name) => name.startsWith(`${me.key}.`)).map((name) => `${dir}/${name}`))
+    .map((rel) => { try { return { path: rel, text: fs.readFileSync(path.join(treeDir, rel), 'utf8') } } catch {
+      return { path: rel, text: null } } })
+    .filter((row) => urgentPending([row], me))
+  if (!rows.length) return []
+  const git = (...args) => spawnSync('git', ['-C', treeDir, ...args], { encoding: 'utf8', env: env() }).stdout || ''
+  const branch = git('symbolic-ref', '--quiet', '--short', 'HEAD').trim()
+  const there = new Map(git('ls-tree', '-z', `refs/remotes/origin/${branch}`, '--', ...rows.map((row) => row.path))
+    .split('\0').filter(Boolean).map((line) => line.split('\t')).map(([meta, rel]) => [rel, meta.split(' ')[2]]))
+  const here = git('hash-object', '--', ...rows.map((row) => row.path)).trim().split('\n')
+  return rows.map((row, i) => (there.get(row.path) === here[i] ? '' : `${row.path}@${here[i]}`)).filter(Boolean)
 }
 
 const jitter = ({ people, random }) => Math.round(random() * Math.min(PER_PERSON_MS * Math.max(people, 1),
@@ -156,18 +195,28 @@ function nextClosing(treeDir, tasks, now = new Date()) {
   return `el primer ops tasks sync desde ${day}las ${closingOf(tasks)}, ${LAUNCHED_BY}`
 }
 
-// El registro del sync despegado: `launched`, `event` y `pid` los escribe el lanzador, y `finished` y `result` el sync
-// al terminar. Cada uno lee y reescribe el archivo entero para no pisar la mitad del otro.
+// El registro del sync despegado: `launched`, `event`, `pid` y `urgentTried` (las `urgent` que ese lanzamiento ya
+// intentó, caso 611) los escribe el lanzador, y `finished` y `result` el sync al terminar. Cada uno lee y reescribe
+// el archivo entero para no pisar la mitad del otro.
 function backgroundOf(treeDir) {
   const raw = load(where(treeDir, BACKGROUND))
   const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : null)
   return { launched: Number.isFinite(raw.launched) ? raw.launched : 0, event: text(raw.event),
-    pid: Number.isInteger(raw.pid) ? raw.pid : 0, finished: object(raw.finished), result: object(raw.result) }
+    pid: Number.isInteger(raw.pid) ? raw.pid : 0, finished: object(raw.finished), result: object(raw.result),
+    urgentTried: Array.isArray(raw.urgentTried) ? raw.urgentTried.filter((one) => typeof one === 'string') : [] }
 }
 
 function noteBackground(treeDir, fields) {
   const file = where(treeDir, BACKGROUND)
   save(file, { ...load(file), ...fields })
+}
+
+// Olvida de `urgentTried` lo que ya no está en `waiting` (lo que devuelve `urgentWaiting`), y escribe sólo si cambió:
+// una `urgent` que salió y se reabre con el mismo contenido tiene que poder saltear otra vez los 30 minutos (caso 611).
+function pruneTried(treeDir, waiting) {
+  const tried = backgroundOf(treeDir).urgentTried
+  const kept = tried.filter((one) => waiting.includes(one))
+  if (kept.length < tried.length) noteBackground(treeDir, { urgentTried: kept })
 }
 
 // Lo que dejó el cierre despegado (`closed`, lo que devuelve `closing` de `tasks-closing.js`), para `context`. `signed`
@@ -194,17 +243,18 @@ function settleBackground(treeDir, closed, warning = '', at = Date.now()) {
     const stale = ok && launched.result && launched.result.outcome === 'error'
     return noteBackground(treeDir, stale ? { finished, result: null } : { finished })
   }
-  return noteBackground(treeDir, { finished, result: { at, event, outcome, reason, closing: Boolean(cause), commit,
-    signed, passphrase: Boolean(published && published.passphrase), warning } })
+  // `urgent` (caso 611) se guarda aparte del cierre: `context` nombra cada uno por lo que es.
+  return noteBackground(treeDir, { finished, result: { at, event, outcome, reason, closing: Boolean(cause),
+    urgent: cause === 'urgent', commit, signed, passphrase: Boolean(published && published.passphrase), warning } })
 }
 
 // El rechazo de `commit` en `tasks-publish.js` cuando la firma falla, con lo que dijo git.
 const UNSIGNED_REFUSAL = /^no se pudo hacer el commit firmado \(commit\.gpgsign\): (.*); no se publicó nada$/
 const EVENTS = { 'session-end': 'fin de sesión', 'turn-end': 'fin de turno' }
 
-// Las líneas `SYNC` de `context`: un cierre despegado que no salió, mientras siga habiendo algo propio sin publicar, y
-// el aviso de más de 3 commits (caso 613) de uno que salió hoy. Lo que no integró lo dice ya la línea `ÁRBOL`. Una
-// publicación propia posterior (`published`, de `cauce-sync.pending`) lo deja viejo: no se dice.
+// Las líneas `SYNC` de `context`: un cierre despegado, o una `urgent` (caso 611), que no salió, mientras siga habiendo
+// algo propio sin publicar, y el aviso de más de 3 commits (caso 613) de uno que salió hoy. Lo que no integró lo dice
+// ya la línea `ÁRBOL`. Una publicación propia posterior (`published`, de `cauce-sync.pending`) lo deja viejo.
 function backgroundLines(record, { paths = 0, published = 0 } = {}, now = new Date()) {
   const result = record.result
   if (!result || !Number.isFinite(result.at) || published > result.at) return []
@@ -215,22 +265,23 @@ function backgroundLines(record, { paths = 0, published = 0 } = {}, now = new Da
     return [`SYNC   el sync despegado ${when}${by} no pudo ver qué publicaría el cierre: ${result.reason}`]
   }
   if (result.closing && !['published', 'skipped'].includes(result.outcome) && paths) {
+    const what = result.urgent === true ? 'lo que otra persona espera' : 'el cierre'
     const unsigned = UNSIGNED_REFUSAL.exec(text(result.reason))
     if (!unsigned) {
-      return [`SYNC   el cierre ${when}${by} no se publicó: ${result.reason || result.outcome}; corré ops tasks sync `
+      return [`SYNC   ${what} ${when}${by} no se publicó: ${result.reason || result.outcome}; corré ops tasks sync `
         + '--now']
     }
     // Medido desde el proceso despegado (caso 615): firma con la frase en la caché de gpg-agent y con ssh-agent; sin
     // caché, pinentry-curses falla sin terminal. El pinentry gráfico no se midió, y por eso no se nombra.
     const why = result.passphrase ? ': sin terminal, gpg no pudo pedir la frase. Firma si la frase está en la caché '
       + 'de gpg-agent, y con la clave en ssh-agent' : ''
-    return [`SYNC   el cierre ${when}${by} no se publicó porque no se pudo firmar (${unsigned[1]})${why}; corré ops `
+    return [`SYNC   ${what} ${when}${by} no se publicó porque no se pudo firmar (${unsigned[1]})${why}; corré ops `
       + 'tasks sync --now en una terminal']
   }
   const today = dayOf(at) === dayOf(now)
   return result.outcome === 'published' && result.warning && today ? [`SYNC   ${result.warning}`] : []
 }
 
-module.exports = { read, write, dayOf, closingOf, oldest, passed, due, jitter, refresh, settle, local, lines, lastOf,
-  stamp, failureOf, clock, nextClosing, gitPath: where, backgroundOf, noteBackground, settleBackground,
-  backgroundLines }
+module.exports = { SHARED_HUMAN, read, write, dayOf, closingOf, oldest, passed, due, urgentPending, urgentWaiting,
+  jitter, refresh, settle, local, lines, lastOf, stamp, failureOf, clock, nextClosing, gitPath: where, backgroundOf,
+  noteBackground, pruneTried, settleBackground, backgroundLines }

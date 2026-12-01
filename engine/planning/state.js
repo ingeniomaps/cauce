@@ -25,9 +25,20 @@ function snapshot(root) {
 
 // Acciones humanas que todavía bloquean: las pendientes y también las mal escritas, porque una fila
 // cuyo estado no se entiende no se puede dar por resuelta. `check` es quien las nombra.
+// En modo de tareas, cada una dice además para quién es y si es urgente (caso 611).
 function pendingHumanActions(root) {
-  return V.human(V.of(root)).filter((row) => !row.resolved)
-    .map((row) => ({ task: row.task, state: row.state, action: row.action }))
+  const view = V.of(root)
+  const tree = Boolean(view.tree)
+  return V.human(view).filter((row) => !row.resolved)
+    .map((row) => ({ task: row.task, state: row.state, action: row.action,
+      ...(tree && row.for ? { for: row.for } : {}), ...(tree && row.urgent === 'true' ? { urgent: true } : {}) }))
+}
+
+// La línea `HUMAN` de `context`. La que es para quien lee, por su clave o por un rol suyo, lo dice (caso 611).
+function humanLine(action, me) {
+  const to = !me || !action.for ? '' : action.for === me.key ? 'vos'
+    : me.roles.includes(action.for) ? `vos, como ${action.for}` : ''
+  return `HUMAN  ${action.task}: ${action.action}${to ? ` (para ${to}${action.urgent ? ', urgente' : ''})` : ''}`
 }
 
 
@@ -154,4 +165,4 @@ function hasTasks(root) {
 
 
 module.exports = {
-  ownWip, snapshot, pendingHumanActions, currentTask, hasTasks }
+  ownWip, snapshot, pendingHumanActions, humanLine, currentTask, hasTasks }

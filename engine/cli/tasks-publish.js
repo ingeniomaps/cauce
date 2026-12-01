@@ -390,7 +390,8 @@ function attempts(ctx, { atomic, reason, beforePush }) {
 // Lo que `publishOwn` publicaría ahora, sin commitear nada, para el cierre del día (caso 610): `paths` va de cada ruta
 // al día más viejo que se le conoce, su `mtime` o la fecha del commit local que la trae. Si un commit que va delante no
 // puede salir no sale nada (`blocked`): las rutas siguen contando para lo que `context` avisa, pero no disparan el
-// cierre (decisión 4 del 610). Corre con el candado tomado, desde `then` de `integrate`; null si no se sabe quién sos.
+// cierre (decisión 4 del 610). `urgent` dice si entre eso va una acción humana que bloquea a otra persona (caso 611).
+// Corre con el candado tomado, desde `then` de `integrate`; null si no se sabe quién sos.
 function outgoing(instance, integrated) {
   const { tree } = V.of(path.join(instance, 'planning'))
   if (!tree.me) return null
@@ -411,7 +412,9 @@ function outgoing(instance, integrated) {
   for (const [rel, sha] of [...pick.touched].filter(([one]) => !stuck.has(one))) {
     older(rel, new Date(Number(S.out(treeDir, ['log', '-1', '--format=%ct', sha])) * 1000))
   }
-  return { treeDir, paths, blocked: stuck.size > 0 }
+  const text = (rel) => { const seen = disk(treeDir, rel).now; return Buffer.isBuffer(seen) ? seen.toString() : null }
+  const urgent = ST.urgentPending([...paths.keys()].map((rel) => ({ path: rel, text: text(rel) })), tree.me)
+  return { treeDir, paths, blocked: stuck.size > 0, urgent }
 }
 
 // Publica lo propio del árbol de la instancia `instance`. `atomic`: rutas que salen o no quedan. `reason`: `claim`,
