@@ -21,6 +21,7 @@ const PE = require('../planning/people')
 const SS = require('../core/secret-scan')
 const TC = require('../planning/tree-check')
 const V = require('../planning/view')
+const CA = require('../planning/claim-age')
 const { classify, ownerOfPath, missingReview } = require('../planning/publishable')
 const { acquire } = require('../hooks/machine-lock')
 const S = require('./tasks-sync')
@@ -29,6 +30,7 @@ const D = require('./tasks-disk')
 const K = require('./tasks-kept')
 const ST = require('./tasks-state')
 const { firstLine, GITIGNORE } = require('./tasks')
+const { TODAY } = require('./io')
 
 // Cuántas veces se vuelve al `fetch` cuando el push llega junto con el de otra máquina: el tope acota lo que se gasta
 // reintentando con muchas máquinas empujando a la vez.
@@ -41,8 +43,8 @@ const short = (sha) => sha.slice(0, 8)
 const pause = (millis) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, millis)
 
 // El árbol integrado, de `HEAD`: el blob de cada ruta, y lo que `publishable` coteja de los reclamos, los hitos y las
-// reservas.
-function readHead(treeDir) {
+// reservas. Con `ages`, también lo que juzga si un reclamo ajeno está viejo (caso 618), que lee además `done/`.
+function readHead(treeDir, { ages = false } = {}) {
   const shas = new Map(split0(S.run(treeDir, ['ls-tree', '-r', '-z', 'HEAD']).stdout).map((line) => {
     const [meta, rel] = line.split('\t')
     return [rel, meta.split(' ')[2]]
@@ -50,7 +52,7 @@ function readHead(treeDir) {
   const milestone = /^(people\/[^/]+|teams\/[^/]+|global)\/backlog\/([^/]+)\.md$/
   const reservation = /^people\/([^/]+)\/claims\/([^/]+)\.md$/
   const wanted = [...shas.keys()].filter((rel) => /^claims\/[^/]+\.md$/.test(rel) || milestone.test(rel)
-    || reservation.test(rel))
+    || reservation.test(rel) || (ages && CA.wanted(rel)))
   const content = S.blobs(treeDir, wanted.map((rel) => shas.get(rel)))
   const text = (rel) => content.get(shas.get(rel)).toString()
   const claims = new Map(wanted.filter((rel) => rel.startsWith('claims/'))
@@ -67,8 +69,13 @@ function readHead(treeDir) {
   // Las reservas que su dueño publicó en Review: lo único que habilita el cierre de quien revisa (caso 601).
   const reviews = new Set(wanted.filter((rel) => reservation.test(rel)
     && P.frontmatter(text(rel))('phase') === 'review').map((rel) => rel.match(reservation).slice(1).join('/')))
-  return { shas, tree: { claims, holders, reviews } }
+  return { shas, tree: { claims, holders, reviews, ...(ages ? { activity: CA.fromFiles(wanted, text) } : {}) } }
 }
+
+// Si esta vuelta toca un reclamo de hito, en disco o en un commit local: sólo ahí hace falta juzgar una edad.
+const touchesClaims = (ctx, names) => names.some((rel) => /^claims\/[^/]+\.md$/.test(rel))
+  || Boolean(S.out(ctx.treeDir, ['log', '--format=', '--name-only', `refs/heads/${ctx.branch}`, ...onOrigin(ctx), '--',
+    'claims/']))
 
 // Lo que hay en disco en `rel`: el contenido, null si no está, o 'other' si no es un archivo. Debajo de un padre que no
 // es una carpeta del árbol, como un symlink, no se lee: se publicaría lo de afuera.
@@ -153,9 +160,10 @@ function ahead(ctx, tree, retained) {
 // empujar los commits locales que ya van delante (`blocked`), y las rutas que ya están como en `HEAD` (`same`).
 function select(ctx, integrated) {
   const { treeDir, me, instance } = ctx
-  const { shas, tree } = readHead(treeDir)
   const names = [...new Set([...split0(S.run(treeDir, ['diff', '--name-only', '-z', '--no-renames', 'HEAD']).stdout),
     ...split0(S.run(treeDir, ['ls-files', '--others', '--exclude-standard', '-z']).stdout)])].sort()
+  const { shas, tree: head } = readHead(treeDir, { ages: touchesClaims(ctx, names) })
+  const tree = { ...head, today: ctx.today, departed: ctx.departed }
   const old = S.blobs(treeDir, names.map((rel) => shas.get(rel)).filter(Boolean))
   const kept = new Set(integrated.kept.map((one) => one.path))
   // Lo que retuvo una vuelta anterior, aunque ésta no lo haya traído (`tasks-kept.js`, caso 621).
@@ -224,27 +232,6 @@ function select(ctx, integrated) {
     blocked.push({ commit: touched.get(rel), path: rel, code: 'unjudged', why: WHY.unjudged })
   }
   return { sent, left, lost, same, blocked, touched }
-}
-
-const LABELS = [
-  [/^done\//, 'done', 'done'], [/^claims\//, 'claim', 'claims'], [/^people\/[^/]+\/claims\//, 'reservation',
-    'reservations'], [/\/backlog\//, 'milestone', 'milestones'], [/\/inbox\//, 'inbox entry', 'inbox entries'],
-  [/\/human\//, 'human action', 'human actions'], [/\/notes\//, 'note', 'notes'], [/\/lines\//, 'line', 'lines'],
-  [/./, 'file', 'files'],
-]
-const archived = (rel) => rel.replace(/^archive\/\d{4}-\d{2}-\d{2}\//, '')
-
-// El mensaje dice qué publica, no qué comando lo hizo (plan, sección 8; decisión 1 del 598 y del 612). Su forma es
-// contrato: `tasks-pace.js` cuenta y clasifica los commits de cada persona leyéndola.
-function message(reason, me, sent, atomic) {
-  const claimed = sent.filter((row) => /^claims\/[^/]+\.md$/.test(row.path) && row.after !== null
-    && (!atomic.length || atomic.includes(row.path))).map((row) => path.basename(row.path, '.md'))
-  if (reason === 'claim' && claimed.length) return `claim ${claimed.join(' ')} (${me})`
-  const counts = LABELS.map(([pattern, one, many]) => {
-    const count = sent.filter((row) => LABELS.find(([first]) => first.test(archived(row.path)))[0] === pattern).length
-    return count ? `${count} ${count === 1 ? one : many}` : ''
-  }).filter(Boolean)
-  return `publish ${me}: ${counts.join(', ')}${PACE.SUFFIX[reason] || ''}`
 }
 
 // Alinea el índice real con `HEAD` en `paths`; un `git add` de otra sesión puede tenerlo tomado un momento.
@@ -336,7 +323,7 @@ function push(ctx) {
   return race ? { race: true } : { refuse: said }
 }
 
-function attempts(ctx, { atomic, reason, beforePush }) {
+function attempts(ctx, { atomic, reason, subject, beforePush }) {
   let made = null
   const end = (result) => {
     const failed = atomic.length && result.outcome !== 'published' ? undo(ctx, made) : ''
@@ -363,7 +350,8 @@ function attempts(ctx, { atomic, reason, beforePush }) {
       const why = missing.map((rel) => (pick.left.find((one) => one.path === rel) || { why: 'no cambió' }).why)
       return { outcome: 'refused', reason: `no sale ${missing.join(', ')}: ${why.join('; ')}`, left: pick.left }
     }
-    made = pick.sent.length ? commit(ctx, pick.sent, message(reason, ctx.me.key, pick.sent, atomic)) : null
+    made = pick.sent.length ? commit(ctx, pick.sent, subject || PACE.message(reason, ctx.me.key, pick.sent, atomic))
+      : null
     if (made && made.refuse) {
       return { outcome: 'refused', reason: made.refuse, left: pick.left, passphrase: Boolean(made.passphrase) }
     }
@@ -396,9 +384,7 @@ function outgoing(instance, integrated) {
   const { tree } = V.of(path.join(instance, 'planning'))
   if (!tree.me) return null
   const treeDir = fs.realpathSync(tree.dir)
-  const roles = new Set(require('../agents/catalog').list(instance).map((role) => role.slug))
-  const ctx = { instance, treeDir, branch: S.settings(instance).tasks.branch, me: tree.me, roles,
-    beforeCommit: () => {} }
+  const ctx = contextOf(instance, treeDir, S.settings(instance).tasks.branch, tree.me, () => {})
   const pick = select(ctx, integrated)
   const paths = new Map()
   const stuck = new Set(pick.blocked.map((one) => one.path))
@@ -417,12 +403,22 @@ function outgoing(instance, integrated) {
   return { treeDir, paths, blocked: stuck.size > 0, urgent }
 }
 
+// Lo que cada vuelta necesita de la instancia: los roles del catálogo, quién se fue según el registro (caso 619) y el
+// día con que se juzga la edad de un reclamo (caso 618), el mismo calendario con que se escriben sus fechas.
+function contextOf(instance, treeDir, branch, me, beforeCommit) {
+  const roles = new Set(require('../agents/catalog').list(instance).map((role) => role.slug))
+  const people = PE.read(instance)
+  return { instance, treeDir, branch, me, roles, beforeCommit, today: TODAY(),
+    departed: PE.departed(people && people.registry) }
+}
+
 // Publica lo propio del árbol de la instancia `instance`. `atomic`: rutas que salen o no quedan. `reason`: `claim`,
-// `waits`, `now` o `closing` (el cierre del día, que dispara el caso 610), que arma el mensaje. `beforeCommit` corre
+// `waits`, `now` o `closing` (el cierre del día, que dispara el caso 610), que arma el mensaje, salvo que llegue
+// `subject`: el de soltar el reclamo de otra persona (caso 618) o el de una baja (caso 619). `beforeCommit` corre
 // después de las comprobaciones y `beforePush` antes de cada push: existen para que una prueba cambie un archivo o
 // haga empujar a la otra máquina en ese instante. `closes` es el día que queda cerrado si sale algo: lo pasa el cierre
 // del día sólo pasada la hora de cierre (caso 610). Lo publicado trae `pace`, los commits de la persona en el día.
-function publishOwn(instance, { atomic = [], reason = 'now', closes = '', beforeCommit = () => {},
+function publishOwn(instance, { atomic = [], reason = 'now', closes = '', subject = '', beforeCommit = () => {},
   beforePush = () => {} } = {}) {
   if (!REASONS.includes(reason)) throw new Error(`publishOwn: reason ${reason} no es ${REASONS.join(', ')}`)
   const set = S.settings(instance)
@@ -440,10 +436,9 @@ function publishOwn(instance, { atomic = [], reason = 'now', closes = '', before
     return { outcome: 'busy', reason: `otro ops tasks sync corre en este árbol (pid ${taken.holder}); volvé a correrlo `
       + `cuando termine, y si ese proceso ya no es un sync, borrá ${lock}` }
   }
-  const roles = new Set(require('../agents/catalog').list(instance).map((role) => role.slug))
-  const ctx = { instance, treeDir, branch: set.tasks.branch, me: tree.me, roles, beforeCommit }
+  const ctx = contextOf(instance, treeDir, set.tasks.branch, tree.me, beforeCommit)
   try {
-    const result = attempts(ctx, { atomic, reason, beforePush })
+    const result = attempts(ctx, { atomic, reason, subject, beforePush })
     if (result.outcome !== 'published') return result
     const went = Boolean(result.commit || result.pushed)
     ST.settle(treeDir, { left: result.left, closed: went ? closes : '', published: went ? Date.now() : 0 })

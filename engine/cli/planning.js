@@ -280,6 +280,8 @@ function context(dir, cli) {
   if (missing) report.opsMissing = missing
   // Lo propio que lleva días sin salir, y el cierre del día que está esperando (caso 610).
   if (self && self.mounted) report.local = TS.local(self.dir, new Date())
+  // Lo que envejece: el reclamo que quien lidera puede soltar, y lo propio que no se archiva solo (casos 618 y 624).
+  if (self && self.mounted && self.me) Object.assign(report, require('./tasks-age').context(view, TODAY(), state.done))
   // Lo que dejó el último sync despegado (caso 615): sin esto, su error no lo ve nadie.
   const background = self && self.mounted ? TS.backgroundLines(TS.backgroundOf(self.dir),
     { paths: report.local.paths, published: TS.read(self.dir).published }) : []
@@ -292,9 +294,8 @@ function context(dir, cli) {
   const rules = () => console.log(`RULES  ${report.rules.join(', ') || '(ninguna)'}`)
   if (retained) for (const one of K.lines(retained)) console.log(one)
   for (const one of [...PACE.lines(report.pace), ...PACE.urgentLines(report.urgent)]) console.log(one)
-  for (const one of [...F.lines(fresh), ...F.opsLines(missing), ...TS.lines(report.local || {}), ...background]) {
-    console.log(one)
-  }
+  for (const one of [...F.lines(fresh), ...F.opsLines(missing), ...TS.lines(report.local || {}), ...background,
+    ...(self && self.me ? require('./tasks-age').lines(report, report.today) : [])]) console.log(one)
 
   if (report.blocked === 'awaiting-review') {
     const body = P.read(path.join(root, held.file)).replace(/^---\n[\s\S]*?\n---\n/, '')

@@ -19,6 +19,7 @@ const PACE = require('./tasks-pace')
 const S = require('./tasks-sync')
 const ST = require('./tasks-state')
 const TP = require('./tasks-publish')
+const UK = require('./tasks-upkeep')
 
 const pause = (millis) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, millis)
 
@@ -49,9 +50,13 @@ function decide(instance, { background = false, now = new Date(), random = Math.
   let blocked = false
   let urgent = false
   let error = ''
+  let upkept = null
+  const hour = ST.closingOf(S.settings(instance).tasks)
   const integrated = S.integrate(instance, { announce: false, then: (result) => {
     // Lo que falle acá no puede dejar a `sync` con una traza: la integración ya salió.
     try {
+      // Antes de ver qué se publica, para que lo renovado y lo archivado salgan con lo que salga (casos 618 y 624).
+      try { upkept = UK.upkeep(instance, { now, closing: hour }) } catch (fault) { upkept = { error: fault.message } }
       const found = TP.outgoing(instance, result)
       if (!found) return
       treeDir = found.treeDir
@@ -62,33 +67,35 @@ function decide(instance, { background = false, now = new Date(), random = Math.
       ST.write(state)
     } catch (failure) { error = failure.message; state = null }
   } })
-  if (error) return { integrated, error }
-  if (!state || blocked || !['current', 'integrated'].includes(integrated.outcome)) return { integrated }
-  const hour = ST.closingOf(S.settings(instance).tasks)
+  if (error) return { integrated, error, upkept }
+  if (!state || blocked || !['current', 'integrated'].includes(integrated.outcome)) return { integrated, upkept }
   const cause = ST.due({ now, closing: hour, closedOn: state.closedOn, pendingSince: ST.oldest(state.pending),
     urgent })
-  if (!cause) return { integrated }
+  if (!cause) return { integrated, upkept }
   if (background && cause !== 'urgent') {
     const ms = ST.jitter({ people: peopleOf(instance), random })
     ST.write({ ...ST.read(treeDir), waiting: new Date(now.getTime() + ms).toISOString() })
     sleep(ms)
     // Mientras esperaba, otro sync de esta máquina pudo hacer el cierre de hoy.
     if (cause === 'hour' && ST.read(treeDir).closedOn === ST.dayOf(now)) {
-      return { integrated, cause, skipped: true }
+      return { integrated, cause, skipped: true, upkept }
     }
   }
   // Lo de un día anterior que sale antes de la hora no es el cierre de hoy: el de la tarde sale igual.
   const closes = ST.passed(now, hour) ? ST.dayOf(now) : ''
   const reason = cause === 'urgent' ? 'waits' : 'closing'
-  return { integrated, cause, published: TP.publishOwn(instance, { reason, closes }) }
+  return { integrated, cause, published: TP.publishOwn(instance, { reason, closes }), upkept }
 }
 
 const what = (cause) => (cause === 'urgent' ? 'lo que otra persona espera' : 'el cierre del día')
 const WHY = { earlier: 'hay algo propio sin publicar de un día anterior', hour: 'pasó la hora de cierre',
   urgent: 'una acción humana urgente para otra persona' }
 
-// Lo que `sync` imprime: lo integrado (`integrated`, ya en texto) y el cierre, si tocaba; si no salió, por stderr.
-function print({ cause, published, error }, integrated) {
+// Lo que `sync` imprime: lo integrado (`integrated`, ya en texto), lo que renovó o archivó el cierre (casos 618 y 624)
+// y el cierre, si tocaba; si no salió, por stderr.
+function print({ cause, published, error, upkept }, done) {
+  if (upkept && upkept.error) console.warn(`⚠ no se pudo renovar ni archivar lo propio del día (${upkept.error})`)
+  const integrated = [done, ...UK.report(upkept && !upkept.error ? upkept : null)].join('\n')
   if (error) {
     console.log(integrated)
     return console.warn(`⚠ no se pudo ver qué publicaría el cierre del día (${error}); lo propio queda en esta máquina`)

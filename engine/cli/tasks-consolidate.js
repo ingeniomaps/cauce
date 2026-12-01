@@ -425,4 +425,6 @@ function consolidate(dir, id, cli) {
   }
 }
 
-module.exports = { consolidate }
+// Las piezas que arman la rama de ops, y la que barre las carpetas vacías, las usa también la baja de una persona
+// (caso 619), que consolida lo que dejó cerrado sin un hito de por medio.
+module.exports = { consolidate, Refusal, opsAt, epicsOf, commitOnto, moveBranch, others, prune }

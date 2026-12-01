@@ -185,6 +185,7 @@ function usage() {
   ops tasks init <ops-root>
   ops tasks sync <ops-root> [--now | --resolve <ruta> | --background]
   ops tasks consolidate <ops-root> <hito>
+  ops offboard <ops-root> <persona> --to <persona>
   ops lines <ops-root> [--json]
   ops lines join <ops-root> <nombre> [--apply] [--json]
   ops lines migrate <ops-root> <nombre> <repo>... [--apply] [--json]
@@ -314,6 +315,7 @@ async function run(cli) {
   else if (command === 'runners') CLM.runners(arg[1], cli)
   else if (command === 'claim') CLM.claim(arg[1], arg.slice(2), cli)
   else if (command === 'release') CLM.release(arg[1], arg[2], cli)
+  else if (command === 'offboard') require('./offboard').offboard(arg[1], arg[2], cli)
   else if (command === 'done') require('./done').done(arg[1], arg[2], cli)
   else if (command === 'review') require('./review').review(arg[1], arg[2], cli)
   else if (command === 'review-take') require('./review-take').reviewTake(arg[1], arg[2], cli)

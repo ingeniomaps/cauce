@@ -16,6 +16,7 @@ const FILE = path.join('organization', 'people.json')
 const KEY = /^[a-z0-9][a-z0-9_-]*$/
 // `global` es el alcance de toda la organización en `leads`; un equipo con ese nombre no se distinguiría de él.
 const GLOBAL = 'global'
+const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 // Ausente es lo habitual y devuelve null; ilegible devuelve el error para que `check` lo diga en vez de leerlo vacío.
 function read(instance) {
@@ -47,6 +48,10 @@ function errors(registry) {
       if (!Array.isArray(list) || !list.every((one) => typeof one === 'string' && one.trim())) {
         found.push(`${FILE}: people.${key}.${field} tiene que ser una lista de textos`)
       }
+    }
+    // La baja (caso 619): la fecha en que la persona se fue. Su clave sigue reservada, y `ops offboard` la exige.
+    if (person.left !== undefined && !(typeof person.left === 'string' && DATE.test(person.left))) {
+      found.push(`${FILE}: people.${key}.left tiene que ser una fecha AAAA-MM-DD`)
     }
     for (const team of listOf(person.teams)) {
       if (team === GLOBAL || !KEY.test(team)) {
@@ -117,4 +122,21 @@ function person(registry, key) {
   return { key, name: entry.name || key, github: entry.github || '', teams: listOf(entry.teams), leads, roles }
 }
 
-module.exports = { FILE, GLOBAL, KEY, read, errors, resolve, matches, person }
+// Si `me` lidera `scope` (`teams/<t>`, `<t>` o `global`): quien lidera lo global alcanza a todos los equipos
+// (decisión 1 del caso 618).
+const covers = (me, scope) => Boolean(me) && (me.leads.includes(GLOBAL)
+  || me.leads.includes(String(scope).replace(/^teams\//, '')))
+
+// Si `me` lidera alguno de `teams` o lo global: quien puede mover lo de una persona que se fue (caso 619).
+const leadsAny = (me, teams) => Boolean(me)
+  && (me.leads.includes(GLOBAL) || teams.some((team) => me.leads.includes(team)))
+
+// Las personas que se fueron (`left`, caso 619), con sus equipos: lo de ellas lo mueve quien lidera uno de esos equipos
+// o lo global.
+function departed(registry) {
+  const people = registry && isObject(registry.people) ? registry.people : {}
+  return new Map(Object.entries(people).filter(([, one]) => isObject(one) && typeof one.left === 'string' && one.left)
+    .map(([key, one]) => [key, listOf(one.teams)]))
+}
+
+module.exports = { FILE, GLOBAL, KEY, read, errors, resolve, matches, person, covers, leadsAny, departed }

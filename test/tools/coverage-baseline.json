@@ -199,6 +199,11 @@
     "branches": 86,
     "functions": 90
   },
+  "engine/cli/offboard.js": {
+    "lines": 91,
+    "branches": 55,
+    "functions": 88
+  },
   "engine/cli/ops.js": {
     "lines": 88,
     "branches": 67,
@@ -263,6 +268,11 @@
     "lines": 97,
     "branches": 81,
     "functions": 100
+  },
+  "engine/cli/tasks-upkeep.js": {
+    "lines": 100,
+    "branches": 88,
+    "functions": 92
   },
   "engine/cli/tasks.js": {
     "lines": 94,
@@ -584,6 +594,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/planning/claim-age.js": {
+    "lines": 100,
+    "branches": 95,
+    "functions": 100
+  },
   "engine/planning/claims.js": {
     "lines": 100,
     "branches": 88,
@@ -637,6 +652,11 @@
   "engine/planning/people.js": {
     "lines": 96,
     "branches": 91,
+    "functions": 100
+  },
+  "engine/planning/personal-age.js": {
+    "lines": 100,
+    "branches": 95,
     "functions": 100
   },
   "engine/planning/promote.js": {
@@ -819,6 +839,11 @@
     "branches": 68,
     "functions": 100
   },
+  "engine/cli/tasks-age.js": {
+    "lines": 100,
+    "branches": 85,
+    "functions": 100
+  },
   "engine/cli/review-take.js": {
     "lines": 92,
     "branches": 50,
@@ -887,6 +912,11 @@
   "engine/planning/links.js": {
     "lines": 100,
     "branches": 100,
+    "functions": 100
+  },
+  "engine/planning/offboard.js": {
+    "lines": 100,
+    "branches": 91,
     "functions": 100
   },
   "engine/core/remote-credentials.js": {

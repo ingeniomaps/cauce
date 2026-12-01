@@ -282,6 +282,6 @@ function backgroundLines(record, { paths = 0, published = 0 } = {}, now = new Da
   return result.outcome === 'published' && result.warning && today ? [`SYNC   ${result.warning}`] : []
 }
 
-module.exports = { SHARED_HUMAN, read, write, dayOf, closingOf, oldest, passed, due, urgentPending, urgentWaiting,
-  jitter, refresh, settle, local, lines, lastOf, stamp, failureOf, clock, nextClosing, gitPath: where, backgroundOf,
-  noteBackground, pruneTried, settleBackground, backgroundLines }
+module.exports = { SHARED_HUMAN, load, save, read, write, dayOf, closingOf, oldest, passed, due, urgentPending,
+  urgentWaiting, jitter, refresh, settle, local, lines, lastOf, stamp, failureOf, clock, nextClosing, gitPath: where,
+  backgroundOf, noteBackground, pruneTried, settleBackground, backgroundLines }

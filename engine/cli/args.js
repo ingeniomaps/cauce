@@ -9,7 +9,7 @@ const VALUED_FLAGS = new Set([
   '--name', '--mode', '--fixture', '--payload', '--period', '--record', '--runner', '--integration',
   '--task', '--promote', '--hito', '--reason', '--service', '--line', '--hash', '--closed', '--fields', '--max-mb',
   '--files', '--label', '--session', '--pr', '--branch', '--runner-id', '--runner-root', '--resolve',
-  '--sync-every',
+  '--sync-every', '--to',
 ])
 
 // Las que valen en cualquier comando y por eso no declara ninguno. `--runner-id` fija el id del runner como
@@ -44,6 +44,7 @@ const FLAGS = {
   worktree: ['--json', '--line'],
   tasks: ['--now', '--resolve', '--background'],
   release: ['--line'],
+  offboard: ['--to'],
   done: ['--fields', '--line', '--skip-roots', '--reviewer'],
   review: ['--pr', '--branch'],
   'review-take': ['--json'],

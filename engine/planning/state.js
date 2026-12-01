@@ -62,13 +62,25 @@ function ownWip({ wips = [], done }, runner) {
   return { wip: stale ? null : own, stale }
 }
 
+// Las reservas propias de un hito compartido que quien las hizo ya no tiene: lo soltó quien lidera (caso 618) o él
+// mismo desde otra máquina (caso 620). Quedan en su carpeta, que nadie más toca, y no ocupan: tomarlas por propias le
+// daría a esta máquina una tarea de un hito que ahora es de otra persona, o de nadie.
+function orphans(claims, milestones) {
+  const away = new Map(milestones.filter((one) => V.shared(one) && !one.mine)
+    .flatMap((one) => one.tasks.map((task) => [task.slug, V.idOf(one)])))
+  return claims.filter((one) => one.scope && one.scope.startsWith('people/') && away.has(one.slug))
+    .map((claim) => ({ claim, milestone: away.get(claim.slug) }))
+}
+
 // La tarea de un WIP que quedó en un hito trabajado desde otra máquina, con ese hito y esa máquina (caso 620).
 function strandedOf(milestones, slug) {
   const milestone = milestones.find((one) => one.tasks.some((task) => task.slug === slug))
   return { task: slug, milestone: V.idOf(milestone), machine: milestone.held.machine || '' }
 }
 
-function currentTask({ milestones, done, wips = [], claims = [] }, blockers = [], runner = '') {
+function currentTask({ milestones, done, wips = [], claims: all = [] }, blockers = [], runner = '') {
+  const orphaned = new Set(orphans(all, milestones).map((one) => one.claim))
+  const claims = all.filter((one) => !orphaned.has(one))
   // El plan de otro runner no es asunto de éste: leerlo como propio era lo que le entregaba a un agente
   // la tarea que otro estaba construyendo, con el WIP ajeno adentro y diciéndole que estaba libre.
   const { wip } = ownWip({ wips, done }, runner)
@@ -165,4 +177,4 @@ function hasTasks(root) {
 
 
 module.exports = {
-  ownWip, snapshot, pendingHumanActions, humanLine, currentTask, hasTasks }
+  ownWip, snapshot, pendingHumanActions, humanLine, currentTask, hasTasks, orphans }

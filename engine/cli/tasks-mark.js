@@ -10,6 +10,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const P = require('../planning/parser')
+const PE = require('../planning/people')
 const { consolidated } = require('../planning/publishable')
 const D = require('./tasks-disk')
 const { env } = require('./tasks')
@@ -72,12 +73,24 @@ function lines(result, tail = '') {
     + 'archivó con el de acá; si la corrección importa, llevala a ops con un PR a mano')]
 }
 
-// Marca y archiva las entradas `done/<slug>.md` del árbol `treeDir` que son de `me`, no tienen `status` y en disco
-// están como en `HEAD`, cuando `origin/<main>` de ops tiene `planning/done/<slug>.md` con ese mismo `owner` —con otro,
-// es otra tarea con el nombre—. Devuelve `marked` (`{ slug, from, to, differs }`, con `differs` vacío si ops tiene el
-// mismo texto) y `left` (`{ path, code, why }`).
+// De quién marca esta máquina: lo de `me` y lo de cada persona con `left` de un equipo que `me` lidera, o de todas si
+// lidera lo global. Lo de quien se fue no lo marca nadie más (decisión 3 del caso 619), y `publishable` lo deja salir
+// con `exception:offboard`, que ya cubre el `done/` de esa persona: no hace falta otra fila.
+function ownersOf(instance, me) {
+  const read = PE.read(instance)
+  const registry = read && read.registry
+  const person = PE.person(registry, me)
+  return new Set([me, ...[...PE.departed(registry)].filter(([, teams]) => PE.leadsAny(person, teams))
+    .map(([key]) => key)])
+}
+
+// Marca y archiva las entradas `done/<slug>.md` del árbol `treeDir` que son de `me` (o de quien se fue y `me` lidera),
+// no tienen `status` y en disco están como en `HEAD`, cuando `origin/<main>` de ops tiene `planning/done/<slug>.md` con
+// ese mismo `owner` —con otro, es otra tarea con el nombre—. Devuelve `marked` (`{ slug, from, to, differs }`, con
+// `differs` vacío si ops tiene el mismo texto) y `left` (`{ path, code, why }`).
 function mark({ instance, treeDir, me, main, today }) {
-  const own = P.readDone(treeDir).entries.filter((one) => one.owner === me && one.source === `done/${one.slug}.md`
+  const owners = ownersOf(instance, me)
+  const own = P.readDone(treeDir).entries.filter((one) => owners.has(one.owner) && one.source === `done/${one.slug}.md`
     && !P.doneField(one.raw, 'status'))
   if (!own.length) return { marked: [], left: [] }
   const prefix = prefixOf(instance)
@@ -85,8 +98,8 @@ function mark({ instance, treeDir, me, main, today }) {
   const published = read(treeDir, own.map((one) => `HEAD:${one.source}`))
   const marked = []
   const left = []
-  own.forEach(({ slug, source: rel }, i) => {
-    if (theirs[i] === null || P.doneField(theirs[i], 'owner') !== me) return
+  own.forEach(({ slug, source: rel, owner }, i) => {
+    if (theirs[i] === null || P.doneField(theirs[i], 'owner') !== owner) return
     let disk = null
     try { disk = fs.readFileSync(path.join(treeDir, rel)) } catch { disk = null }
     if (published[i] === null || !disk || disk.toString() !== published[i]) {

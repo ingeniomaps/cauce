@@ -119,6 +119,7 @@ function claimTask(root, slug, cli, state, view) {
   const onMachine = V.shared(milestone) ? (claiming ? here.id : milestone.held.machine) : ''
   const body = CL.content({ task: slug, owner: me, runner: from, started: TODAY(), service: task.service,
     machine: onMachine })
+  let reused = false
   try {
     // Reservar **es** crear el archivo, así que el único juez de quién la tiene es el archivo. `wx` falla
     // si ya está, y de ahí sale la respuesta entera: propia, ajena o perdida en la carrera.
@@ -129,12 +130,17 @@ function claimTask(root, slug, cli, state, view) {
     // adelanta un veredicto que este bloque tiene que volver a dar igual.
     fs.writeFileSync(target, body, { flag: 'wx' })
   } catch (error) {
-    CT.undo(taking.created)
-    if (error.code !== 'EEXIST') throw error
+    if (error.code !== 'EEXIST') { CT.undo(taking.created); throw error }
     const held = occupied({ root, home, target, slug, from, me, milestone })
-    return held.same ? console.log(held.same) : fail(held.refuse, REFUSED)
+    // Una reserva de este runner que quedó de cuando el hito se soltó (caso 618): reclamarlo otra vez la vuelve a
+    // servir, así que el reclamo sigue y la reserva no se borra si no sale.
+    if (!held.same || !taking.created.length) {
+      CT.undo(taking.created)
+      return held.same ? console.log(held.same) : fail(held.refuse, REFUSED)
+    }
+    reused = true
   }
-  const published = taking.created.length ? CT.publish(root, taking.created, [target], slug) : null
+  const published = taking.created.length ? CT.publish(root, taking.created, reused ? [] : [target], slug) : null
   if (published && !published.ok) return fail(published.text, REFUSED)
   console.log(`✓ ${slug} tomada por ${me}`)
   if (!cli.has('--json')) {
@@ -211,8 +217,14 @@ function release(dir, slug, cli) {
   if (V.of(root).tree) {
     const [named] = CT.classify(ST.snapshot(root), [slug])
     if (named.milestone) return CT.releaseMilestone(root, named.milestone)
-    const held = ST.snapshot(root).milestones.find((one) => one.tasks.some((task) => task.slug === slug))
-    if (V.heldByOther(held)) {
+    // El reclamo de un hito que esta vista no lee, como el de un equipo ajeno para quien lidera lo global (caso 618).
+    const other = !named.task && CL.readMilestones(V.of(root).tree.dir).find((one) => one.milestone === slug)
+    if (other) return CT.releaseOther(root, slug, other)
+    const state = ST.snapshot(root)
+    const held = state.milestones.find((one) => one.tasks.some((task) => task.slug === slug))
+    // La reserva propia que quedó de un hito que ya no tengo (caso 618) se suelta como cualquier otra.
+    const orphan = ST.orphans(state.claims, state.milestones).some((one) => one.claim.slug === slug)
+    if (V.heldByOther(held) && !orphan) {
       return fail(`${slug} la tiene ${held.held.owner} con el hito ${V.idOf(held)}: la suelta ${held.held.owner}.`,
         REFUSED)
     }

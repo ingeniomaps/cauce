@@ -93,6 +93,10 @@ test('con árbol, la cola es ops, lo propio, los equipos propios y lo global; lo
 
 test('la reserva de una tarea vive en la carpeta de la persona y la cola la lee como propia', () => {
   const { planning, tree } = instance('view-claims')
+  // Desde el caso 618 una reserva de un hito compartido ocupa sólo si su hito es de quien la hizo, desde esta máquina.
+  const here = require('../../engine/config/machine').machine(path.resolve(planning, '..'), { create: true }).id
+  write(path.join(tree, 'claims', 'ana.cobros.md'),
+    `---\nmilestone: ana.cobros\nowner: ana\nstarted: 2026-11-24\nmachine: ${here}\n---\n`)
   write(path.join(tree, 'people', 'ana', 'claims', 'tarea-pagos.md'),
     '---\ntask: tarea-pagos\nowner: ana\nrunner: r1\nstarted: 2026-11-24\nservice: app\n---\n')
   withEnv(ANA, () => {

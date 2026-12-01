@@ -15,6 +15,7 @@ const V = require('../planning/view')
 const TP = require('./tasks-publish')
 const S = require('./tasks-sync')
 const PACE = require('./tasks-pace')
+const AGE = require('./tasks-age')
 const { machine } = require('../config/machine')
 const { env } = require('./tasks')
 const { fail, TODAY, USAGE, REFUSED } = require('./io')
@@ -169,15 +170,15 @@ function claimMilestones(root, milestones, cli, view) {
   return warnTooMany(root, me)
 }
 
-// `ops release <hito>`: lo suelta quien lo reclamó, y sale en el momento; si no sale, sigue reclamado.
+// `ops release <hito>`: lo suelta quien lo reclamó —o quien lidera, si es viejo (caso 618)—, y sale en el momento; si
+// no sale, sigue reclamado.
 function releaseMilestone(root, milestone) {
   const id = V.idOf(milestone)
   if (V.personal(milestone)) {
     return fail(`${id} es un hito personal: no se reclama, así que no hay qué soltar.`, REFUSED)
   }
   if (!milestone.held) return fail(`${id} no está reclamado por nadie.`, USAGE)
-  if (!milestone.mine) return fail(`${id} lo tiene ${milestone.held.owner} desde ${milestone.held.started}: lo suelta `
-    + 'quien lo reclamó.', REFUSED)
+  if (!milestone.mine) return releaseOther(root, id, milestone.held)
   // La máquina que lo trabaja puede tener reservas sin publicar: soltado desde ésta, otra persona lo reclama y toma
   // esas tareas (caso 620).
   if (V.elsewhere(milestone)) {
@@ -209,6 +210,69 @@ function releaseMilestone(root, milestone) {
       + 'reclamado a tu nombre. Volvé a correrlo.', REFUSED)
   }
   console.log(`✓ ${id} soltado y publicado en el árbol de tareas${short(result.commit)}: sus tareas quedan libres`)
+  return warnPace(result)
+}
+
+// El reclamo de otra persona, `held` (`owner`, `started`, `at`): lo suelta quien lidera su alcance o lo global si está
+// viejo (plan, §7; caso 618), y si no, la negativa de siempre. Sale en el momento, y `publishable` vuelve a juzgar la
+// edad sobre el árbol integrado. Sus reservas quedan en su carpeta, que nadie más toca, y dejan de ocupar (`orphans` en
+// `state.js`). Quien lidera lo global no lee los hitos de los equipos que no son suyos: el reclamo se busca en el
+// árbol, no en su vista.
+function releaseOther(root, id, held) {
+  const view = V.of(root)
+  if (held.owner === view.tree.me.key) return releaseUnseen(root, id, held, view.tree.dir)
+  const lead = AGE.leadRelease(view, id, V.done(view).entries, TODAY())
+  if (!lead.stale) {
+    const when = lead.leads && lead.agesOn ? `; vos, que liderás su alcance, lo podés soltar desde el ${lead.agesOn} `
+      + 'si sigue sin publicar nada' : ''
+    return fail(`${id} lo tiene ${held.owner} desde ${held.started}: lo suelta quien lo reclamó${when}.`, REFUSED)
+  }
+  const { owner } = held
+  const treeDir = view.tree.dir
+  const released = { rel: held.at, file: path.join(treeDir, held.at), treeDir }
+  const me = view.tree.me.key
+  fs.rmSync(released.file)
+  const result = TP.publishOwn(path.resolve(root, '..'), { atomic: [released.rel], reason: 'claim',
+    subject: `release ${id} of ${owner} (${me})` })
+  if (result.outcome !== 'published') {
+    undo([released])
+    const now = CL.readMilestones(treeDir).find((claim) => claim.milestone === id)
+    if (!now) return console.log(`= ${id} ya estaba soltado en el árbol integrado: no había nada que publicar`)
+    return fail(`${result.outcome === 'offline' ? 'sin red, ' : ''}soltar ${id} de ${owner} no salió `
+      + `(${result.reason}): sigue reclamado a su nombre.`, REFUSED)
+  }
+  console.log(`✓ ${id} de ${owner}, viejo, soltado y publicado en el árbol de tareas${short(result.commit)}: sus `
+    + `tareas quedan libres, y las reservas de ${owner} quedan en su carpeta sin ocupar nada`)
+  return warnPace(result)
+}
+
+// Un reclamo mío de un hito que mi vista ya no lee —dejé su equipo en el registro—: se suelta igual que uno visible, y
+// desde la máquina que lo trabaja. Sus tareas no se ven desde acá, así que no se puede mirar si quedó alguna reservada.
+//
+// Uno sin `machine`, de antes del caso 602, se suelta desde acá: no hay un «allá» que lo diga, y `--here` no lo
+// alcanza. Lo que haya quedado reservado en otra máquina queda allá como reserva huérfana (`orphans` en `state.js`).
+function releaseUnseen(root, id, held, treeDir) {
+  const here = machine(path.resolve(root, '..')).id
+  if (held.machine && held.machine !== here) {
+    return fail(`${id} lo reclamaste desde la máquina ${held.machine}: soltalo desde allá.`, REFUSED)
+  }
+  const released = { rel: held.at, file: path.join(treeDir, held.at), treeDir }
+  fs.rmSync(released.file)
+  const result = TP.publishOwn(path.resolve(root, '..'), { atomic: [released.rel], reason: 'claim' })
+  if (result.outcome !== 'published') {
+    undo([released])
+    // Lo que quedó es lo integrado, como en `releaseMilestone`: otra máquina pudo haberlo soltado.
+    const now = CL.readMilestones(treeDir).find((claim) => claim.milestone === id)
+    if (!now) return console.log(`= ${id} ya estaba soltado en el árbol integrado: no había nada que publicar`)
+    if (now.owner !== held.owner) {
+      return fail(`${id} lo tiene ${now.owner} desde ${now.started}: lo suelta quien lo reclamó.`, REFUSED)
+    }
+    return fail(`${result.outcome === 'offline' ? 'sin red, ' : ''}soltar ${id} no salió (${result.reason}): sigue `
+      + 'reclamado a tu nombre. Volvé a correrlo.', REFUSED)
+  }
+  console.log(`✓ ${id} soltado y publicado en el árbol de tareas${short(result.commit)}: es de un alcance que tu vista `
+    + 'ya no lee, así que una reserva tuya de sus tareas no se ve desde acá: si te quedó, soltala con ops release '
+    + '<planning> <tarea>')
   return warnPace(result)
 }
 
@@ -306,5 +370,5 @@ function leftBehind(root, milestones, here) {
 
 module.exports = {
   classify, writeClaims, undo, publish, claimedLine, warnTooMany, warnPace, claimMilestones, releaseMilestone,
-  machineHere, moveHere,
+  machineHere, moveHere, releaseOther,
 }

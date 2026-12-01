@@ -28,8 +28,9 @@ const OWNED = new RegExp(` \\((${KEY})\\)$`)
 const KINDS = [['claim', 'reclamo', 'reclamos'], ['waits', 'que alguien esperaba', 'que alguien esperaba'],
   ['closing', 'cierre del día', 'cierres del día'], ['now', 'a pedido', 'a pedido'], ['other', 'otro', 'otros']]
 
-// De quién es un mensaje y de qué clase, o null si no lo escribió el motor para una persona. `other` es una forma
-// `… (<clave>)` que no es un reclamo: hoy no hay ninguna en el árbol, y contarla aparte no la esconde en otra clase.
+// De quién es un mensaje y de qué clase, o null si no lo escribió el motor para una persona. Soltar el reclamo viejo de
+// otra persona (caso 618) es un reclamo de quien lo suelta; `other` es otra forma `… (<clave>)`, como la de una baja
+// (caso 619), y contarla aparte no la esconde en otra clase.
 function classify(subject) {
   const published = subject.match(PUBLISH)
   if (published) {
@@ -37,7 +38,29 @@ function classify(subject) {
     return { person: published[1], kind }
   }
   const owned = subject.match(OWNED)
-  return owned ? { person: owned[1], kind: subject.startsWith('claim ') ? 'claim' : 'other' } : null
+  return owned ? { person: owned[1], kind: /^(claim|release) /.test(subject) ? 'claim' : 'other' } : null
+}
+
+const LABELS = [
+  [/^done\//, 'done', 'done'], [/^claims\//, 'claim', 'claims'], [/^people\/[^/]+\/claims\//, 'reservation',
+    'reservations'], [/\/backlog\//, 'milestone', 'milestones'], [/\/inbox\//, 'inbox entry', 'inbox entries'],
+  [/\/human\//, 'human action', 'human actions'], [/\/notes\//, 'note', 'notes'], [/\/lines\//, 'line', 'lines'],
+  [/./, 'file', 'files'],
+]
+const archived = (rel) => rel.replace(/^archive\/\d{4}-\d{2}-\d{2}\//, '')
+
+// El mensaje de una publicación de `tasks-publish.js`: dice qué publica, no qué comando lo hizo (plan, sección 8;
+// decisión 1 del 598 y del 612). Vive al lado de `classify`, que lo lee. `sent` son las filas que salen, y `atomic`
+// las que dispararon un reclamo.
+function message(reason, me, sent, atomic) {
+  const claimed = sent.filter((row) => /^claims\/[^/]+\.md$/.test(row.path) && row.after !== null
+    && (!atomic.length || atomic.includes(row.path))).map((row) => row.path.slice('claims/'.length, -'.md'.length))
+  if (reason === 'claim' && claimed.length) return `claim ${claimed.join(' ')} (${me})`
+  const counts = LABELS.map(([pattern, one, many]) => {
+    const count = sent.filter((row) => LABELS.find(([first]) => first.test(archived(row.path)))[0] === pattern).length
+    return count ? `${count} ${count === 1 ? one : many}` : ''
+  }).filter(Boolean)
+  return `publish ${me}: ${counts.join(', ')}${SUFFIX[reason] || ''}`
 }
 
 const dayOf = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
@@ -149,4 +172,4 @@ function context(instance, tree, now = new Date()) {
   return { ...(pace ? { pace } : {}), ...(put.length ? { urgent: put } : {}) }
 }
 
-module.exports = { SUFFIX, MANY, classify, today, warning, crowded, lines, urgent, urgentLines, context }
+module.exports = { SUFFIX, MANY, classify, message, today, warning, crowded, lines, urgent, urgentLines, context }

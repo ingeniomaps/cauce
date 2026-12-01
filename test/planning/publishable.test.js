@@ -82,9 +82,9 @@ test('claims/<hito>.md con owner mío es exception:claim al crearlo, moverlo y b
   assert.equal(of('claims/beto.cobros.md', { before: claim('beto') }), 'foreign', 'soltar el ajeno')
 })
 
-test('soltar el reclamo viejo de otra persona no tiene fila todavía: aunque lidere el alcance, es foreign', () => {
-  // La fila llega con el punto 11 de la 1c; hasta entonces lo cierra el defecto (R27). Con todo lo que la fila
-  // inventada de antes pedía —alcance liderado, fecha vieja—, sigue cerrado.
+test('sin la edad leída del árbol integrado, quien lidera el alcance no suelta el reclamo de otra persona', () => {
+  // La fila es del caso 618 y juzga con `activity` (`publishable-leads.test.js`). Sin ella, aunque el árbol diga un
+  // alcance liderado y una fecha vieja de otra forma, la cierra el defecto (R27).
   const old = { tree: tree({ scopes: new Map([['beto.cobros', 'teams/pagos']]) }), today: '2026-11-27' }
   assert.equal(publishable('claims/beto.cobros.md', { me: LEAD, ...old, before: claim('beto', '2026-01-01') }),
     'foreign')

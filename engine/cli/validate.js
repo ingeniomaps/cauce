@@ -44,6 +44,7 @@ const CK = require('../planning/checkpoints')
 const HA = require('../planning/human-actions')
 const PE = require('../planning/people')
 const V = require('../planning/view')
+const ST = require('../planning/state')
 const RV = require('../planning/reviews')
 const TC = require('../planning/tree-check')
 const OW = require('../automation/own-workflows')
@@ -60,6 +61,13 @@ function closedReservations(view, doneRead) {
   const closed = V.done(view, doneRead).set
   return V.claims(view).filter((one) => one.scope !== 'ops' && closed.has(one.slug))
     .map((one) => `${one.scope}/${one.at}: ${one.slug} ya está en done/; soltala con \`ops release\``)
+}
+
+// Las reservas propias que quedaron de un hito que ya no tengo (caso 618): no ocupan, y su dueño las suelta.
+function orphanReservations(view) {
+  if (!view.tree || !view.tree.me) return []
+  return ST.orphans(V.claims(view), V.backlog(view)).map(({ claim, milestone }) => `${claim.scope}/${claim.at}: tu `
+    + `reserva de ${claim.slug} es de ${milestone}, un hito que ya no tenés: soltala con \`ops release\``)
 }
 
 function lintThatWrites(opsDir, workspace) {
@@ -221,7 +229,7 @@ function check(dir, cli) {
   const held = claims.filter((one) => !done.set.has(one.slug))
   const activity = R.taskActivity(path.join(root, '..'), held, CL.taskBranch, CL.activitySince(held))
   warnings.push(...CL.warnings({ claims, done, today: TODAY(), activity }))
-  warnings.push(...closedReservations(view, doneRead))
+  warnings.push(...closedReservations(view, doneRead), ...orphanReservations(view))
   const recurring = RC.read(root)
   errors.push(...RC.validate(recurring))
   errors.push(...LS.validate(root))
