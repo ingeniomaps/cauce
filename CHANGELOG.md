@@ -322,6 +322,15 @@ diseño — eso vive en el commit y en el código.
   `context --json` junta los nombres de todos los alcances sin repetirlos, así que los recorridos que escriben en el
   INBOX reciben también los nombres del árbol para no repetirlos. Sin la clave `tasks`, la salida es la de antes, byte
   por byte.
+- **En una sidecar, `plan-first` ya no toma el árbol de tareas por producto** (caso 626). Con la clave `tasks`, el
+  árbol cuelga de la raíz `..` que siembra `init`, así que escribir en la carpeta propia sin un WIP con plan —una
+  entrada de inbox o una acción humana de `flow`, o la lección que deja `autobuild` (medida por el guard, sin correr
+  `autobuild`)— frenaba con
+  «cambia el producto sin plan». Ahora lo que se escribe en el árbol y cae en él no es producto. Qué se puede escribir
+  ahí lo sigue decidiendo el guard de límites. Lo que se escribe en el árbol y sale por un enlace se juzga donde cae.
+  Por eso, **también en embebido, escribir por un enlace del árbol hacia el producto pide plan**, igual que escribir
+  ahí directo; antes pasaba. Y en sidecar, un enlace del árbol a la instancia (`planning/`, `src/`) deja de frenar,
+  igual que escribir ahí directo. Sin la clave `tasks`, nada cambia.
 
 ## [0.124.0] - 2026-11-21
 
