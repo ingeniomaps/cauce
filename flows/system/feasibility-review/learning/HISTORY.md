@@ -4,3 +4,4 @@ Registrar únicamente cambios aprobados por una persona, con fecha, la corrida q
 
 | Fecha | Propuesta | Decisión | Aprobó | Cambio aplicado |
 |---|---|---|---|---|
+| 2026-12-02 | `2026-12.md` | archivada | @ingeniomaps (Manuel Pinzon) | Descartada: Sin cambio escrito («Por definir») y sólo una nota del juez sobre un caso verde |
