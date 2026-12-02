@@ -12,6 +12,10 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
 const SKIP = new Set(['node_modules', '.git', '.cauce-eval', 'coverage'])
+// Un informe de investigación cita sus fuentes, casi siempre en inglés: contado como prosa, cada término que cita
+// pasaba a español y ponía en rojo código que no cambió, como `decodeURIComponent` por un informe que citaba esa
+// palabra.
+const EVIDENCE = /(?:^|\/)learning\/reports\//
 const normalize = (word) => word.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 function walk(dir, out = []) {
@@ -35,6 +39,7 @@ function tracked(root) {
 function proseWords(root) {
   const found = new Set()
   for (const file of tracked(root)) {
+    if (EVIDENCE.test(path.relative(root, file).split(path.sep).join('/'))) continue
     const text = fs.readFileSync(file, 'utf8')
     const prose = file.endsWith('.md')
       ? text.replace(/```[\s\S]*?```/g, ' ').replace(/^ {4}.*$/gm, ' ')

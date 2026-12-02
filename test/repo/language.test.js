@@ -19,7 +19,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { sourceFiles } = require('../support/environment')
+const { spawnSync } = require('node:child_process')
+const { sourceFiles, tempRoot } = require('../support/environment')
 const { codeOnly } = require('../support/lexer')
 const { proseWords } = require('../support/prose')
 
@@ -154,4 +155,17 @@ test('el detector reconoce el español y deja pasar el inglés', () => {
     'resto'], 'una propiedad y una clave no son nombres; lo que se esparce sí')
   assert.deepEqual(shellNames('rama=x # salida=y\nfor uno in $lista; do echo "${otro}"; done'),
     ['rama', 'lista', 'otro', 'uno'])
+})
+
+test('un informe de investigación no cuenta como prosa', () => {
+  const root = tempRoot('cauce-prosa-')
+  const report = path.join(root, 'agents', 'roles', 'system', 'probe', 'learning', 'reports', '2099-01-07.md')
+  fs.mkdirSync(path.dirname(report), { recursive: true })
+  fs.writeFileSync(report, 'La fuente lo llama decodequux.\n')
+  fs.writeFileSync(path.join(root, 'README.md'), 'Prosa propia con palabraquux.\n')
+  assert.equal(spawnSync('git', ['init', '-q'], { cwd: root }).status, 0)
+  assert.equal(spawnSync('git', ['add', '--', 'README.md', path.relative(root, report)], { cwd: root }).status, 0)
+  const words = proseWords(root)
+  assert.ok(words.has('palabraquux'), 'la prosa propia sigue contando')
+  assert.ok(!words.has('decodequux'), 'lo que cita un informe no se vuelve español')
 })
