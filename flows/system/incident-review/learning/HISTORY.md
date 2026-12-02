@@ -5,3 +5,4 @@ Registrar únicamente cambios aprobados por una persona, con fecha, la corrida q
 | Fecha | Propuesta | Decisión | Aprobó | Cambio aplicado |
 |---|---|---|---|---|
 | 2026-08-30 | `2026-08.md` | aplicada | Manuel Pinzon | Un guardrail, y sólo su texto: cada seguimiento dice si previene la repetición o sólo acelera la detección. |
+| 2026-12-02 | `2026-12.md` | archivada | @ingeniomaps (Manuel Pinzon) | Descartada: Sin cambio escrito; dos notas sobre casos verdes, y una es sobre el enunciado del caso |
