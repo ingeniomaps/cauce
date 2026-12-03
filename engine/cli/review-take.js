@@ -86,9 +86,23 @@ function fetched(repo, branch, slug) {
   return { commit: commit.stdout.trim() }
 }
 
-// El árbol suelto en `commit`, al lado del repositorio como el de `ops worktree`, o el motivo. `prior` es el commit que
-// registró el WIP de un `review-take` anterior de esta tarea, si lo hubo.
-function treeAt(repo, slug, commit, prior) {
+// Las puntas que `refs/remotes/origin/<branch>` dejó atrás en este clon: la vieja de cada entrada de su reflog, que es
+// la única huella de la punta que el clon ya traía sin anotarla (`git reflog` lista sólo la nueva). La nueva sobra: es
+// la vieja de la entrada siguiente, o la punta actual, que ya alcanza un ref. Lo escribe cada fetch con
+// `core.logAllRefUpdates`; sin reflog —o con reftable, que no deja `logs/`— no hay puntas, y review-take se niega.
+function publishedHeads(repo, branch) {
+  const log = git(repo, 'rev-parse', '--git-path', `logs/refs/remotes/origin/${branch}`).stdout.trim()
+  let text = ''
+  try { text = fs.readFileSync(path.resolve(repo, log), 'utf8') } catch { text = '' }
+  return new Set(text.split('\n').map((entry) => entry.split(' ')[0]).filter((sha) => /^[0-9a-f]{40,64}$/.test(sha)))
+}
+
+// El árbol suelto en `commit`, al lado del repositorio como el de `ops worktree`, o el motivo. Lo que puede dejar atrás
+// sin un ref es una punta que origin publicó en `branch`, que quien construyó pudo reescribir con un push forzado. Lo
+// dice el reflog y no el WIP, que la sesión escribe (caso 628). El reflog también se escribe a mano
+// —`git update-ref`, `git reflog write`— y una punta reescrita vence con `gc.reflogExpireUnreachable`, 30 días: cierra
+// el camino accidental, no uno deliberado, y vencido sólo se pierde el atajo.
+function treeAt(repo, slug, commit, branch) {
   const target = treeOf(repo, slug)
   if (git(repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${LINE}${slug}`).status === 0) {
     return { why: `${target} es la carpeta de la línea ${slug}: una tarea que se llama como una línea no se revisa `
@@ -118,10 +132,10 @@ function treeAt(repo, slug, commit, prior) {
   if (git(target, 'symbolic-ref', '--quiet', 'HEAD').status === 0) {
     return { why: `${target} es el árbol de una rama de esta máquina, no el de una revisión: no lo muevo.` }
   }
-  // Suelto y con commits que ningún ref alcanza es trabajo de esta máquina: moverlo lo dejaba colgado. Salvo que sea el
-  // commit que dejó la revisión anterior, que quien construyó pudo reescribir con un push forzado.
+  // Suelto y con commits que ningún ref alcanza es trabajo de esta máquina: moverlo lo dejaba colgado.
   const head = git(target, 'rev-parse', 'HEAD').stdout.trim()
-  if (head !== prior && !git(repo, 'for-each-ref', '--count=1', '--contains', head).stdout.trim()) {
+  const kept = git(repo, 'for-each-ref', '--count=1', '--contains', head).stdout.trim()
+  if (!kept && !publishedHeads(repo, branch).has(head)) {
     return { why: `${target} está suelto en ${head.slice(0, 12)}, con commits que ningún ref alcanza, y moverlo los `
       + `dejaría colgados. Guardalos en una rama (git -C ${target} switch -c <rama>) o retiralo con git worktree `
       + 'remove, y volvé a correr ops review-take.' }
@@ -160,8 +174,7 @@ function reviewTake(dir, slug, cli) {
   if (product.why) return fail(product.why, USAGE)
   const got = fetched(product.repo, branch, slug)
   if (got.why) return fail(got.why, REFUSED)
-  const prior = own && own.task === slug ? P.frontmatter(fs.readFileSync(wipFile, 'utf8'))('commit') : ''
-  const tree = treeAt(product.repo, slug, got.commit, prior)
+  const tree = treeAt(product.repo, slug, got.commit, branch)
   if (tree.why) return fail(tree.why, REFUSED)
   fs.mkdirSync(path.dirname(wipFile), { recursive: true })
   fs.writeFileSync(wipFile, wipText({ ...task, service, tier: task.task.tier },

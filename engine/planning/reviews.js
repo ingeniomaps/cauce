@@ -49,14 +49,17 @@ function inReview(view, branch, slug) {
   return { ...found, branch: field('branch'), pr: field('pr') }
 }
 
-// Los WIP de este planning en Review sobre una tarea ajena en Review, con lo que `ops review-take` les escribió.
+// Los WIP de este planning en Review sobre una tarea ajena en Review y sin cerrar, con lo que `ops review-take` les
+// escribió. Cerrada en cualquier `done/` ya no espera esta revisión, aunque la reserva siga en Review: la cierra quien
+// revisó con `ops done --reviewer`, que no toca la reserva del dueño (caso 627).
 function reviewing(root) {
   const wips = P.readWips(root).filter((one) => /^review$/i.test(one.phase))
   if (!wips.length) return []
   const view = V.of(root)
   const branch = tasksBranch(path.resolve(root, '..'))
+  const closed = V.done(view).set
   return wips.map((wip) => {
-    const found = inReview(view, branch, wip.task)
+    const found = !closed.has(wip.task) && inReview(view, branch, wip.task)
     if (!found) return null
     const field = P.frontmatter(P.read(path.join(root, 'wip', `${wip.runner}.md`)))
     return { ...found, wipFile: `wip/${wip.runner}.md`, commit: field('commit'), tree: field('tree') }

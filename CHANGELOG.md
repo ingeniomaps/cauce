@@ -236,6 +236,16 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **El árbol de una revisión se cierra cuando otra persona cierra la tarea** (caso 627). El guard lo abría mientras el
+  WIP de quien revisa y la reserva del dueño siguieran en Review, y cerrar con `ops done --reviewer` no toca la reserva,
+  así que el árbol seguía abierto con la tarea ya cerrada. Ahora una tarea en cualquier `done/` —el de ops, el del árbol o uno
+  archivado— ya no tiene revisión pendiente.
+
+- **`ops review-take` no mueve un árbol con commits sueltos porque el WIP lo diga** (caso 628). Para reusar un árbol
+  suelto en un commit que ningún ref alcanza, le creía al `commit:` del WIP propio, y escribir ahí el sha del commit
+  suelto lo dejaba colgado. Ahora la excepción es una punta que `origin` publicó en la rama de la reserva, según el
+  reflog de esa rama en este clon, que deja el push forzado de quien construyó y no el WIP.
+
 - **El reintento dice por qué no pasó un sí que traía un «no» sobre otra cosa** (caso 631). Una respuesta a un bloqueo
   que niega o pregunta en cualquier parte no aprueba lo frenado, y eso sigue igual: ninguna lectura por posición separa
   «dale, y no te olvides del log» de «dale, mejor no», medido en el caso. Lo que fallaba es que el reintento frenaba con

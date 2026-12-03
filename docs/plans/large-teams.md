@@ -700,9 +700,9 @@ que el `main` local de ops no tiene. Ni los guards ni `check` integran.
 entraron en la fase 1:
 
 13. El guard por ruta y dueño, con su variante de shell. Con él se revisa la apertura del árbol de una revisión
-    (caso 605): sigue abierto mientras el WIP de quien revisa esté en Review aunque un tercero ya haya cerrado la
-    tarea, la condición del WIP anterior que deja reusar un árbol suelto se puede escribir a mano, y cada escritura con
-    un WIP de revisión pasó de 26,6 a 39,7 ms.
+    (caso 605). Con la tarea cerrada en cualquier `done/` el árbol se cierra, aunque la reserva siga en Review (caso
+    627). Que `review-take` reuse un árbol suelto lo dice el reflog de la rama de la reserva y no el WIP, que se escribe a
+    mano (caso 628). Cada escritura con un WIP de revisión había pasado de 26,6 a 39,7 ms, y lo bajó el 625.
 14. El que frena commit y push a mano y `ops tasks sync` desde un subagente.
 15. Que los guards lean sin integrar, y el aviso de `check` sobre workflows sin filtro.
 

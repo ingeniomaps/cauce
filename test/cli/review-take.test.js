@@ -229,3 +229,51 @@ test('con la rama fuera de origin, traerla a mano no destraba y el mensaje manda
     /revisala a mano y cerrala con ops done <planning> dividir --fields <archivo> --reviewer/)
   assert.doesNotMatch(refused.stderr, /traela a mano/)
 })
+
+// Caso 628: el commit suelto que review-take puede dejar atrás es el que origin alguna vez publicó en la rama de la
+// reserva, y eso lo dice el reflog de esa rama, no el WIP, que la sesión escribe.
+function looseAfterTake(label) {
+  const at = reviewBench(label, 'sidecar')
+  assert.equal(take(at).status, 0)
+  fs.writeFileSync(path.join(at.tree, 'nota-de-beto.js'), 'x\n')
+  ok(at.tree, 'add', '--', 'nota-de-beto.js')
+  ok(at.tree, 'commit', '-q', '-m', 'nota de beto')
+  return { at, loose: git(at.tree, 'rev-parse', 'HEAD').stdout.trim() }
+}
+const writeWipCommit = (at, sha) => fs.writeFileSync(path.join(at.p2, 'wip', 'b1.md'),
+  wipOf(at).replace(/^commit: .*$/m, `commit: ${sha}`))
+const reached = (at, sha) => git(at.api2, 'for-each-ref', '--contains', sha).stdout.trim()
+
+test('con el commit suelto escrito en el WIP, review-take se niega y el commit sigue donde estaba', () => {
+  const { at, loose } = looseAfterTake('628-forged')
+  built(at.api1, at.rel)
+  writeWipCommit(at, loose)
+  const refused = take(at)
+  assert.equal(refused.status, 1, said(refused))
+  assert.match(refused.stderr, /commits que ningún ref alcanza/)
+  assert.equal(git(at.tree, 'rev-parse', 'HEAD').stdout.trim(), loose, 'movió el árbol y dejó el commit colgado')
+})
+
+test('un commit suelto que fue la punta de otra rama remota no habilita mover', () => {
+  const { at, loose } = looseAfterTake('628-other-branch')
+  ok(at.api2, 'update-ref', 'refs/remotes/origin/otra', loose)
+  ok(at.api2, 'update-ref', 'refs/remotes/origin/otra', 'refs/remotes/origin/main')
+  assert.equal(reached(at, loose), '', 'el suelto no lo alcanza ningún ref')
+  built(at.api1, at.rel)
+  const refused = take(at)
+  assert.equal(refused.status, 1, said(refused))
+  assert.match(refused.stderr, /commits que ningún ref alcanza/)
+  assert.equal(git(at.tree, 'rev-parse', 'HEAD').stdout.trim(), loose)
+})
+
+test('la punta que el clon ya tenía cuenta aunque no tenga entrada propia en el reflog', () => {
+  const at = reviewBench('628-first-column', 'sidecar')
+  assert.equal(take(at).status, 0)
+  // Como un clon que trajo la rama sin anotarla: el fetch siguiente la deja sólo como punta vieja de su entrada.
+  fs.rmSync(path.join(at.api2, '.git', 'logs', 'refs', 'remotes', 'origin', 'task', 'dividir'))
+  const fixed = built(at.api1, at.rel)
+  const moved = take(at)
+  assert.equal(moved.status, 0, said(moved))
+  assert.equal(git(at.tree, 'rev-parse', 'HEAD').stdout.trim(), fixed)
+  assert.equal(reached(at, at.commit), '', 'la punta que dejó atrás era la reescrita, que ya no alcanza ningún ref')
+})

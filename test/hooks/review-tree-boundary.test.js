@@ -79,3 +79,24 @@ test('el árbol de la revisión se abre, y sólo mientras el WIP, la reserva y e
     asReviewer(() => refused(at, file))
   }
 })
+
+// Caso 627: la tarea cerrada por un tercero —otra persona que revisó con `ops done --reviewer`, que no toca la reserva
+// de ana— ya no espera esta revisión, aunque el WIP y la reserva sigan en Review. Se lee del disco, sin integrar.
+test('con la tarea cerrada, activa o archivada, el árbol de la revisión se cierra', () => {
+  for (const mode of ['sidecar', 'embedded']) {
+    const at = reviewBench(`627-closed-${mode}`, mode)
+    const file = path.join(at.tree, at.rel)
+    assert.equal(as(REVIEWER, at.two, ['review-take', at.p2, 'dividir']).status, 0)
+    const done = path.join(at.b, 'done', 'dividir.md')
+    fs.mkdirSync(path.dirname(done), { recursive: true })
+    fs.writeFileSync(done, '- [x] **dividir** — Hace dividir.\n  owner: ana\n  reviewer: zoe\n')
+    asReviewer(() => refused(at, file))
+    const archived = path.join(at.b, 'archive', '2026-12-01', 'done', 'dividir.md')
+    fs.mkdirSync(path.dirname(archived), { recursive: true })
+    fs.renameSync(done, archived)
+    asReviewer(() => refused(at, file))
+    // Sin la entrada, la revisión vuelve a abrir: lo que cierra es la tarea cerrada y nada más.
+    fs.unlinkSync(archived)
+    asReviewer(() => opens(at, file))
+  }
+})
