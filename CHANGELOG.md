@@ -87,6 +87,9 @@ diseño — eso vive en el commit y en el código.
   sigue la regla que había, se declara inválido o se repite con la regla puesta antes; y el chequeo de atribución
   entre canales pide quién definió la conversión, si el consentimiento recorta la medición distinto entre canales
   y el costo de proponer un experimento en vez de decidir ya (propuesta `2026-12.md`).
+- **`legal-counsel`**: al escalar una preservación de evidencia, nombra la cadena de custodia: quién recolecta
+  cada fuente, con qué método se exporta, qué verificación de integridad queda y dónde se guarda la copia
+  (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 

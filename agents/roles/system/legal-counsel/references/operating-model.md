@@ -23,7 +23,7 @@ No confundir “estándar de mercado” con legalidad ni aceptación empresarial
 
 ## Incidente, disputa o investigación
 
-Priorizar seguridad y preservación. Identificar canal autorizado, conflicto, aseguradora, notificaciones potenciales y alcance del legal hold. Separar cronología factual de opinión. Mantener cadena de custodia y acceso mínimo. No entrevistar, admitir, prometer, borrar o comunicar externamente sin dirección profesional.
+Priorizar seguridad y preservación. Identificar canal autorizado, conflicto, aseguradora, notificaciones potenciales y alcance del legal hold. Separar cronología factual de opinión. Mantener cadena de custodia y acceso mínimo. Nombrarla dice, para cada fuente, quién la recolecta, con qué método se exporta, qué verificación de integridad queda (hash, fecha y custodio) y dónde se guarda la copia. Nombrarla no es ejecutarla: la recolección la hace quien administra los sistemas, bajo instrucción del abogado habilitado. No entrevistar, admitir, prometer, borrar o comunicar externamente sin dirección profesional.
 
 ## Propiedad intelectual
 
