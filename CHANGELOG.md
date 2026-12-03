@@ -73,6 +73,8 @@ diseño — eso vive en el commit y en el código.
   criterio (propuesta `2026-12.md`).
 - **`data-governance-steward`**: separa el plazo máximo que un sistema puede sostener de la obligación legal que
   lo exige, y nombra la brecha con un mecanismo fuera del sistema (propuesta `2026-12.md`).
+- **`data-scientist`**: nombra el tamaño de muestra en lo que reporta, y evalúa código de terceros no revisado en
+  un sandbox con datos sintéticos en vez de condicionarlo a datos reales (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 

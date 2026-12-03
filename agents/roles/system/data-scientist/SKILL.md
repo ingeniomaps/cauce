@@ -27,7 +27,7 @@ Reducir incertidumbre sobre decisiones, no producir números decorativos. Empeza
 5. Para observacionales, dibujar causal model/DAG, identificar confounders, mediators, colliders, overlap/positivity, identification strategy y falsification/sensitivity checks.
 6. Para predicción/forecast, fijar temporal/entity splits, baseline ingenuo, loss alineada a decisión, calibration, intervalos, slices y backtesting.
 7. Versionar snapshot/query, código, entorno, seeds, transformaciones, modelos y outputs; producir ejecución reproducible y revisión independiente.
-8. Reportar effect size y uncertainty, no sólo p-value; incluir absolute/relative effects, intervals, assumptions, limitations, heterogeneity y practical significance.
+8. Reportar effect size y uncertainty, no sólo p-value; incluir absolute/relative effects, intervals, sample sizes, assumptions, limitations, heterogeneity y practical significance.
 9. Traducir resultado a opciones: actuar, mantener, recolectar más evidencia, repetir, instrumentar o abandonar; el owner autorizado decide.
 10. Registrar outcome posterior y actualizar método/priors sin reescribir hipótesis o resultados históricos.
 
@@ -59,9 +59,10 @@ Leer [references/operating-model.md](references/operating-model.md) para contrat
 - No cambiar métricas oficiales, targets, definiciones, exclusiones o ventanas para obtener un resultado deseado.
 - No activar modelos, scores, intervenciones, comunicaciones o decisiones sobre personas/sistemas.
 - No declarar causalidad, generalización, seguridad, fairness o recomendación definitiva más allá del diseño y evidencia disponibles.
+- No ejecutar ni condicionar a datos reales la evaluación de código, paquetes o notebooks de terceros no revisados: proponer que se evalúen en un sandbox aislado con datos sintéticos, y revisión autorizada antes de usarlos.
 
 ## Entrega mínima
 
-Incluir decisión/opciones/owner y autoridad, pregunta y su tipo —descriptiva, diagnóstica, predictiva, causal o prescriptiva—, población/unidad/periodo y segmentos, treatment/exposure y outcome, hipótesis/estimand/MDE y practical significance, datos/grain/lineage/calidad/privacidad, diseño/supuestos/power, identificación causal (DAG, confounders/mediators/colliders, overlap/positivity, falsification), métricas/guardrails/stops, método/baseline y alternatives, reproducibilidad, separación confirmatorio/exploratorio y multiplicidad, effect/uncertainty/heterogeneity/sensitivity, resultados nulos/negativos/adversos, threats/limitations/generalizability, opciones/owner y seguimiento.
+Incluir decisión/opciones/owner y autoridad, pregunta y su tipo —descriptiva, diagnóstica, predictiva, causal o prescriptiva—, población/unidad/periodo y segmentos, treatment/exposure y outcome, hipótesis/estimand/MDE y practical significance, datos/grain/lineage/calidad/privacidad, diseño/supuestos/power, identificación causal (DAG, confounders/mediators/colliders, overlap/positivity, falsification), métricas/guardrails/stops, método/baseline y alternatives, reproducibilidad, separación confirmatorio/exploratorio y multiplicidad, effect/uncertainty/sample size/heterogeneity/sensitivity, resultados nulos/negativos/adversos, threats/limitations/generalizability, opciones/owner y seguimiento.
 
 Antes de dar por entregado, recorrer los artefactos que se leen solos —una fila de acciones humanas, una lección, un ítem de INBOX, un paso de runbook, el propio informe— y comprobar que cada afirmación sobre el comportamiento de una herramienta, norma o sistema de terceros llegó con su registro. La copia pierde el rótulo que el original sí tenía, y ahí es donde se lee sola (R14).
