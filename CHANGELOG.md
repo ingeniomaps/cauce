@@ -94,6 +94,9 @@ diseño — eso vive en el commit y en el código.
   que no decide sobre datos (propuesta `2026-12.md`).
 - **`mobile-engineer`**: enumera la reconexión y el orden de llegada al diseñar y probar una sincronización, y la
   vigencia (expiración, uso único) al validar un enlace profundo (propuesta `2026-12.md`).
+- **`project-manager`**: un informe de estado nombra siempre baseline, actual, forecast, su confianza y su
+  variación, aunque sea para decir que todavía no se pueden establecer, y un plan entrega su estructura de hitos
+  aunque no pueda comprometer la fecha (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
