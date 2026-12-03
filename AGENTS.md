@@ -298,6 +298,10 @@ Cerrar el PR no archiva nada: los informes del período quedan en `draft`, no ha
 decidió, y el ensamblaje siguiente los vuelve a leer. Pasó el 2026-11-02 con #943 y #971, y se arregló en #987. Lo que
 declina es `ops learn <cargo> --archived --period AAAA-MM --reason "…"` sobre la rama del PR, que después se mergea.
 
+Una firmada no se declina así: se aplica. Si al aplicarla el caso que su «Evaluación» pone como condición no pasa, se
+revierte todo lo que escribió aplicarla —el cambio, la fila de HISTORY, el sello y su entrada en el CHANGELOG— y se
+cierra con `--archived --not-applied --case <id> --reason "…"` (caso 632). El caso tiene que estar nombrado en su «Evaluación».
+
 Y acá se corre con `CAUCE_OWNER="@ingeniomaps (Manuel Pinzon)"`. Sin esa variable, el responsable sale de
 `git config user.email`, que en una empresa es lo correcto, y acá publicaba un email personal en `learning/HISTORY.md`,
 que viaja en el paquete.
