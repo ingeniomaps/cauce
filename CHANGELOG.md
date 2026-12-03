@@ -101,6 +101,8 @@ diseño — eso vive en el commit y en el código.
   cliente, esa confirmación queda como acción humana propia y no como un dato suelto (propuesta `2026-12.md`).
 - **`solutions-engineer`**: el checklist de calidad escala también a Privacy cuando un cuestionario de seguridad o
   un RFP toca datos personales, residencia de datos, subprocesadores o PHI (propuesta `2026-12.md`).
+- **`treasury-analyst`**: la definición del faltante de información deja de afirmar que hay fondos, y el caso de
+  la segunda firma del lote de 340 retiros recibe su fixture para poder medirse (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
