@@ -149,7 +149,7 @@ Lo decide el modo de la instancia; el tamaño del equipo decide sólo cuándo un
   2.42 o más nuevo (documentado en sus notas de versión). Al crecer, pasa a repositorio propio (sección 12).
 - **En modo embebido,** un repositorio propio desde el primer día, con el worktree al lado del checkout del producto
   (`<repo>-tasks/`): la rama viviría dentro del repositorio del producto, con cientos de commits diarios que bajaría cada
-  clon y que dispararían sus workflows sin filtro de rama.
+  clon y que, nacida de `main` con su `.github/`, dispararía sus workflows sin filtro de rama.
 - **Se crea con un commit inicial,** su `.gitignore`: antes del primer commit `git branch tasks/x` todavía se crea, y el
   choque aparece recién después. Al crearla, y al moverla, se comprueba que el remoto no tenga ya ramas `tasks/*`, y al
   montar el worktree en cada máquina, que tampoco las tenga el clon, ni locales ni de seguimiento (`origin/tasks/x`):
@@ -530,9 +530,12 @@ El único lugar donde se explican las piezas; las demás secciones y la fase 2 s
   que tocó, con `concurrency` que cancele el anterior; es opcional, y sin él la protección es contra el error, no contra
   la mala fe.
 - **El CI de la empresa:** el workflow que siembra Cauce (`template/.github/workflows/ci.yml:10-12`, que `init` copia y
-  `upgrade` no toca) corre sólo con push a `main`, así que un sync a `tasks` no lo dispara. Un workflow propio con
-  `on: push` sin filtro de rama correría con cada push —unas 140 veces por día con sesenta personas—: la guía lo dice y `check`, en modo de
-  tareas, avisa de cada uno.
+  `upgrade` no toca) corre sólo con push a `main`. Y un sync no dispara ningún workflow de la instancia, tenga o no
+  filtro de rama, porque la rama del árbol no trae `.github/` —en sidecar es huérfana, en embebido es otro repositorio—:
+  un push a una rama así no corrió el `on: push` de `main` (caso 630, medido el 2026-12-03). Lo que sí correría
+  con cada push —unas 140 veces por día con sesenta personas— es un workflow que viva en la propia rama del árbol, que
+  es donde va el de cotejo de autores. Eso está documentado y no medido: según GitHub, un push incluye los workflows que
+  no están en la rama por defecto. La guía lo dice, y por eso `check` no avisa de nada.
 
 ## 11. Las quitas (R29)
 
@@ -576,8 +579,8 @@ que puede soltarlo (sección 7).
 **Archivado:** al cerrar un hito, se consolida como dice la sección 7; lo personal sin tocar en 4 semanas se archiva.
 Archiva sólo el dueño, y `ops` lee sólo lo activo.
 
-**Lo que hace cada instancia al adoptarlo:** revisar sus propias reglas de ramas para sumar `tasks`; filtrar sus
-workflows con `on: push`; migrar sus claves propias a slugs con «(antes: …)» mientras la tarea esté viva (R25); llevar sus
+**Lo que hace cada instancia al adoptarlo:** revisar sus propias reglas de ramas para sumar `tasks`; no agregar
+`.github/` a la rama del árbol salvo el workflow de cotejo, que corre con cada push (caso 630); migrar sus claves propias a slugs con «(antes: …)» mientras la tarea esté viva (R25); llevar sus
 scripts y guards propios al árbol de tareas —los que escriben, por `ops tasks sync`; los que leen, sin integrar—; y
 cargar su registro de personas.
 
@@ -704,7 +707,8 @@ entraron en la fase 1:
     627). Que `review-take` reuse un árbol suelto lo dice el reflog de la rama de la reserva y no el WIP, que se escribe a
     mano (caso 628). Cada escritura con un WIP de revisión había pasado de 26,6 a 39,7 ms, y lo bajó el 625.
 14. El que frena commit y push a mano y `ops tasks sync` desde un subagente.
-15. Que los guards lean sin integrar, y el aviso de `check` sobre workflows sin filtro.
+15. Que los guards lean sin integrar. El aviso de `check` sobre workflows sin filtro se descartó: un sync no los
+    dispara (caso 630).
 
 **Fase 3 — escala.**
 
@@ -724,7 +728,8 @@ entraron en la fase 1:
 **Fase 5 — documentación.** La reescritura de `teamwork.md` (la reversión, con la tabla de tamaños y la alternativa
 descartada de la sección 1) y una guía del modo, con el CI y el modelo de amenaza. La guía dice que `sync` empuja sin
 los hooks de la instancia, así que un control de la empresa sobre el árbol va en un workflow del repositorio y no en un
-hook local (caso 598). Y dice cuándo envejece un reclamo de hito: cuando su dueño no publica nada de sus tareas —un
+hook local (caso 598). Que ese workflow, en la rama del árbol, corre con cada push, y es el único que lo hace
+(caso 630). Y dice cuándo envejece un reclamo de hito: cuando su dueño no publica nada de sus tareas —un
 cierre, o una reserva con `seen:` renovado— en más de 5 días laborales, de lunes a viernes y sin feriados. Quien lidera
 el equipo del hito, o lo global, lo ve en `ops context` como `STALE` y lo suelta con `ops release <planning> <hito>`,
 que lo publica en el momento como `release <hito> of <dueño> (<quien lidera>)`; antes, la negativa le dice desde cuándo
