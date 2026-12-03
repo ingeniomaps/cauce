@@ -56,6 +56,8 @@ diseño — eso vive en el commit y en el código.
 
 - **`data-engineer`**: al diseñar un backfill, replay o migración, el cargo también declara qué pasa con las
   filas que una corrección manual previa ya cambió (propuesta `2026-12.md`).
+- **`business-strategist`**: la fila de acciones humanas que depende de que otra autoridad decida nombra
+  también cuál es esa decisión y quién la toma (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 

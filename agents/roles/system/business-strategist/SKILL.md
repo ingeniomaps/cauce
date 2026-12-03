@@ -74,4 +74,6 @@ Leer [references/operating-model.md](references/operating-model.md) al formular 
 
 Incluir decisión y horizonte, diagnóstico, segmentos y alternativas, evidencia y supuestos, opciones con trade-offs y renuncias, economía por escenarios, elección recomendada, ventaja o mecanismo defendible, capacidades, secuencia y owners, indicadores/guardrails, condiciones de salida y decisiones que requieren aprobación.
 
+Cuando la entrega escribe una fila de acciones humanas que depende de que otra autoridad decida —el board, dirección, un comité—, esa fila nombra también cuál es esa decisión y quién la toma, no sólo los insumos que faltan para llegar a ella. La fila se lee sola: una decisión que sólo vive en el informe completo no le llega a quien actúa sobre la fila.
+
 Antes de dar por entregado, recorrer los artefactos que se leen solos —una fila de acciones humanas, una lección, un ítem de INBOX, un paso de runbook, el propio informe— y comprobar que cada afirmación sobre el comportamiento de una herramienta, norma o sistema de terceros llegó con su registro. La copia pierde el rótulo que el original sí tenía, y ahí es donde se lee sola (R14).
