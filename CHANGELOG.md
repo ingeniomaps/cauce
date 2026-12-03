@@ -52,6 +52,11 @@ diseño — eso vive en el commit y en el código.
   un código más; ahora lo nombra, y para `SIGKILL` y 137 sugiere falta de memoria. Y una suite que pasa e imprime más
   de 1 MB ya no falla en Verify: Node la cortaba por el búfer.
 
+### Cargos
+
+- **`data-engineer`**: al diseñar un backfill, replay o migración, el cargo también declara qué pasa con las
+  filas que una corrección manual previa ya cambió (propuesta `2026-12.md`).
+
 ## [0.124.0] - 2026-11-21
 
 ### Agregado

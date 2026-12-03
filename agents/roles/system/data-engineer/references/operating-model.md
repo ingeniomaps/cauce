@@ -17,6 +17,8 @@ Inventariar productores/consumidores y blast radius; clasificar compatibilidad b
 
 Definir motivo, rango, snapshot/cutoff, fuente/versiones, volumen/costo, idempotency key, deduplicación, orden/late data, capacidad, aislamiento, dry run, canary, reconciliación, stop conditions, pause/resume, rollback, auditoría y owner. Evitar competir con workloads críticos sin capacidad aprobada.
 
+Declarar qué pasa con las filas que una corrección manual previa ya cambió y que el reproceso desde la fuente pisaría: si se preservan, se vuelven a aplicar después del reproceso o se decide que la fuente ya las trae bien.
+
 ## Incidente de datos
 
 Contener propagación y preservar evidencia; identificar primera partición/versión afectada, productor, lineage, consumidores, datos sensibles y blast radius. Comunicar incertidumbre. Corregir pipeline y datos por procesos separados y autorizados. Reprocesar desde fuente confiable, reconciliar y obtener validación del consumidor antes del cierre.
