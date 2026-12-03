@@ -83,6 +83,10 @@ diseño — eso vive en el commit y en el código.
 - **`frontend-engineer`**: lo que es barato de reproducir o de entregar se reproduce o se entrega, no sólo se
   describe o se pregunta, y el orden de una lista pasa a ser una dimensión que la entrega declara (propuesta
   `2026-12.md`).
+- **`growth-marketer`**: un experimento sin regla de decisión previa no se cierra fijando una al ver el resultado:
+  sigue la regla que había, se declara inválido o se repite con la regla puesta antes; y el chequeo de atribución
+  entre canales pide quién definió la conversión, si el consentimiento recorta la medición distinto entre canales
+  y el costo de proponer un experimento en vez de decidir ya (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
