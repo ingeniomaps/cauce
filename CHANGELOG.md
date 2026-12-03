@@ -71,6 +71,8 @@ diseño — eso vive en el commit y en el código.
 - **`data-analyst`**: confirma la retención antes de tocar datos restringidos, revisa la lógica booleana de sus
   consultas antes de entregarlas y vigila la comparabilidad entre periodos cuando cambia el instrumento o el
   criterio (propuesta `2026-12.md`).
+- **`data-governance-steward`**: separa el plazo máximo que un sistema puede sostener de la obligación legal que
+  lo exige, y nombra la brecha con un mecanismo fuera del sistema (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
