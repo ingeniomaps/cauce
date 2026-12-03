@@ -58,6 +58,9 @@ diseño — eso vive en el commit y en el código.
   filas que una corrección manual previa ya cambió (propuesta `2026-12.md`).
 - **`business-strategist`**: la fila de acciones humanas que depende de que otra autoridad decida nombra
   también cuál es esa decisión y quién la toma (propuesta `2026-12.md`).
+- **`accounting-specialist`**: dice qué pasa con una corrida de fecha fija si la decisión pendiente no llega a
+  tiempo, deja de tratar un identificador roto como válido y, cuando el hueco de clasificación se va a repetir,
+  propone el mecanismo que lo cierra en el origen (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
