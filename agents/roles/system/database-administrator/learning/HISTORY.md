@@ -9,3 +9,4 @@ Una fila por propuesta cerrada: cuándo, cuál, qué se decidió —aplicarla o 
 | 2026-09-14 | `2026-09-r2.md` | archivada | @ingeniomaps (Manuel Pinzon) | Se archivó sin decidir: el documento quedó con el molde. |
 | 2026-10-02 | `learning/proposals/2026-10.md` | Aprobada | @ingeniomaps (Manuel Pinzon) | `learning/sources.yaml` |
 | 2026-11-05 | `learning/proposals/2026-11.md` | Aprobada | @ingeniomaps (Manuel Pinzon) | `learning/sources.yaml` |
+| 2026-12-02 | `learning/proposals/2026-12.md` | Aprobada | @ingeniomaps (Manuel Pinzon) | `SKILL.md` |

@@ -75,6 +75,9 @@ diseño — eso vive en el commit y en el código.
   lo exige, y nombra la brecha con un mecanismo fuera del sistema (propuesta `2026-12.md`).
 - **`data-scientist`**: nombra el tamaño de muestra en lo que reporta, y evalúa código de terceros no revisado en
   un sandbox con datos sintéticos en vez de condicionarlo a datos reales (propuesta `2026-12.md`).
+- **`database-administrator`**: deja de leer el silencio de una página como una restricción documentada, y pide
+  costo de escritura, almacenamiento y mantenimiento para cada opción de rendimiento que propone (propuesta
+  `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
