@@ -236,6 +236,13 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **El reintento dice por qué no pasó un sí que traía un «no» sobre otra cosa** (caso 631). Una respuesta a un bloqueo
+  que niega o pregunta en cualquier parte no aprueba lo frenado, y eso sigue igual: ninguna lectura por posición separa
+  «dale, y no te olvides del log» de «dale, mejor no», medido en el caso. Lo que fallaba es que el reintento frenaba con
+  el mismo mensaje de antes, que le decía al agente que un sí pasa, y el agente volvía a preguntar sin poder explicarlo.
+  Ahora el bloqueo dice que la respuesta no se tomó como un sí y qué leyó —la negación «no», una pregunta—, y que si
+  dudaba no se reintente.
+
 - **`automation doctor` de Codex da error si el proyecto no está confiado** (caso 583). Con `codex-cli` 0.169.0,
   `codex exec` en una carpeta sin confiar saltea los hooks de su `.codex/`, así que corría sin un solo guard de Cauce,
   y `doctor` decía «adaptador operativo». Ahora mira también `[projects."<ruta>"]` en el `config.toml` de Codex, con lo que Codex acepta —la carpeta, su raíz git o, en un worktree, el repo principal, por su

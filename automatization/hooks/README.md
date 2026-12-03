@@ -86,8 +86,9 @@ guards lo leen:
 - lo que la persona **pidió nombrándolo** pasa: «leé el `.env`» autoriza leer el `.env`; «no toques el
   `.env`» no, y tampoco una pregunta o un comentario que sólo lo nombra —«¿qué tiene el `.env`?»—;
 - lo que se frenó sin que lo nombrara queda anotado, y su confirmación en el mensaje siguiente —con las
-  palabras que sea— aprueba exactamente eso. Si ese mensaje niega, frena o pregunta, no aprueba nada; y lo
-  que se frenó mientras ella decía que no, no queda esperando;
+  palabras que sea— aprueba exactamente eso. Si ese mensaje niega, frena o pregunta, no aprueba nada, aunque el «no»
+  o la pregunta hablen de otra cosa, y el reintento lo dice nombrando qué leyó; y lo que se frenó mientras ella
+  decía que no, no queda esperando;
 - lo que un guard dejó pasar porque ella lo pidió sigue valiendo mientras dure la sesión, **salvo en los
   gates de un commit** —`governance`, `verify` y `dependencies`—, que preguntan cada vez: ahí vale lo que
   pidió el mensaje en curso o su confirmación al bloqueo, igual que para publicar;
