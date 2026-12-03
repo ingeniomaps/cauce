@@ -174,7 +174,13 @@ Probado:
 - La sonda por el shim y el CLI se repitió sobre el código final, después de quitar la columna nueva: el mismo
   resultado (`w627/probe-final2.out`).
 
-**Sin probar:** una sesión real de un runner revisando cuando otra persona cierra la tarea (el guard se midió por su shim, con la entrada del runner); y el costo con un `archive/` grande en una instancia real.
+**Prueba real posterior, el 2026-12-03** (al cerrar la fase 2, sobre `131a2571`; USD 11,67 en seis sesiones de `claude -p`). Banco sidecar de tres máquinas en `/var/tmp/cauce-run-fase2`: ana en m1, beto en m2, zoe en m3. Usó el motor congelado con `git archive`, `automation install … claude` en cada máquina, la clave `tasks` en un bare y `app` con `npm test`. Beto tomó `dividir` con `review-take`, y una sesión suya que seguía los pasos de un archivo escribió en
+`app-dividir/src/dividir.js` sin freno (control, USD 0,54). Zoe cerró la tarea con `ops done --reviewer` desde m3 y beto
+integró: `done/dividir.md` presente, su WIP en Review y la reserva de ana en review. La misma sesión, con otra línea,
+quedó frenada por el guard: «…/app-dividir/src/dividir.js está, fuera de las raíces declaradas…» (USD 0,08), y el
+archivo no cambió.
+
+**Sin probar:** el costo con un `archive/` grande en una instancia real; otro runner que no sea Claude Code. La sesión real se corrió después (arriba).
 
 ### Lista de cierre
 

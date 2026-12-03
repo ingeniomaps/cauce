@@ -190,7 +190,11 @@ Probado:
 - La sonda por el shim y el CLI se repitió sobre el código final, después de quitar la columna nueva: el mismo
   resultado (`w627/probe-final2.out`).
 
-**Sin probar:** una sesión real de un runner con `review-take`; `core.logAllRefUpdates=false` (leído en el código: sin entradas, se niega); y una revisión retomada después de los 30 días.
+**Prueba real posterior, el 2026-12-03** (al cerrar la fase 2, sobre `131a2571`; USD 11,67 en seis sesiones de `claude -p`). Banco sidecar de tres máquinas en `/var/tmp/cauce-run-fase2`: ana en m1, beto en m2, zoe en m3. Usó el motor congelado con `git archive`, `automation install … claude` en cada máquina, la clave `tasks` en un bare y `app` con `npm test`. `review-take` lo corrió el agente de beto dentro de `/autobuild --role review --task restar` (USD 4,02):
+armó `app-restar` en el commit publicado de ana y la revisión cerró. Lo que este caso cambia, el árbol suelto con
+commits sin ref, no lo ejerció el agente: es un comando sin modelo, y lo cubren la sonda y las pruebas de arriba.
+
+**Sin probar:** el agente con un árbol suelto con commits sin ref; `core.logAllRefUpdates=false` (leído en el código: sin entradas, se niega); y una revisión retomada después de los 30 días.
 
 ### Lista de cierre
 

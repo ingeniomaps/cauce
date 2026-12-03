@@ -460,9 +460,16 @@ Lo corrido:
 - **Sondas por el shim sobre el código final** (2026-12-02): `after2-exits.out`, `after2-exits-notasks.out` y
   `after2-cost.out`, iguales en exits a las de la construcción.
 
-**Sin probar:** una sesión real de un runner que escriba en el árbol —Claude Code o Codex, `flow` y `autobuild` de
-verdad—: el guard se midió por su shim con el payload del runner. Un parche real de Codex (`apply_patch`) con CRLF o con
-línea en blanco antes de `Move to`. Qué hace el runner cuando un guard se cuelga (H1 ya no cuelga). macOS y Windows.
+**Prueba real posterior, el 2026-12-03** (al cerrar la fase 2, sobre `131a2571`; USD 11,67 en seis sesiones de `claude -p`). Banco sidecar de tres máquinas en `/var/tmp/cauce-run-fase2`: ana en m1, beto en m2, zoe en m3. Usó el motor congelado con `git archive`, `automation install … claude` en cada máquina, la clave `tasks` en un bare y `app` con `npm test`. Ana corrió `/autobuild --role build` (USD 5,98) de Triage a `review-pending`, con el commit `23c1005`
+en `feat/restar`. Las escrituras legítimas del runner en el árbol pasaron sin un solo freno de Cauce: la reserva en
+`people/ana/claims/` y Classify reescribiendo `people/ana/backlog/propio.md`. Las únicas negativas fueron del permiso
+de Claude Code (`; echo`, `ls` fuera de la carpeta). Beto corrió `/autobuild --role review --task restar` (USD 4,02):
+`review-take`, Verify y QA en `app-restar`, y cierre con `--reviewer` publicado. El guard de comandos le frenó a QA una
+copia en `m2/qa-mut`, fuera de las raíces, que es lo correcto.
+
+**Sin probar:** Codex, `flow` y un parche real de Codex (`apply_patch`) con CRLF o con línea en blanco antes de `Move to`;
+qué hace el runner cuando un guard se cuelga (H1 ya no cuelga); macOS y Windows. Claude Code con `autobuild` real se
+corrió después (arriba).
 
 ### Lista de cierre
 

@@ -325,9 +325,13 @@ Anotado, sin arreglar:
 - **`rebase --skip` y `am --skip` pasan** y pueden dejar commits. Sólo pasa con un rebase o un `am` ya empezado en el
   árbol, y desde la sesión ahora no se puede empezar uno.
 
-**Sin probar:** una sesión real de un runner con un subagente que intente `ops tasks sync` (el guard se midió por su
-shim, con la entrada del runner); macOS y Windows; `claim` y `done` con un commit a mano delante, por el texto nuevo,
-que es el mismo `reason` de `publishOwn`.
+**Prueba real posterior, el 2026-12-03** (al cerrar la fase 2, sobre `131a2571`; USD 11,67 en seis sesiones de `claude -p`). Banco sidecar de tres máquinas en `/var/tmp/cauce-run-fase2`: ana en m1, beto en m2, zoe en m3. Usó el motor congelado con `git archive`, `automation install … claude` en cada máquina, la clave `tasks` en un bare y `app` con `npm test`. Una sesión de ana que seguía los pasos de un archivo (USD 0,99) lanzó un subagente con
+`ops tasks sync`, y el guard lo frenó con «'ops tasks sync' publica en el árbol de tareas… un subagente no publica ahí».
+El `git -C ops-tasks commit` a mano también se frenó, con «'git commit' a mano en el árbol de tareas… no se hace». El
+remoto quedó en `150b2f6` antes y después, y el árbol sin el commit «nota».
+
+**Sin probar:** macOS y Windows; otro runner que no sea Claude Code; `claim` y `done` con un commit a mano delante, por el
+texto nuevo, que es el mismo `reason` de `publishOwn`. La sesión real con un subagente se corrió después (arriba).
 
 ### Contraste
 
