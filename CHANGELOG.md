@@ -103,6 +103,9 @@ diseño — eso vive en el commit y en el código.
   un RFP toca datos personales, residencia de datos, subprocesadores o PHI (propuesta `2026-12.md`).
 - **`treasury-analyst`**: la definición del faltante de información deja de afirmar que hay fondos, y el caso de
   la segunda firma del lote de 340 retiros recibe su fixture para poder medirse (propuesta `2026-12.md`).
+- **`user-researcher`**: si la procedencia de un material no está clara, escala también a quien encargó o condujo
+  el estudio original, y una decisión que no le toca queda como acción humana en vez de sólo descrita en el
+  informe (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
