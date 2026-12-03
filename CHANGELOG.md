@@ -97,6 +97,8 @@ diseño — eso vive en el commit y en el código.
 - **`project-manager`**: un informe de estado nombra siempre baseline, actual, forecast, su confianza y su
   variación, aunque sea para decir que todavía no se pueden establecer, y un plan entrega su estructura de hitos
   aunque no pueda comprometer la fecha (propuesta `2026-12.md`).
+- **`sales-representative`**: cuando una orden o un contrato fija su vigencia con un acto distinto de la firma del
+  cliente, esa confirmación queda como acción humana propia y no como un dato suelto (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
