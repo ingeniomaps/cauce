@@ -107,6 +107,12 @@ diseño — eso vive en el commit y en el código.
   el estudio original, y una decisión que no le toca queda como acción humana en vez de sólo descrita en el
   informe (propuesta `2026-12.md`).
 
+### Recorridos
+
+- **`technical-design`**: una etapa que ocupa el cargo de una disciplina no decide una fricción en contra de la
+  postura que dejó escrita la persona de ese cargo: la deja como fricción, con su dueño de decisión (propuesta
+  `2026-12.md`).
+
 ## [0.124.0] - 2026-11-21
 
 ### Agregado

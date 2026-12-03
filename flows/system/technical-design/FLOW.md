@@ -54,6 +54,8 @@ disciplinas y el camino crítico del conjunto. No asigna trabajo ni decide el di
   `product-development`.
 - **No promedia.** Una fricción entre dos disciplinas se entrega nombrada, con su dueño de decisión. La
   redacción que contenta a las dos es la forma más cara de perder un hallazgo.
+  Tampoco la resuelve una etapa por su cuenta: la que ocupa el cargo de una disciplina no decide en contra de
+  la postura que dejó escrita la persona de ese cargo, la deja como fricción con quien la decide.
 
 ## Agentes condicionales
 
