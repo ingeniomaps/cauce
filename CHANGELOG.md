@@ -63,6 +63,9 @@ diseño — eso vive en el commit y en el código.
   propone el mecanismo que lo cierra en el origen (propuesta `2026-12.md`).
 - **`ai-product-manager`**: compara las opciones completas y nombra a quién avisar cuando revalida un cambio de
   proveedor (propuesta `2026-12.md`).
+- **`backend-engineer`**: cuando una tanda de mutaciones es la evidencia, dice qué prueba mató a cada una; y
+  cuando un bloqueo deja en pie un defecto que ya está pasando, lo documenta en un artefacto de la instancia
+  (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
