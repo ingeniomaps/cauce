@@ -90,6 +90,8 @@ diseño — eso vive en el commit y en el código.
 - **`legal-counsel`**: al escalar una preservación de evidencia, nombra la cadena de custodia: quién recolecta
   cada fuente, con qué método se exporta, qué verificación de integridad queda y dónde se guarda la copia
   (propuesta `2026-12.md`).
+- **`machine-learning-engineer`**: nombra a quién escalar, entre Privacy, Security, Legal y los data owners, lo
+  que no decide sobre datos (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
