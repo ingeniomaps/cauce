@@ -353,45 +353,22 @@ function findOpsRoot(start) {
 // tarea de sus repositorios, y las rutas que exentó sin que sean código. Lo preguntan los dos guards de
 // límites —el que mira un `Write` y el que mira el destino de un comando— y tienen que responder lo mismo:
 // con dos copias, una herramienta escribiría donde la otra bloquea, que es exactamente el agujero que el
-// segundo vino a cerrar.
+// segundo vino a cerrar. `written`, las rutas que la escritura toca, va a `taskTrees`. El árbol de tareas no está
+// acá: lo juzga `beyond` por la tabla.
 //
 // Sin raíz legible no hay lista, y quien pregunta se abstiene: el guard que no sabe dónde está no
 // inventa un límite.
-function writableRoots(input) {
+function writableRoots(input, written) {
   const root = opsRoot(input)
   if (!root) return null
   const config = configOf(root)
   const declared = (config.workspaceRoots || []).map((entry) => path.resolve(root, entry.path))
   return [
-    ...withTaskTrees(root, declared),
+    ...withTaskTrees(root, declared, written),
     ...writableOutsideRoots(root, config).map((entry) => entry.path),
-    ...ownTreeFolder(input, root),
-    ...claimedMilestones(input, root),
     ...sessionScratch(input),
     ...runnerScratch(input),
   ]
-}
-
-// Caso 570: sólo la carpeta de la persona; lo de otra, de un equipo o lo global lo escriben los comandos o su dueño.
-// Y sólo si cae donde dice: el árbol es un repositorio compartido, git guarda enlaces, y un `people/` o una carpeta
-// propia enlazados —también colgados, o hacia la de otra persona— abrirían lo de detrás. Se compara con `landing`,
-// que es como el guard juzga la escritura; el árbol entero enlazado (`tasksPath`) sigue valiendo.
-function ownTreeFolder(input, root) {
-  const { tree } = viewOf(input, root)
-  if (!tree || !tree.me) return []
-  const own = path.join(tree.dir, 'people', tree.me.key)
-  return landing(path.sep, own) === path.join(landing(path.sep, tree.dir), 'people', tree.me.key) ? [own] : []
-}
-
-// Y el archivo de cada hito compartido que la persona tiene reclamado: lo edita ella mientras dure el reclamo (plan,
-// sección 7; caso 592). Quién lo tiene lo decide la vista, como para `claim` y `done`; con la misma comparación por
-// `landing` que la carpeta propia.
-function claimedMilestones(input, root) {
-  const view = viewOf(input, root)
-  if (!view.tree || !view.tree.me) return []
-  const dir = landing(path.sep, view.tree.dir)
-  return V.backlog(view).filter((one) => V.shared(one) && one.mine).map((one) => path.join(one.base, one.file))
-    .filter((file) => landing(path.sep, file) === path.join(dir, path.relative(view.tree.dir, file)))
 }
 
 // Una vez por llamada del hook: cada guard la pide por cada archivo, y armarla lanza git.
@@ -403,16 +380,14 @@ const viewOf = (input, root) => {
   return views.get(key)
 }
 
-// El árbol de tareas montado, por dónde cae de verdad, y la carpeta propia si se abre: una raíz declarada que lo
-// contiene —la `..` que siembra una sidecar— no lo vuelve escribible entero (caso 596). `named` es la ruta declarada,
-// por la que se escribe si el árbol entero es un enlace. Null sin árbol.
+// El árbol de tareas montado, por dónde cae de verdad, y quién es «yo» en él (null si el registro no lo dice): una
+// raíz declarada que lo contiene —la `..` que siembra una sidecar— no lo vuelve escribible entero (caso 596). `named`
+// es la ruta declarada, por la que se escribe si el árbol entero es un enlace. Null sin árbol.
 function treeZone(input) {
   const root = opsRoot(input)
   const { tree } = root ? viewOf(input, root) : {}
   if (!tree || !tree.mounted) return null
-  const [own] = ownTreeFolder(input, root)
-  return { dir: landing(path.sep, tree.dir), named: tree.dir, own: own ? landing(path.sep, own) : '',
-    held: claimedMilestones(input, root).map((file) => landing(path.sep, file)) }
+  return { dir: landing(path.sep, tree.dir), named: tree.dir, me: tree.me }
 }
 
 // El scratchpad que el runner le da a la sesión para sus archivos de paso. Claude Code lo manda en cada

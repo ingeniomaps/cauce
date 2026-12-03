@@ -242,6 +242,18 @@ test('la entrada de done/ de quien revisa sale con owner de quien tiene el hito;
   assert.match(done.stdout, /done\/pagar\.md \(es de beto: no se publica desde esta máquina\)/)
 })
 
+// Caso 625, decisión 3: lo aplica `publishable`, así que `sync` y el guard contestan igual.
+test('sync no publica un hito nuevo de ana en un equipo ajeno, lo dice, y sí su entrada en el inbox de él', () => {
+  const at = bench('tasks-publish-other-team')
+  write(at.a, 'teams/otro/backlog/ana.h.md', milestone('ana.h', 'hacer'))
+  write(at.a, 'teams/otro/inbox/ideas/ana.x.md', '- **cobrar en cuotas** — Lo piden en pagos.\n')
+  const done = now(at.one)
+  assert.equal(done.status, 0, done.stderr)
+  assert.match(done.stdout, /teams\/otro\/backlog\/ana\.h\.md \(un hito nuevo se crea en un equipo tuyo/)
+  assert.notEqual(shown(at.remote, 'tasks', 'teams/otro/backlog/ana.h.md').status, 0, 'el hito no salió')
+  assert.equal(shown(at.remote, 'tasks', 'teams/otro/inbox/ideas/ana.x.md').status, 0, 'el inbox salió')
+})
+
 test('una clave relativa al mismo repositorio pasa; otra ruta se niega nombrando las dos URL y ramas', () => {
   const at = bench('tasks-publish-key')
   const file = path.join(at.one, 'ops.config.json')

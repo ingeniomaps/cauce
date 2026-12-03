@@ -768,6 +768,7 @@ few
 fiche
 field
 fields
+fifo
 fifteen
 figure
 file

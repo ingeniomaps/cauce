@@ -341,8 +341,11 @@ function planFirst(input) {
 const runnerOwn = (file) => file.startsWith(path.join(claudeHome(), 'plans') + path.sep) && file.endsWith('.md')
 
 function workspaceBoundary(input) {
-  const allowed = writableRoots(input)
+  const allowed = writableRoots(input, filesOf(input).map((raw) => path.resolve(cwdOf(input), raw)))
   const deleted = new Set([...patchOf(input).matchAll(/^\*\*\* Delete File:[ \t]*(.+)$/gm)].map((one) => one[1].trim()))
+  // El origen de un renombrado se borra: en el árbol, editar lo ajeno puede estar abierto y borrarlo no.
+  const moves = patchOf(input).matchAll(/^\*\*\* Update File:[ \t]*(.+)\r?\n\*\*\* Move to:/gm)
+  for (const one of moves) deleted.add(one[1].trim())
   const found = []
   const strayed = []
   const inner = []
@@ -354,7 +357,7 @@ function workspaceBoundary(input) {
     // Lo mismo que en `shell-boundary`: la aprobación de la persona se juzga aunque no haya raíces.
     const own = selfApproval(input, file) || selfApproval(input, landing(cwdOf(input), raw))
     if (own) block(own)
-    const out = allowed && !inTemp(landing(cwdOf(input), raw)) && beyond(input, cwdOf(input), raw, allowed)
+    const out = allowed && !inTemp(lands) && beyond(input, cwdOf(input), raw, allowed, lands, deleted.has(raw))
     if (out) found.push({ verb: deleted.has(raw) ? 'borra' : 'escribe', out })
     const off = !out && LS.strayed(input, file, landing(cwdOf(input), raw))
     if (off) strayed.push(off)

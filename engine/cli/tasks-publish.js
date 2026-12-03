@@ -22,7 +22,7 @@ const SS = require('../core/secret-scan')
 const TC = require('../planning/tree-check')
 const V = require('../planning/view')
 const CA = require('../planning/claim-age')
-const { classify, ownerOfPath, missingReview } = require('../planning/publishable')
+const { classify, ownerOfPath, missingReview, milestoneRefused } = require('../planning/publishable')
 const { acquire } = require('../hooks/machine-lock')
 const S = require('./tasks-sync')
 const PACE = require('./tasks-pace')
@@ -108,7 +108,10 @@ const foreignWhy = (owner) => `es de ${owner || 'nadie que se pueda leer'}: no s
 // porque su dueño la soltó, la sacó de Review o nunca la pasó.
 function whyForeign(row, me, tree) {
   const owner = missingReview(row.path, { me, before: row.before, after: row.after, tree })
-  if (!owner) return foreignWhy(ownerOfPath(row.path, row.before, row.after))
+  if (!owner) {
+    return milestoneRefused(row.path, { me, before: row.before })
+      || foreignWhy(ownerOfPath(row.path, row.before, row.after))
+  }
   const at = `people/${owner}/claims/${path.basename(row.path)}`
   return `la reserva de ${owner} (${at}) no está en Review: el cierre de quien revisa sale sólo de una tarea en `
     + `Review. Si ${owner} la pasa con ops review, sale; si no, borrá la entrada`

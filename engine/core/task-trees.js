@@ -37,6 +37,7 @@ const { BRANCH: LINE } = require('../planning/lines')
 const LT = require('./line-trees')
 const V = require('../planning/view')
 const RV = require('../planning/reviews')
+const { landing } = require('./files')
 
 const read = (file) => {
   try { return fs.readFileSync(file, 'utf8').trim() } catch { return '' }
@@ -133,13 +134,24 @@ function reviewedTrees(planning) {
     .map((one) => ({ slug: one.slug, commit: one.commit }))
 }
 
-function taskTrees(planning, folders) {
+// Si alguna de `files` cae en una carpeta `<repositorio>-<algo>` al lado de un repositorio de `repos`, que es el único
+// lugar donde puede estar el árbol de una tarea. Leer la revisión pide la vista y un `git show` por cada WIP en Review
+// (caso 605), y sin esto lo pagaba cada escritura, fuera a donde fuera (N5 del caso 625).
+function besideRepo(files, repos) {
+  const tops = repos.flatMap(({ top }) => [top, real(top)].filter(Boolean))
+  return files.some((file) => [path.resolve(file), landing(path.sep, file)].some((at) => tops.some((top) => path
+    .relative(path.dirname(top), at).split(path.sep)[0].startsWith(`${path.basename(top)}-`))))
+}
+
+// `written`, si se pasa, son las rutas que la escritura toca: el árbol de una revisión se busca sólo si alguna puede
+// caer en él.
+function taskTrees(planning, folders, written) {
   const slugs = claimed(planning)
-  const reviewed = reviewedTrees(planning)
+  let repos = null
+  const reposOf = () => (repos = repos || folders.map(repository).filter(Boolean))
+  const reviewed = !written || besideRepo(written, reposOf()) ? reviewedTrees(planning) : []
   const found = new Set()
-  for (const folder of slugs.length || reviewed.length ? folders : []) {
-    const repo = repository(folder)
-    if (!repo) continue
+  for (const repo of slugs.length || reviewed.length ? reposOf() : []) {
     const open = [...slugs.map((slug) => ({ slug })), ...reviewed]
     for (const { slug, commit } of open) {
       const tree = treeOf(repo.top, slug)
@@ -167,7 +179,7 @@ function lineTrees(root) {
 // Lo escribible de un proyecto con sus árboles de tarea y de línea: la instancia, las raíces, y esas mismas
 // carpetas en cada árbol de tarea. Lo arman igual los guards que lo necesitan, para que no puedan contestar
 // distinto.
-const withTaskTrees = (root, declared) => [root, ...declared,
-  ...taskTrees(path.join(root, 'planning'), [root, ...declared]), ...lineTrees(root)]
+const withTaskTrees = (root, declared, written) => [root, ...declared,
+  ...taskTrees(path.join(root, 'planning'), [root, ...declared], written), ...lineTrees(root)]
 
 module.exports = { taskTrees, treeOf, withTaskTrees, claimed }

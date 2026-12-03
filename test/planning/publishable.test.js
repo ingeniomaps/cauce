@@ -179,3 +179,22 @@ test('ownerOfPath dice a quién le toca lo que no se publica', () => {
   assert.equal(ownerOfPath('done/cobrar.md', null, entry('carla')), 'carla')
   assert.equal(ownerOfPath('.gitignore', 'x', 'y'), '')
 })
+
+// Caso 625, decisión 3: la pertenencia mira la creación de un hito, no su edición.
+test('ana no crea teams/otro/backlog/ana.h.md; el inbox y human de otro equipo sí, y el hito que ya era suyo lo edita',
+  () => {
+    assert.equal(of('teams/otro/backlog/ana.h.md', { after: 'x' }), 'foreign')
+    assert.equal(of('teams/pagos/backlog/ana.h.md', { after: 'x' }), 'own')
+    assert.equal(of('teams/otro/inbox/ideas/ana.x.md', { after: 'x' }), 'own')
+    assert.equal(of('teams/otro/human/ana.h.md', { after: 'x' }), 'own')
+    assert.equal(of('teams/otro/backlog/ana.viejo.md', { before: 'x', after: 'y' }), 'own')
+    assert.equal(of('teams/otro/backlog/ana.viejo.md', { before: 'x' }), 'own', 'borrarlo')
+  })
+
+// Caso 625, decisión 3: liderar un equipo cuenta como ser de él para crear hitos (decidido el 2026-12-02).
+test('quien lidera otro sin ser miembro crea un hito ahí; liderar pagos no abre global', () => {
+  const me = { ...ANA, teams: [], leads: ['otro'] }
+  assert.equal(publishable('teams/otro/backlog/ana.h.md', { me, after: 'x' }), 'own')
+  assert.equal(publishable('teams/pagos/backlog/ana.h.md', { me, after: 'x' }), 'foreign')
+  assert.equal(publishable('global/backlog/ana.g.md', { me: LEAD, after: 'x' }), 'foreign')
+})

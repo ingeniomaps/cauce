@@ -1,11 +1,12 @@
 'use strict'
 
-// En modo de tareas, el guard de límites deja escribir en la carpeta de la persona en el árbol y en nada más del árbol
-// (caso 570), y `context --json` dice dónde van el archivo de la tarea, su entrada de `done/` y lo que la persona anota
-// (caso 569). Va fuera del temporal del sistema: ahí el guard exime todo y la prueba no mediría nada.
+// En modo de tareas, el guard de límites deja escribir en la carpeta de la persona en el árbol (caso 570) y frena lo
+// ajeno, también por un enlace o una raíz que contiene el árbol; y `context --json` dice dónde van el archivo de la
+// tarea, su entrada de `done/` y lo que la persona anota (caso 569).
 
-const { outsideTempRoot, opsConfig, run, discard, mountTaskTree } = require('../support/environment')
+const { run, discard, mountTaskTree } = require('../support/environment')
 const { blocked } = require('../support/hooks-harness')
+const { write, instance, sidecar, withOwner, at } = require('../support/tree-bench')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -13,37 +14,10 @@ const os = require('node:os')
 const path = require('node:path')
 const { execute, executeAll } = require('../../engine/hooks/run')
 
-const TEMPLATE = path.resolve(__dirname, '..', '..', 'template')
-const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text) }
+// Qué fila de la tabla frena cada ruta lo prueba `tree-table-boundary.test.js` (caso 625); acá, que frena.
+const IN_TREE = /dentro del árbol de tareas/
 
-function instance(label, { tasks = true } = {}) {
-  const root = outsideTempRoot(label)
-  const ops = path.join(root, 'acme-ops')
-  fs.cpSync(path.join(TEMPLATE, 'planning'), path.join(ops, 'planning'), { recursive: true })
-  fs.cpSync(path.join(TEMPLATE, 'integrations'), path.join(ops, 'integrations'), { recursive: true })
-  const key = tasks ? { tasks: { repo: 'https://example.com/ops.git', branch: 'tasks' } } : {}
-  const config = { ...opsConfig(), ...key }
-  write(path.join(ops, 'ops.config.json'), JSON.stringify(config))
-  write(path.join(ops, 'organization', 'people.json'),
-    JSON.stringify({ people: { ana: { ids: ['ana@example.com'] }, beto: { ids: ['beto@example.com'] } } }))
-  write(path.join(ops, 'ops.config.local.json'), JSON.stringify({ tasksPath: '../acme-ops-tasks' }))
-  write(path.join(root, 'acme-ops-tasks', 'people', 'ana', 'backlog', 'propio.md'), '---\norder: 1\n---\n\n'
-    + '## Hito propio — Lo mío\n\n- [ ] **ordenar** [lite] — Ordena. _Aceptación: queda en orden._ (service: api)\n')
-  mountTaskTree(path.join(root, 'acme-ops-tasks'), 'https://example.com/ops.git')
-  return { root, ops }
-}
-
-const withOwner = (owner, fn) => {
-  const before = process.env.CAUCE_OWNER
-  process.env.CAUCE_OWNER = owner
-  try { return fn() } finally {
-    if (before === undefined) delete process.env.CAUCE_OWNER
-    else process.env.CAUCE_OWNER = before
-  }
-}
-const at = (ops, file) => ({ cwd: ops, tool_input: { file_path: file } })
-
-test('el guard abre la carpeta propia del árbol y nada más de él', () => {
+test('el guard abre la carpeta propia del árbol y frena lo ajeno de él', () => {
   const { ops } = instance('tree-boundary')
   withOwner('ana@example.com', () => {
     const own = ['../acme-ops-tasks/people/ana/human/cuenta.md', '../acme-ops-tasks/people/ana/backlog/propio.md']
@@ -52,20 +26,20 @@ test('el guard abre la carpeta propia del árbol y nada más de él', () => {
     }
     for (const file of ['../acme-ops-tasks/people/beto/human/x.md', '../acme-ops-tasks/teams/pagos/backlog/x.md',
       '../acme-ops-tasks/done/x.md', '../acme-ops-tasks/claims/h.md']) {
-      blocked('workspace-boundary', at(ops, file), /fuera de tu carpeta/)
+      blocked('workspace-boundary', at(ops, file), IN_TREE)
     }
     blocked('shell-boundary', { cwd: ops, tool_input: { command: 'touch ../acme-ops-tasks/people/beto/x.md' } },
-      /fuera de tu carpeta/)
+      IN_TREE)
     assert.doesNotThrow(() => execute('shell-boundary',
       { cwd: ops, tool_input: { command: 'touch ../acme-ops-tasks/people/ana/notes.md' } }))
   })
   withOwner('zoe@example.com', () => {
-    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/people/ana/human/x.md'), /fuera de tu carpeta/)
+    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/people/ana/human/x.md'), IN_TREE)
   })
 })
 
 // Caso 592: el hito compartido que la persona reclamó lo edita ella mientras dure el reclamo (plan, sección 7).
-test('el hito compartido reclamado por mí se escribe; sin reclamo, con el de otra persona o ajeno, no', () => {
+test('el hito reclamado por mí se escribe, y sin reclamo el que planifiqué; con otro reclamo o ajeno, no', () => {
   const { root, ops } = instance('tree-boundary-claimed')
   const tree = path.join(root, 'acme-ops-tasks')
   const people = { people: { ana: { ids: ['ana@example.com'], teams: ['pagos'] },
@@ -77,16 +51,17 @@ test('el hito compartido reclamado por mí se escribe; sin reclamo, con el de ot
   const claim = (owner) => write(path.join(tree, 'claims', 'ana.cobros.md'),
     `---\nmilestone: ana.cobros\nowner: ${owner}\nstarted: 2026-11-28\n---\n`)
   withOwner('ana@example.com', () => {
-    blocked('workspace-boundary', at(ops, milestone), /fuera de tu carpeta/)
+    // Sin reclamo lo edita quien lo planificó (caso 625: la tabla de §7, por la ruta).
+    assert.doesNotThrow(() => execute('workspace-boundary', at(ops, milestone)))
     claim('ana')
     assert.doesNotThrow(() => execute('workspace-boundary', at(ops, milestone)))
     assert.doesNotThrow(() => execute('shell-boundary', { cwd: ops, tool_input: { command: `touch ${milestone}` } }))
-    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/teams/pagos/backlog/otro.md'), /fuera de tu carpeta/)
-    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/claims/ana.cobros.md'), /fuera de tu carpeta/)
+    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/teams/pagos/backlog/otro.md'), IN_TREE)
+    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/claims/ana.cobros.md'), IN_TREE)
   })
-  withOwner('beto@example.com', () => blocked('workspace-boundary', at(ops, milestone), /fuera de tu carpeta/))
+  withOwner('beto@example.com', () => blocked('workspace-boundary', at(ops, milestone), IN_TREE))
   claim('beto')
-  withOwner('ana@example.com', () => blocked('workspace-boundary', at(ops, milestone), /fuera de tu carpeta/))
+  withOwner('ana@example.com', () => blocked('workspace-boundary', at(ops, milestone), IN_TREE))
   withOwner('beto@example.com', () => assert.doesNotThrow(() => execute('workspace-boundary', at(ops, milestone))))
 })
 
@@ -137,7 +112,7 @@ test('una clave inválida en el registro no abre nada del árbol', () => {
     write(path.join(ops, 'organization', 'people.json'), JSON.stringify(registry))
     withOwner('ana@example.com', () => {
       for (const file of ['../acme-ops-tasks/done/x.md', '../acme-ops-tasks/teams/pagos/backlog/x.md']) {
-        blocked('workspace-boundary', at(ops, file), /fuera de tu carpeta/)
+        blocked('workspace-boundary', at(ops, file), IN_TREE)
       }
       blocked('workspace-boundary', at(ops, '../x.md'), /fuera de las raíces/)
     })
@@ -159,7 +134,7 @@ test('una clave inválida en el registro no abre nada del árbol', () => {
   write(path.join(ops, 'organization', 'people.json'), JSON.stringify({ people: { ana: { ids: ['ana@example.com'] },
     beto: { ids: ['ana@example.com'] } } }))
   withOwner('ana@example.com', () => {
-    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/people/ana/human/x.md'), /fuera de tu carpeta/)
+    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/people/ana/human/x.md'), IN_TREE)
   })
   // Lo que no toca las rutas propias sigue siendo un error de `check`, y el árbol se sigue leyendo.
   write(path.join(ops, 'organization', 'people.json'), JSON.stringify({ people: { ana: { ids: ['ana@example.com'] } },
@@ -174,7 +149,7 @@ test('la carpeta propia no se abre si un enlace la saca del árbol, y sí con el
   // la carpeta de otra persona, que no sale del árbol pero no es la propia.
   const shapes = [[['people', 'ana'], 'afuera', true, /fuera de las raíces/],
     [['people'], 'afuera', true, /fuera de las raíces/], [['people', 'ana'], 'colgado', false, /fuera de las raíces/],
-    [['people', 'ana'], 'acme-ops-tasks/people/beto', true, /fuera de tu carpeta/]]
+    [['people', 'ana'], 'acme-ops-tasks/people/beto', true, IN_TREE]]
   for (const [linkedAt, target, made, why] of shapes) {
     const { root, ops } = instance(`tree-own-link-${linkedAt.length}`)
     const place = path.join(root, 'acme-ops-tasks', ...linkedAt)
@@ -195,7 +170,7 @@ test('la carpeta propia no se abre si un enlace la saca del árbol, y sí con el
   discard(path.join(root, 'real-tasks', 'people', 'ana'))
   withOwner('ana@example.com', () => {
     assert.doesNotThrow(() => execute('workspace-boundary', at(ops, '../acme-ops-tasks/people/ana/x.md')))
-    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/people/beto/x.md'), /fuera de tu carpeta/)
+    blocked('workspace-boundary', at(ops, '../acme-ops-tasks/people/beto/x.md'), IN_TREE)
   })
 })
 
@@ -314,27 +289,9 @@ test('en sidecar, el árbol tiene que ser un worktree del repositorio de la inst
   assert.doesNotMatch(check().stderr, /no es el árbol de tareas/)
 })
 
-// La raíz `..` que siembra `init`; `mounted` deja montar el árbol con otro nombre para llegar a él por un enlace.
-const sidecar = (tasks, label = `tree-sidecar-${tasks ? 'on' : 'off'}`, mounted = 'acme-ops-tasks') => {
-  const made = instance(label, { tasks })
-  const config = JSON.parse(fs.readFileSync(path.join(made.ops, 'ops.config.json'), 'utf8'))
-  write(path.join(made.ops, 'ops.config.json'), JSON.stringify({ ...config, mode: 'sidecar',
-    workspaceRoots: [{ name: 'app', path: '..' }] }))
-  const git = (dir, ...args) => require('node:child_process').spawnSync('git',
-    ['-C', dir, '-c', 'user.email=t@e', '-c', 'user.name=t', ...args], { encoding: 'utf8' })
-  const tree = path.join(made.root, mounted)
-  const kept = path.join(made.root, 'guardado')
-  fs.renameSync(path.join(made.root, 'acme-ops-tasks'), kept)
-  git(made.ops, 'init', '-q', '-b', 'main')
-  git(made.ops, 'commit', '-q', '--allow-empty', '-m', 'inicio')
-  assert.equal(git(made.ops, 'worktree', 'add', '-q', '--orphan', '-b', 'tasks', tree).status, 0)
-  fs.cpSync(kept, tree, { recursive: true, filter: (from) => path.basename(from) !== '.git' })
-  return made
-}
-
 // Caso 596: `init --mode sidecar` siembra la raíz `..`, que contiene el árbol montado al lado de la instancia; con eso
 // los dos guards dejaban escribir el árbol entero, no sólo la carpeta propia.
-test('en una sidecar de raíz .., el árbol sigue cerrado salvo la carpeta propia', () => {
+test('en una sidecar de raíz .., lo ajeno del árbol sigue cerrado', () => {
   const { root, ops } = sidecar(true)
   const shell = (command) => ({ cwd: ops, tool_input: { command } })
   fs.symlinkSync(path.join(root, 'acme-ops-tasks', 'people'), path.join(root, 'atajo'))
@@ -343,12 +300,12 @@ test('en una sidecar de raíz .., el árbol sigue cerrado salvo la carpeta propi
     assert.doesNotThrow(() => execute('shell-boundary', shell('touch ../acme-ops-tasks/people/ana/y.md')))
     const others = ['people/beto/x.md', 'done/x.md', 'claims/h.md', 'teams/pagos/backlog/beto.h.md', '.gitignore']
     for (const file of others) {
-      blocked('workspace-boundary', at(ops, `../acme-ops-tasks/${file}`), /dentro del árbol de tareas y fuera de tu/)
+      blocked('workspace-boundary', at(ops, `../acme-ops-tasks/${file}`), IN_TREE)
     }
-    blocked('shell-boundary', shell('touch ../acme-ops-tasks/people/beto/x.md'), /fuera de tu carpeta/)
-    blocked('shell-boundary', shell('rm ../acme-ops-tasks/.gitignore'), /fuera de tu carpeta/)
+    blocked('shell-boundary', shell('touch ../acme-ops-tasks/people/beto/x.md'), IN_TREE)
+    blocked('shell-boundary', shell('rm ../acme-ops-tasks/.gitignore'), IN_TREE)
     // Un enlace dentro de la raíz que lleva al árbol no lo esquiva: se juzga dónde cae.
-    blocked('workspace-boundary', at(ops, '../atajo/beto/x.md'), /fuera de tu carpeta/)
+    blocked('workspace-boundary', at(ops, '../atajo/beto/x.md'), IN_TREE)
     // Lo que no es el árbol sigue siendo la raíz declarada.
     assert.doesNotThrow(() => execute('workspace-boundary', at(ops, '../producto/x.js')))
   })
@@ -385,7 +342,7 @@ test('en una sidecar, el árbol no es producto para plan-first y el producto sí
     assert.equal(group(ops, '../acme-ops-tasks/people/ana/human/cuenta.md'), '')
     // Lo ajeno del árbol lo sigue frenando el guard de límites, no plan-first.
     for (const file of ['../acme-ops-tasks/people/beto/x.md', '../acme-ops-tasks/done/x.md']) {
-      assert.match(group(ops, file), /fuera de tu carpeta/)
+      assert.match(group(ops, file), IN_TREE)
       assert.equal(planFirstAlone(ops, file), '', file)
     }
     assert.match(group(ops, '../producto/x.js'), PLAN_FIRST_BLOCK)

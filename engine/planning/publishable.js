@@ -2,8 +2,8 @@
 
 // Qué puede publicar esta persona en el árbol de tareas: la tabla «Quién escribe qué» del plan de equipos grandes
 // (sección 7), fila por fila (caso 598). Es pura —recibe textos y mapas, no lee el disco ni git— para que la usen
-// `sync` y, en la fase 2, el guard por ruta y dueño. Cerrada por defecto (R27): una ruta que ninguna fila nombra es
-// `foreign`, y cada escritura sobre lo ajeno es una excepción declarada con su nombre.
+// `sync` y el guard de límites, que pregunta por la ruta con `byHand` (caso 625). Cerrada por defecto (R27): una ruta
+// que ninguna fila nombra es `foreign`, y cada escritura sobre lo ajeno es una excepción declarada con su nombre.
 //
 // `before` y `after` son el texto de la ruta en el último sync y en disco, null si no está. `tree` sale del árbol
 // integrado: `claims` (hito → owner del reclamo), `holders` (tarea → quien tiene su hito) y `reviews`
@@ -29,6 +29,10 @@ const sides = (before, after) => [before, after].filter((one) => one !== null)
 const tasksOf = (text) => new Set(P.withoutComments(text || '').split('\n').map(P.taskFromLine).filter(Boolean)
   .map((task) => task.slug))
 const leads = (me, scope) => me.leads.includes(scope === 'global' ? 'global' : scope.slice('teams/'.length))
+// Quién puede crear un hito ahí: en global, quien lo lidera (plan, sección 5); en un equipo, sus miembros y quien lo
+// lidera, que `people.json` no obliga a ser miembro (caso 625, decisión 3).
+const createsIn = (me, scope) => leads(me, scope)
+  || (scope !== 'global' && (me.teams || []).includes(scope.slice('teams/'.length)))
 
 // «Sólo `status`»: fuera de esa línea del frontmatter, el archivo es el mismo byte por byte.
 function onlyStatus(before, after) {
@@ -76,7 +80,7 @@ function done(slug, { me, before, after, tree }) {
   return 'foreign'
 }
 
-function shared(scope, rest, { me, before, after, tree, edited }) {
+function shared(scope, rest, { me, before, after, tree, edited, byPath }) {
   const [kind, ...tail] = rest
   const shape = (kind === 'inbox' && tail.length === 2) || (['backlog', 'human'].includes(kind) && tail.length === 1)
   const named = shape && tail[tail.length - 1].match(PREFIXED)
@@ -88,8 +92,8 @@ function shared(scope, rest, { me, before, after, tree, edited }) {
     const holder = tree.claims.get(file.slice(0, -'.md'.length))
     if (holder && holder !== me.key) return 'foreign'
     if (holder === me.key && !mine) return 'exception:claimed-milestone'
-    // Sólo quien lidera crea hitos globales (plan, sección 5).
-    if (mine && scope === 'global' && before === null && !leads(me, 'global')) return 'foreign'
+    // La creación y no la edición: un cambio de equipo no deja sin quien los edite los hitos que ya existían.
+    if (mine && before === null && !createsIn(me, scope)) return 'foreign'
     return mine ? 'own' : 'foreign'
   }
   if (mine) return 'own'
@@ -104,7 +108,9 @@ function shared(scope, rest, { me, before, after, tree, edited }) {
   }
   if (kind === 'human' && before !== null && after !== null) {
     const target = P.frontmatter(before)('for')
-    if ((target === me.key || me.roles.includes(target)) && onlyStatus(before, after)) return 'exception:human-status'
+    if ((target === me.key || me.roles.includes(target)) && (byPath || onlyStatus(before, after))) {
+      return 'exception:human-status'
+    }
   }
   return 'foreign'
 }
@@ -134,6 +140,34 @@ function byRow(rel, parts, at) {
   if (parts[0] === 'teams' && parts.length > 3) return shared(`teams/${parts[1]}`, parts.slice(2), at)
   if (parts[0] === 'global' && parts.length > 2) return shared('global', parts.slice(1), at)
   return 'foreign'
+}
+
+// Lo que el guard de límites deja escribir a mano en el árbol (caso 625): las filas de `byRow` decididas por la ruta,
+// con `before` del disco para leer `for:` y `owner`, sin las comprobaciones del contenido que hace `sync`. Más ancho
+// que `sync` sólo en eso y en `scratch/` propio, que sigue abierto aunque no se publique. Y más angosto en lo que
+// escriben los comandos, que el guard no ve pasar (decisión 1): `command:<cuál>`. Cerrado por defecto: lo que no está
+// en BY_HAND frena, también una excepción de la tabla que nadie abrió acá.
+const BY_HAND = new Set(['own', 'exception:claimed-milestone', 'exception:human-status'])
+
+function byHand(rel, { me, before = null, removing = false, tree = {} } = {}) {
+  const parts = (rel || '').split('/')
+  if (!me || parts.some((part) => !part || part === '.' || part === '..')) return 'foreign'
+  if (parts[0] === 'archive') return 'command:archive'
+  if (parts[0] === 'people' && parts[1] === me.key) return 'own'
+  if (parts[0] === 'claims') return 'command:claim'
+  if (before === null && removing) return 'foreign'
+  if (parts[0] === 'done' && before === null) return 'command:done'
+  const verdict = byRow(rel, parts, { me, before, after: removing ? null : before, tree: { ...EMPTY, ...tree },
+    edited: [], byPath: true })
+  return BY_HAND.has(verdict) ? verdict : 'foreign'
+}
+
+// Por qué no sale un hito nuevo con el prefijo propio, o '' si no es eso: lo dicen `sync` y el guard.
+function milestoneRefused(rel, { me, before = null } = {}) {
+  const [, scope] = rel.match(/^(teams\/[^/]+|global)\/backlog\/[^/]+\.md$/) || []
+  if (!scope || before !== null || !me || ownerOfPath(rel, before, null) !== me.key || createsIn(me, scope)) return ''
+  return scope === 'global' ? 'un hito global nuevo lo crea quien lidera lo global'
+    : 'un hito nuevo se crea en un equipo tuyo; a otro equipo se le suma algo por su inbox'
 }
 
 // La baja de una persona (plan, §7, la fila de «cualquiera de una persona que se fue»; caso 619): de lo suyo, quien
@@ -222,4 +256,4 @@ function classify(rows, options) {
   return verdict
 }
 
-module.exports = { publishable, classify, ownerOfPath, missingReview, consolidated }
+module.exports = { publishable, classify, ownerOfPath, missingReview, consolidated, byHand, milestoneRefused }

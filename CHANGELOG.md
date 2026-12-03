@@ -212,6 +212,16 @@ diseño — eso vive en el commit y en el código.
   `consolidate/<quien lidera>/offboard-<persona>` sobre el `main` de ops, que no se empuja sola, y después del merge
   lo marca el sync de quien lidera. Correrlo otra vez no mueve nada y rehace la rama. Sin la clave `tasks`, se niega.
 
+### Cambiado
+
+- **`ops tasks sync` ya no publica un hito nuevo en un equipo del que no sos parte** (caso 625). Un hito con tu prefijo
+  en `teams/<otro>/backlog/` salía igual que uno de tu equipo. Ahora queda sin publicar y el sync lo dice: «un hito
+  nuevo se crea en un equipo tuyo». Cuenta como tuyo también el equipo que liderás aunque no seas miembro. A otro equipo
+  se le suma algo por su inbox, y ahí, como en `human/`, se sigue pudiendo crear con tu prefijo en cualquier equipo. Un
+  hito tuyo que ya existe en otro equipo lo seguís editando. El guard de límites aplica la misma regla. Mientras una
+  máquina de la organización tenga una versión anterior, esa máquina lo sigue publicando. Sin la clave `tasks`, nada
+  cambia.
+
 ### Corregido
 
 - **`automation doctor` de Codex da error si el proyecto no está confiado** (caso 583). Con `codex-cli` 0.169.0,
@@ -331,6 +341,19 @@ diseño — eso vive en el commit y en el código.
   Por eso, **también en embebido, escribir por un enlace del árbol hacia el producto pide plan**, igual que escribir
   ahí directo; antes pasaba. Y en sidecar, un enlace del árbol a la instancia (`planning/`, `src/`) deja de frenar,
   igual que escribir ahí directo. Sin la clave `tasks`, nada cambia.
+- **Dentro del árbol de tareas, el guard de límites deja escribir lo que la tabla de quién escribe qué publica** (caso
+  625). Abría sólo la carpeta propia y los hitos con reclamo propio, así que frenaba lo que `sync` sí publicaba: la
+  acción humana para otra persona en `teams/<equipo>/human/<tu clave>.<nombre>.md`, que es justo donde los recorridos
+  mandan a escribirla, las entradas de inbox y los hitos con el prefijo propio, y el `status` de una acción dirigida a
+  vos. Ahora los dos guards, el de archivos y el de shell, le preguntan a la misma tabla que `sync`, por la ruta, y
+  contestan igual. `scratch/` propio sigue abierto. Siguen cerrados, nombrando el comando que los escribe, los reclamos
+  (`ops claim`, `ops release`), `archive/` (`ops tasks sync`, `ops offboard`), crear una entrada de `done/` (`ops done`)
+  y borrar lo de otra persona; la entrada propia de `done/` ya publicada se puede editar. Un renombrado por
+  `apply_patch` cuenta como borrar el origen, también con fin de línea CRLF. El bloqueo dice de quién es la ruta, quién
+  tiene reclamado el hito o qué fila faltó, en vez de «fuera de tu carpeta». El shell sigue leyendo redirecciones y
+  comandos que escriben: un `node -e`, un `python3 -c` o un `git checkout --` sobre el árbol pasan, y lo que no deja
+  salir lo ajeno es `sync`. Y una escritura con un WIP en Review ya no lee la revisión si no puede caer en el árbol de
+  una tarea: el guard medido en proceso bajó de 35,1 a 20,5 ms, lo mismo que en IDLE. Sin la clave `tasks`, nada cambia.
 
 ## [0.124.0] - 2026-11-21
 
