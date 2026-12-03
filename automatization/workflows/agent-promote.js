@@ -108,6 +108,12 @@ if (CHANGE !== 'concrete' && CHANGE !== 'none') {
 // Un mes que se revisó y se cerró sin cambios. Se firma igual —decidir no tocar nada es una decisión— y
 // se sella igual; lo único que no corre es aplicar, porque no hay qué.
 const NOTHING = CHANGE === 'none'
+// Una archivada ya se cerró, también la firmada cuya condición falló (caso 632): aplicarla rehace lo que se midió y
+// se revirtió. No se confía en que la firma se lea «no aprobada»: el estado lo dice el frontmatter.
+if ((signature.status || '').toLowerCase() === 'archived') {
+  return stop('archivada', `${signature.proposal} está archivada: no se aplica. Lo que haya que cambiar va en una ` +
+    'propuesta nueva, con su firma')
+}
 if (!signature.approved) {
   return stop('sin-firma', `${signature.proposal} no está aprobada (${signature.state || 'sin estado'}). ` +
     'Firmá «Aprobación humana» con un responsable y repetí: nadie se autoriza a sí mismo')
