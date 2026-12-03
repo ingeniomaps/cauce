@@ -99,6 +99,8 @@ diseño — eso vive en el commit y en el código.
   aunque no pueda comprometer la fecha (propuesta `2026-12.md`).
 - **`sales-representative`**: cuando una orden o un contrato fija su vigencia con un acto distinto de la firma del
   cliente, esa confirmación queda como acción humana propia y no como un dato suelto (propuesta `2026-12.md`).
+- **`solutions-engineer`**: el checklist de calidad escala también a Privacy cuando un cuestionario de seguridad o
+  un RFP toca datos personales, residencia de datos, subprocesadores o PHI (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
