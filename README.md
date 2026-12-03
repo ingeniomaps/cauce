@@ -216,6 +216,7 @@ Lee [template/planning/PROTOCOL.md](template/planning/PROTOCOL.md) para el contr
 | `ops learn <agent>` | Prepara el informe de aprendizaje del período. |
 | `ops learn <agent> --proposal` | Consolida los informes en una propuesta, sin aplicar cambios. |
 | `ops learn <agent> --archived --reason "<motivo>"` | Descarta la propuesta sin aplicarla. El motivo lo lee el informe siguiente, para no volver a recomendarla. |
+| `ops learn <agent> --archived --not-applied --case <id> --reason "<motivo>"` | Cierra una propuesta firmada cuyo caso de condición no pasó al re-correrlo: queda «no aplicada», con el caso y el motivo. |
 | `ops evaluate <agent>` | Valida controles, casos y propuestas del cargo. |
 | `ops evaluate <agent> --bench [caso]` | Arma el banco desechable donde un cargo trabaja ese caso. |
 | `ops flow list` | Lista equipos disponibles. |

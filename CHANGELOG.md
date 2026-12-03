@@ -18,6 +18,13 @@ diseño — eso vive en el commit y en el código.
 
 ### Agregado
 
+- **Una propuesta firmada cuya condición de aplicar falló se puede cerrar** (caso 632). Si al re-correr el caso que
+  su «Evaluación» pone como condición no pasa, `ops learn <cargo> --archived --not-applied --case <id> --reason "…"`
+  la deja archivada como «no aplicada», con el caso y el motivo en el documento y en el historial. Antes el motor se
+  negaba a archivar una firmada, y quedaba pendiente para siempre con `check` pidiendo aplicarla. `agent-promote` se
+  niega a aplicar una archivada. El caso tiene que estar nombrado en la «Evaluación» firmada, y el informe siguiente
+  la lista aparte de lo descartado: el hallazgo sigue abierto y lo que se le pide es otra forma de cerrarlo.
+
 - **Un rojo declarado en `gate-known-red` vence** (caso 560). Cada fila puede terminar en `· vence AAAA-MM-DD`; vencida
   no cuenta, y `verify` vuelve a frenar nombrando el vencimiento: renovarla es volver a decidirla. Una fila sin fecha
   sigue contando en esta versión y `check` lo avisa: **deja de contar en la minor siguiente**, así que conviene
