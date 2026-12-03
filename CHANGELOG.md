@@ -78,6 +78,8 @@ diseño — eso vive en el commit y en el código.
 - **`database-administrator`**: deja de leer el silencio de una página como una restricción documentada, y pide
   costo de escritura, almacenamiento y mantenimiento para cada opción de rendimiento que propone (propuesta
   `2026-12.md`).
+- **`finops-engineer`**: sin baseline de facturación, construye igual un escenario estructural y uno paramétrico
+  con los supuestos marcados, en vez de posponer toda la estimación (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 

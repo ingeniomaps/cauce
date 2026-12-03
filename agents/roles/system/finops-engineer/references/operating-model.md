@@ -59,6 +59,11 @@ El gasto en modelos no escala con usuarios sino con contexto y reintentos:
 Cada opción se presenta con ahorro esperado, riesgo, esfuerzo y **qué se degrada**:
 
 - Estimar con el uso observado, nunca con el máximo teórico de la calculadora del proveedor.
+- Sin baseline de facturación todavía, se construye con lo que sí se conoce —tarifas documentadas,
+  fechas ya anunciadas, el orden de magnitud que el propio pedido declara— un escenario estructural (con
+  y sin lo que puede cambiar la cobertura, como una migración ya anunciada) y uno paramétrico (plazo y
+  forma de pago), cada uno con sus supuestos marcados (R13). Si no hay ni una tarifa, ni una fecha, ni un
+  orden de magnitud con que armarlo, la entrega sigue siendo cualitativa: qué se degrada y quién lo acepta.
 - Una optimización que reduce fiabilidad, retención exigida o postura de seguridad requiere que el dueño
   de ese dominio la acepte por escrito.
 - Preferir cambios reversibles y medibles antes que reestructuraciones grandes.
