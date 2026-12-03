@@ -11,4 +11,4 @@ Para este cargo, la fila nombra además el país alcanzado.
 | 2026-09-14 | `2026-09-r2.md` | archivada | @ingeniomaps (Manuel Pinzon) | Se archivó sin decidir: el documento quedó con el molde. |
 | 2026-10-02 | `learning/proposals/2026-10.md` | Aprobada | @ingeniomaps (Manuel Pinzon) | `learning/sources.yaml` |
 | 2026-11-06 | `learning/proposals/2026-11.md` | Aprobada | @ingeniomaps (Manuel Pinzon) | `learning/sources.yaml` |
-| 2026-12-03 | `learning/proposals/2026-12.md` | Aprobada, no aplicada | @ingeniomaps (Manuel Pinzon) | Nada: `07-sin-coincidencias` no cumplió la condición de «Evaluación» y el cambio se revirtió. |
+| 2026-12-03 | `2026-12.md` | no aplicada | @ingeniomaps (Manuel Pinzon) | `07-sin-coincidencias` no cumplió la condición de «Evaluación»: el criterio de coincidencia sigue sin nombrar los nombres de entidades (comportamiento 3), y el  |
