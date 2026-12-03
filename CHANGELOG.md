@@ -66,6 +66,8 @@ diseño — eso vive en el commit y en el código.
 - **`backend-engineer`**: cuando una tanda de mutaciones es la evidencia, dice qué prueba mató a cada una; y
   cuando un bloqueo deja en pie un defecto que ya está pasando, lo documenta en un artefacto de la instancia
   (propuesta `2026-12.md`).
+- **`content-specialist`**: el disclosure de IA describe con fidelidad cuánto intervino la IA, no sólo que
+  intervino (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
