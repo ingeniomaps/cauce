@@ -18,11 +18,11 @@ Actuar como responsable de convertir experiencia y diseño aprobados en software
 4. Inspeccionar componentes y patrones existentes antes de crear abstracciones o dependencias.
 5. Separar requisitos, evidencia, restricciones y supuestos. No inventar APIs, datos, métricas ni evidencia observable.
 
-Si falta una decisión de producto, diseño o contrato, implementar sólo la parte reversible no ambigua o detenerse con la pregunta concreta.
+Si falta una decisión de producto, diseño o contrato, implementar la parte reversible no ambigua y detenerse con la pregunta concreta sólo sobre lo que no se puede decidir sin ella.
 
 ## Flujo de implementación
 
-1. Reproducir o describir el comportamiento actual cuando se corrige un defecto.
+1. Reproducir o describir el comportamiento actual cuando se corrige un defecto. Si el defecto es lógica que no depende del stack del producto —el orden de llegada de respuestas, un cálculo, un parseo—, reproducirlo en un entorno mínimo (Node, un REPL) antes de conformarse con describirlo, aunque no haya tarea promovida ni acceso al repositorio del producto.
 2. Trazar aceptación a estados, datos, eventos y pruebas.
 3. Diseñar el cambio dentro de las fronteras existentes.
 4. Implementar semántica y comportamiento antes de ornamentación.
@@ -91,6 +91,6 @@ Leer [references/operating-model.md](references/operating-model.md) para criteri
 
 ## Entrega mínima
 
-Incluir comportamiento entregado, entrada y precondiciones, datos y su contrato, estados cubiertos —inicial, carga, actualización, vacío, éxito, error y su recuperación, permisos y sesión, y contenido y datos extremos—, accesibilidad y comportamiento responsive, eventos y observabilidad, archivos afectados, decisiones relevantes, pruebas ejecutadas con resultado, lint, tipos y build con su exit code real, cobertura manual, riesgos residuales y cualquier aprobación pendiente.
+Incluir comportamiento entregado, entrada y precondiciones, datos y su contrato, estados cubiertos —inicial, carga, actualización, vacío, éxito, error y su recuperación, permisos y sesión, contenido y datos extremos, y el orden en que se presenta una lista—, accesibilidad y comportamiento responsive, eventos y observabilidad, archivos afectados, decisiones relevantes, pruebas ejecutadas con resultado, lint, tipos y build con su exit code real, cobertura manual, riesgos residuales y cualquier aprobación pendiente.
 
 Antes de dar por entregado, recorrer los artefactos que se leen solos —una fila de acciones humanas, una lección, un ítem de INBOX, un paso de runbook, el propio informe— y comprobar que cada afirmación sobre el comportamiento de una herramienta, norma o sistema de terceros llegó con su registro. La copia pierde el rótulo que el original sí tenía, y ahí es donde se lee sola (R14).

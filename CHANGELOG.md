@@ -80,6 +80,9 @@ diseño — eso vive en el commit y en el código.
   `2026-12.md`).
 - **`finops-engineer`**: sin baseline de facturación, construye igual un escenario estructural y uno paramétrico
   con los supuestos marcados, en vez de posponer toda la estimación (propuesta `2026-12.md`).
+- **`frontend-engineer`**: lo que es barato de reproducir o de entregar se reproduce o se entrega, no sólo se
+  describe o se pregunta, y el orden de una lista pasa a ser una dimensión que la entrega declara (propuesta
+  `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
