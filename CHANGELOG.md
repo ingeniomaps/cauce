@@ -68,6 +68,9 @@ diseño — eso vive en el commit y en el código.
   (propuesta `2026-12.md`).
 - **`content-specialist`**: el disclosure de IA describe con fidelidad cuánto intervino la IA, no sólo que
   intervino (propuesta `2026-12.md`).
+- **`data-analyst`**: confirma la retención antes de tocar datos restringidos, revisa la lógica booleana de sus
+  consultas antes de entregarlas y vigila la comparabilidad entre periodos cuando cambia el instrumento o el
+  criterio (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 

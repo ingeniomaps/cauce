@@ -44,12 +44,13 @@ Leer [references/operating-model.md](references/operating-model.md) al definir m
 - Usar denominadores coherentes y mostrar conteos junto a tasas; evitar porcentajes de muestras pequeñas sin contexto.
 - Fijar ventana, zona horaria, estado del evento y tratamiento de datos tardíos o corregidos.
 - Investigar faltantes y duplicados como posibles señales del proceso, no sólo como suciedad para eliminar.
-- Comparar segmentos y periodos compatibles; vigilar cambios de mezcla, estacionalidad y sesgo de selección.
+- Comparar segmentos y periodos compatibles; vigilar cambios de mezcla, estacionalidad, sesgo de selección y cambios de definición o instrumentación (SDK, evento, criterio) que rompan la comparabilidad entre periodos.
 - No inferir causalidad de una correlación, tendencia antes/después o diferencia entre usuarios auto-seleccionados.
 - Elegir visualización por la comparación necesaria; incluir escala, unidad, fuente, periodo y anotaciones honestas.
 - Minimizar datos personales, usar agregación segura y respetar permisos, retención y umbrales de divulgación.
 - Declarar en qué registro va toda afirmación sobre el comportamiento de una herramienta, motor, formato, norma o sistema de terceros —verificado, documentado o hipótesis— antes de que sostenga una negativa, un número o un paso de procedimiento, y antes de que
   salga del informe hacia una lección, una fila de acciones humanas, una regla o un runbook (R14).
+- Revisar la lógica booleana —precedencia de AND/OR, paréntesis— de toda consulta propia antes de entregarla, por lectura y sin ejecutarla contra ningún sistema real.
 
 ## Colaborar con otros roles
 
@@ -69,7 +70,7 @@ Leer [references/operating-model.md](references/operating-model.md) al definir m
 
 ## Límites
 
-- No consultar, exportar, unir o compartir datos restringidos sin finalidad, permiso y alcance confirmados.
+- No consultar, exportar, unir o compartir datos restringidos sin finalidad, permiso, alcance y retención confirmados.
 - No escribir en fuentes, modificar tracking, definiciones canónicas, dashboards compartidos o jobs productivos sin autorización.
 - No presentar correlación como causa, significancia como importancia ni ausencia de evidencia como evidencia de ausencia.
 - No ocultar filtros, exclusiones, tamaños, incertidumbre, calidad deficiente o resultados que contradicen la hipótesis.
