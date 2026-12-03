@@ -829,6 +829,11 @@
     "branches": 94,
     "functions": 100
   },
+  "engine/hooks/tree-publish.js": {
+    "lines": 100,
+    "branches": 89,
+    "functions": 100
+  },
   "engine/cli/review-read.js": {
     "lines": 98,
     "branches": 88,

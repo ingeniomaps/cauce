@@ -220,11 +220,12 @@ test('un commit a mano sobre una ruta retenida no la libera, y --now no lo empuj
   const before = head(at.remote)
   const refused = as(ANA1, at.one, ['tasks', 'sync', '--now', at.one])
   assert.equal(refused.status, 1, refused.stdout)
-  assert.ok(refused.stderr.includes(`el commit ${git(at.a, 'rev-parse', '--short=8', 'HEAD').stdout.trim()} trae `
+  const sha = git(at.a, 'rev-parse', '--short=8', 'HEAD').stdout.trim()
+  assert.ok(refused.stderr.includes(`el commit ${sha} («a mano» de t) trae `
     + `${OWN} (llegó cambiada de otra máquina el ${TODAY()} y este commit la toca. Hay tres salidas: tomar la de la `
     + `otra máquina (git checkout origin/tasks -- ${OWN}, y commitearlo); juntarlas, commitearlas y correr ops tasks `
     + `sync --resolve ${OWN}; o deshacer el commit. Mientras tanto no se publica nada de lo propio, tampoco claim ni `
-    + 'done)'), refused.stderr)
+    + 'done). Para salir sin perder nada: git -C '), refused.stderr)
   assert.equal(head(at.remote), before, 'la punta no se movió')
   assert.match(tip(at.remote), /\*\*remoto\*\*/)
   // La primera salida, tal como la dice el freno: con eso alcanza, sin --resolve.

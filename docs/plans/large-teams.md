@@ -378,7 +378,8 @@ entrada del hook (`push.js:32`, `:184`; mensaje en `:119-121`). En `autobuild` r
   de la clave y pasan las comprobaciones de `sync`. Lo demás —el `wip/` de una tarea, un cierre que nadie espera— no
   publica. No es una excepción dentro del guard de push, que nunca los vio: es un canal nuevo, y se declara como tal.
 - **`ops tasks sync` completo no lo corre un subagente:** lo frena un guard que ve el comando en el texto y el
-  `agent_id` en la entrada. **Ese freno es de forma** (R10: decirlo es parte de la regla): frena la invocación habitual,
+  `agent_id` en la entrada. Tampoco `tasks consolidate`, `release` ni `offboard`, que publican igual todo lo propio
+  pendiente; `ops review`, que publica lo que otra persona espera, pasa como `done` (caso 629, decisión 3). **Ese freno es de forma** (R10: decirlo es parte de la regla): frena la invocación habitual,
   no un `bash script.sh` que lo llame adentro, igual que los otros guards que leen texto
   (`engine/hooks/secrets-shell.js:8-9`). Lo que no se puede leer en un comando lo sostienen esta regla y el review.
 
@@ -750,11 +751,16 @@ publicaría, hasta el próximo sync que lo vea: «SYNC   el cierre de las 17:42 
 pudo firmar (…): sin terminal, gpg no pudo pedir la frase…; corré ops tasks sync --now en una terminal». Sin terminal
 firma con la frase en la caché de gpg-agent o con la clave en ssh-agent. Y en Codex, después del `upgrade`, el hook
 nuevo se vuelve a confiar con `/hooks` (caso 615).
-Y dice que hasta la fase 2 (punto 14) un subagente puede correr `ops tasks sync` completo sin que nada lo
-frene: el límite lo sostiene R10, no un guard (caso 593). Dice que lo que `sync` retuvo vive por worktree, en
+Y dice que el árbol no se commitea —tampoco con `pull`, `merge` o lo que deje un commit— ni se empuja a mano desde una
+sesión: lo frena el guard `tree-publish`, que no lo destraba `allowPush` ni una orden en el chat y manda a `ops tasks
+sync --now`; que desde un subagente se frenan `ops tasks sync`, `tasks consolidate`, `release` y `offboard`, y pasan
+`claim`, `done` y `review`; y que es un freno de forma, que no ve un script que los corra adentro (caso 629). Si `sync`
+se niega por un commit a mano que ya está delante, la negativa nombra el commit, quién lo hizo y el `git reset --soft`
+que lo deshace sin perder archivos. Dice que lo que `sync` retuvo vive por worktree, en
 `<git-dir>/cauce-sync.kept`, así que volver a montar el árbol sobre lo que quedó modificado lo suelta, y el próximo
 `--now` publicaría lo local; y que un commit a mano sobre una ruta retenida frena todo lo propio hasta que se tome la
-otra versión y se commitee, se junten las dos, se commiteen y se corra `--resolve`, o se deshaga el commit (caso 621).
+otra versión y se commitee, se junten las dos, se commiteen y se corra `--resolve`, o se deshaga el commit (caso 621);
+las dos primeras commitean a mano, así que desde una sesión con el guard la salida es deshacerlo (caso 629).
 Dice cómo revisa otra persona: quien construyó empuja la rama y abre el PR con la autorización de siempre, corre `ops
 review <planning> <tarea> --pr <url>` (con `--branch` si la
 rama no es `task/<tarea>`), y quien revisa lee el PR y cierra con

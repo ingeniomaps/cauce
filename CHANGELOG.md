@@ -214,6 +214,18 @@ diseño — eso vive en el commit y en el código.
 
 ### Cambiado
 
+- **En el árbol de tareas, un commit o un push a mano se frenan siempre** (caso 629). El árbol lo publica `ops tasks
+  sync --now`, que antes comprueba que lo que sale sea tuyo, pase `check` y no traiga un secreto; un `git commit` o un
+  `git push` a mano no pasaban por nada de eso, y con `runner.allowPush` o una orden en el chat publicaban lo ajeno. Un
+  guard nuevo de `pre-shell`, `tree-publish`, los frena desde la sesión y desde un subagente, y no lo destraba
+  `allowPush`, `pushToLiveBranches`, una orden en el chat ni una confirmación: el mensaje manda a `ops tasks sync
+  --now`. Frena también, en sidecar, el push de la instancia a la rama del árbol. Desde un subagente frena además
+  `ops tasks sync`, `tasks consolidate`, `release` y `offboard`, que publican todo lo propio pendiente; `claim`, `done`
+  y `review` siguen publicando. Frena igual lo que deja un commit sin decirlo —`pull`, `merge`, `rebase`, `cherry-pick`,
+  `revert`, `am`—. `git add` y `git reset` en el árbol no se frenan. Es un freno de forma: no ve un script
+  que los corra adentro. Si `sync` se niega por un commit que ya está delante, ahora dice quién lo hizo, con qué
+  asunto, y el `git reset --soft` que lo deshace dejando sus cambios en disco. R10 lo dice para el árbol. Sin la clave
+  `tasks`, nada cambia.
 - **`ops tasks sync` ya no publica un hito nuevo en un equipo del que no sos parte** (caso 625). Un hito con tu prefijo
   en `teams/<otro>/backlog/` salía igual que uno de tu equipo. Ahora queda sin publicar y el sync lo dice: «un hito
   nuevo se crea en un equipo tuyo». Cuenta como tuyo también el equipo que liderás aunque no seas miembro. A otro equipo

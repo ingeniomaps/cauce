@@ -295,7 +295,8 @@ test('un commit local que trae lo ajeno o un secreto no se empuja, y se dice cu�
   const head = rev(at.a, 'HEAD')
   const refused = now(at.one)
   assert.equal(refused.status, 1)
-  assert.match(refused.stderr, new RegExp(`el commit ${head.slice(0, 8)} trae people/beto/b1 \\(es de beto`))
+  const commit = `el commit ${head.slice(0, 8)} \\(«a mano» de t\\)`
+  assert.match(refused.stderr, new RegExp(`${commit} trae people/beto/b1 \\(es de beto`))
   assert.match(refused.stderr, /trae people\/ana\/token\.md \(línea 1: tiene lo que parece un token de GitHub\)/)
   assert.ok(!refused.stderr.includes(token), 'sin el valor')
   assert.deepEqual(subjects(at.remote), ['seed', 'tasks: init'], 'no se empujó nada')
@@ -308,13 +309,44 @@ test('un commit local que trae lo ajeno o un secreto no se empuja, y se dice cu�
   assert.equal(subjects(at.remote)[0], 'propio a mano')
 })
 
+// Caso 629: la negativa nombra el commit —de quién y con qué asunto— y la salida, y esa salida no pierde nada.
+test('sync --now con un commit ajeno delante nombra el commit y el reset que lo deshace, sin perder archivos', () => {
+  for (const mode of ['sidecar', 'embedded']) {
+    const at = bench(`tasks-publish-way-${mode}`, mode)
+    // Dos commits delante, el que frena primero: la base es la de antes de él, no `HEAD^`.
+    write(at.a, 'people/beto/notes/ajeno.md', 'de beto\n')
+    ok(at.a, 'add', '--', 'people/beto/notes/ajeno.md')
+    ok(at.a, 'commit', '-q', '-m', 'a mano: ajeno')
+    write(at.a, 'people/ana/notes/antes.md', 'commiteado\n')
+    ok(at.a, 'add', '--', 'people/ana/notes/antes.md')
+    ok(at.a, 'commit', '-q', '-m', 'a mano: propio')
+    write(at.a, 'people/ana/notes/hoy.md', 'propio\n')
+    const refused = now(at.one)
+    assert.equal(refused.status, 1, mode)
+    const head = rev(at.a, 'HEAD~1').slice(0, 8)
+    const named = `el commit ${head} \\(«a mano: ajeno» de t\\) trae people/beto/notes/ajeno\\.md`
+    assert.match(refused.stderr, new RegExp(named))
+    const way = refused.stderr.match(/Para salir sin perder nada: git -C (\S+) reset --soft ([0-9a-f]{8}) deshace/)
+    assert.ok(way, refused.stderr)
+    assert.equal(fs.realpathSync(way[1]), fs.realpathSync(at.a))
+    ok(way[1], 'reset', '--soft', way[2])
+    const done = now(at.one)
+    assert.equal(done.status, 0, done.stderr)
+    assert.equal(shown(at.remote, 'tasks', 'people/ana/notes/hoy.md').stdout, 'propio\n', 'lo propio salió')
+    assert.equal(shown(at.remote, 'tasks', 'people/ana/notes/antes.md').stdout, 'commiteado\n', 'también lo commiteado')
+    assert.notEqual(shown(at.remote, 'tasks', 'people/beto/notes/ajeno.md').status, 0, 'lo ajeno no salió')
+    const kept = fs.readFileSync(path.join(at.a, 'people/beto/notes/ajeno.md'), 'utf8')
+    assert.equal(kept, 'de beto\n', 'y sigue en disco')
+  }
+})
+
 test('un commit local cuya ruta falla check no se empuja, y si cambió en disco después tampoco si no sale', () => {
   const at = bench('tasks-publish-handmade-check')
   write(at.a, 'people/ana/backlog/roto.md', milestone('roto', 'romper').replace(' _Aceptación: anda._', ''))
   commitAll(at.a, 'hito sin aceptación')
   const refused = now(at.one)
   assert.equal(refused.status, 1)
-  assert.match(refused.stderr, /el commit [0-9a-f]{8} trae people\/ana\/backlog\/roto\.md \(.*romper/)
+  assert.match(refused.stderr, /el commit [0-9a-f]{8} \(«[^»]+» de t\) trae people\/ana\/backlog\/roto\.md \(.*romper/)
   // Cambiado después en disco, y también roto: lo del commit no se juzgó y lo del disco no sale.
   write(at.a, 'people/ana/backlog/roto.md', milestone('roto', 'quebrar').replace(' _Aceptación: anda._', ''))
   const again = now(at.one)

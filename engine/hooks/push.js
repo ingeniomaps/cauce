@@ -221,4 +221,4 @@ function publish(input, command) {
   ])
 }
 
-module.exports = { publish, liveBranches }
+module.exports = { publish, liveBranches, destinationsOf }

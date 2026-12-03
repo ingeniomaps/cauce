@@ -326,6 +326,20 @@ function push(ctx) {
   return race ? { race: true } : { refuse: said }
 }
 
+// Un commit que frena el push, con quién lo hizo y su asunto: el que no salió de sync es casi siempre uno a mano.
+const described = ({ treeDir }, sha) => `${short(sha)} («${S.out(treeDir, ['log', '-1', '--format=%s» de %an', sha])})`
+// La salida que no pierde archivos (caso 629): deshacer los commits locales dejando lo suyo en disco y volver a correr
+// sync, que publica lo propio y deja lo ajeno sin commitear. Va también con lo retenido: las otras dos salidas de
+// `keptInCommit` commitean a mano, y desde una sesión eso lo frena `tree-publish`.
+function way(ctx) {
+  const first = S.out(ctx.treeDir, ['rev-list', '--reverse', '--topo-order', `refs/heads/${ctx.branch}`,
+    ...onOrigin(ctx)]).split('\n')[0]
+  const base = first && S.out(ctx.treeDir, ['rev-parse', '--verify', '--quiet', `${first}^`])
+  return base ? `. Para salir sin perder nada: git -C ${ctx.treeDir} reset --soft ${short(base)} deshace los commits `
+    + 'locales y deja sus cambios en disco, y ops tasks sync --now publica después lo tuyo y deja lo ajeno afuera'
+    : '. Deshacé esos commits locales dejando sus cambios en disco y volvé a correr ops tasks sync --now'
+}
+
 function attempts(ctx, { atomic, reason, subject, beforePush }) {
   let made = null
   const end = (result) => {
@@ -344,7 +358,8 @@ function attempts(ctx, { atomic, reason, subject, beforePush }) {
     // Un commit no se publica a medias: si una ruta de uno que va delante no pasa, no se empuja ninguno.
     if (pick.blocked.length) {
       return { outcome: 'refused', left: pick.left, blocked: pick.blocked, reason: `no se empuja: ${pick.blocked
-        .map((one) => `el commit ${short(one.commit)} trae ${one.path} (${one.why})`).join('; ')}` }
+        .map((one) => `el commit ${described(ctx, one.commit)} trae ${one.path} (${one.why})`).join('; ')}`
+        + way(ctx) }
     }
     const lost = pick.lost.find((one) => atomic.includes(one.path))
     if (lost) return { outcome: 'lost', to: lost.to, path: lost.path, left: pick.left }
