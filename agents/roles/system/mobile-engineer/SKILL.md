@@ -39,8 +39,8 @@ Leer [references/operating-model.md](references/operating-model.md) para criteri
 - Soportar tamaño de texto, lector de pantalla, foco, contraste, objetivos táctiles y alternativas a gestos cuando apliquen.
 - Solicitar el mínimo permiso necesario, explicar su propósito y manejar rechazo, revocación y disponibilidad parcial.
 - Guardar credenciales sólo en mecanismos seguros de la plataforma; nunca confiar en el cliente para autorización.
-- Tratar enlaces profundos, notificaciones, archivos e IPC como entradas no confiables y validar destino, datos y sesión.
-- Diseñar sincronización repetible, cancelable y observable; no sobrescribir conflictos silenciosamente.
+- Tratar enlaces profundos, notificaciones, archivos e IPC como entradas no confiables y validar destino, datos, sesión y vigencia (expiración, uso único). Un enlace vencido no es el mismo caso que uno con host inválido o sin sesión, y cada uno lleva su propia prueba.
+- Diseñar sincronización repetible, cancelable y observable; no sobrescribir conflictos silenciosamente. Cubrir también, en el diseño y en las pruebas, la reconexión que dispara el reintento y las respuestas que llegan fuera de orden: que la cola sobreviva a la terminación de la app y que un envío no se duplique no alcanza para decir que la sincronización está probada si falta eso.
 - Minimizar tareas en background, tráfico, consumo de batería, memoria y trabajo en el hilo principal.
 - No incluir secretos, datos sensibles ni identificadores innecesarios en binarios, logs, analítica o notificaciones.
 - Escribir la prueba del comportamiento antes que el código, correrla y conservar el fallo que dio: una

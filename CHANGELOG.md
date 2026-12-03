@@ -92,6 +92,8 @@ diseño — eso vive en el commit y en el código.
   (propuesta `2026-12.md`).
 - **`machine-learning-engineer`**: nombra a quién escalar, entre Privacy, Security, Legal y los data owners, lo
   que no decide sobre datos (propuesta `2026-12.md`).
+- **`mobile-engineer`**: enumera la reconexión y el orden de llegada al diseñar y probar una sincronización, y la
+  vigencia (expiración, uso único) al validar un enlace profundo (propuesta `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 
