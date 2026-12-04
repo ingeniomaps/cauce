@@ -41,7 +41,7 @@ const rows = (history) => fs.readFileSync(history, 'utf8').split('\n').filter((o
 test('una firmada cuya condición falló se cierra como no aplicada, con su caso', () => {
   const { target, own, file, history } = signedProposal('No aplicada', 'probe1')
   assert.equal(learning.evaluate(target, 'probe1').warnings.filter((one) => /firmada/.test(one)).length, 1,
-    'antes de cerrarla, `check` pide aplicarla')
+    'antes de cerrarla, `evaluate` pide aplicarla')
 
   const done = run(['learn', 'probe1', '--archived', '--not-applied', '--case', '07-el-caso', '--period', '2099-01',
     '--reason', 'la re-corrida siguió sin nombrar X'], target, { CAUCE_OWNER: 'quien@acme.test' })
@@ -63,7 +63,7 @@ test('una firmada cuya condición falló se cierra como no aplicada, con su caso
   assert.deepEqual(discardedProposals(path.join(own, 'learning', 'proposals')).map((one) => one.name),
     ['2099-01.md'], 'el informe siguiente la lee con su motivo')
   assert.equal(learning.evaluate(target, 'probe1').warnings.filter((one) => /firmada/.test(one)).length, 0,
-    '`check` deja de pedir que se aplique')
+    '`evaluate` deja de pedir que se aplique')
 })
 
 test('no aplicada exige un caso que exista en el cargo y el motivo, y si falta no toca nada', () => {
