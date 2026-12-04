@@ -1175,10 +1175,10 @@ while (rounds++ < MAX_TASKS) {
     // la primera: si quien construyó empujó una corrección, lo que se revisa es lo nuevo.
     if (NAMED_TASK && !crossed) {
       phase('Take')
-      crossed = await clerk(`Corré "node tools/ops.js review-take ${P} ${NAMED_TASK}${runnerFlag()} --json" desde `
-        + `${ROOT} y reportá sólo lo que imprimió: ok=true con exit 0, y slug, owner, branch, pr, commit, repo, path y `
-        + 'work de sus campos. Si sale con otro código, ok=false y en details su mensaje tal cual. No escribas ni '
-        + 'traigas nada vos: lo hace el comando.', { schema: REVIEW_TAKEN, label: `review-take:${NAMED_TASK}` })
+      crossed = await clerk(`Corré "node tools/ops.js review-take ${P} ${NAMED_TASK}${ON_LINE}${runnerFlag()} --json" `
+        + `desde ${ROOT} y reportá sólo lo que imprimió: ok=true con exit 0, y slug, owner, branch, pr, commit, repo, `
+        + 'path y work de sus campos. Si sale con otro código, ok=false y en details su mensaje tal cual. No escribas '
+        + 'ni traigas nada vos: lo hace el comando.', { schema: REVIEW_TAKEN, label: `review-take:${NAMED_TASK}` })
       if (!crossed || !crossed.ok || !crossed.commit || !crossed.path || !crossed.work) {
         return halt('review-not-ready', `${NAMED_TASK}: ${(crossed && crossed.details) || 'ops review-take no '
           + 'devolvió resultado'}`)

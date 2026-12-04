@@ -182,4 +182,4 @@ function lineTrees(root) {
 const withTaskTrees = (root, declared, written) => [root, ...declared,
   ...taskTrees(path.join(root, 'planning'), [root, ...declared], written), ...lineTrees(root)]
 
-module.exports = { taskTrees, treeOf, withTaskTrees, claimed }
+module.exports = { taskTrees, treeOf, withTaskTrees, claimed, besideRepo, headOf }

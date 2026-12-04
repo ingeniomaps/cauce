@@ -47,7 +47,7 @@ const FLAGS = {
   offboard: ['--to'],
   done: ['--fields', '--line', '--skip-roots', '--reviewer'],
   review: ['--pr', '--branch'],
-  'review-take': ['--json'],
+  'review-take': ['--json', '--line'],
   'review-read': ['--files', '--label', '--session'],
   governed: ['--json', '--service'],
   evidence: ['--json', '--task'],

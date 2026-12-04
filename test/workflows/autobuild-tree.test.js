@@ -132,6 +132,13 @@ test('con --task, una revisión con hallazgos no cierra ni escribe: para con lo 
   assert.doesNotMatch(blocked.result.detail, /pasá el WIP a phase: Build/)
 })
 
+// Caso 634: en una línea, la toma va con `--line`, como el resto de los comandos que la sesión corre.
+test('con una línea, review-take se corre con --line', async () => {
+  const run = await crossing({}, { args: '--line pagos --role review --task T-1' })
+  const take = run.prompts.find((one) => one.key === 'Take|review-take:T-1').prompt
+  assert.match(take, /node tools\/ops\.js review-take \S+\/planning T-1 --line pagos(?: --runner-\S+ \S+)? --json/)
+})
+
 test('con --task, si review-take no la toma, para con su motivo y no revisa nada', async () => {
   const run = await crossing({ 'Take|review-take:T-1': { ok: false,
     details: 'la rama task/T-1 no está en origin de /w/api' } })

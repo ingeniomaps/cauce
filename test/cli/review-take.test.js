@@ -277,3 +277,20 @@ test('la punta que el clon ya tenía cuenta aunque no tenga entrada propia en el
   assert.equal(git(at.tree, 'rev-parse', 'HEAD').stdout.trim(), fixed)
   assert.equal(reached(at, at.commit), '', 'la punta que dejó atrás era la reescrita, que ya no alcanza ningún ref')
 })
+
+// Caso 634: dentro de una línea, quien revisa toma la tarea con `--line`, como `context`, `claim` y `done`. El WIP es
+// el del runner de la línea, y una línea que no está declarada se niega sin escribir nada.
+test('con --line, review-take escribe el WIP del runner de la línea y se niega con una línea no declarada', () => {
+  const at = reviewBench('634-take-line', 'sidecar')
+  assert.equal(as(REVIEWER, at.two, ['line', at.two, 'pagos', 'api']).status, 0)
+  const taken = as(REVIEWER, at.two, ['review-take', at.p2, 'dividir', '--line', 'pagos', '--json'])
+  assert.equal(taken.status, 0, said(taken))
+  assert.equal(JSON.parse(taken.stdout).wipFile, 'wip/b1-line-pagos.md')
+  assert.ok(!fs.existsSync(path.join(at.p2, 'wip', 'b1.md')), 'no escribe el WIP de la principal')
+  const context = JSON.parse(as(REVIEWER, at.two, ['context', at.p2, '--line', 'pagos', '--json']).stdout)
+  assert.equal(context.task && context.task.slug, 'dividir')
+  assert.equal(context.wip && context.wip.phase, 'Review')
+  const unknown = as(REVIEWER, at.two, ['review-take', at.p2, 'restar', '--line', 'otra'])
+  assert.equal(unknown.status, 2, said(unknown))
+  assert.match(said(unknown), /la línea otra no está declarada/)
+})
