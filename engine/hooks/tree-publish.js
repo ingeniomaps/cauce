@@ -31,7 +31,7 @@ const { local } = require('../planning/view')
 
 // Lo que, corrido desde un subagente, publicaría todo lo propio pendiente sin ser su canal. El canal, aparte: una
 // prueba recorre cada llamada a `publishOwn` del CLI y falla hasta que su comando esté en una de las dos (R27).
-const HELD = ['tasks sync', 'tasks consolidate', 'release', 'offboard']
+const HELD = ['tasks sync', 'tasks consolidate', 'tasks migrate', 'release', 'offboard']
 const CHANNEL = ['claim', 'done', 'review']
 // Lo que deja un commit en el árbol. `pull`, `merge` y los demás lo dejan sin decir `commit`, y frenan a `sync` igual
 // que uno a mano (revisión del caso 629).

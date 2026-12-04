@@ -30,8 +30,10 @@ const GITIGNORE = 'people/*/scratch/\n'
 function tasks(sub, dir, cli) {
   if (sub === 'sync') return require('./tasks-sync').sync(dir, cli)
   if (sub === 'consolidate') return require('./tasks-consolidate').consolidate(dir, cli.positional[3], cli)
+  if (sub === 'migrate') return require('./tasks-migrate').migrate(dir, cli)
   if (sub !== 'init') {
-    fail(`ops tasks: subcomando desconocido ${sub || '(ninguno)'}; hoy están «init», «sync» y «consolidate»`, USAGE)
+    fail(`ops tasks: subcomando desconocido ${sub || '(ninguno)'}; hoy están «init», «sync», «consolidate» y `
+      + '«migrate»', USAGE)
   }
   if (cli.has('--now')) fail('ops tasks init: --now es de sync, que publica; init no empuja nada', USAGE)
   if (cli.has('--resolve')) fail('ops tasks init: --resolve es de sync, que es quien retiene', USAGE)

@@ -949,9 +949,19 @@
     "branches": 96,
     "functions": 95
   },
+  "engine/cli/tasks-migrate.js": {
+    "lines": 97,
+    "branches": 56,
+    "functions": 87
+  },
   "engine/core/review-trees.js": {
     "lines": 97,
     "branches": 74,
+    "functions": 100
+  },
+  "engine/planning/migrate.js": {
+    "lines": 94,
+    "branches": 80,
     "functions": 100
   }
 }

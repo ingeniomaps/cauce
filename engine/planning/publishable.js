@@ -256,4 +256,5 @@ function classify(rows, options) {
   return verdict
 }
 
-module.exports = { publishable, classify, ownerOfPath, missingReview, consolidated, byHand, milestoneRefused }
+module.exports = { publishable, classify, ownerOfPath, missingReview, consolidated, byHand, milestoneRefused,
+  createsIn }

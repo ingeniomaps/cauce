@@ -106,7 +106,7 @@ test('desde un subagente, un ops que publica todo lo propio frena; su canal pasa
   for (const command of ['node tools/ops.js tasks sync .', 'node tools/ops.js tasks sync . --now',
     'npm run ops -- tasks sync .', 'npx cauce tasks sync .', 'node tools/ops.js tasks consolidate .',
     'node tools/ops.js release planning beto.cobros', 'node tools/ops.js offboard . beto',
-    'timeout 60 node tools/ops.js tasks sync .']) {
+    'node tools/ops.js tasks migrate . --to people/ana --apply', 'timeout 60 node tools/ops.js tasks sync .']) {
     blocked('tree-publish', shell(ops, command, SUB), SUBAGENT)
     passes(shell(ops, command))
   }
@@ -122,6 +122,7 @@ test('cada comando del CLI que publica el árbol está clasificado: frenado desd
   const BY_FILE = {
     'claims-tree.js': ['claim', 'release'], 'done.js': ['done'], 'done-review.js': ['done'], 'review.js': ['review'],
     'tasks-closing.js': ['tasks sync'], 'tasks-consolidate.js': ['tasks consolidate'], 'offboard.js': ['offboard'],
+    'tasks-migrate.js': ['tasks migrate'],
   }
   const cli = path.join(__dirname, '..', '..', 'engine', 'cli')
   const calling = fs.readdirSync(cli).filter((name) => name !== 'tasks-publish.js' && name.endsWith('.js'))

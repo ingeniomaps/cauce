@@ -217,7 +217,7 @@ test('sin la clave tasks, consolidate se niega con exit 2 y nada cambia', () => 
   assert.match(off.stderr, /el modo de tareas no está prendido: falta la clave tasks en ops\.config\.json/)
   const unknown = as(ANA, at.one, ['tasks'])
   assert.equal(unknown.status, 2)
-  assert.match(unknown.stderr, /hoy están «init», «sync» y «consolidate»/)
+  assert.match(unknown.stderr, /hoy están «init», «sync», «consolidate» y «migrate»/)
   const missing = as(ANA, at.one, ['tasks', 'consolidate', at.one])
   assert.equal(missing.status, 2, said(missing))
   assert.match(missing.stderr, /falta el hito/)

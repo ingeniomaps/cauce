@@ -209,6 +209,13 @@ function check(dir, cli) {
   warnings.push(...PC.unverifiableAcceptance(milestones))
   // Lo hecho es la unión: una tarea del árbol que cerró quien la revisó deja el WIP de quien la construyó apuntándola.
   warnings.push(...PC.staleWips(wips, V.done(view, doneRead)))
+  // Con el modo prendido, la cola de ops se sigue tomando con la mecánica de antes hasta que se migra (caso 637).
+  const left = view.tree ? milestones.length : 0
+  if (left) {
+    warnings.push(`el planning/ de ops tiene ${left} hito(s) en cola con el modo de tareas prendido: se toman con la `
+      + 'mecánica de antes (claims/ de ops, commit y push a mano). Llevalos al árbol con ops tasks migrate <ops-root> '
+      + '--to <alcance>, que sin --apply sólo los lista.')
+  }
   // El árbol de una revisión que cerró otra persona no lo retira ningún cierre de esta máquina (caso 636).
   if (view.tree) {
     warnings.push(...require('../core/review-trees').leftover(path.resolve(root, '..'), V.done(view, doneRead).set))

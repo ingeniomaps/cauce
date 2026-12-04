@@ -42,7 +42,7 @@ const FLAGS = {
   claim: ['--json', '--line', '--here'],
   runners: ['--json'],
   worktree: ['--json', '--line'],
-  tasks: ['--now', '--resolve', '--background'],
+  tasks: ['--now', '--resolve', '--background', '--to', '--apply'],
   release: ['--line'],
   offboard: ['--to'],
   done: ['--fields', '--line', '--skip-roots', '--reviewer'],
