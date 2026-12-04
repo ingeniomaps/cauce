@@ -12,6 +12,7 @@ const CL = require('../planning/claims')
 const CS = require('../planning/close')
 const CT = require('../planning/contracts')
 const DP = require('../planning/dependents')
+const LN = require('../planning/lines')
 const { published } = require('../planning/reviews')
 const ST = require('../planning/state')
 const V = require('../planning/view')
@@ -75,7 +76,6 @@ function closeReviewed(dir, slug, cli, { writeEntry, laneOf }) {
     return fail('--reviewer es del modo de tareas: cierra la tarea que otra persona publicó en Review. Sin la clave '
       + 'tasks, quien revisa cierra con ops done como siempre.', USAGE)
   }
-  if (cli.has('--line')) return fail('--reviewer no lleva --line: la línea es de quien construyó la tarea.', USAGE)
   const { me, mounted, errors } = view.tree
   if (!mounted || !me) return fail(errors[0] || 'modo de tareas: no se sabe quién sos', USAGE)
   const state = ST.snapshot(root)
@@ -96,7 +96,10 @@ function closeReviewed(dir, slug, cli, { writeEntry, laneOf }) {
       + `${slug}.md) ${claim ? 'no dice phase: review' : 'no está'}. Pasa a Review cuando ${found.owner} corre ops `
       + `review con el PR; si ya lo hizo, traelo con ops tasks sync.`, REFUSED)
   }
-  const from = CL.runner('', path.join(root, '..'))
+  // Dentro de una línea, el WIP de la revisión es el del runner de la línea, el que escribió `review-take --line`.
+  const asked = LN.sessionLine(root, cli.value('--line'))
+  if (asked.error) return fail(asked.error, USAGE)
+  const from = CL.runner(asked.id, path.join(root, '..'))
   const lane = laneOf(found.task, P.readWips(root), P.wipName(from))
   const target = writeEntry(root, found.task, { cli, home: view.tree.dir, lane,
     extra: { owner: found.owner, reviewer: me.key } })
