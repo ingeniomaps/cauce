@@ -470,6 +470,7 @@ declared
 declares
 declaring
 decline
+declined
 decompose
 dedupe
 default

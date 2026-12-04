@@ -102,7 +102,7 @@ diseño — eso vive en el commit y en el código.
   otro repositorio, una carpeta suelta— se lee como sin montar. Prenderla lo confirma una persona, también sin destino,
   y la línea que ofrece el bloqueo para el archivo de aprobación ahora se puede pegar. A dónde puede publicar un push lo
   decide una función aparte del guard, que va a usar también la sincronización del árbol; lo que el guard frena no
-  cambió. `ops tasks init` crea el árbol, o lo monta si el remoto ya lo tiene, sin empujar. `ops tasks sync` trae al
+  cambió. `ops tasks init` crea el árbol y publica su commit inicial, o lo monta si el remoto ya lo tiene. `ops tasks sync` trae al
   árbol lo que publicaron los demás sin pisar lo que esta máquina escribe: lo modificado en local se queda en disco y se
   nombra, los commits sin empujar se rebasan sobre lo publicado, y un árbol publicado con rutas que no se pueden
   escribir o con symlinks que salen de él se niega sin integrar nada. `ops tasks sync --now` publica lo propio, a
@@ -268,6 +268,28 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **Los comandos que deciden sobre un reclamo integran el árbol antes** (caso 641). Después de pasar un hito a otra
+  máquina con `--here`, la máquina de antes seguía reservando y cerrando sus tareas mientras no corriera `sync`, y la
+  publicación siguiente llevaba esa reserva al remoto. `ops claim`, `release`, `done`, `worktree` y `review-take` traen
+  ahora lo publicado antes de leer el estado; sin red deciden con lo de la máquina y lo dicen. De paso, `claim` ve la
+  dependencia que otra persona acaba de cerrar, y `review-take` la reserva que acaba de pasar a Review.
+- **El cierre del día que el sync del hook no pudo integrar queda dicho** (caso 642). Sin red al fin de sesión, pasada
+  la hora de cierre, no quedaba ningún rastro y `ops context` no mostraba nada con la red de vuelta. Ahora muestra la
+  línea `SYNC` hasta que algo propio sale.
+- **`ops tasks init` publica el commit inicial del árbol** (caso 643). Dos máquinas que lo corrían antes de la primera
+  publicación creaban cada una su rama, sin historia común, y `sync` se negaba para siempre. Si no puede publicarlo no
+  crea nada, y desde un subagente frena. En sidecar exige que `tasks.repo` sea el `origin` de la instancia: con otro
+  remoto montaba un árbol que `sync` después rechazaba. La negativa de `sync` por historias sin relación dice la salida.
+- **`ops evidence` lee también el `done/` del árbol de tareas** (caso 644): antes contestaba que la entrada no existía.
+- **Revisarse entre dos personas tiene salida dicha** (caso 645). El runner que espera la revisión de su tarea no toma
+  otra, así que `ops review-take` se negaba en las dos máquinas. La negativa y la guía dicen ahora que se revisa con
+  otro `CAUCE_RUNNER`.
+- **Lo menor que dejó la prueba de punta a punta del modo de tareas** (caso 640). Una `tasks.closing` que no es `HH:MM`
+  ya no deja a la máquina sin cierre: vale 17:00 y `sync` lo avisa. `claim` dice por qué no leyó el árbol cuando no
+  sabe quién sos, `check` no repite el error de un `people.json` ilegible, `ops tasks migrate` sin `--apply` pasa desde
+  un subagente, y el aviso de otra `consolidate/*` se va cuando esa rama entró por squash. La guía `tasks.md` corrige
+  el orden en que `context` ofrece el trabajo, qué excepciones no escribe un agente, cuándo `sync` nombra un commit a
+  mano, cómo se vuelve a montar el árbol y qué pasa sin `timeZone`.
 - **El árbol de una revisión se cierra cuando otra persona cierra la tarea** (caso 627). El guard lo abría mientras el
   WIP de quien revisa y la reserva del dueño siguieran en Review, y cerrar con `ops done --reviewer` no toca la reserva,
   así que el árbol seguía abierto con la tarea ya cerrada. Ahora una tarea en cualquier `done/` —el de ops, el del árbol o uno
