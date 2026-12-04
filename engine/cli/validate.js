@@ -209,6 +209,10 @@ function check(dir, cli) {
   warnings.push(...PC.unverifiableAcceptance(milestones))
   // Lo hecho es la unión: una tarea del árbol que cerró quien la revisó deja el WIP de quien la construyó apuntándola.
   warnings.push(...PC.staleWips(wips, V.done(view, doneRead)))
+  // El árbol de una revisión que cerró otra persona no lo retira ningún cierre de esta máquina (caso 636).
+  if (view.tree) {
+    warnings.push(...require('../core/review-trees').leftover(path.resolve(root, '..'), V.done(view, doneRead).set))
+  }
   warnings.push(...require('../planning/links').linkWarnings(path.resolve(root, '..')))
   warnings.push(...R.coverageWarnings(path.resolve(root, '..'), done))
   errors.push(...DE.surfaceWithoutTests(done.entries, R.commitFiles(path.resolve(root, '..')), new Set(adopted)))

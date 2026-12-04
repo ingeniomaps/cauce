@@ -12,6 +12,7 @@ const CL = require('../planning/claims')
 const CS = require('../planning/close')
 const CT = require('../planning/contracts')
 const DP = require('../planning/dependents')
+const RT = require('../core/review-trees')
 const LN = require('../planning/lines')
 const { published } = require('../planning/reviews')
 const ST = require('../planning/state')
@@ -107,14 +108,18 @@ function closeReviewed(dir, slug, cli, { writeEntry, laneOf }) {
   // El WIP propio que llevaba la revisión queda en IDLE, como en el cierre de siempre; el de quien construyó es suyo.
   const own = P.readWip(root, from)
   const wipFile = path.join(root, 'wip', `${P.wipName(from)}.md`)
+  let reviewed = null
   if (own && own.task === slug) {
     const before = fs.readFileSync(wipFile, 'utf8')
+    reviewed = { service: own.service, commit: P.frontmatter(before)('commit') }
     const after = CS.idleWip(before)
     if (after !== before) fs.writeFileSync(wipFile, after)
   }
   const mine = fs.readFileSync(target, 'utf8')
   const result = TP.publishOwn(path.resolve(root, '..'), { reason: 'waits', atomic: [`done/${slug}.md`] })
   report({ slug, owner: found.owner, treeDir: view.tree.dir, branch, target, mine }, result)
+  const retired = reviewed ? RT.retire(path.resolve(root, '..'), slug, reviewed) : ''
+  if (retired) console.log(retired)
   VA.check(dir, { has: (flag) => flag === '--skip-roots' && cli.has('--skip-roots'),
     value: (flag) => (flag === '--closed' ? slug : '') })
 }
