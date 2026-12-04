@@ -42,6 +42,7 @@ const SYSTEM_FILES = [
   'planning/delivery/flags.md',
   'planning/delivery/multi-repo.md',
   'planning/delivery/teamwork.md',
+  'planning/delivery/tasks.md',
   'organization/roles/README.md',
   'flows/000-template.md',
   'flows/README.md',

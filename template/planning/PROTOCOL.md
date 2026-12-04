@@ -96,13 +96,18 @@ invariantes.
     ni la tarea ni el WIP lo saben. Quien construye saltea Review y QA, que son de quien revisa, y se detiene acá
     con el WIP en `phase: Review`. Quien revisa toma la tarea por ese estado, corre Review, Verify y QA sobre lo
     commiteado y hace Done; si no aprueba, no corrige: anota los hallazgos en `## Bloqueos` del WIP y lo devuelve a
-    `phase: Build` (`delivery/teamwork.md`, «Una sesión construye y otra revisa»).
+    `phase: Build` (`delivery/teamwork.md`, «Una sesión construye y otra revisa»). Con el árbol de tareas quien revisa
+    puede estar en otra máquina: quien construye empuja la rama y corre `ops review <planning> <tarea> --pr <url>`, y
+    quien revisa corre `/autobuild --role review --task <tarea>`, que trae la rama con `ops review-take` y cierra con
+    `ops done --reviewer` (`delivery/tasks.md`, «Revisar la tarea de otra persona»).
 13. Done: sacar la tarea de la cola, escribir su evidencia en `done/<slug>.md`, limpiar WIP, soltar
     el reclamo y cerrar la épica si no le queda ninguna historia abierta. `ops done <planning> <tarea>
     --fields <archivo>` —con `--line` en una sesión de línea— hace las cinco en una llamada: el archivo
     lleva una línea `campo: valor` por cada campo que juzgaste —done, qa, tests, commit, review,
     critique, y decisions si hubo alguna—, y acept, fecha y lane los lee del disco; si algo está mal no escribe nada. No
-    commitea. El estado de planning se
+    commitea, salvo con el árbol de tareas: ahí no edita el hito ni la épica, y publica en el momento el cierre que
+    otra persona espera, y lo demás sale con el cierre del día (`delivery/tasks.md`, «Cuándo se publica»). Sin el
+    árbol, el estado de planning se
     commitea en la rama en la que está el repositorio de la instancia. Si ésa es una rama viva que no
     admite push, va a **una** rama de trabajo que se acumula, con un solo PR abierto: la que ya exista,
     y no una nueva por cada cambio de estado.
