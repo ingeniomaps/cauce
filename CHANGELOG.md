@@ -36,8 +36,12 @@ diseño — eso vive en el commit y en el código.
 - **`ops tasks migrate <ops-root> --to <alcance> [--apply]`** (caso 637) lleva al árbol de tareas los hitos que siguen
   en `BACKLOG.md` y `backlog/` del `planning/` de ops. En un alcance compartido les pone el prefijo y el `owner`. Los
   publica juntos, y recién entonces los saca de ops, sin commitear. Se niega mientras haya una tarea de ops tomada o en
-  un WIP. Sin `--apply` sólo los lista. `check` avisa mientras ops tenga cola con el modo de tareas prendido. El inbox
-  y las acciones humanas quedan para el caso 638.
+  un WIP. Sin `--apply` sólo los lista. `check` avisa mientras ops tenga cola con el modo de tareas prendido.
+- **`ops tasks migrate` lleva también el inbox y las acciones humanas** (caso 638): las entradas de `inbox/<sección>/`,
+  las viñetas con nombre de `INBOX.md` (cada una a su archivo) y las acciones pendientes de `human/`, al mismo alcance
+  y en la misma publicación que los hitos. A una acción sin `for:` le pone el de quien migra, y lo dice. La prosa de
+  `INBOX.md`, sus viñetas sin nombre, `HUMAN_ACTIONS.md` y las acciones resueltas se quedan en ops. `check` las cuenta
+  en su aviso mientras queden.
 - **Un rojo declarado en `gate-known-red` vence** (caso 560). Cada fila puede terminar en `· vence AAAA-MM-DD`; vencida
   no cuenta, y `verify` vuelve a frenar nombrando el vencimiento: renovarla es volver a decidirla. Una fila sin fecha
   sigue contando en esta versión y `check` lo avisa: **deja de contar en la minor siguiente**, así que conviene
