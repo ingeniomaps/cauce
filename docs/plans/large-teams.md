@@ -712,11 +712,11 @@ entraron en la fase 1:
 
 **Fase 3 — escala.**
 
-16. Las líneas por persona: declaración en el árbol, rama `line/<person>-<line>` y la comprobación de que no choque.
-    `ops review-take` no recibe `--line` y la revisión entre máquinas no se corrió dentro de una línea (caso 605).
-17. El orden entre alcances en `ops context`, con el resumen de lo que espera (sección 9). Ahí entra que quien
-    construyó vea que otra persona le cerró la tarea: hoy lo dice sólo `done/<tarea>.md`, y `check` le pide soltar la
-    reserva (caso 605).
+16. Las líneas por persona: declaración en el árbol, rama `line/<person>-<line>` y la comprobación de que no choque
+    (caso 633). `ops review-take --line`, y la revisión entre máquinas dentro de una línea (caso 634).
+17. El orden entre alcances en `ops context`, con el resumen de lo que espera (sección 9; caso 635). Que quien
+    construyó vea que otra persona le cerró la tarea ya estaba: `context` lo dice con `STALE … La cerró <quien>…` y
+    `check` le pide soltar la reserva (caso 605), medido el 2026-12-03.
 
 **Fase 4 — ciclo de vida.**
 
@@ -827,9 +827,8 @@ lidera. De lo de quien se fue, quien lidera sólo borra o mueve: editarlo o crea
 **Tomadas** (las razones viven en la sección que se nombra):
 
 - **2026-11-23 — Las líneas son por persona:** declaración en `people/<person>/lines/<line>.json` y rama
-  `line/<person>-<line>`; hoy se declaran en el `ops.config.json` compartido y su rama es `line/<línea>`
-  (`engine/core/line-trees.js:21`), así que dos personas en la misma línea comparten rama. Sin modo de tareas, todo sigue
-  como hoy.
+  `line/<person>-<line>`. Hasta el caso 633 se declaraban en el `ops.config.json` compartido y su rama era
+  `line/<línea>`, así que dos personas en la misma línea compartían rama. Sin modo de tareas, todo sigue como antes.
 - **2026-11-23 — Los comandos van en el grupo `ops tasks`:** `sync`, `move`, `repoint` y `leave`. Lo separa de
   `ops integration sync`, que ya existe.
 - **2026-11-23 — El candado de `sync`** usa el mecanismo del de máquina con un archivo propio por worktree (sección 8).

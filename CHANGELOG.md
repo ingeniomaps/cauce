@@ -18,6 +18,17 @@ diseño — eso vive en el commit y en el código.
 
 ### Agregado
 
+- **Con el árbol de tareas, una línea de trabajo es de una persona** (caso 633). `ops line` la declara en
+  `people/<vos>/lines/<línea>.json` del árbol, que sale con el cierre del día, y su rama es `line/<vos>-<línea>`: dos
+  personas que eligen el mismo nombre ya no empujan a la misma rama. Se niega si esa rama es de otra declaración del
+  árbol o ya existe en el remoto, y el retiro borra la declaración. Las `lines` de `ops.config.json` no declaran nada
+  en ese modo, y `check` da error nombrando el `ops line` que las pasa. Sin la clave `tasks`, todo como antes.
+- **`ops review-take` recibe `--line`** (caso 634), y `/autobuild <línea> --role review --task <tarea>` se lo pasa. La
+  sesión que revisa dentro de una línea queda alcanzada por el guard de la línea —antes no lo estaba y podía escribir
+  en el checkout principal— y escribe en el árbol de su revisión, no en el de la revisión de otro runner.
+- **`ops context` resume lo que espera en tus equipos y en lo global** (caso 635): una línea `WAITING` por alcance,
+  con cuántos hitos y tareas nadie reclamó y el que más tiempo lleva esperando, desde la fecha en que su archivo entró
+  al árbol. En `--json`, `waitingScopes`.
 - **Un rojo declarado en `gate-known-red` vence** (caso 560). Cada fila puede terminar en `· vence AAAA-MM-DD`; vencida
   no cuenta, y `verify` vuelve a frenar nombrando el vencimiento: renovarla es volver a decidirla. Una fila sin fecha
   sigue contando en esta versión y `check` lo avisa: **deja de contar en la minor siguiente**, así que conviene
