@@ -130,7 +130,16 @@ node tools/ops.js line . pagos backend-pagos
 
 Declara la línea en `ops.config.json` —`"lines": { "pagos": ["backend-pagos"] }`, que se commitea— y arma,
 dentro de la carpeta de sesión, un worktree de cada repositorio en `lines/pagos/<repo>/`, en la rama
-`line/pagos`. La rama sale de la rama viva del repositorio, no de donde esté parado su checkout. En disco la línea
+`line/pagos`. La rama sale de la rama viva del repositorio, no de donde esté parado su checkout.
+
+Con el árbol de tareas —la clave `tasks`— una línea es de una persona: se declara en tu carpeta del árbol,
+`people/<vos>/lines/pagos.json`, que sale con el cierre del día, y la rama es `line/<vos>-pagos`, así que dos
+personas que eligen el mismo nombre no empujan a la misma rama. `ops line` se niega si esa rama ya es de otra
+declaración del árbol o ya existe en el remoto de un repositorio que la línea suma —sin `origin` o sin red, sólo lo
+avisa—, y `check` da error si `ops.config.json` trae `lines`: ahí no
+declaran nada, y cada una se pasa con `ops line`. Lo demás es igual.
+
+En disco la línea
 aparece como un árbol por repositorio porque eso es lo que la aísla: la principal sigue en `backend-pagos/` y la
 línea trabaja en `lines/pagos/backend-pagos/`, cada una en su rama. Que el frente viva en un repositorio que la
 principal también trabaja es lo normal, no un caso aparte. La sesión de la línea escribe sólo en sus árboles y en

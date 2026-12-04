@@ -131,7 +131,7 @@ function print(report, name) {
 // árboles, sus ramas, los enlaces de su carpeta y su declaración—. En seco dice qué falta; con `--apply` se
 // niega si algo no llegó o tiene cambios sin commitear, porque lo que se retira no vuelve.
 function retire(root, name, cli) {
-  const branch = `${LNP.BRANCH}${name}`
+  const branch = LT.branchOf(root, name)
   const repos = LT.trees(root).filter((one) => one.line === name).map(({ repo, source, tree }) => {
     const live = LNP.startPoint(source)
     const has = branchExists(source, branch)
@@ -187,9 +187,13 @@ function retire(root, name, cli) {
     try { fs.rmdirSync(lines) } catch { /* quedan otras líneas */ }
     report.leftover = fs.existsSync(folder) ? folder : ''
     const config = LT.config(root)
-    delete config.lines[name]
-    if (!Object.keys(config.lines).length) delete config.lines
-    fs.writeFileSync(path.join(root, 'ops.config.json'), `${JSON.stringify(config, null, 2)}\n`)
+    const own = LT.tasksMode(config) && LT.ownTree(root)
+    if (own) fs.rmSync(path.join(own.dir, 'people', own.key, LT.DIR, `${name}.json`), { force: true })
+    else {
+      delete config.lines[name]
+      if (!Object.keys(config.lines).length) delete config.lines
+      fs.writeFileSync(path.join(root, 'ops.config.json'), `${JSON.stringify(config, null, 2)}\n`)
+    }
     report.applied = true
   }
   if (cli.has('--json')) return console.log(JSON.stringify(report))
@@ -214,7 +218,9 @@ function retire(root, name, cli) {
       + 'nadie: sacales el `line:` para que los tome la principal, o retirala cuando estén')
   }
   if (report.applied) {
-    console.log(`✓ retirada: sin árboles, sin ${branch} y fuera de ops.config.json, que hay que commitear`)
+    console.log(`✓ retirada: sin árboles, sin ${branch} y ${LT.tasksMode(LT.config(root))
+      ? `sin su declaración en ${LT.home(root)}, que sale con el cierre del día`
+      : 'fuera de ops.config.json, que hay que commitear'}`)
     if (report.leftover) console.log(`  quedó ${report.leftover} con algo que no es de la línea: miralo y borralo`)
   } else if (held.length) console.log('  todavía no se puede retirar')
   else console.log(`Para hacerlo: ops lines join <ops-root> ${name} --apply`)

@@ -156,7 +156,7 @@ function env(dir, name, cli) {
   const session = config.mode && LT.sessionOf(root, config)
   if (!session) return fail(`${root} no es una instancia sidecar con líneas.`, USAGE)
   const repos = LT.declared(root, config)[name]
-  if (!repos) return fail(`la línea ${name || '(sin nombre)'} no está declarada en ops.config.json.`, USAGE)
+  if (!repos) return fail(`la línea ${name || '(sin nombre)'} no está declarada en ${LT.home(root, config)}.`, USAGE)
   const apply = cli.has('--apply')
   const report = []
   for (const repo of repos) {

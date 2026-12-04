@@ -121,6 +121,13 @@ function validateOpsConfig(config) {
   validateInbox(config.inbox, errors)
   validateComments(config.comments, errors)
   validateLines(config.lines, errors)
+  // En modo de tareas una línea es de una persona y se declara en el árbol (caso 633, decisión 1).
+  if (LT.tasksMode(config) && config.lines && typeof config.lines === 'object' && Object.keys(config.lines).length) {
+    const how = Object.entries(config.lines).map(([name, repos]) => `ops line <ops-root> ${name}${Array.isArray(repos)
+      ? repos.map((one) => ` ${one}`).join('') : ''}`).join('; ')
+    errors.push('ops.config.json: en modo de tareas las líneas son por persona y lines no declara ninguna. Pasá cada '
+      + `una a tu carpeta del árbol (${how}) y sacala de acá.`)
+  }
   validateGuards(config.guards, errors)
   return errors
 }

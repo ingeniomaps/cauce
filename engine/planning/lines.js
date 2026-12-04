@@ -100,10 +100,11 @@ function sessionLine(root, asked) {
       // Si la trajo la variable y no `--line`, el arreglo es otro: la sesión tiene exportado el id de una línea vieja.
       if (!asked) {
         const fix = C.fromFlag() ? 'sacá la bandera, o pasá' : 'sacá la variable, o exportá'
-        return { error: `${declaredAs(declared)} trae la línea ${line}, que no está declarada en ops.config.json: `
+        return { error: `${declaredAs(declared)} trae la línea ${line}, que no está declarada en `
+          + `${LT.home(path.join(root, '..'))}: `
           + `${fix} el id de una línea que exista.` }
       }
-      return { error: `la línea ${line} no está declarada en ops.config.json. Se arma con `
+      return { error: `la línea ${line} no está declarada en ${LT.home(path.join(root, '..'))}. Se arma con `
         + `\`ops line <ops-root> ${line} <repo>...\`` }
     }
     return { line, id: line, legacy: false }
@@ -294,7 +295,7 @@ function declaredStatus(root, instance) {
   const byRepo = new Map()
   const declared = names.map((name) => {
     const repos = trees.filter((one) => one.line === name).map(({ repo, source, tree }) => {
-      const branch = `${BRANCH}${name}`
+      const branch = LT.branchOf(ops, name)
       const exists = fs.existsSync(tree)
       const at = exists ? treeAt(tree) : registeredAt(source, tree)
       // Se cuenta lo que tiene el árbol, no la rama que debería tener: con el árbol en otra, la de la línea no dice

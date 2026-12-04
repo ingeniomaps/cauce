@@ -163,8 +163,9 @@ decidió, en `docs/issues/` del repositorio de Cauce, que no viaja en el paquete
   referencia. Para partir de otra, se crea antes la rama con `git branch line/<nombre> <ref>` (caso 395).
 - `ops line` no enlaza los repos vecinos que la línea no trabaja: se suman a la línea, con su árbol y en su rama, y eso
   lo aprueba la persona (casos 420 y 551).
-- Una rama `line/<persona>-<línea>` hace que `ops line` y `ops lines` avisen que el árbol está en otra rama, y no hay
-  dónde declarar otra forma de nombrarla. El aviso no frena y el retiro funciona con esa rama (caso 482).
+- Sin el árbol de tareas, una rama `line/<persona>-<línea>` hace que `ops line` y `ops lines` avisen que el árbol
+  está en otra rama, y no hay dónde declarar otra forma de nombrarla. El aviso no frena y el retiro funciona con esa
+  rama (caso 482). Con el árbol de tareas, `line/<persona>-<línea>` es la rama de siempre (caso 633).
 - No hay ganchos `lineSetup` ni `lineTeardown`: el retiro de `ops lines join` avisa qué queda por bajar (caso 544).
 - `ops claim` y los demás comandos que reciben un planning no lo buscan hacia arriba: desde una subcarpeta o desde la
   raíz de la instancia fallan, y se les pasa la ruta de `planning/` (caso 139).

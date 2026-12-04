@@ -12,7 +12,7 @@ const path = require('node:path')
 
 const { execute, executeAll } = require('../../engine/hooks/run')
 
-const DECIDES = /una línea —su rama, sus árboles, lo que escribe en ops\.config\.json— la decide la persona/
+const DECIDES = /una línea —su rama, sus árboles, su declaración— la decide la persona/
 
 function instance(name, lines) {
   const { target } = installedProject(name, 'claude')

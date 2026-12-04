@@ -83,7 +83,7 @@ function ignoreLines(session) {
 function plant(session, name, repo, warnings, options = {}) {
   const source = path.join(session, repo)
   const tree = LT.treeOf(session, name, repo)
-  const branch = `${BRANCH}${name}`
+  const branch = options.branch || `${BRANCH}${name}`
   // La rama viva, pedida una vez y sólo si hace falta: la usan el freno del árbol borrado y la rama nueva.
   let known
   const liveOf = () => (known === undefined ? (known = LNP.startPoint(source)) : known)
@@ -207,6 +207,18 @@ function assemble(root, name, given, options = {}) {
   const top = git(root, 'rev-parse', '--show-toplevel')
   if (top.status !== 0) return no(`${root} no está en un repositorio git.`, REFUSED)
   const instance = real(top.stdout.trim())
+  // En modo de tareas la línea es de quien la declara (caso 633): su rama lleva su clave, y se declara en su carpeta.
+  const own = LT.tasksMode(config) ? LT.ownTree(root) : null
+  if (LT.tasksMode(config) && (!own || !isDir(own.dir))) {
+    return no('en modo de tareas una línea es de una persona: hace falta el árbol montado y tu entrada en '
+      + 'organization/people.json para saber de quién es.', REFUSED)
+  }
+  const branch = LT.branchOf(root, name, config)
+  const taken = own && LT.clash(LT.declarations(own.dir), own.key, name)
+  if (taken) {
+    return no(`la línea ${name} daría la rama ${branch}, que ya es de people/${taken.person}/${LT.DIR}/${taken.line}`
+      + '.json: elegí otro nombre.', REFUSED)
+  }
   const lines = LT.declared(root, config)
   const repos = [...new Set([...(lines[name] || []), ...given.map((one) => path.normalize(one).replace(/\/+$/, ''))])]
   for (const repo of repos) {
@@ -221,7 +233,19 @@ function assemble(root, name, given, options = {}) {
     }
   }
 
-  const warnings = []
+  // Una rama del remoto con ese nombre es de otra persona o de antes, salvo que el repositorio ya sea de esta línea.
+  const unchecked = []
+  for (const repo of own ? repos.filter((one) => !(lines[name] || []).includes(one)) : []) {
+    const remote = git(path.join(session, repo), 'ls-remote', '--heads', 'origin', `refs/heads/${branch}`)
+    if (remote.status === 0 && remote.stdout.trim()) {
+      return no(`${branch} ya existe en el remoto de ${repo}: es de otra línea o de antes, y empujar ahí la pisaría. `
+        + 'Elegí otro nombre.', REFUSED)
+    }
+    if (remote.status !== 0) unchecked.push(repo)
+  }
+
+  const warnings = unchecked.map((repo) => `${repo}: no se pudo mirar si ${branch} ya existe en su remoto (sin origin `
+    + 'o sin red); si existe, empujar la línea la pisaría.')
   // Dos líneas sobre el mismo repositorio no se pisan —cada una tiene su rama y su árbol—, pero el merge no lo
   // aísla nadie. Se permite y se dice; `ops lines` muestra qué archivos cambiaron las dos.
   for (const repo of repos) {
@@ -237,7 +261,7 @@ function assemble(root, name, given, options = {}) {
   const unlinked = unlinkSiblings(session, name)
   const trees = []
   for (const repo of repos) {
-    const planted = plant(session, name, repo, warnings, options)
+    const planted = plant(session, name, repo, warnings, { ...options, branch })
     if (planted.error) {
       const done = trees.length
         ? ` Quedaron armados ${trees.map((one) => one.tree).join(', ')}; repetir los reusa.` : ''
@@ -249,13 +273,20 @@ function assemble(root, name, given, options = {}) {
   // La pertenencia se escribe al final: con un árbol que no se pudo armar, la línea no queda declarada a medias.
   // Sin repositorios se declara igual: el frente se decide antes que el repositorio, y su sesión ya puede llevar
   // la planificación (caso 421). Los árboles se arman cuando una tarea de la línea los pide, en `ops worktree`.
-  const wrote = JSON.stringify(lines[name]) !== JSON.stringify(repos)
-  if (wrote) {
+  const changed = JSON.stringify(lines[name]) !== JSON.stringify(repos)
+  let wrote = ''
+  if (changed && own) {
+    wrote = `people/${own.key}/${LT.DIR}/${name}.json`
+    fs.mkdirSync(path.dirname(path.join(own.dir, wrote)), { recursive: true })
+    fs.writeFileSync(path.join(own.dir, wrote), `${JSON.stringify({ repos }, null, 2)}\n`)
+  } else if (changed) {
+    wrote = 'ops.config.json'
     config.lines = { ...(config.lines || {}), [name]: repos }
     fs.writeFileSync(path.join(root, 'ops.config.json'), `${JSON.stringify(config, null, 2)}\n`)
   }
 
-  return { line: name, session, trees, unlinked, warnings, declared: wrote }
+  return { line: name, session, trees, unlinked, warnings, declared: Boolean(wrote),
+    ...(wrote ? { declaredIn: wrote } : {}) }
 }
 
 function line(dir, name, given, cli) {
@@ -271,7 +302,7 @@ const unworked = (name) => `la línea ${name} todavía no trabaja ningún reposi
   + `cuando una tarea de la línea lo pide (ops worktree --line ${name}), o se suma con `
   + `ops line <ops-root> ${name} <repo>`
 
-function print({ line: name, trees, unlinked, warnings, declared }) {
+function print({ line: name, trees, unlinked, warnings, declaredIn: declared }) {
   for (const one of trees) {
     console.log(`${one.reused ? '=' : '✓'} ${one.tree}  (${one.branch})`)
     if (one.from) console.log(`  sale de: ${one.from}`)
@@ -283,7 +314,9 @@ function print({ line: name, trees, unlinked, warnings, declared }) {
     console.log(`  sin los enlaces de antes: ${unlinked.join(', ')} (una línea ya no enlaza lo que no trabaja)`)
   }
   if (!trees.length) console.log(`  ${unworked(name)}`)
-  if (declared) console.log('  ops.config.json declara la línea: commitealo, que es de donde la lee el equipo')
+  if (declared === 'ops.config.json') {
+    console.log('  ops.config.json declara la línea: commitealo, que es de donde la lee el equipo')
+  } else if (declared) console.log(`  ${declared} declara la línea: sale con el cierre del día`)
   console.log(`La línea ${name} se lleva desde esta misma sesión, en otra conversación: /autobuild ${name}, o `
     + `--line ${name} en context y claim. Cada árbol es un checkout aparte: sus dependencias se instalan adentro.`)
   for (const warning of warnings) console.log(`⚠ ${warning}`)

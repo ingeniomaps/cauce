@@ -171,7 +171,8 @@ function lineWork(root, task, repo, name, cli) {
   if (cli.has('--json')) return console.log(JSON.stringify(report))
   console.log(`${joined ? '✓' : '='} ${own.tree}  (${branch || 'sin rama'})`)
   if (report.joined) {
-    console.log(`  ${own.repo} se sumó a la línea ${name}: ops.config.json la declara con él, commitealo`)
+    console.log(`  ${own.repo} se sumó a la línea ${name}: ${joined.declaredIn} la declara con él, ${
+      joined.declaredIn === 'ops.config.json' ? 'commitealo' : 'sale con el cierre del día'}`)
   }
   if (joined && joined.unlinked.length) console.log(`  sin los enlaces de antes: ${joined.unlinked.join(', ')}`)
   for (const warning of warnings) console.log(`⚠ ${warning}`)
