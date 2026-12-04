@@ -97,8 +97,6 @@ diseño — eso vive en el commit y en el código.
 - **`legal-counsel`**: al escalar una preservación de evidencia, nombra la cadena de custodia: quién recolecta
   cada fuente, con qué método se exporta, qué verificación de integridad queda y dónde se guarda la copia
   (propuesta `2026-12.md`).
-- **`machine-learning-engineer`**: nombra a quién escalar, entre Privacy, Security, Legal y los data owners, lo
-  que no decide sobre datos (propuesta `2026-12.md`).
 - **`mobile-engineer`**: enumera la reconexión y el orden de llegada al diseñar y probar una sincronización, y la
   vigencia (expiración, uso único) al validar un enlace profundo (propuesta `2026-12.md`).
 - **`project-manager`**: un informe de estado nombra siempre baseline, actual, forecast, su confianza y su

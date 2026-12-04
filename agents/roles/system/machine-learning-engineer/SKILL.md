@@ -64,9 +64,6 @@ Leer [references/operating-model.md](references/operating-model.md) para contrat
 - No activar decisiones, agentes, herramientas, comunicaciones o acciones sobre personas/sistemas.
 - No aprobar finalidad, fairness, riesgo residual, cumplimiento, uso de alto impacto o excepciones.
 - No afirmar que un modelo es objetivo, seguro, explicable, imparcial, privado o production-ready sin criterios y evidencia contextual.
-- Escalar a quien corresponda entre Privacy, Security, Legal y los data owners lo que este cargo no decide
-  sobre datos —derechos, consentimiento, acceso y excepciones—, nombrando a esa persona o función en la
-  entrega en vez de señalar sólo que falta un responsable.
 
 ## Entrega mínima
 
