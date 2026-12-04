@@ -131,19 +131,50 @@ Probado:
 
 **Sin probar:** que la sesión escriba en el árbol de la revisión: revisar no lo pidió, y ese camino lo cubren el shim y las pruebas (`probe634real.out`, `line-review-tree.test.js`). Tampoco: otro runner, macOS y Windows.
 
+### Reapertura (2026-12-03)
+
+La sesión real no cerró por el camino que el caso arreglaba. `autobuild.js:2764` le dicta a quien revisa dentro de una
+línea `ops done … --line <línea> --reviewer`, y `done-review.js` se negaba: «--reviewer no lleva --line: la línea es de
+quien construyó la tarea» (`f4/base634b.out`, sacado del `.jsonl` de la sesión `c59b89a3`). El cierre salió sólo
+porque el modelo reintentó con `--runner-id`. Sin ese reintento, el WIP de la línea quedaba en Review.
+
+- **Arreglo.** `ops done --reviewer` resuelve `--line` con `sessionLine`, como `review-take`, y pasa a IDLE el WIP del
+  runner de la línea, que es el que escribió `review-take --line`. La negativa se quitó.
+- **Prueba.** La de `review-take --line` en `review-take.test.js` ahora también cierra con
+  `done … --line pagos --reviewer`, y comprueba el exit 0, el WIP de la línea en IDLE y que no aparezca un
+  `wip/b1.md`. Estuvo roja (exit 2, la negativa) y después verde.
+- **Mutación.** N1 (`asked.id` → `''`): roja (`f4/mut.out`).
+- **Por la entrada real.** `f4/contrast/probe636.redo.out` (sobre el código final), con la CLI instalada en un banco de dos máquinas: `done … --line pagos
+  --reviewer` da exit 0 y el WIP de la línea queda IDLE. Lo viejo (la negativa) ya no aparece.
+- **Quién dependía.** Sólo el prompt de `autobuild`, que ya dictaba `--line`. Ninguna prueba aserciaba la negativa.
+- **Sin probar.** Otro runner, macOS y Windows.
+
+**Sesión real de la tanda** (2026-12-03, USD 3,82, sesión `8b003fd9`, banco `/var/tmp/cauce-run-636` rehecho con el
+motor final del índice; guion en `f4/run636.sh`, salidas en `f4/real/`): beto corrió
+`claude -p '/autobuild pagos --role review --task multiplicar'` en m2.
+- El cierre corrió `ops done … --line pagos --reviewer --runner-id …#line/pagos` una sola vez, y devolvió «✓ multiplicar
+  cerrada como revisión de la tarea de ana» y «árbol de la revisión retirado: …/m2/app-multiplicar»
+  (`f4/real/clerk-done.jsonl`). Hubo un intento antes que no llegó a correr: el permiso del banco frenó el
+  `; echo "exit=$?"` que le había agregado el modelo. No lo frenó Cauce.
+- Después, `worktree list` trae sólo el principal y el árbol de la línea (`f4/real/after.txt`), y el WIP de la línea
+  queda `status: IDLE`.
+- Lo viejo, la negativa «--reviewer no lleva --line», no aparece en ningún registro de la sesión.
+- La corrida paró con `planning-uncommitted` por `.cauce/manifest.json` de ops, igual que en la sesión del 634: no es de
+  esta tanda.
+
 ### Lista de cierre
 
-1. hecho: línea de base con el motor de `1e0c7d9b`, `f3/probe16b.out` y `f3/probe634.out`.
+1. hecho: la de la reapertura, `f4/base634b.out`. Antes, línea de base con el motor de `1e0c7d9b`, `f3/probe16b.out` y `f3/probe634.out`.
 2. hecho: en la rama `feat/large-teams`, la que está en uso.
-3. hecho: las cuatro pruebas del caso, rojas antes y verdes después. La del enlace, roja con el código anterior a su arreglo; la del `tree:` forjado, roja con el `reviewedBy` que le creía. La del árbol movido es el rojo de M21.
-4. hecho: M5 a M10 y M21 a M23, rojas en una copia sobre el código final.
-5. no aplica: no quita nada. Lo que cambia de conducta —la sesión de revisión de una línea, que pasa a llevarla— se ve lado a lado en las sondas de antes y de después.
+3. hecho: (y en la reapertura, la del cierre con `--line`, roja con exit 2 y verde después) las cuatro pruebas del caso, rojas antes y verdes después. La del enlace, roja con el código anterior a su arreglo; la del `tree:` forjado, roja con el `reviewedBy` que le creía. La del árbol movido es el rojo de M21.
+4. hecho: M5 a M10 y M21 a M23, rojas en una copia sobre el código final. En la reapertura, N1, roja.
+5. hecho: la reapertura quita la negativa de `done --reviewer --line`; la ausencia está en la prueba (exit 0 donde antes era 2) y lado a lado entre `f4/base634b.out` y `f4/contrast/probe636.redo.out`. Antes: no quitaba nada. Lo que cambia de conducta —la sesión de revisión de una línea, que pasa a llevarla— se ve lado a lado en las sondas de antes y de después.
 6. hecho: (repetido sobre el código final, `f3/redo/`) el guard por `execute` y el CLI en un banco de dos máquinas, por el camino de `autobuild`. Lo viejo (el control que pasaba) ya no está.
-7. hecho: la sesión real de arriba (USD 4,02): el modelo corrió `review-take --line pagos`, el WIP es el del runner de la línea y el guard registró la línea.
-8. hecho: el árbol de la revisión propia y el de otro runner, el checkout principal, write y shell, el enlace, el `tree:` forjado y el árbol movido, `--line` y la línea no declarada. No corrió una sesión real.
+7. hecho: en la reapertura, la sesión real de la tanda (USD 3,82): el cierre con `--line --reviewer` salió sin reintento. Antes, la sesión real de arriba (USD 4,02): el modelo corrió `review-take --line pagos`, el WIP es el del runner de la línea y el guard registró la línea.
+8. hecho: en la reapertura, el cierre con `--line` por la CLI y por una sesión real. Antes, el árbol de la revisión propia y el de otro runner, el checkout principal, write y shell, el enlace, el `tree:` forjado y el árbol movido, `--line` y la línea no declarada. No corrió una sesión real.
 9. hecho: dos runners (el de la línea y el de la principal) con su revisión, y dos máquinas.
 10. hecho: quien lee `told()` (la anotación de la línea de cada sesión) y quien lee el JSON de `review-take` (el clerk de `autobuild`, que no cambió de campos) se midieron. Las suites de `line-scope`, `line-command` y `review-take` siguen en verde.
-11. hecho: cuatro pasadas de subagentes que no construyeron, sobre la tanda 633-635.
+11. hecho: en la reapertura, la 1.ª pasada sobre la tanda 634-637 revisó el cierre con `--line` y no encontró nada que impida entregar; que una línea legacy y un `CAUCE_RUNNER` de línea se resuelven como antes lo dijo leyendo `sessionLine`, sin sonda (`f4/reviews.md`). Antes, cuatro pasadas de subagentes que no construyeron, sobre la tanda 633-635.
     - La 1.ª encontró dos cosas que impedían entregar, y se arreglaron: el runner de `review-take` (`asked.id`) y las rutas citadas del `git log`. También varias opinables, que se arreglaron o se anotaron.
     - La 2.ª encontró el escape por un enlace dentro del árbol de la revisión, que se arregló con su prueba.
     - La 3.ª encontró que `reviewedBy` le creía al `tree:` del WIP, y se endureció con dos pruebas.
@@ -151,7 +182,7 @@ Probado:
     - Después, el contraste del cierre encontró el mensaje de `ops worktree --line` (633) y un hito sin prueba (635). Se arreglaron con su prueba, y una 5.ª pasada revisó esos cambios: sin nada que impida entregar. Sus tres opinables (la rama «commitealo» sin aserción, un regex truncado y la forma del fixture de `done`) se aplicaron (`f3/review5.md`).
     - Informes en `f3/review1.md` a `review4.md`.
 12. hecho: pasada de comentarios. `ASKED_TASK`, `reviewedBy` y el porqué del `require` perezoso.
-13. hecho: `npm run ci` sobre el estado final, con los archivos nuevos y los casos stageados: 2539 de 2539 y exit 0, con la cobertura sobre sus pisos (`f3/ci7.log`). Las corridas anteriores frenaron por el ancho de línea, la puerta de idioma, un comentario repetido y la cobertura de `line-trees.js` (96 % → 87 %); se arreglaron sumando pruebas, no bajando el piso.
+13. hecho: `npm run ci` sobre el estado de la reapertura (`f4/ci5.log`). Antes, `npm run ci` sobre el estado final, con los archivos nuevos y los casos stageados: 2539 de 2539 y exit 0, con la cobertura sobre sus pisos (`f3/ci7.log`). Las corridas anteriores frenaron por el ancho de línea, la puerta de idioma, un comentario repetido y la cobertura de `line-trees.js` (96 % → 87 %); se arreglaron sumando pruebas, no bajando el piso.
 14. hecho: el cierre recorre Prioridad, Resumen, Reproducción, Síntoma, Causa raíz y su parte sin medir, los tres puntos del Fix, el Tradeoff, Contexto y Relacionados.
 15. hecho: nombra lo corrido y su salida, lo que el enunciado no preveía y la línea `**Sin probar:**`.
-16. hecho: `resuelto` en el frontmatter y el encabezado, `resuelto-en: 0.125.0` (la versión abierta) y la entrada en «Agregado» de 0.125.0.
+16. hecho: vuelve a `resuelto`, con `resuelto-en: 0.125.0`, y el CHANGELOG suma el cierre con `--line` a su entrada. Antes, `resuelto` en el frontmatter y el encabezado, `resuelto-en: 0.125.0` (la versión abierta) y la entrada en «Agregado» de 0.125.0.

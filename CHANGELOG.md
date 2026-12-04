@@ -25,10 +25,19 @@ diseño — eso vive en el commit y en el código.
   en ese modo, y `check` da error nombrando el `ops line` que las pasa. Sin la clave `tasks`, todo como antes.
 - **`ops review-take` recibe `--line`** (caso 634), y `/autobuild <línea> --role review --task <tarea>` se lo pasa. La
   sesión que revisa dentro de una línea queda alcanzada por el guard de la línea —antes no lo estaba y podía escribir
-  en el checkout principal— y escribe en el árbol de su revisión, no en el de la revisión de otro runner.
+  en el checkout principal— y escribe en el árbol de su revisión, no en el de la revisión de otro runner. También
+  `ops done --reviewer` recibe `--line`: antes se negaba, aunque `autobuild` se lo dictaba.
 - **`ops context` resume lo que espera en tus equipos y en lo global** (caso 635): una línea `WAITING` por alcance,
   con cuántos hitos y tareas nadie reclamó y el que más tiempo lleva esperando, desde la fecha en que su archivo entró
   al árbol. En `--json`, `waitingScopes`.
+- **`ops done --reviewer` retira el árbol de la revisión** (caso 636): el `<repo>-<tarea>` que armó `ops review-take`,
+  si sigue suelto en el commit revisado, un ref lo alcanza y no tiene cambios. Si no, lo deja, dice por qué y da el
+  comando. `check` avisa de los que siguen en disco cuando la revisión la cerró otra máquina.
+- **`ops tasks migrate <ops-root> --to <alcance> [--apply]`** (caso 637) lleva al árbol de tareas los hitos que siguen
+  en `BACKLOG.md` y `backlog/` del `planning/` de ops. En un alcance compartido les pone el prefijo y el `owner`. Los
+  publica juntos, y recién entonces los saca de ops, sin commitear. Se niega mientras haya una tarea de ops tomada o en
+  un WIP. Sin `--apply` sólo los lista. `check` avisa mientras ops tenga cola con el modo de tareas prendido. El inbox
+  y las acciones humanas quedan para el caso 638.
 - **Un rojo declarado en `gate-known-red` vence** (caso 560). Cada fila puede terminar en `· vence AAAA-MM-DD`; vencida
   no cuenta, y `verify` vuelve a frenar nombrando el vencimiento: renovarla es volver a decidirla. Una fila sin fecha
   sigue contando en esta versión y `check` lo avisa: **deja de contar en la minor siguiente**, así que conviene

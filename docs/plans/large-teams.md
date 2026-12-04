@@ -720,10 +720,10 @@ entraron en la fase 1:
 
 **Fase 4 — ciclo de vida.**
 
-18. `ops tasks move`, `ops tasks repoint` y `ops tasks leave`, cuando haya una instancia que lo necesite. Y quién
-    borra los árboles `<repo>-<tarea>` que deja `ops review-take`: hoy nada, y el guard los cierra al pasar el WIP a
-    IDLE (caso 605).
-19. La migración de una instancia existente a modo de tareas.
+18. `ops tasks move`, `ops tasks repoint` y `ops tasks leave`, cuando haya una instancia que lo necesite: el
+    2026-12-03 se decidió esperar, porque ninguna lo pide. Los árboles `<repo>-<tarea>` que deja `ops review-take`
+    los borra `ops done --reviewer` en la máquina donde están, si están limpios (caso 636).
+19. La migración de una instancia existente a modo de tareas: `ops tasks migrate` y el aviso de `check` (caso 637) para los hitos; el inbox y las acciones humanas, en el caso 638.
 
 **Fase 5 — documentación.** La reescritura de `teamwork.md` (la reversión, con la tabla de tamaños y la alternativa
 descartada de la sección 1) y una guía del modo, con el CI y el modelo de amenaza. La guía dice que `sync` empuja sin
