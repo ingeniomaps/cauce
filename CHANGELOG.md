@@ -42,6 +42,14 @@ diseño — eso vive en el commit y en el código.
   y en la misma publicación que los hitos. A una acción sin `for:` le pone el de quien migra, y lo dice. La prosa de
   `INBOX.md`, sus viñetas sin nombre, `HUMAN_ACTIONS.md` y las acciones resueltas se quedan en ops. `check` las cuenta
   en su aviso mientras queden.
+- **Una guía del árbol de tareas en el molde,** `planning/delivery/tasks.md` (caso 639): cómo se prende, las carpetas y
+  quién escribe qué, reclamar y reservar, cuándo se publica, lo que muestra `ops context`, la revisión por otra persona,
+  las acciones `urgent`, consolidar, los reclamos viejos, el archivo personal, la baja de una persona y el modelo de
+  amenaza con el CI. `upgrade` la instala. Y **`teamwork.md` da vuelta su recomendación**: para más de veinte personas
+  ya no dice una instancia por equipo, sino la misma instancia con el árbol de tareas, con el porqué y la alternativa
+  descartada. Una instancia ya partida por equipo puede quedarse así. `PROTOCOL.md`, `AGENTS.md` y `claims/README.md`
+  suman lo que cambia con el árbol: el cierre que publica, el subagente que publica por la clave `tasks`, la revisión
+  entre máquinas y los campos de `ops review`.
 - **Un rojo declarado en `gate-known-red` vence** (caso 560). Cada fila puede terminar en `· vence AAAA-MM-DD`; vencida
   no cuenta, y `verify` vuelve a frenar nombrando el vencimiento: renovarla es volver a decidirla. Una fila sin fecha
   sigue contando en esta versión y `check` lo avisa: **deja de contar en la minor siguiente**, así que conviene
