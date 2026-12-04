@@ -34,7 +34,6 @@ adf
 admin
 adopt
 adopted
-adopting
 adoption
 adopts
 adr
@@ -46,7 +45,6 @@ against
 age
 agent
 agents
-aggregates
 ago
 agree
 agy
@@ -57,7 +55,6 @@ alive
 all
 allow
 allowed
-allowing
 allowpush
 allows
 alone
@@ -75,7 +72,6 @@ analysis
 ancestor
 ancestors
 anchor
-anchored
 anchors
 and
 announce
@@ -102,7 +98,6 @@ approval
 approvals
 approve
 approved
-approves
 architect
 archive
 archived
@@ -126,13 +121,11 @@ aside
 ask
 asking
 asks
-assembly
 assert
 assertion
 asserts
 assigned
 assumed
-assuming
 assumptions
 async
 atomic
@@ -142,7 +135,6 @@ attempts
 attribute
 atx
 audit
-auditing
 august
 auth
 author
@@ -155,7 +147,6 @@ autobuild
 automation
 autonomy
 available
-awaited
 away
 awk
 aws
@@ -182,10 +173,8 @@ before
 begins
 behavior
 behaviors
-behaviour
 behind
 being
-belongs
 below
 bench
 benches
@@ -217,21 +206,16 @@ borders
 borrowed
 bot
 both
-bounce
 bound
 boundaries
 boundary
 bounded
-bounds
 brace
 branch
 branches
 break
-breakdown
 breaks
 bridge
-bring
-brings
 broken
 browser
 bucket
@@ -268,7 +252,6 @@ canonical
 cap
 capabilities
 capability
-capped
 carried
 carrier
 carries
@@ -278,7 +261,6 @@ cases
 cast
 cat
 catalog
-catalogue
 catch
 categories
 category
@@ -322,7 +304,6 @@ citing
 claim
 claimed
 claims
-clash
 class
 classification
 classified
@@ -341,7 +322,6 @@ clone
 cloning
 close
 closed
-closer
 closes
 closing
 closure
@@ -370,7 +350,6 @@ compare
 compete
 compile
 compiled
-complement
 complete
 completed
 compliant
@@ -400,11 +379,9 @@ conflicts
 console
 consolidate
 consolidated
-consolidates
 const
 constant
 consulted
-consumed
 consumer
 consumers
 contain
@@ -420,7 +397,6 @@ contracts
 contrast
 contrastable
 control
-convention
 conventions
 conversation
 copied
@@ -442,7 +418,6 @@ counted
 counting
 counts
 coupling
-course
 cover
 coverage
 covered
@@ -450,7 +425,6 @@ covers
 create
 created
 creates
-creator
 credential
 credentialed
 credentials
@@ -513,14 +487,12 @@ deletes
 deleting
 deletion
 deliver
-deliverable
 delivered
 delivering
 delivers
 delivery
 delta
 demand
-demands
 demo
 denial
 denied
@@ -578,7 +550,6 @@ dirname
 dirs
 disable
 disabled
-disappeared
 discard
 discarded
 discarding
@@ -586,8 +557,6 @@ discipline
 discovery
 disk
 dispatch
-dispatcher
-distance
 distinct
 divide
 divides
@@ -620,15 +589,12 @@ duplicated
 duplicates
 durable
 duty
-dynamic
 each
 earlier
 early
 earned
-east
 edge
 edit
-edited
 edits
 edpb
 effect
@@ -647,7 +613,6 @@ enabled
 end
 ended
 ends
-enforcing
 engine
 english
 enough
@@ -685,7 +650,6 @@ evaluations
 even
 event
 events
-ever
 every
 everyone
 everything
@@ -704,7 +668,6 @@ exe
 exec
 executable
 execute
-exempt
 exemption
 exercise
 exist
@@ -715,7 +678,6 @@ exogena
 exp
 expand
 expanded
-expands
 expansion
 expected
 expects
@@ -727,18 +689,14 @@ explain
 explicit
 export
 exported
-exporting
 exports
 exposed
 express
 expression
 ext
-extend
-extends
 extension
 external
 extra
-faces
 fact
 facts
 fail
@@ -748,10 +706,8 @@ fails
 failure
 failures
 fake
-fall
 fallback
 false
-families
 family
 far
 fast
@@ -761,16 +717,13 @@ fed
 feed
 feeds
 fence
-fenced
 fetch
 fetched
 fetches
 few
-fiche
 field
 fields
 fifo
-fifteen
 figure
 file
 filed
@@ -795,7 +748,6 @@ first
 five
 fix
 fixable
-fixed
 fixes
 fixture
 fixtures
@@ -835,7 +787,6 @@ four
 fourth
 fraud
 free
-fresh
 from
 front
 frontend
@@ -879,7 +830,6 @@ gov
 govern
 governance
 governed
-governing
 gpg
 grant
 granted
@@ -901,12 +851,8 @@ half
 halt
 hand
 handle
-handles
 handoff
 handoffs
-hands
-hangs
-happened
 hard
 hardcoded
 harmless
@@ -924,7 +870,6 @@ heading
 headings
 heads
 healthy
-heavy
 held
 help
 helper
@@ -943,7 +888,6 @@ hit
 hits
 hold
 holder
-holding
 holds
 hollow
 home
@@ -967,7 +911,6 @@ hunk
 hypothesis
 idea
 identifiers
-identities
 identity
 idle
 ids
@@ -976,14 +919,12 @@ ignored
 ignores
 ignoring
 images
-immediate
 implicit
 import
 imported
 imports
 impossible
 improve
-improvements
 improving
 inaccurate
 inbox
@@ -1017,7 +958,6 @@ instances
 instead
 instruction
 instructions
-instrument
 int
 intake
 integrate
@@ -1031,7 +971,6 @@ interactive
 intermittent
 internal
 interpreted
-interpreting
 interval
 intl
 into
@@ -1044,7 +983,6 @@ inversion
 invoke
 invoked
 iso
-isolated
 isolation
 issue
 issues
@@ -1059,7 +997,6 @@ jitter
 job
 jobs
 join
-joined
 joins
 journal
 json
@@ -1083,9 +1020,6 @@ known
 knows
 label
 labels
-lacking
-lacks
-land
 landing
 lane
 lanes
@@ -1105,18 +1039,15 @@ layers
 layout
 lcov
 lead
-leader
 leaders
 leading
 leads
 leaks
 learn
-learned
 learning
 lease
 leave
 leaves
-led
 ledger
 left
 leftovers
@@ -1157,7 +1088,6 @@ loading
 loads
 local
 locally
-locate
 located
 lock
 lockfile
@@ -1221,7 +1151,6 @@ measure
 measured
 measurement
 measures
-mechanical
 mechanism
 medium
 memo
@@ -1245,7 +1174,6 @@ migrated
 migrating
 migration
 migrations
-milestone
 milestones
 min
 minimum
@@ -1286,7 +1214,6 @@ mounts
 move
 moved
 moves
-moving
 much
 must
 mutate
@@ -1304,14 +1231,11 @@ need
 needed
 needs
 negation
-nesting
 network
 never
 new
-newer
 newline
 next
-nine
 nist
 noclobber
 node
@@ -1356,7 +1280,6 @@ onboard
 onboarding
 once
 one
-ones
 only
 onto
 opaque
@@ -1364,7 +1287,6 @@ open
 openapi
 opened
 openlineage
-operated
 operation
 operator
 ops
@@ -1397,7 +1319,6 @@ override
 overrides
 overwrite
 owasp
-owed
 own
 owned
 owner
@@ -1471,7 +1392,6 @@ place
 placeholder
 placeholders
 placement
-places
 plain
 plainly
 plan
@@ -1492,8 +1412,6 @@ portable
 portal
 positive
 post
-postponed
-preamble
 precedence
 precise
 prefer
@@ -1519,7 +1437,6 @@ prioridad
 privacy
 private
 probe
-probing
 problem
 problems
 procedure
@@ -1550,7 +1467,6 @@ proposal
 proposals
 propose
 proposed
-proposes
 proposition
 protect
 protected
@@ -1560,7 +1476,6 @@ proven
 provenance
 provider
 providers
-proving
 prune
 psd
 public
@@ -1578,7 +1493,6 @@ pushed
 pushes
 pushing
 put
-puts
 pytest
 python
 queries
@@ -1589,7 +1503,6 @@ questions
 queue
 queued
 quickstart
-quietly
 quote
 quoted
 quotes
@@ -1603,7 +1516,6 @@ rank
 raw
 reach
 reached
-reaching
 read
 readable
 reader
@@ -1648,7 +1560,6 @@ reduce
 ref
 refactor
 reference
-referenced
 references
 refresh
 refreshed
@@ -1747,7 +1658,6 @@ resume
 retained
 retire
 retired
-retiring
 retried
 retry
 return
@@ -1761,7 +1671,6 @@ review
 reviewed
 reviewer
 reviewers
-reviewing
 reviews
 revise
 revises
@@ -1781,7 +1690,6 @@ root
 roots
 round
 route
-routes
 row
 rows
 rule
@@ -1794,7 +1702,6 @@ running
 runs
 runtime
 safe
-said
 sales
 same
 sample
@@ -1842,7 +1749,6 @@ sensitive
 sent
 sentence
 separate
-separated
 separator
 september
 sequence
@@ -1857,13 +1763,11 @@ sessions
 set
 settings
 setup
-seven
 several
 severity
 sha
 shallow
 shape
-shapes
 share
 shared
 shares
@@ -1876,7 +1780,6 @@ shims
 ship
 shipped
 shipping
-ships
 short
 show
 shown
@@ -1927,7 +1830,6 @@ spec
 specific
 specs
 spending
-spent
 split
 splits
 spoken
@@ -1947,7 +1849,6 @@ standard
 start
 started
 starts
-startup
 stash
 stat
 state
@@ -1977,7 +1878,6 @@ strategy
 stream
 strict
 string
-strip
 structure
 structured
 stuck
@@ -1993,24 +1893,19 @@ subscription
 subshells
 succeeded
 such
-suggest
 suite
 suites
 sum
-summaries
-summarizes
 summary
 superseded
 support
 sure
 surface
-surfaces
 survey
 survive
 suspicion
 switch
 switches
-symbol
 symlink
 symlinks
 sync
@@ -2040,8 +1935,6 @@ teams
 teamwork
 technical
 tell
-telling
-tells
 temp
 template
 templates
@@ -2065,7 +1958,6 @@ there
 they
 things
 third
-thirteen
 this
 threads
 three
@@ -2135,7 +2027,6 @@ truncation
 trunk
 trust
 trusted
-trusting
 truth
 try
 tty
@@ -2151,7 +2042,6 @@ unapproved
 unauthorized
 unclassified
 uncommitted
-unconditional
 uncovered
 undefined
 under
@@ -2228,7 +2118,6 @@ via
 view
 views
 visible
-visit
 vitest
 vocabulary
 wait
@@ -2238,7 +2127,6 @@ want
 warn
 warning
 warnings
-warns
 was
 wave
 way
@@ -2246,12 +2134,8 @@ ways
 weak
 web
 week
-weekly
 weeks
-weight
-went
 were
-west
 what
 when
 where
@@ -2271,7 +2155,6 @@ window
 windows
 winner
 wip
-wire
 wiring
 with
 withdraw
