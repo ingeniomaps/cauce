@@ -209,13 +209,7 @@ function check(dir, cli) {
   warnings.push(...PC.unverifiableAcceptance(milestones))
   // Lo hecho es la unión: una tarea del árbol que cerró quien la revisó deja el WIP de quien la construyó apuntándola.
   warnings.push(...PC.staleWips(wips, V.done(view, doneRead)))
-  // Con el modo prendido, la cola de ops se sigue tomando con la mecánica de antes hasta que se migra (caso 637).
-  const left = view.tree ? milestones.length : 0
-  if (left) {
-    warnings.push(`el planning/ de ops tiene ${left} hito(s) en cola con el modo de tareas prendido: se toman con la `
-      + 'mecánica de antes (claims/ de ops, commit y push a mano). Llevalos al árbol con ops tasks migrate <ops-root> '
-      + '--to <alcance>, que sin --apply sólo los lista.')
-  }
+  if (view.tree) warnings.push(...unmigrated(root, milestones, humanActions))
   // El árbol de una revisión que cerró otra persona no lo retira ningún cierre de esta máquina (caso 636).
   if (view.tree) {
     warnings.push(...require('../core/review-trees').leftover(path.resolve(root, '..'), V.done(view, doneRead).set))
@@ -348,6 +342,25 @@ function check(dir, cli) {
     `✓ planning válido: ${epics.length} épica(s), ${backlog.length} tarea(s) en cola, ` +
       `${done.entries.length} terminada(s)`,
   )
+}
+
+// Con el modo prendido, la cola de ops se sigue tomando con la mecánica de antes hasta que se migra (caso 637), y su
+// inbox y sus acciones humanas quedan fuera de todo alcance del árbol (caso 638): lo que `ops tasks migrate` llevaría.
+function unmigrated(root, milestones, humanActions) {
+  // Una entrada bajo un título de dos secciones está en las dos listas, y se lleva una vez.
+  const entries = new Set(Object.values(P.inboxSections(root).entries).flat()).size
+  const pending = humanActions.filter((row) => row.file && row.valid && !row.resolved).length
+  const parts = [milestones.length && `${milestones.length} hito(s) en cola`,
+    entries && `${entries} entrada(s) de inbox`, pending && `${pending} acción(es) humana(s) pendiente(s)`]
+    .filter(Boolean)
+  if (!parts.length) return []
+  const why = [
+    milestones.length && 'los hitos se toman con la mecánica de antes (claims/ de ops, commit y push a mano)',
+    (entries || pending) && `${[entries && 'el inbox', pending && 'las acciones humanas'].filter(Boolean)
+      .join(' y ')} no ${entries && !pending ? 'está' : 'están'} en ningún alcance del árbol`].filter(Boolean)
+  return [`el planning/ de ops tiene ${parts.slice(0, -1).join(', ')}${parts.length > 1 ? ' y ' : ''}${parts.at(-1)} `
+    + `con el modo de tareas prendido: ${why.join('; ')}. Llevalos al árbol con ops tasks migrate <ops-root> --to `
+    + '<alcance>, que sin --apply sólo los lista.']
 }
 
 module.exports = { check }

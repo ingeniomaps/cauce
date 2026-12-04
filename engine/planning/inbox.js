@@ -71,4 +71,4 @@ function slugs(name) {
     .map((one) => one.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''))
 }
 
-module.exports = { warnings, misnamed }
+module.exports = { warnings, misnamed, slugs }

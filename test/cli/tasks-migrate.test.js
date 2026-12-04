@@ -133,7 +133,7 @@ test('sin cola en ops no hay nada que migrar, y un archivo de backlog/ con dos h
   fs.rmSync(path.join(at.planning, 'backlog', 'envios.md'))
   const empty = migrate(at, '--to', 'people/ana')
   assert.equal(empty.status, 0, said(empty))
-  assert.match(empty.stdout, /no tiene hitos en cola: no hay nada que migrar/)
+  assert.match(empty.stdout, /no tiene hitos en cola, entradas de inbox ni acciones humanas pendientes: no hay nada /)
   const second = '\n## Hito otro — Otro\n\n- [ ] **otra** [lite] — Hace. _Aceptación: anda._\n'
   write(at.planning, 'backlog/doble.md', `${SHIPPING}${second}`)
   const doubled = migrate(at, '--to', 'people/ana')
@@ -210,7 +210,7 @@ test('si el árbol no acepta un hito, no sale ninguno: el árbol y ops quedan co
   const before = { ops: git(at.one, 'status', '--porcelain').stdout, tree: git(at.a, 'status', '--porcelain').stdout }
   const refused = migrate(at, '--to', 'teams/pagos', '--apply')
   assert.equal(refused.status, 1, said(refused))
-  assert.match(said(refused), /los hitos no se publicaron y el árbol quedó como estaba/)
+  assert.match(said(refused), /no se publicó nada y el árbol quedó como estaba/)
   const after = { ops: git(at.one, 'status', '--porcelain').stdout, tree: git(at.a, 'status', '--porcelain').stdout }
   assert.deepEqual(after, before)
   assert.notEqual(git(at.remote, 'show', 'tasks:teams/pagos/backlog/ana.cobros.md').status, 0)

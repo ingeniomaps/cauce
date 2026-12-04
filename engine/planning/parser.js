@@ -451,6 +451,14 @@ function inboxFiles(dir, section) {
   } catch { return [] }
 }
 
+// Las secciones que nombra el título de un `## …` de `INBOX.md`: ninguna, una o, con dos nombres en el título, las dos,
+// y sus entradas cuentan en cada una.
+function sectionsNamed(title) {
+  const shapes = [['deuda', /Deuda/i], ['ideas', /Ideas|Visi[oó]n/i], ['propuestas', /Propuestas/i],
+    ['lecciones', /Lecciones/i]]
+  return shapes.filter(([, shape]) => shape.test(title)).map(([key]) => key)
+}
+
 function inboxSections(dir) {
   const entries = { deuda: [], ideas: [], propuestas: [], lecciones: [] }
   let skipped = 0
@@ -458,11 +466,9 @@ function inboxSections(dir) {
     const title = part.split('\n')[0]
     const bullets = (part.match(/^[-*][ \t]+(?:\[[ xX]\]\s+)?/gm) || []).length
     const found = inboxEntries(part, 'INBOX.md')
-    if (/Deuda|Ideas|Visi[oó]n|Propuestas|Lecciones/i.test(title)) skipped += bullets - found.length
-    if (/Deuda/i.test(title)) entries.deuda = found
-    if (/Ideas|Visi[oó]n/i.test(title)) entries.ideas = found
-    if (/Propuestas/i.test(title)) entries.propuestas = found
-    if (/Lecciones/i.test(title)) entries.lecciones = found
+    const keys = sectionsNamed(title)
+    if (keys.length) skipped += bullets - found.length
+    for (const key of keys) entries[key] = found
   }
   // A lo de `INBOX.md` se suman los archivos de `inbox/<sección>/`, donde va cada entrada nueva; por qué, junto a
   // `inboxWhere` en `automatization/shared/inbox.js`.
@@ -483,5 +489,5 @@ module.exports = {
   read, section, withoutComments, frontmatter, epicFiles, readEpics, readDone, doneField, readWip, readWips, wipName,
   noSplitReason,
   acceptanceConditions, tableRows, taskFromLine,
-  readInbox, inboxHeads, inboxFiles, inboxSections, entryNames, readHumanActions,
+  readInbox, inboxHeads, inboxFiles, inboxSections, sectionsNamed, entryNames, readHumanActions,
 }

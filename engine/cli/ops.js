@@ -185,6 +185,7 @@ function usage() {
   ops tasks init <ops-root>
   ops tasks sync <ops-root> [--now | --resolve <ruta> | --background]
   ops tasks consolidate <ops-root> <hito>
+  ops tasks migrate <ops-root> --to <alcance> [--apply]
   ops offboard <ops-root> <persona> --to <persona>
   ops lines <ops-root> [--json]
   ops lines join <ops-root> <nombre> [--apply] [--json]
