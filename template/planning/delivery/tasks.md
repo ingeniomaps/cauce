@@ -40,7 +40,8 @@ el guard de las llaves que aflojan hasta que una persona lo confirme.
 
 **El registro de personas.** `organization/people.json` dice quién es cada uno, de qué equipos es, quién lidera cada
 alcance y quién cumple cada rol. Se cambia por PR, y lo que un agente le suma —una persona, un id, un `github`, un
-equipo, un lugar en `leads` o `roles`— frena hasta que una persona lo confirme:
+equipo, un lugar en `leads` o `roles`— frena hasta que una persona lo confirme, también antes de prender la clave
+`tasks`, que es cuando el registro se prepara:
 
 ```json
 {
@@ -57,9 +58,14 @@ La clave de cada persona va en rutas, ramas y nombres de archivo: en minúsculas
 el email. «Yo» es la persona cuya clave, `ids` o `github` coincide, sin distinguir mayúsculas, con `CAUCE_OWNER`, o si no con el
 email de git de la máquina.
 
-**Montarlo en cada máquina:** `node tools/ops.js tasks init <ops-root>`. Si la rama no existe en el remoto, la crea con
-su commit inicial y no empuja: sale con la primera publicación que lleve algo tuyo —un reclamo, un `--now`, un cierre
-del día con algo pendiente—. Si ya existe, la baja y la monta.
+**Montarlo en cada máquina:** `node tools/ops.js tasks init <ops-root>`. Si la rama no existe en el remoto, la crea y
+publica su commit inicial —sólo el `.gitignore`—, para que la máquina siguiente encuentre la misma raíz; si no lo puede
+publicar, no crea nada. Si ya existe, la baja y la monta. Para volver a montar un árbol cuya rama local quedó en la
+instancia, `init` se niega y se monta con `git worktree add <ruta> tasks`.
+
+El día de `archive/` y de `started:` es el del huso que el proyecto
+declara en `timeZone` de `ops.config.json`, y UTC si no declara ninguno: sin declararlo, un cierre de la tarde puede
+archivar en la carpeta del día siguiente.
 
 **Lo que ya estaba en la cola de ops** se lleva con `node tools/ops.js tasks migrate <ops-root> --to <alcance>`. Sin
 `--apply` sólo lista lo que movería. Con `--apply` publica en el árbol los hitos de `BACKLOG.md` y `backlog/`, las
@@ -99,7 +105,10 @@ archive/<fecha>/                   lo archivado
   `done/` a nombre de quien tiene el hito; la persona o el rol de `for:` cambia sólo el `status` de su acción humana;
   quien lidera el alcance borra una entrada del inbox o suelta un reclamo viejo; quien edita un hito borra la entrada
   del inbox que promueve a él; y en la baja de una persona, quien lidera uno de sus equipos o lo global mueve lo suyo con
-  `ops offboard`. Un guard de límites lo frena al escribir, y `sync` no publica lo que no pasa.
+  `ops offboard`. Un guard de límites lo frena al escribir, y `sync` no publica lo que no pasa. Dos de esas excepciones
+  no las escribe un agente: la entrada de `done/` de quien revisa la crea `ops done --reviewer`, no un archivo a mano, y
+  lo que borra quien lidera lo borra la persona, sin agente. Si confirmás por chat una escritura ajena que el guard
+  frenó, queda en tu disco y `sync` no la publica.
 - **Crear un hito** en un equipo es de sus miembros y de quien lo lidera; en `global/`, de quien lidera lo global. Para
   sumarle algo a un hito ajeno, se anota en el inbox del alcance, y lo promueve quien edita el hito.
 
@@ -133,7 +142,8 @@ Las líneas de trabajo, con el árbol, son de una persona: `teamwork.md`, «Vari
 ## Cuándo se publica
 
 **Integrar no es publicar.** Traer lo de los demás no commitea y corre cuantas veces haga falta: `ops context` integra
-antes de listar, como mucho una vez por minuto (`--sync-every` lo cambia). Publicar es un commit, y pasa en tres momentos:
+antes de listar, como mucho una vez por minuto (`--sync-every` lo cambia), y `ops claim`, `release`, `done`, `worktree`
+y `review-take` integran antes de decidir; sin red deciden con lo que tiene tu máquina y lo dicen. Publicar es un commit, y pasa en tres momentos:
 
 | Commit | Cuándo | Qué lleva |
 |---|---|---|
@@ -181,8 +191,9 @@ cuenta: dos máquinas de una persona suman.
 
 ## Lo que muestra `ops context`
 
-Ofrece primero lo que ya reclamaste; después, de lo libre, la cola que quede en ops, lo tuyo, lo de tus equipos y lo
-global, cada alcance por el `order` de sus hitos. Además:
+Ofrece primero la tarea que este runner ya reservó; después, de lo libre, la cola que quede en ops, lo tuyo, lo de tus
+equipos y lo global, cada alcance por el `order` de sus hitos. Reclamar un hito no adelanta sus tareas: salen cuando
+llega su alcance. Además:
 
 | Línea | Qué dice |
 |---|---|
@@ -215,6 +226,10 @@ ajena. La corrida trae de `origin` sólo la rama de la reserva con `ops review-t
 que retira ese árbol si sigue limpio en el commit revisado; si no, lo deja y dice cómo retirarlo. Con hallazgos se
 detiene, y los hallazgos los deja la persona en el PR. Con un fork, `review-take` no encuentra la rama: se revisa a
 mano y se cierra igual con `ops done --reviewer`.
+
+Cuando dos personas se revisan entre sí, cada una tiene su tarea construida esperando en `phase: Review`, y el runner
+que la lleva no toma otra: `review-take` se niega con «este runner ya tiene …». Se revisa con otro id —la sesión de
+revisión se abre con `CAUCE_RUNNER=<otro id>`—, y la tarea propia queda donde estaba.
 
 ## Pedirle algo a otra persona
 
@@ -260,11 +275,12 @@ lleva a ops con un PR a mano.
 
 **El árbol no se commitea ni se empuja a mano** desde una sesión, tampoco con `pull`, `merge`, `rebase`, `cherry-pick`,
 `revert` ni `am`, que dejan un commit: lo frena el guard `tree-publish`, que no destraban `allowPush` ni una orden en el chat. La salida es
-`ops tasks sync --now`. Desde un subagente se frenan además `ops tasks sync`, `tasks consolidate`, `tasks migrate`,
+`ops tasks sync --now`. Desde un subagente se frenan además `ops tasks init`, `tasks sync`, `tasks consolidate`, `tasks migrate --apply`,
 `release` y `offboard`; `claim`, `done` y `review` pasan. Es un freno de forma: no ve un script que los corra adentro.
 
-Si `sync` se niega por un commit a mano que ya está delante, la negativa nombra el commit, quién lo hizo y el
-`git reset --soft` que lo deshace sin perder archivos.
+Si `ops tasks sync --now` se niega por un commit a mano que ya está delante, la negativa nombra el commit, quién lo
+hizo y el `git reset --soft` que lo deshace sin perder archivos. Sin `--now`, con ese commit delante el cierre del día
+no sale y `sync` no lo dice.
 
 **Lo que `sync` retiene** —un archivo que cambió en tu máquina y en el remoto a la vez— queda sin publicar y se dice;
 vive por worktree, en `<git-dir>/cauce-sync.kept`, así que volver a montar el árbol sobre lo que quedó modificado lo

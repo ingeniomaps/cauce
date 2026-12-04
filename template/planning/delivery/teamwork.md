@@ -272,8 +272,9 @@ para con `review-not-ready`.
 **Con el árbol de tareas, quien revisa puede estar en otra máquina.** Quien construyó empuja la rama, abre el PR y la
 pasa a Review con `ops review <planning> <tarea> --pr <url>`; quien revisa corre `/autobuild --role review --task
 <tarea>`, que con `ops review-take <planning> <tarea>` trae esa rama de `origin` y arma un árbol suelto en el commit
-de esa rama, y cierra con `ops done --reviewer`. Sin `--task` no toma ninguna reserva ajena. El detalle está en
-`tasks.md`, «Revisar la tarea de otra persona».
+de esa rama, y cierra con `ops done --reviewer`. Sin `--task` no toma ninguna reserva ajena. Si quien revisa tiene su
+propia tarea esperando revisión, revisa con otro `CAUCE_RUNNER`. El detalle está en `tasks.md`, «Revisar la tarea de
+otra persona».
 
 **Un rol que lanza otro agente se lanza con `CAUCE_DELEGATED=1`.** Cauce no frena lo que la persona pide en el chat, y el
 pedido con que un coordinador lanza a un programador —`claude -p "…"`, `codex exec "…"`, `gemini -p "…"`— le llega al runner
