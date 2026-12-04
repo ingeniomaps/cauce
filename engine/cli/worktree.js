@@ -20,6 +20,7 @@ const { treeOf } = require('../core/task-trees')
 const LT = require('../core/line-trees')
 const LN = require('../planning/lines')
 const LN_CLI = require('./lines')
+const F = require('./tasks-fresh')
 const { fail, planningRoot, shellWord, USAGE, REFUSED } = require('./io')
 
 const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' })
@@ -40,6 +41,7 @@ function existing(repo, branch) {
 function worktree(dir, slug, cli) {
   const root = planningRoot(dir)
   if (!slug) return fail('Falta el slug. `ops worktree <planning-dir> <tarea>`', USAGE)
+  F.current(path.resolve(root, '..'))
   const state = ST.snapshot(root)
   const task = state.milestones.flatMap((milestone) => milestone.tasks).find((one) => one.slug === slug)
   if (!task) return fail(`${slug} no está en BACKLOG: sólo se prepara trabajo ya promovido.`, USAGE)

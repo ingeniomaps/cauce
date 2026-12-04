@@ -5,7 +5,7 @@
 // reserva de ana siga, y que sin la clave `tasks` nada cambie. Ana trabaja en m1 y beto en m2, sobre el mismo bare.
 
 const { run } = require('../support/environment')
-const { WHO, git, ok, write, sync, commitAll, machines } = require('../support/tasks-bench')
+const { WHO, git, ok, write, sync, commitAll, machines, publishedAfterFirstFetch } = require('../support/tasks-bench')
 const { publishable } = require('../../engine/planning/publishable')
 const { TRANSIENT } = require('../../engine/cli/done-review')
 const test = require('node:test')
@@ -203,9 +203,12 @@ test('--reviewer exige la reserva publicada en Review, y no cierra lo propio', (
 test('si otra persona la cerró antes, la entrada de quien llega segunda no sale y el archivo queda publicado', () => {
   const at = bench('601-two')
   const fields = path.join(at.root, 'campos.txt')
-  const first = as({ CAUCE_OWNER: 'carla@example.com', CAUCE_RUNNER: 'c1' }, at.one, ['done', at.p1, 'dividir',
-    '--fields', fields, '--reviewer'])
-  assert.equal(first.status, 0, said(first))
+  // Carla publica su cierre justo después de que el de beto integró (caso 641): beto lo pierde al publicar.
+  publishedAfterFirstFetch(at, [at.b, at.two], () => {
+    const first = as({ CAUCE_OWNER: 'carla@example.com', CAUCE_RUNNER: 'c1' }, at.one, ['done', at.p1, 'dividir',
+      '--fields', fields, '--reviewer'])
+    assert.equal(first.status, 0, said(first))
+  })
   const second = close(at, 'dividir')
   assert.equal(second.status, 1, said(second))
   assert.match(said(second), /ya la cerró carla, y su entrada se publicó antes que la tuya: la tuya no sale/)

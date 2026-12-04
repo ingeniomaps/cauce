@@ -3,8 +3,8 @@
 // `ops tasks`: el árbol de tareas compartido (plan de equipos grandes, secciones 4 y 14). `sync` vive en
 // `tasks-sync.js` (caso 590). Acá, `init` (caso 588): crea el árbol si el remoto de la clave no tiene su rama, y si la
 // tiene lo monta, en sidecar como worktree huérfano del repositorio de la instancia y en embebido como repositorio
-// propio. No empuja: la primera publicación es la de la sincronización (caso 598), que trae la comprobación del
-// remoto y la autorización (R10).
+// propio. Al crearlo publica su commit inicial en la pareja de la clave `tasks` (caso 643); lo demás lo publica la
+// sincronización (caso 598).
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -35,7 +35,7 @@ function tasks(sub, dir, cli) {
     fail(`ops tasks: subcomando desconocido ${sub || '(ninguno)'}; hoy están «init», «sync», «consolidate» y `
       + '«migrate»', USAGE)
   }
-  if (cli.has('--now')) fail('ops tasks init: --now es de sync, que publica; init no empuja nada', USAGE)
+  if (cli.has('--now')) fail('ops tasks init: --now es de sync, que publica lo propio', USAGE)
   if (cli.has('--resolve')) fail('ops tasks init: --resolve es de sync, que es quien retiene', USAGE)
   return init(dir, cli)
 }
@@ -48,7 +48,8 @@ function init(dir) {
     fail(`${instance} no tiene un ops.config.json que se pueda leer: no es una instancia`, USAGE)
   }
   if (!isObject(config.tasks)) {
-    fail('el modo de tareas no está prendido: falta la clave tasks en ops.config.json', REFUSED)
+    fail(config.tasks === undefined ? 'el modo de tareas no está prendido: falta la clave tasks en ops.config.json'
+      : 'la clave tasks de ops.config.json no es un objeto con repo y branch', REFUSED)
   }
   const { repo, branch } = config.tasks
   if (typeof repo !== 'string' || typeof branch !== 'string') {
@@ -60,12 +61,12 @@ function init(dir) {
   const url = V.local(repo) ? path.resolve(instance, repo) : repo
   // En sidecar el árbol es una rama del repositorio de la instancia: si la clave nombra otro, la rama se preguntaría en
   // un repositorio y se crearía en otro.
+  // Y tiene que ser su `origin`, que es a donde `sync` empuja (caso 643).
   if (config.mode === 'sidecar') {
-    const own = git(instance, ['config', '--get-regexp', '^remote\\..*\\.url$']).stdout.split('\n')
-      .map((line) => line.split(' ').slice(1).join(' ')).filter(Boolean)
-      .map((one) => (V.local(one) ? path.resolve(instance, one) : one))
-    if (!own.includes(url)) {
-      fail(`${url} no es un remoto de la instancia, y en sidecar el árbol vive en ese repositorio`, REFUSED)
+    const origin = git(instance, ['config', '--get', 'remote.origin.url']).stdout.trim()
+    if (!origin || (V.local(origin) ? path.resolve(instance, origin) : origin) !== url) {
+      fail(`${url} no es el origin de la instancia (${origin || 'no tiene'}), y en sidecar el árbol vive en ese `
+        + 'repositorio: ops tasks sync publica ahí', REFUSED)
     }
   }
   const remote = git(instance, ['ls-remote', '--heads', url], { network: true })
@@ -88,11 +89,32 @@ function init(dir) {
       REFUSED)
   }
   const exists = heads.includes(`refs/heads/${branch}`)
-  if (config.mode === 'sidecar') sidecar(instance, tree.dir, url, branch, exists)
-  else embedded(tree.dir, url, branch, exists)
-  console.log(exists ? `✓ árbol de tareas montado en ${tree.dir} (rama ${branch}, de ${url})`
-    : `✓ árbol de tareas creado en ${tree.dir} (rama ${branch}, con su commit inicial)\n`
-      + 'Queda en esta máquina: Cauce todavía no lo publica.')
+  const mount = (there) => (config.mode === 'sidecar' ? sidecar(instance, tree.dir, url, branch, there)
+    : embedded(tree.dir, url, branch, there))
+  const undo = mount(exists)
+  const mounted = `✓ árbol de tareas montado en ${tree.dir} (rama ${branch}, de ${url})`
+  if (exists) return console.log(mounted)
+  // El commit inicial sale en el momento (caso 643): sin él, la máquina siguiente no encuentra la rama, crea la suya y
+  // quedan dos árboles sin historia común. Sólo trae el `.gitignore`, y va a la URL de la clave `tasks`, no a
+  // `origin`: un `pushurl` lo mandaría a otro repositorio.
+  const ref = `refs/heads/${branch}`
+  const pushed = git(tree.dir, ['push', '--no-verify', '--porcelain', url, `${ref}:${ref}`], { network: true })
+  if (pushed.status === 0) {
+    return console.log(`✓ árbol de tareas creado en ${tree.dir} (rama ${branch}) y publicado en ${url} con su commit `
+      + 'inicial')
+  }
+  undo()
+  // Si la rama ya está en el remoto, el árbol es ése: casi siempre otra máquina la creó en el mismo instante.
+  const now = git(instance, ['ls-remote', '--heads', url, ref], { network: true })
+  if (now.status !== 0 || !now.stdout.trim()) {
+    // El motivo del remoto viene en la línea de la rama; la primera de stderr es la genérica de git.
+    const line = String(pushed.stdout || '').split('\n').find((one) => one.includes(`\t${ref}:${ref}\t`)) || ''
+    const why = line.split('\t').slice(2).join(' ') || firstLine(pushed)
+    fail(`no se pudo publicar el commit inicial del árbol en ${url}: ${why}. No quedó nada creado: sin `
+      + 'publicarlo, la máquina siguiente crearía otro árbol', REFUSED)
+  }
+  mount(true)
+  return console.log(`${mounted}\n  la rama ya estaba en el remoto al publicar el commit inicial: se montó ésa`)
 }
 
 // El commit inicial va en la misma corrida que crea la rama: antes de él, `git branch tasks/x` todavía se crea y el
@@ -116,21 +138,23 @@ function sidecar(instance, dir, url, branch, exists) {
       git(instance, ['branch', '-D', branch])
       fail(`no se pudo montar ${branch} en ${dir}: ${firstLine(added)}; la rama que se bajó se borró`, REFUSED)
     }
-    return
+    return null
   }
   const added = git(instance, ['worktree', 'add', '-q', '--orphan', '-b', branch, dir])
   if (added.status !== 0) fail(`no se pudo crear ${branch} en ${dir}: ${firstLine(added)}`, REFUSED)
-  firstCommit(dir, () => {
+  const undo = () => {
     git(instance, ['worktree', 'remove', '--force', dir])
     git(instance, ['branch', '-D', branch])
-  })
+  }
+  firstCommit(dir, undo)
+  return undo
 }
 
 function embedded(dir, url, branch, exists) {
   if (exists) {
     const cloned = git(path.dirname(dir), ['clone', '-q', '-b', branch, url, dir], { network: true })
     if (cloned.status !== 0) fail(`no se pudo clonar ${branch} de ${url} en ${dir}: ${firstLine(cloned)}`, REFUSED)
-    return
+    return null
   }
   const made = git(path.dirname(dir), ['init', '-q', '-b', branch, dir])
   if (made.status !== 0) fail(`no se pudo crear el repositorio del árbol en ${dir}: ${firstLine(made)}`, REFUSED)
@@ -147,6 +171,7 @@ function embedded(dir, url, branch, exists) {
     fail(`no se pudo anotar ${url} como origin del árbol: ${firstLine(linked)}; no quedó nada creado`, REFUSED)
   }
   firstCommit(dir, undo)
+  return undo
 }
 
 module.exports = { tasks, env, firstLine, GITIGNORE }

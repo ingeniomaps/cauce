@@ -333,6 +333,9 @@ function others(instance, ref, base, prefix, epics) {
     if (remote === own) continue
     const slugs = new Set(S.out(instance, ['diff', '--name-only', '--no-renames', '--diff-filter=AM',
       `${base}...${remote}`, '--', `:(top)${prefix}planning/done/`]).split('\n').filter(Boolean)
+      // Lo que la base ya tiene igual entró por un squash de esa rama: no queda nada por mergear.
+      .filter((file) => S.out(instance, ['rev-parse', '-q', '--verify', `${base}:${file}`])
+        !== S.out(instance, ['rev-parse', '-q', '--verify', `${remote}:${file}`]))
       .map((one) => path.basename(one, '.md')))
     for (const epic of epics) {
       const shared = epic.stories.map((story) => story.slug).filter((slug) => slugs.has(slug))

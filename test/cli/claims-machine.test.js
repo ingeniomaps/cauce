@@ -7,7 +7,8 @@
 
 const { run, outsideTempRoot, tempRoot } = require('../support/environment')
 const { spawn } = require('node:child_process')
-const { WHO, git, rev, status, write, sync, commitAll, ok, machines } = require('../support/tasks-bench')
+const { WHO, git, rev, status, write, sync, commitAll, ok, machines, publishedAfterFirstFetch } = require(
+  '../support/tasks-bench')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -185,14 +186,15 @@ test('un reclamo sin machine, de antes del 602, no deja reservar desde ninguna m
   assert.equal(as(ANA1, at.one, ['claim', at.p1, 'cobrar']).status, 0)
 })
 
-test('si la otra máquina no había integrado el reclamo, pedir una tarea lo pierde y dice desde qué máquina es', () => {
+test('si la otra máquina no había integrado el reclamo, pedir una tarea lo integra y dice desde qué máquina es', () => {
   const at = bench('machine-unsynced')
   assert.equal(as(ANA1, at.one, ['claim', at.p1, 'cobrar']).status, 0)
   const lost = as(ANA2, at.two, ['claim', at.p2, 'reembolsar'])
   assert.equal(lost.status, 1, lost.stdout)
-  assert.match(lost.stderr, new RegExp(`^ana\\.cobros ya lo tenías reclamado desde la máquina ${idOf(at.one)}, y llegó `
-    + 'al integrar: no quedó ni el reclamo ni la reserva de reembolsar\\. Si ahora lo trabajás desde ésta, pasalo con '
-    + 'ops claim <planning> ana\\.cobros --here\\.$', 'm'))
+  // `claim` integra antes de decidir (caso 641): la negativa es la de siempre, no la de la carrera perdida.
+  assert.match(lost.stderr, new RegExp('^reembolsar es del hito ana\\.cobros, que reclamaste desde la máquina '
+    + `${idOf(at.one)}: un hito se trabaja desde una máquina a la vez\\. Si ahora lo trabajás desde ésta, pasalo `
+    + 'con ops claim <planning> ana\\.cobros --here\\.$', 'm'))
   assert.equal(fs.existsSync(path.join(at.b, 'people/ana/claims/reembolsar.md')), false)
   assert.match(claimOf(at.b), new RegExp(`^machine: ${idOf(at.one)}$`, 'm'), 'queda el reclamo integrado')
 })
@@ -303,16 +305,30 @@ test('soltar el hito mientras otra máquina lo pasa: no sale, y en disco queda e
   assert.deepEqual(status(at.a), [])
 })
 
+test('si el reclamo de la otra máquina sale después de que ésta integró, pedir una tarea lo pierde al publicar', () => {
+  const at = bench('machine-unsynced-late')
+  publishedAfterFirstFetch(at, [at.b, at.two],
+    () => assert.equal(as(ANA1, at.one, ['claim', at.p1, 'cobrar']).status, 0))
+  const lost = as(ANA2, at.two, ['claim', at.p2, 'reembolsar'])
+  assert.equal(lost.status, 1, lost.stdout)
+  assert.match(lost.stderr, new RegExp(`^ana\\.cobros ya lo tenías reclamado desde la máquina ${idOf(at.one)}, y llegó `
+    + 'al integrar: no quedó ni el reclamo ni la reserva de reembolsar\\. Si ahora lo trabajás desde ésta, pasalo con '
+    + 'ops claim <planning> ana\\.cobros --here\\.$', 'm'))
+  assert.equal(fs.existsSync(path.join(at.b, 'people/ana/claims/reembolsar.md')), false)
+  assert.match(claimOf(at.b), new RegExp(`^machine: ${idOf(at.one)}$`, 'm'), 'queda el reclamo integrado')
+})
+
 // La máquina 2 lo pasa a ella antes de soltarlo: desde la que no lo trabaja, soltarlo se niega (caso 620).
-test('soltar desde m1 un hito que m2 ya soltó dice que al integrar ya estaba soltado, no que sigue reclamado', () => {
+test('soltar desde m1 un hito que m2 ya soltó dice que no está reclamado, no que sigue reclamado', () => {
   const at = bench('machine-release-twice')
   assert.equal(as(ANA1, at.one, ['claim', at.p1, 'ana.cobros']).status, 0)
   assert.equal(sync(at.two, ANA2).status, 0)
   assert.equal(as(ANA2, at.two, ['claim', at.p2, 'ana.cobros', '--here']).status, 0)
   assert.equal(as(ANA2, at.two, ['release', at.p2, 'ana.cobros']).status, 0)
   const again = as(ANA1, at.one, ['release', at.p1, 'ana.cobros'])
-  assert.equal(again.status, 0, again.stderr)
-  assert.equal(again.stdout, '= ana.cobros ya estaba soltado en el árbol integrado: no había nada que publicar\n')
+  // `release` integra antes de decidir (caso 641): m1 ya ve que m2 lo soltó.
+  assert.equal(again.status, 2, again.stdout)
+  assert.equal(again.stderr, 'ana.cobros no está reclamado por nadie.\n')
   assert.doesNotMatch(again.stdout + again.stderr, /sigue reclamado a tu nombre/)
   assert.equal(fs.existsSync(path.join(at.a, 'claims', 'ana.cobros.md')), false)
   assert.deepEqual(status(at.a), [])
@@ -324,7 +340,7 @@ test('soltar desde m1 un hito que m2 ya soltó dice que al integrar ya estaba so
   assert.equal(as(OTHER, at.two, ['claim', at.p2, 'ana.envios']).status, 0)
   const taken = as(ANA1, at.one, ['release', at.p1, 'ana.envios'])
   assert.equal(taken.status, 1, taken.stdout)
-  assert.match(taken.stderr, /^ana\.envios lo tiene beto desde \d{4}-\d{2}-\d{2}: sus tareas las toma quien lo /m)
+  assert.match(taken.stderr, /^ana\.envios lo tiene beto desde \d{4}-\d{2}-\d{2}: lo suelta quien lo reclamó\.$/m)
   const kept = fs.readFileSync(path.join(at.a, 'claims', 'ana.envios.md'), 'utf8')
   assert.match(kept, /^owner: beto$/m, 'queda el de beto')
 })

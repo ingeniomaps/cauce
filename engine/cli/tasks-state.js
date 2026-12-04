@@ -63,7 +63,12 @@ const write = (state) => save(state.file, { pending: state.pending, closedOn: st
 const dayOf = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
   .map((part) => String(part).padStart(2, '0')).join('-')
 
-const closingOf = (tasks) => (tasks && typeof tasks.closing === 'string' ? tasks.closing : CLOSING)
+const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/
+// Una hora que no es HH:MM no cierra nunca: vale la de siempre, y `sync` lo dice (`badClosing`).
+const badClosing = (tasks) => Boolean(tasks && tasks.closing !== undefined
+  && !(typeof tasks.closing === 'string' && HOUR.test(tasks.closing)))
+const closingOf = (tasks) => (tasks && typeof tasks.closing === 'string' && HOUR.test(tasks.closing) ? tasks.closing
+  : CLOSING)
 
 const oldest = (pending) => Object.values(pending).sort()[0] || ''
 
@@ -223,12 +228,13 @@ function pruneTried(treeDir, waiting) {
 // mira el commit y no la configuración: es lo que salió, no lo que se pidió (`gpgsig-sha256` en un repositorio
 // SHA-256). El evento es el del lanzamiento sólo si ese lanzamiento es este proceso: un `--background` a mano no tiene.
 //
-// `finished` lo escribe todo sync despegado; `result`, sólo el que intentó publicar o no pudo ver qué publicaría. Con
-// `-p`, el fin de turno y el de sesión lanzan dos syncs juntos, y el que no hizo nada pisaba el aviso o el error del
-// que publicó (sesiones reales del caso 615). Lo que no integró ya queda en `cauce-sync.last`. Uno que integró sin
-// error sí vio qué publicaría, así que un `error` anterior deja de ser cierto y se borra.
+// `finished` lo escribe todo sync despegado; `result`, el que intentó publicar, el que no pudo ver qué publicaría y
+// el que no integró cuando tocaba el cierre de hoy (caso 642). Con `-p`, el fin de turno y el de sesión lanzan dos
+// syncs juntos, y el que no hizo nada pisaba el aviso o el error del que publicó (sesiones reales del caso 615). Lo
+// demás que no integró ya queda en `cauce-sync.last`. Uno que integró sin error sí vio qué publicaría, así que un
+// `error` anterior deja de ser cierto y se borra.
 function settleBackground(treeDir, closed, warning = '', at = Date.now()) {
-  const { integrated, cause, published, skipped, error } = closed
+  const { integrated, cause, published, skipped, error, missed } = closed
   const commit = (published && published.commit) || ''
   const signed = Boolean(commit) && /^gpgsig(-sha256)? /m.test(spawnSync('git', ['-C', treeDir, 'cat-file', 'commit',
     commit], { encoding: 'utf8', env: env() }).stdout || '')
@@ -239,6 +245,11 @@ function settleBackground(treeDir, closed, warning = '', at = Date.now()) {
     : published ? published.outcome : integrated.outcome
   const reason = error || (!ok ? failureOf(integrated) : text(published && published.reason))
   const finished = { at, event, outcome }
+  // El cierre que tocaba y no llegó a integrar (caso 642): `context` lo dice mientras haya algo propio sin publicar.
+  if (missed) {
+    return noteBackground(treeDir, { finished, result: { at, event, outcome, reason, closing: true, urgent: false,
+      commit: '', signed: false, passphrase: false, warning: '' } })
+  }
   if (!published && !error) {
     const stale = ok && launched.result && launched.result.outcome === 'error'
     return noteBackground(treeDir, stale ? { finished, result: null } : { finished })
@@ -253,8 +264,8 @@ const UNSIGNED_REFUSAL = /^no se pudo hacer el commit firmado \(commit\.gpgsign\
 const EVENTS = { 'session-end': 'fin de sesión', 'turn-end': 'fin de turno' }
 
 // Las líneas `SYNC` de `context`: un cierre despegado, o una `urgent` (caso 611), que no salió, mientras siga habiendo
-// algo propio sin publicar, y el aviso de más de 3 commits (caso 613) de uno que salió hoy. Lo que no integró lo dice
-// ya la línea `ÁRBOL`. Una publicación propia posterior (`published`, de `cauce-sync.pending`) lo deja viejo.
+// algo propio sin publicar, y el aviso de más de 3 commits (caso 613) de uno que salió hoy. Lo que `context` no integra
+// lo dice ya la línea `ÁRBOL`. Una publicación propia posterior (`published`, de `cauce-sync.pending`) lo deja viejo.
 function backgroundLines(record, { paths = 0, published = 0 } = {}, now = new Date()) {
   const result = record.result
   if (!result || !Number.isFinite(result.at) || published > result.at) return []
@@ -282,6 +293,6 @@ function backgroundLines(record, { paths = 0, published = 0 } = {}, now = new Da
   return result.outcome === 'published' && result.warning && today ? [`SYNC   ${result.warning}`] : []
 }
 
-module.exports = { SHARED_HUMAN, load, save, read, write, dayOf, closingOf, oldest, passed, due, urgentPending,
-  urgentWaiting, jitter, refresh, settle, local, lines, lastOf, stamp, failureOf, clock, nextClosing, gitPath: where,
-  backgroundOf, noteBackground, pruneTried, settleBackground, backgroundLines }
+module.exports = { SHARED_HUMAN, load, save, read, write, dayOf, closingOf, badClosing, oldest, passed, due,
+  urgentPending, urgentWaiting, jitter, refresh, settle, local, lines, lastOf, stamp, failureOf, clock, nextClosing,
+  gitPath: where, backgroundOf, noteBackground, pruneTried, settleBackground, backgroundLines }

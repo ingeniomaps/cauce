@@ -4,8 +4,8 @@
 // (caso 605). Es la mitad de quien revisa, y por eso no es una forma de `ops review`, que es la de quien pide la
 // revisión. Lee la reserva publicada del dueño, trae de `origin` del repositorio del servicio sólo la rama que dice,
 // arma un árbol suelto en ese commit y escribe el WIP propio en Review, que es lo que `--role review` retoma y lo que
-// abre ese árbol al guard. No toca la reserva ni nada del dueño, no publica y no empuja: lo único de red es ese fetch,
-// y un `ls-remote` cuando falla, para saber si la rama está.
+// abre ese árbol al guard. No toca la reserva ni nada del dueño, no publica y no empuja: de red, integra el árbol antes
+// de leer la reserva (caso 641), hace ese fetch, y un `ls-remote` cuando falla, para saber si la rama está.
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -21,6 +21,7 @@ const R = require('../core/repos')
 const { treeOf } = require('../core/task-trees')
 const { BRANCH: LINE } = require('../core/line-trees')
 const S = require('./tasks-sync')
+const F = require('./tasks-fresh')
 const { branchProblem } = require('./review')
 const { fail, planningRoot, TODAY, USAGE, REFUSED } = require('./io')
 
@@ -158,6 +159,8 @@ function reviewTake(dir, slug, cli) {
   if (!slug) return fail('Falta la tarea. `ops review-take <planning-dir> <tarea>`', USAGE)
   if (!RV.SLUG.test(slug)) return fail(`${slug} no es el slug de una tarea.`, USAGE)
   const ops = path.resolve(root, '..')
+  // La reserva en Review la publicó otra persona, quizá hace un minuto (caso 641).
+  F.current(ops)
   // Dentro de una línea, el WIP es el de su runner (caso 634), igual que en `claim` y `context`.
   const asked = LN.sessionLine(root, cli.value('--line'))
   if (asked.error) return fail(asked.error, USAGE)
@@ -170,8 +173,10 @@ function reviewTake(dir, slug, cli) {
   const wipFile = path.join(root, 'wip', `${P.wipName(from)}.md`)
   const own = P.readWip(root, from)
   if (own && own.task !== slug) {
+    // Dos personas que se revisan entre sí tienen cada una su tarea esperando revisión (caso 645): sale con otro id.
     return fail(`este runner ya tiene ${own.task} en wip/${P.wipName(from)}.md: terminala o dejala en IDLE antes de `
-      + `revisar ${slug}.`, REFUSED)
+      + `revisar ${slug}. Si ${own.task} está esperando su propia revisión, revisá ${slug} con otro id de runner: `
+      + 'CAUCE_RUNNER=<otro id> al abrir la sesión.', REFUSED)
   }
   const service = task.task.service || ''
   const product = productOf(ops, service)

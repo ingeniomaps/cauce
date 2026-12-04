@@ -307,7 +307,9 @@ function check(dir, cli) {
   errors.push(...V.errors(view))
   // El registro de personas no lo exige nadie todavía; si está, se valida, porque el árbol de tareas decide con él.
   const people = PE.read(path.resolve(root, '..'))
-  if (people) errors.push(...(people.error ? [people.error] : PE.errors(people.registry)))
+  // El que no se puede leer ya lo dijo el árbol, arriba, si el modo está prendido.
+  const found = people ? (people.error ? [people.error] : PE.errors(people.registry)) : []
+  errors.push(...found.filter((one) => !errors.includes(one)))
   // Sin «yo» no hay reparto entre lo propio y lo ajeno, y lo que lo impide ya es un error de arriba.
   if (view.tree && view.tree.mounted && view.tree.me) {
     const remote = () => {

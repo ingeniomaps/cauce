@@ -289,6 +289,10 @@ test('el registro del sync despegado guarda qué devolvió, y context dice sólo
     assert.deepEqual(pick(settle(closed)), ['refused', 'r', true],
       `un cierre fallido se conserva: ${JSON.stringify(closed)}`)
   }
+  // Un cierre perdido por no integrar (caso 642) pisa lo anterior: una publicación sana de la mañana lo callaría.
+  const lost = settle({ integrated: { outcome: 'offline', reason: 'sin red' }, missed: true })
+  assert.deepEqual(pick(lost), ['offline', 'sin red', true])
+  settle({ integrated, cause: 'hour', published: { outcome: 'refused', reason: 'r' } })
   const sent = settle({ integrated, cause: 'hour', published: { outcome: 'published', commit: '' } }, '⚠ quinto')
   assert.deepEqual([...pick(sent), sent.result.signed, sent.result.warning], ['published', '', true, false, '⚠ quinto'])
   assert.deepEqual([sent.launched, sent.event, sent.pid], [5, 'turn-end', 7], 'el resultado no pisa el lanzamiento')
@@ -426,4 +430,51 @@ test('un sync despegado sano borra el error de uno anterior', () => {
   assert.equal(background().status, 0)
   assert.equal(record(at).result, null, JSON.stringify(record(at)))
   assert.doesNotMatch(context(), /^SYNC/m)
+})
+
+test('un cierre despegado que no pudo integrar lo dice context cuando vuelve la red, y uno sano lo borra', (t) => {
+  const now = new Date()
+  if (now.getHours() * 60 + now.getMinutes() === 0) return t.skip('minuto de medianoche')
+  const at = bench('launch-offline', PEOPLE)
+  const file = path.join(at.one, 'ops.config.json')
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'))
+  fs.writeFileSync(file, JSON.stringify({ ...config, tasks: { ...config.tasks, closing: '00:00' } }, null, 2))
+  ok(at.one, 'commit', '-q', '-am', 'hora de cierre')
+  write(at.a, 'people/ana/notes/m1.md', 'nota\n')
+  const background = () => run(['tasks', 'sync', at.one, '--background'], at.one, { ...WHO, ...ANA })
+  const context = () => run(['context', path.join(at.one, 'planning'), '--sync-every', '1s'], at.one,
+    { ...WHO, ...ANA }).stdout
+  const away = `${at.remote}-fuera`
+  fs.renameSync(at.remote, away)
+  try { background() } finally { fs.renameSync(away, at.remote) }
+  pause(1100)
+  const left = record(at).result
+  assert.equal(left && left.closing, true, JSON.stringify(record(at)))
+  // Con la red de vuelta `context` integra bien: sin la línea, nadie diría que el cierre de hoy no salió.
+  const seen = context()
+  assert.doesNotMatch(seen, /^ÁRBOL/m, seen)
+  assert.match(seen, /^SYNC {3}el cierre de las \d{2}:\d{2} no se publicó: .+; corré ops tasks sync --now$/m, seen)
+  assert.notEqual(git(at.remote, 'cat-file', '-e', 'tasks:people/ana/notes/m1.md').status, 0, 'no salió')
+  assert.equal(background().status, 0)
+  assert.equal(git(at.remote, 'cat-file', '-e', 'tasks:people/ana/notes/m1.md').status, 0, 'el siguiente lo publica')
+  assert.doesNotMatch(context(), /^SYNC/m)
+})
+
+test('antes de la hora de cierre, un sync despegado sin red no deja ningún aviso de cierre', (t) => {
+  const now = new Date()
+  if (now.getHours() * 60 + now.getMinutes() >= 23 * 60 + 58) return t.skip('pasadas las 23:58')
+  const at = bench('launch-offline-early', PEOPLE)
+  const file = path.join(at.one, 'ops.config.json')
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'))
+  fs.writeFileSync(file, JSON.stringify({ ...config, tasks: { ...config.tasks, closing: '23:58' } }, null, 2))
+  ok(at.one, 'commit', '-q', '-am', 'hora de cierre')
+  write(at.a, 'people/ana/notes/m1.md', 'nota\n')
+  const away = `${at.remote}-fuera`
+  fs.renameSync(at.remote, away)
+  try { run(['tasks', 'sync', at.one, '--background'], at.one, { ...WHO, ...ANA }) } finally {
+    fs.renameSync(away, at.remote)
+  }
+  assert.equal(record(at).result, undefined, JSON.stringify(record(at)))
+  const seen = run(['context', path.join(at.one, 'planning')], at.one, { ...WHO, ...ANA }).stdout
+  assert.doesNotMatch(seen, /^SYNC/m, seen)
 })

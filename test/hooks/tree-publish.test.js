@@ -106,13 +106,16 @@ test('desde un subagente, un ops que publica todo lo propio frena; su canal pasa
   for (const command of ['node tools/ops.js tasks sync .', 'node tools/ops.js tasks sync . --now',
     'npm run ops -- tasks sync .', 'npx cauce tasks sync .', 'node tools/ops.js tasks consolidate .',
     'node tools/ops.js release planning beto.cobros', 'node tools/ops.js offboard . beto',
-    'node tools/ops.js tasks migrate . --to people/ana --apply', 'timeout 60 node tools/ops.js tasks sync .']) {
+    'node tools/ops.js tasks migrate . --to people/ana --apply', 'timeout 60 node tools/ops.js tasks sync .',
+    'node tools/ops.js tasks init .']) {
     blocked('tree-publish', shell(ops, command, SUB), SUBAGENT)
     passes(shell(ops, command))
   }
   for (const command of ['node tools/ops.js claim planning ana.hito', 'node tools/ops.js done planning ordenar',
     'node tools/ops.js review planning ordenar --pr https://example.com/pr/1', 'node tools/ops.js context planning',
-    'node tools/ops.js tasks init .', 'node tools/ops.js tasks sync . --resolve people/ana/x.md']) {
+    'node tools/ops.js tasks sync . --resolve people/ana/x.md',
+    // Sin `--apply` sólo muestra el plan.
+    'node tools/ops.js tasks migrate . --to people/ana']) {
     passes(shell(ops, command, SUB))
   }
 })
@@ -124,11 +127,13 @@ test('cada comando del CLI que publica el árbol está clasificado: frenado desd
     'tasks-closing.js': ['tasks sync'], 'tasks-consolidate.js': ['tasks consolidate'], 'offboard.js': ['offboard'],
     'tasks-migrate.js': ['tasks migrate'],
   }
+  // `init` no pasa por `publishOwn`: empuja él mismo el commit inicial del árbol que crea (caso 643).
+  const DIRECT = ['tasks init']
   const cli = path.join(__dirname, '..', '..', 'engine', 'cli')
   const calling = fs.readdirSync(cli).filter((name) => name !== 'tasks-publish.js' && name.endsWith('.js'))
     .filter((name) => /\bpublishOwn\(/.test(fs.readFileSync(path.join(cli, name), 'utf8')))
   assert.deepEqual(calling.sort(), Object.keys(BY_FILE).sort(), 'un archivo nuevo publica el árbol: clasificalo')
-  const named = [...new Set(Object.values(BY_FILE).flat())]
+  const named = [...new Set([...Object.values(BY_FILE).flat(), ...DIRECT])]
   assert.deepEqual(named.filter((one) => !HELD.includes(one) && !CHANNEL.includes(one)), [])
   assert.deepEqual([...HELD, ...CHANNEL].filter((one) => !named.includes(one)), [])
 })

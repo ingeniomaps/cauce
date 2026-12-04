@@ -7,7 +7,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const P = require('../planning/parser')
+const V = require('../planning/view')
 const EV = require('../core/evidence')
 const R = require('../core/repos')
 const { citedCommits } = require('../planning/done-commits')
@@ -24,7 +24,8 @@ function found(trace) {
 function evidence(dir, cli) {
   const root = planningRoot(dir)
   const opsDir = path.join(root, '..')
-  const entries = P.readDone(root).entries
+  // Con el árbol de tareas, lo cerrado está en su `done/` (caso 644): la misma vista que leen `context` y `check`.
+  const entries = V.done(V.of(root)).entries
   const slug = cli.value('--task')
   // Sin `--task`, la más reciente, y la decide `fecha:` — por qué ese campo existe lo dice el contrato.
   const latest = [...entries].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).pop()

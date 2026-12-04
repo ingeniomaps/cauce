@@ -166,6 +166,13 @@ test('con consolidate/beto/pagos en el origin, la salida la nombra', () => {
   const done = consolidate(at)
   assert.equal(done.status, 0, said(done))
   assert.match(done.stdout, /^ {2}! origin tiene consolidate\/beto\/pagos con historias de la épica 002 \(restar\)/m)
+  // Esa rama entra a main por squash: su commit no es ancestro de main, y aun así ya no queda nada por mergear.
+  write(at.two, 'planning/done/restar.md', '- [x] **restar** (epic: 002) — Hace restar\n  owner: beto\n')
+  commitAll(at.two, 'consolidate pagos (beto), squash')
+  ok(at.two, 'push', '-q', 'origin', 'main')
+  const after = consolidate(at)
+  assert.equal(after.status, 0, said(after))
+  assert.doesNotMatch(after.stdout, /origin tiene consolidate\/beto\/pagos/, after.stdout)
 })
 
 test('un hito compartido reclamado se consolida y su reclamo se suelta en el mismo commit', () => {

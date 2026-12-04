@@ -1,7 +1,7 @@
 'use strict'
 
-// Caso 588: `ops tasks init` crea el árbol de tareas o lo monta, según el modo y lo que ya tenga el remoto. Qué hace y
-// por qué no empuja, en `engine/cli/tasks.js`.
+// Caso 588: `ops tasks init` crea el árbol de tareas o lo monta, según el modo y lo que ya tenga el remoto. Desde el
+// caso 643 publica su commit inicial. Qué hace, en `engine/cli/tasks.js`.
 
 const { outsideTempRoot, run } = require('../support/environment')
 const test = require('node:test')
@@ -38,11 +38,13 @@ test('en sidecar crea la rama huérfana con su .gitignore y nada más, y no la v
   const { ops, tree, init } = instance('tasks-init-sidecar', 'sidecar')
   const made = init()
   assert.equal(made.status, 0, made.stderr)
-  assert.match(made.stdout, /árbol de tareas creado en .*acme-ops-tasks \(rama tasks, con su commit inicial\)/)
+  assert.match(made.stdout, /árbol de tareas creado en .*acme-ops-tasks \(rama tasks\) y publicado en .*ops\.git con /)
   assert.deepEqual(git(tree, 'ls-tree', '-r', '--name-only', 'HEAD').stdout.trim().split('\n'), ['.gitignore'])
   assert.equal(git(tree, 'rev-list', '--count', 'HEAD').stdout.trim(), '1')
   assert.equal(git(ops, 'merge-base', 'main', 'tasks').status, 1, 'sin historia común con main')
-  assert.equal(git(ops, 'ls-remote', '--heads', 'origin', 'tasks').stdout, '', 'no empuja')
+  // El commit inicial sale en el momento (caso 643): la máquina siguiente lo encuentra.
+  assert.equal(git(ops, 'ls-remote', '--heads', 'origin', 'tasks').stdout.split('\t')[0],
+    git(tree, 'rev-parse', 'HEAD').stdout.trim(), 'publica su commit inicial')
   const again = init()
   assert.equal(again.status, 1)
   assert.match(again.stderr, /ya está montado/)
@@ -167,8 +169,75 @@ test('no pisa una rama tasks local ni crea el árbol en un repositorio que la cl
   ok(other.root, 'init', '-q', '--bare', '-b', 'main', path.join(other.root, 'otro.git'))
   const foreign = other.init()
   assert.equal(foreign.status, 1)
-  assert.match(foreign.stderr, /otro\.git no es un remoto de la instancia/)
+  assert.match(foreign.stderr, /otro\.git no es el origin de la instancia \(.*ops\.git\)/)
   assert.equal(fs.existsSync(other.tree), false)
+  // Tampoco si es otro remoto de la instancia: `sync` empuja a origin, y el árbol no publicaría nunca (caso 643).
+  ok(other.ops, 'remote', 'add', 'mirror', path.join(other.root, 'otro.git'))
+  const mirrored = other.init()
+  assert.equal(mirrored.status, 1, mirrored.stdout)
+  assert.match(mirrored.stderr, /otro\.git no es el origin de la instancia/)
+  assert.equal(fs.existsSync(other.tree), false)
+  assert.equal(git(other.ops, 'rev-parse', '-q', '--verify', 'refs/heads/tasks').status, 1, 'sin rama creada')
+})
+
+test('dos máquinas que montan una detrás de la otra comparten la raíz, sin que la primera publique nada más', () => {
+  for (const mode of ['sidecar', 'embedded']) {
+    const where = mode === 'sidecar' ? undefined : (base) => path.join(base, 'tareas.git')
+    const first = instance(`tasks-init-roots-${mode}`, mode, where)
+    if (mode === 'embedded') ok(first.root, 'init', '-q', '--bare', '-b', 'tasks', path.join(first.root, 'tareas.git'))
+    assert.equal(first.init().status, 0)
+    const machine = path.join(first.root, 'maquina-2')
+    fs.mkdirSync(machine)
+    const ops = path.join(machine, 'acme-ops')
+    ok(machine, 'clone', '-q', path.join(first.root, 'ops.git'), ops)
+    const second = run(['tasks', 'init', ops], ops, WHO)
+    assert.equal(second.status, 0, `${mode}: ${second.stderr}`)
+    assert.match(second.stdout, /árbol de tareas montado en /, mode)
+    assert.equal(git(path.join(machine, 'acme-ops-tasks'), 'rev-parse', 'HEAD').stdout.trim(),
+      git(first.tree, 'rev-parse', 'HEAD').stdout.trim(), `${mode}: la misma raíz`)
+    const synced = run(['tasks', 'sync', ops], ops, { ...WHO, CAUCE_OWNER: 't@e' })
+    assert.doesNotMatch(synced.stdout + synced.stderr, /no tienen historia común/, mode)
+  }
+})
+
+test('con un pushurl distinto en origin, el commit inicial sale igual al repositorio de la clave', () => {
+  const { root, ops, tree, init } = instance('tasks-init-pushurl', 'sidecar')
+  ok(root, 'init', '-q', '--bare', '-b', 'main', path.join(root, 'otro.git'))
+  ok(ops, 'config', 'remote.origin.pushurl', path.join(root, 'otro.git'))
+  assert.equal(init().status, 0)
+  const head = git(tree, 'rev-parse', 'HEAD').stdout.trim()
+  assert.equal(git(path.join(root, 'ops.git'), 'rev-parse', 'refs/heads/tasks').stdout.trim(), head)
+  assert.notEqual(git(path.join(root, 'otro.git'), 'rev-parse', '-q', '--verify', 'refs/heads/tasks').status, 0)
+})
+
+test('si el commit inicial no se puede publicar no queda nada creado, y si otra máquina ganó se monta el suyo', () => {
+  const lost = instance('tasks-init-push-fails', 'sidecar')
+  const hook = path.join(lost.root, 'ops.git', 'hooks', 'pre-receive')
+  fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  const refused = lost.init()
+  assert.equal(refused.status, 1, refused.stdout)
+  assert.match(refused.stderr, /^no se pudo publicar el commit inicial del árbol en .*ops\.git: .+\. No quedó nada /)
+  assert.match(refused.stderr, /pre-receive hook declined/, 'con el motivo del remoto')
+  assert.equal(fs.existsSync(lost.tree), false)
+  assert.equal(git(lost.ops, 'rev-parse', '-q', '--verify', 'refs/heads/tasks').status, 1, 'sin rama local')
+  assert.equal(worktrees(lost.ops), 1)
+  // La otra máquina crea la rama justo antes de este push: el remoto lo rechaza y la rama ya está.
+  const main = git(lost.ops, 'rev-parse', 'main').stdout.trim()
+  fs.writeFileSync(hook, '#!/bin/sh\nenv -u GIT_QUARANTINE_PATH -u GIT_OBJECT_DIRECTORY '
+    + `-u GIT_ALTERNATE_OBJECT_DIRECTORIES git update-ref refs/heads/tasks ${main}\nexit 1\n`, { mode: 0o755 })
+  const raced = lost.init()
+  assert.equal(raced.status, 0, raced.stderr)
+  assert.match(raced.stdout, /árbol de tareas montado en .*\n {2}la rama ya estaba en el remoto al publicar el commit /)
+  assert.equal(git(lost.tree, 'rev-parse', 'HEAD').stdout.trim(), main, 'el árbol es el del remoto')
+  // En embebido lo que se deshace es el repositorio entero del árbol.
+  const own = instance('tasks-init-push-fails-embedded', 'embedded', (base) => path.join(base, 'tareas.git'))
+  ok(own.root, 'init', '-q', '--bare', '-b', 'tasks', path.join(own.root, 'tareas.git'))
+  const declines = path.join(own.root, 'tareas.git', 'hooks', 'pre-receive')
+  fs.writeFileSync(declines, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  const kept = own.init()
+  assert.equal(kept.status, 1, kept.stdout)
+  assert.match(kept.stderr, /pre-receive hook declined\)\. No quedó nada creado/)
+  assert.equal(fs.existsSync(own.tree), false)
 })
 
 test('el árbol que crea se lee como montado, también con GIT_DIR heredado de un hook', () => {

@@ -65,9 +65,9 @@ function settings(instance) {
   try { disk = JSON.parse(fs.readFileSync(path.join(instance, 'ops.config.json'), 'utf8')) } catch {
     return { refuse: `${instance} no tiene un ops.config.json que se pueda leer: no es una instancia`, usage: true }
   }
-  if (!isObject(disk.tasks)) {
-    return { refuse: 'el modo de tareas no está prendido: falta la clave tasks en ops.config.json' }
-  }
+  if (disk.tasks === undefined) return { refuse: 'el modo de tareas no está prendido: falta la clave tasks en '
+    + 'ops.config.json' }
+  if (!isObject(disk.tasks)) return { refuse: 'la clave tasks de ops.config.json no es un objeto con repo y branch' }
   const shown = run(instance, ['show', 'HEAD:./ops.config.json'])
   let head = null
   try { head = JSON.parse(shown.stdout).tasks } catch { head = null }
@@ -232,7 +232,8 @@ function attempt(ctx, beforeWrite) {
   const local = out(treeDir, ['rev-list', '--reverse', '--topo-order', `${remote}..${old}`]).split('\n').filter(Boolean)
   if (local.length) {
     if (!out(treeDir, ['merge-base', remote, old])) {
-      return { outcome: 'refused', reason: `${branch} local y la de origin no tienen historia común: no se integra` }
+      return { outcome: 'refused', reason: `${branch} local y la de origin no tienen historia común: no se integra. Si `
+        + `este árbol no tiene nada tuyo, quitalo con su rama ${branch} y corré ops tasks init, que baja el de origin` }
     }
     if (out(treeDir, ['rev-list', '--min-parents=2', `${remote}..${old}`])) {
       return { outcome: 'refused', reason: `hay merges sin empujar en ${branch}: sync rebasa commits simples` }

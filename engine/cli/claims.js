@@ -16,6 +16,7 @@ const P = require('../planning/parser')
 const V = require('../planning/view')
 const CT = require('./claims-tree')
 const S = require('./tasks-sync')
+const F = require('./tasks-fresh')
 const TS = require('./tasks-state')
 const { fail, planningRoot, shellWord, TODAY, USAGE, REFUSED } = require('./io')
 
@@ -23,6 +24,8 @@ function claim(dir, names, cli) {
   const root = planningRoot(dir)
   const [slug] = names
   if (!slug) return fail('Falta el slug. `ops claim <planning-dir> <tarea>`', USAGE)
+  // `--here` integra por su cuenta, y se niega si no puede.
+  if (!cli.has('--here')) F.current(path.resolve(root, '..'))
   const state = ST.snapshot(root)
   const view = V.of(root)
   // Sin modo de tareas lo que sigue a la tarea se ignora, como siempre (cambiarlo ahí es otra decisión); con él, hitos
@@ -38,7 +41,9 @@ function claim(dir, names, cli) {
   if (cli.has('--here')) return CT.moveHere(root, names)
   const asked = CT.classify(state, [...new Set(names)])
   const unknown = asked.find((one) => !one.milestone && !one.task)
-  if (unknown) return fail(`${unknown.name} no está en BACKLOG: sólo se toma trabajo ya promovido.`, USAGE)
+  if (unknown) {
+    return fail(`${unknown.name} no está en BACKLOG: sólo se toma trabajo ya promovido.${unread(view)}`, USAGE)
+  }
   const milestones = asked.filter((one) => one.milestone).map((one) => one.milestone)
   const tasks = asked.filter((one) => one.task).map((one) => one.name)
   if (milestones.length && tasks.length) {
@@ -53,9 +58,12 @@ function claim(dir, names, cli) {
   return claimTask(root, slug, cli, state, view)
 }
 
+// Con el árbol sin leer —sin montar, o sin saber quién sos— lo que no aparece puede estar ahí: se dice por qué.
+const unread = ({ tree }) => (tree && tree.errors.length ? ` El árbol de tareas no se leyó: ${tree.errors[0]}` : '')
+
 function claimTask(root, slug, cli, state, view) {
   const task = state.milestones.flatMap((milestone) => milestone.tasks).find((one) => one.slug === slug)
-  if (!task) return fail(`${slug} no está en BACKLOG: sólo se toma trabajo ya promovido.`, USAGE)
+  if (!task) return fail(`${slug} no está en BACKLOG: sólo se toma trabajo ya promovido.${unread(view)}`, USAGE)
   // Lo mismo que contesta `context` (caso 239): si uno la ofreciera y el otro no, sólo se vería al reclamar.
   const milestone = state.milestones.find((one) => one.tasks.includes(task))
   if (V.heldByOther(milestone)) return fail(V.HELD(slug, milestone), REFUSED)
@@ -213,6 +221,7 @@ function publishAdvice(root, claim) {
 function release(dir, slug, cli) {
   const root = planningRoot(dir)
   if (!slug) return fail('Falta el slug. `ops release <planning-dir> <tarea>`', USAGE)
+  F.current(path.resolve(root, '..'))
   // El id de un hito del árbol suelta el reclamo del hito, no una reserva (caso 592).
   if (V.of(root).tree) {
     const [named] = CT.classify(ST.snapshot(root), [slug])

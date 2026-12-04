@@ -104,12 +104,8 @@ function later(instance, treeDir) {
 // entrada frenada por `check` o por un secreto, no sale hasta que se corrija.
 function publishClosed(root, slug, done, touched) {
   const instance = path.resolve(root, '..')
-  // Quién espera se busca en el árbol de ahora (caso 614): lo que otra persona publicó después de la última
-  // integración también cuenta. Sin poder integrar se decide sobre lo local, y se dice.
-  const fresh = F.freshen(instance)
-  if (fresh.failure) {
-    console.warn(`⚠ no se pudo integrar (${fresh.failure}): se buscó quién espera en el árbol de esta máquina`)
-  }
+  // Quién espera se busca en el árbol de ahora (caso 614), que `done` integró al entrar: lo que otra persona publicó
+  // después de la última integración también cuenta.
   const view = V.of(root)
   const after = later(instance, view.tree.dir)
   const waiters = DP.waitersOf(DP.treeTasks(view), slug, view.tree.me.key, done)
@@ -140,6 +136,7 @@ function publishClosed(root, slug, done, touched) {
 function done(dir, slug, cli) {
   const root = planningRoot(dir)
   if (!slug) return fail('Falta la tarea. `ops done <planning-dir> <tarea> --fields <archivo>`', USAGE)
+  F.current(path.resolve(root, '..'))
   if (cli.has('--reviewer')) return DR.closeReviewed(dir, slug, cli, { writeEntry, laneOf })
   const asked = LN.sessionLine(root, cli.value('--line'))
   if (asked.error) return fail(asked.error, USAGE)

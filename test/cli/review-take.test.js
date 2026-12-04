@@ -93,6 +93,11 @@ test('review-take se niega sin la tarea en Review, sin la rama en origin, sobre 
   const busy = take(at)
   assert.equal(busy.status, 1, said(busy))
   assert.match(busy.stderr, /este runner ya tiene otra/)
+  // Dos personas que se revisan entre sí (caso 645): la negativa nombra la salida, y con otro id toma la revisión.
+  assert.match(busy.stderr, /revisá dividir con otro id de runner: CAUCE_RUNNER=<otro id> al abrir la sesión\.$/m)
+  const other = take(at, 'dividir', { ...REVIEWER, CAUCE_RUNNER: 'b2' })
+  assert.equal(other.status, 0, said(other))
+  assert.match(fs.readFileSync(path.join(at.p2, 'wip', 'b1.md'), 'utf8'), /^task: otra$/m, 'la propia queda igual')
 })
 
 test('el WIP sobre una tarea ajena que no está en Review sigue siendo error', () => {
@@ -301,4 +306,15 @@ test('con --line, review-take escribe el WIP del runner de la línea y se niega 
   assert.equal(closed.status, 0, said(closed))
   assert.match(fs.readFileSync(lineWip, 'utf8'), /^status: IDLE$/m, 'el WIP de la línea, en IDLE')
   assert.ok(!fs.existsSync(path.join(at.p2, 'wip', 'b1.md')), 'no escribe el WIP de la principal')
+})
+
+test('review-take ve la reserva que pasó a Review sin que quien revisa haya integrado', () => {
+  const at = reviewBench('641-take-fresh', 'sidecar', { review: false })
+  const moved = as(ANA, at.one, ['review', at.p1, 'dividir', '--pr', 'https://example.com/pr/7'])
+  assert.equal(moved.status, 0, said(moved))
+  // Quien revisa no integró: en su disco la reserva de ana todavía no está.
+  assert.equal(fs.existsSync(path.join(at.b, 'people/ana/claims/dividir.md')), false)
+  const taken = take(at)
+  assert.equal(taken.status, 0, said(taken))
+  assert.equal(JSON.parse(taken.stdout).commit, at.commit)
 })

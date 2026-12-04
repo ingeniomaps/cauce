@@ -44,7 +44,7 @@ const close = (at, slug) => {
   return as(ANA, at.one, ['done', at.p1, slug, '--fields', at.fields])
 }
 const onBare = (at, rel) => git(at.remote, 'show', `tasks:${rel}`)
-const LOCAL = /no se pudo integrar \((.*)\): se buscó quién espera en el árbol de esta máquina/
+const LOCAL = /no se pudo integrar \((.*)\): se decide con el árbol de tareas de esta máquina/
 
 test('una dependencia publicada desde la otra máquina, sin integrar, hace publicar el cierre, en los dos modos', () => {
   for (const mode of ['sidecar', 'embedded']) {

@@ -5,7 +5,8 @@
 // y beto en la segunda, y el CLI real.
 
 const { run, outsideTempRoot } = require('../support/environment')
-const { WHO, git, ok, rev, status, write, sync, commitAll, machines } = require('../support/tasks-bench')
+const { WHO, git, ok, rev, status, write, sync, commitAll, machines, publishedAfterFirstFetch } = require(
+  '../support/tasks-bench')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -87,16 +88,32 @@ test('un hito reclamado por beto: ana no recibe cobrar de context y claim cobrar
   assert.equal(fs.existsSync(path.join(at.a, 'people/ana/claims/cobrar.md')), false)
 })
 
-test('si beto lo publicó antes y ana todavía no integró, ana lo pierde al integrar y no queda nada suyo', () => {
+test('si beto lo publica después de que ana integró, ana lo pierde al publicar y no queda nada suyo', () => {
   const at = bench('claims-tree-lost')
-  assert.equal(as(OTHER, at.two, ['claim', at.p2, 'ana.cobros']).status, 0)
-  const head = rev(at.remote, 'tasks')
+  const head = publishedAfterFirstFetch(at, [at.a, at.one],
+    () => assert.equal(as(OTHER, at.two, ['claim', at.p2, 'ana.cobros']).status, 0))
   const lost = as(ANA, at.one, ['claim', at.p1, 'cobrar'])
   assert.equal(lost.status, 1, lost.stdout)
   assert.match(lost.stderr, /ana\.cobros ya lo tenía beto al integrar: no quedó ni el reclamo ni la reserva de cobrar/)
   assert.match(fs.readFileSync(path.join(at.a, 'claims', 'ana.cobros.md'), 'utf8'), /^owner: beto$/m,
     'queda el de quien lo ganó')
   assert.equal(fs.existsSync(path.join(at.a, 'people/ana/claims/cobrar.md')), false)
+  assert.equal(rev(at.remote, 'tasks'), head, 'ana no publicó nada')
+  assert.deepEqual(status(at.a), [])
+})
+
+test('si otra máquina lo suelta después de que release integró, release dice que ya estaba soltado', () => {
+  const at = bench('claims-tree-released-late')
+  assert.equal(as(ANA, at.one, ['claim', at.p1, 'ana.cobros']).status, 0)
+  const head = publishedAfterFirstFetch(at, [at.a, at.one], () => {
+    ok(at.b, 'pull', '-q', 'origin', 'tasks')
+    ok(at.b, 'rm', '-q', 'claims/ana.cobros.md')
+    ok(at.b, 'commit', '-q', '-m', 'soltado desde la otra máquina')
+    ok(at.b, 'push', '-q', 'origin', 'tasks')
+  })
+  const released = as(ANA, at.one, ['release', at.p1, 'ana.cobros'])
+  assert.equal(released.status, 0, released.stderr)
+  assert.match(released.stdout, /^= ana\.cobros ya estaba soltado en el árbol integrado: no había nada que publicar$/m)
   assert.equal(rev(at.remote, 'tasks'), head, 'ana no publicó nada')
   assert.deepEqual(status(at.a), [])
 })
@@ -315,7 +332,8 @@ test('si el push de ana choca con el de beto en el mismo instante, vuelve a inte
 
 test('de dos hitos que salen juntos, perder uno deja sin reclamar los dos, y el mensaje lo dice', () => {
   const at = bench('claims-tree-lost-two')
-  assert.equal(as(OTHER, at.two, ['claim', at.p2, 'ana.release']).status, 0)
+  publishedAfterFirstFetch(at, [at.a, at.one],
+    () => assert.equal(as(OTHER, at.two, ['claim', at.p2, 'ana.release']).status, 0))
   const lost = as(ANA, at.one, ['claim', at.p1, 'ana.cobros', 'ana.release'])
   assert.equal(lost.status, 1, lost.stdout)
   assert.match(lost.stderr, /^ana\.release ya lo tenía beto al integrar: no quedó el reclamo; tampoco el de /m)

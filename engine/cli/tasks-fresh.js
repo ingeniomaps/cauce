@@ -1,7 +1,8 @@
 'use strict'
 
 // Integrar el árbol de tareas antes de leerlo (casos 622 y 614; plan de equipos grandes, sección 8, «Leer lo de
-// otros»): `ops context` antes de listar, a lo sumo una vez por intervalo, y `ops done` antes de decidir quién espera.
+// otros»): `ops context` antes de listar, a lo sumo una vez por intervalo, y lo que decide sobre un reclamo, una
+// reserva o un cierre, antes de leer el estado (caso 641).
 // Quien lee no queda detrás de otro sync: el candado se espera unos segundos y, si no se pudo integrar, se lee lo local
 // y se dice desde cuándo. Sin la clave `tasks` o sin árbol montado no hace nada. Los guards y `check` no integran.
 
@@ -44,6 +45,15 @@ function freshen(instance, { every = 0, now = Date.now() } = {}) {
   const result = S.integrate(instance, { wait: SHORT_WAIT_MS, network: READ_NETWORK_MS })
   const ok = ['current', 'integrated'].includes(result.outcome)
   return { outcome: result.outcome, at: ST.lastOf(tree.dir).integrated, failure: ok ? '' : ST.failureOf(result) }
+}
+
+// Sin poder integrar se decide con lo local, y se dice.
+function current(instance) {
+  const fresh = freshen(instance)
+  if (fresh.failure) {
+    console.warn(`⚠ no se pudo integrar (${fresh.failure}): se decide con el árbol de tareas de esta máquina`)
+  }
+  return fresh
 }
 
 // La línea `ÁRBOL` de `context`: lo listado es lo local, y desde cuándo.
@@ -92,4 +102,4 @@ function opsLines(found) {
   return out
 }
 
-module.exports = { interval, freshen, lines, missing, opsLines }
+module.exports = { interval, freshen, current, lines, missing, opsLines }

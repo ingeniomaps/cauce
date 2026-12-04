@@ -84,4 +84,22 @@ function hang(at) {
   for (const dir of [at.a, at.one]) ok(dir, 'config', 'remote.origin.uploadpack', pack)
 }
 
-module.exports = { WHO, git, ok, rev, status, write, sync, commitAll, machines, publish, snapshot, hang }
+// Lo que otra persona publica entre que un comando integra (caso 641) y que publica lo suyo. `publish` publica; el
+// remoto vuelve atrás y recibe ese commit apenas contesta la primera bajada de `dirs`. El doble es el `upload-pack`
+// porque esa ventana no se abre de otro modo sin tocar el motor. Devuelve el commit publicado.
+function publishedAfterFirstFetch(at, dirs, publish) {
+  const before = rev(at.remote, 'tasks')
+  publish()
+  const won = rev(at.remote, 'tasks')
+  ok(at.remote, 'update-ref', 'refs/heads/tasks', before)
+  const mark = path.join(at.root, 'primera-bajada')
+  fs.writeFileSync(mark, '')
+  const pack = fakeCommand(path.join(at.root, 'bin'), 'upload-pack', `#!/bin/sh\ngit upload-pack "$@"\ncode=$?\n`
+    + `if [ -f "${mark}" ]; then rm "${mark}"; git -C "${at.remote}" update-ref refs/heads/tasks ${won}; fi\n`
+    + 'exit $code\n')
+  for (const dir of dirs) ok(dir, 'config', 'remote.origin.uploadpack', pack)
+  return won
+}
+
+module.exports = { WHO, git, ok, rev, status, write, sync, commitAll, machines, publish, snapshot, hang,
+  publishedAfterFirstFetch }

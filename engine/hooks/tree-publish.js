@@ -13,7 +13,8 @@
 //   `pushToLiveBranches`, una orden en el chat ni una confirmación (decisión 1). Un push desde otro repositorio
 //   también, si va al remoto y la rama de la clave: en sidecar la instancia comparte la rama.
 // - Desde un subagente, `ops` no publica el árbol más que por su canal (sección 8): `claim`, `done` y `review` pasan,
-//   y los demás que publican todo lo propio pendiente se frenan (`HELD`; decisión 3).
+//   y los demás que publican todo lo propio pendiente se frenan (`HELD`; decisión 3), igual que `tasks init`, que
+//   publica el commit inicial del árbol que crea.
 //
 // Lo que no ve, dicho (R10): el guard lee el comando. Un script que corra adentro `git commit`, `git push` u `ops
 // tasks sync` pasa, igual que en `secrets-shell`; y `git add` y `git reset` no se frenan, porque no publican y `sync`
@@ -29,9 +30,10 @@ const { GIT_VALUED } = require('./git-globals')
 const { destinationsOf } = require('./push')
 const { local } = require('../planning/view')
 
-// Lo que, corrido desde un subagente, publicaría todo lo propio pendiente sin ser su canal. El canal, aparte: una
-// prueba recorre cada llamada a `publishOwn` del CLI y falla hasta que su comando esté en una de las dos (R27).
-const HELD = ['tasks sync', 'tasks consolidate', 'tasks migrate', 'release', 'offboard']
+// Lo que, corrido desde un subagente, publicaría todo lo propio pendiente sin ser su canal, y `tasks init`, que
+// publica un árbol nuevo. El canal, aparte: una prueba recorre cada llamada a `publishOwn` del CLI y falla hasta que su
+// comando esté en una de las dos (R27).
+const HELD = ['tasks sync', 'tasks consolidate', 'tasks migrate', 'release', 'offboard', 'tasks init']
 const CHANNEL = ['claim', 'done', 'review']
 // Lo que deja un commit en el árbol. `pull`, `merge` y los demás lo dejan sin decir `commit`, y frenan a `sync` igual
 // que uno a mano (revisión del caso 629).
@@ -91,9 +93,12 @@ function treePublish(input) {
     for (const step of found) {
       const args = opsCall(step)
       const verb = args && (args[0] === 'tasks' ? `tasks ${args[1] || ''}` : args[0])
-      // `--resolve` sólo saca una ruta de lo retenido: no publica.
-      if (!HELD.includes(verb) || (verb === 'tasks sync' && args.some((one) => one.startsWith('--resolve')))) continue
-      block(`'ops ${verb}' publica en el árbol de tareas todo lo propio pendiente, y un subagente no publica ahí: lo `
+      // `--resolve` sólo saca una ruta de lo retenido, y `migrate` sin `--apply` sólo muestra el plan: no publican.
+      if (!HELD.includes(verb) || (verb === 'tasks sync' && args.some((one) => one.startsWith('--resolve')))
+        || (verb === 'tasks migrate' && !args.includes('--apply'))) continue
+      const what = verb === 'tasks init' ? 'puede crear el árbol de tareas y publicar su commit inicial'
+        : 'publica en el árbol de tareas todo lo propio pendiente'
+      block(`'ops ${verb}' ${what}, y un subagente no publica ahí: lo `
         + 'decide la sesión principal (R10). Devolvé el resultado y decí que hace falta correrlo. Desde un subagente '
         + `publican sólo ${CHANNEL.map((one) => `ops ${one}`).join(', ')}, que llevan lo que no puede esperar.`)
     }

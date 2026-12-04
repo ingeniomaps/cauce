@@ -34,10 +34,15 @@ const peopleOf = (instance) => {
 // adelantar el cierre ni para apagar la espera.
 function closing(instance, options = {}) {
   const closed = decide(instance, options)
+  closed.badClosing = ST.badClosing(S.settings(instance).tasks)
   if (!options.background) return closed
   const { tree } = V.of(path.join(instance, 'planning'))
   if (tree && tree.mounted) {
     const treeDir = fs.realpathSync(tree.dir)
+    // Sin integrar no se sabe qué saldría; sí si la hora del cierre de hoy ya pasó sin que saliera (caso 642).
+    const now = options.now || new Date()
+    closed.missed = !closed.error && !['current', 'integrated'].includes(closed.integrated.outcome)
+      && ST.passed(now, ST.closingOf(S.settings(instance).tasks)) && ST.read(treeDir).closedOn !== ST.dayOf(now)
     ST.settleBackground(treeDir, closed, PACE.warning(closed.published && closed.published.pace))
     ST.pruneTried(treeDir, ST.urgentWaiting(treeDir, tree.me))
   }
@@ -93,7 +98,9 @@ const WHY = { earlier: 'hay algo propio sin publicar de un día anterior', hour:
 
 // Lo que `sync` imprime: lo integrado (`integrated`, ya en texto), lo que renovó o archivó el cierre (casos 618 y 624)
 // y el cierre, si tocaba; si no salió, por stderr.
-function print({ cause, published, error, upkept }, done) {
+function print({ cause, published, error, upkept, badClosing }, done) {
+  if (badClosing) console.warn(`⚠ tasks.closing de ops.config.json no es una hora HH:MM: el cierre del día es a las ${
+    ST.closingOf(null)}`)
   if (upkept && upkept.error) console.warn(`⚠ no se pudo renovar ni archivar lo propio del día (${upkept.error})`)
   const integrated = [done, ...UK.report(upkept && !upkept.error ? upkept : null)].join('\n')
   if (error) {

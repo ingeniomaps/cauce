@@ -7,7 +7,7 @@
 // el paso del tiempo, y la edad sale del contenido. Lo que depende del día de la semana está en `claim-age.test.js`.
 
 const { run } = require('../support/environment')
-const { WHO, git, ok, write, commitAll, machines } = require('../support/tasks-bench')
+const { WHO, git, ok, write, commitAll, machines, publishedAfterFirstFetch } = require('../support/tasks-bench')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -100,6 +100,19 @@ test('ana suelta su propio reclamo sin machine, de antes del 602, aunque su vist
   assert.notEqual(shown(at, 'claims/ana.cobros.md').status, 0)
 })
 
+test('un reclamo propio que la vista ya no lee, hecho desde otra máquina, se suelta desde allá', () => {
+  const at = bench('lead-own-unseen-elsewhere', { old: false })
+  const file = path.join(at.a, 'claims/ana.cobros.md')
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^machine: .*$/m, 'machine: otra'))
+  commitAll(at.a, 'reclamado desde otra máquina')
+  ok(at.a, 'push', '-q', 'origin', 'tasks')
+  leaveTeam(at)
+  const refused = as(ANA, at.one, ['release', at.p1, 'ana.cobros'])
+  assert.equal(refused.status, 1, said(refused))
+  assert.match(refused.stderr, /^ana\.cobros lo reclamaste desde la máquina otra: soltalo desde allá\.$/m)
+  assert.equal(shown(at, 'claims/ana.cobros.md').status, 0)
+})
+
 test('si otra máquina de ana ya lo soltó, release no dice que sigue reclamado', () => {
   const at = bench('lead-own-unseen-gone', { old: false })
   // La otra máquina lo suelta y lo publica; ésta todavía no integró.
@@ -107,6 +120,22 @@ test('si otra máquina de ana ya lo soltó, release no dice que sigue reclamado'
   ok(at.b, 'rm', '-q', 'claims/ana.cobros.md')
   ok(at.b, 'commit', '-q', '-m', 'soltado desde la otra máquina')
   ok(at.b, 'push', '-q', 'origin', 'tasks')
+  leaveTeam(at)
+  // `release` integra antes de decidir (caso 641): ve que ya no está reclamado.
+  const released = as(ANA, at.one, ['release', at.p1, 'ana.cobros'])
+  assert.equal(released.status, 2, said(released))
+  assert.match(released.stderr, /^ana\.cobros no está tomada por nadie\.$/m)
+  assert.doesNotMatch(said(released), /sigue reclamado/)
+})
+
+test('si la otra máquina de ana lo suelta después de que release integró, dice que ya estaba soltado', () => {
+  const at = bench('lead-own-unseen-late', { old: false })
+  publishedAfterFirstFetch(at, [at.a, at.one], () => {
+    ok(at.b, 'pull', '-q', 'origin', 'tasks')
+    ok(at.b, 'rm', '-q', 'claims/ana.cobros.md')
+    ok(at.b, 'commit', '-q', '-m', 'soltado desde la otra máquina')
+    ok(at.b, 'push', '-q', 'origin', 'tasks')
+  })
   leaveTeam(at)
   const released = as(ANA, at.one, ['release', at.p1, 'ana.cobros'])
   assert.equal(released.status, 0, said(released))
@@ -141,6 +170,38 @@ test('quien lidera lo global suelta el reclamo viejo de pagos, y el mensaje dice
   assert.equal(subject(at), 'release ana.cobros of ana (eva)')
   assert.notEqual(shown(at, 'claims/ana.cobros.md').status, 0)
   assert.equal(shown(at, 'people/ana/claims/cobrar.md').status, 0, 'la reserva de ana queda en su carpeta')
+})
+
+test('si ana lo suelta después de que quien lidera integró, release dice que ya estaba soltado', () => {
+  const at = bench('lead-released-late')
+  publishedAfterFirstFetch(at, [at.b, at.two], () => {
+    ok(at.a, 'rm', '-q', 'claims/ana.cobros.md')
+    ok(at.a, 'commit', '-q', '-m', 'soltado por ana')
+    ok(at.a, 'push', '-q', 'origin', 'tasks')
+  })
+  const released = as(LEAD, at.two, ['release', at.p2, 'ana.cobros'])
+  assert.equal(released.status, 0, said(released))
+  assert.match(released.stdout, /^= ana\.cobros ya estaba soltado en el árbol integrado/m)
+  assert.equal(subject(at), 'soltado por ana', 'quien lidera no publicó nada')
+})
+
+test('sin red, soltar no sale y el reclamo sigue: el viejo de otra persona y el propio que la vista ya no lee', () => {
+  const offline = (at, who, ops, planning) => {
+    const away = `${at.remote}-fuera`
+    fs.renameSync(at.remote, away)
+    try { return as(who, ops, ['release', planning, 'ana.cobros']) } finally { fs.renameSync(away, at.remote) }
+  }
+  const led = bench('lead-offline')
+  const refused = offline(led, LEAD, led.two, led.p2)
+  assert.equal(refused.status, 1, said(refused))
+  assert.match(refused.stderr, /^sin red, soltar ana\.cobros de ana no salió \(.+\): sigue reclamado a su nombre\.$/m)
+  assert.equal(fs.existsSync(path.join(led.b, 'claims/ana.cobros.md')), true)
+  const own = bench('lead-own-unseen-offline', { old: false })
+  leaveTeam(own)
+  const kept = offline(own, ANA, own.one, own.p1)
+  assert.equal(kept.status, 1, said(kept))
+  assert.match(kept.stderr, /^sin red, soltar ana\.cobros no salió \(.+\): sigue reclamado a tu nombre\. Volvé a /m)
+  assert.equal(fs.existsSync(path.join(own.a, 'claims/ana.cobros.md')), true)
 })
 
 test('después de soltar, beto reclama el hito y toma cobrar, y la reserva de ana deja de ocuparla', () => {
