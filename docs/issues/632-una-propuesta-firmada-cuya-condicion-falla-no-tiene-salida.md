@@ -26,7 +26,8 @@ aplicar, con una nota a mano, y que la propuesta del período siguiente la retom
 ## Reproducción
 
 Pasó con el ciclo de 2026-12: de 26 propuestas firmadas, cuatro no cumplieron su condición al re-correr
-(kyc-aml-specialist 07, financial-controller 04, product-manager 06, change-review 03). Se revirtió el cambio y se
+(kyc-aml-specialist 07, financial-controller 04, product-manager 06, change-review 03), y una quinta se vio después
+del sello (ver «Cierre»). Se revirtió el cambio y se
 intentó archivarlas desde la raíz del repositorio:
 
 ```
@@ -116,7 +117,7 @@ Lo que se corrió, guardado en el scratchpad de la sesión, fuera del repositori
 
 - El camino de revertir después del sello, recorrido a mano en `proof/632` con una quinta, machine-learning-engineer: la
   revisión de esa rama encontró que su caso 03 cumplía la refutación de su «Evaluación» y `agent-promote` ya la había
-  sellado `applied`. Se revirtió el commit que la aplicó y se corrió el comando con `--case 03-unlicensed-training-data`:
+  sellado `applied`. Se deshizo a mano el cambio que la había aplicado y se corrió el comando con `--case 03-unlicensed-training-data`:
   exit 0, `status: archived`, la fila `no aplicada` y `--check-signature` exit 0. Lo que no se preveía: revertir después
   del sello deja vencidos los veredictos del cargo aunque su `SKILL.md` vuelva al texto ya medido, porque
   `test/repo/verdicts.test.js` fecha el contrato por el último commit que lo toca (`engine/agents/evaluations.js:161`);
