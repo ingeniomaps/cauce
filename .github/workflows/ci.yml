@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: read
+  # El paso que decide el alcance lee cómo terminó este mismo job en el push anterior.
+  checks: read
 
 # Un grupo por commit en `main`, y por rama en todo lo demás. Agrupar `main` por rama deja a cada push
 # esperando detrás del anterior, y **una pendiente la desaloja la siguiente**: «any existing pending job
@@ -37,7 +39,9 @@ concurrency:
 jobs:
   ci:
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    # La suite tarda entre 9 y 10 minutos en este runner: con el tope en 10 se cortaba una corrida sana de cada dos
+    # (2026-12-04, tres corridas seguidas de la misma rama). El tope cuida un job colgado, no mide la suite.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -57,8 +61,39 @@ jobs:
           # cachear y el paso fallaba entero. Se apaga: el input no existía en v4.
           package-manager-cache: false
       # No hay paso de instalación: el toolkit no tiene dependencias.
+      #
+      # Un push que sólo toca casos de `docs/issues/` pagaba la suite entera, dos veces. Se compara contra el push
+      # anterior y no contra la base del PR: si no, un PR con código la correría entera por cada cierre de caso. Y por
+      # eso exige el verde del anterior, que es lo que deja al de este commit diciendo lo mismo que antes. Un push
+      # forzado, el primero de un PR, `main` y una corrida a mano no tienen anterior comparable: corren todo.
+      - name: Decide what this push needs
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHECK: ci (${{ matrix.node }})
+        run: |
+          scope=full
+          if [ "$EVENT" = pull_request ] && [ "$ACTION" = synchronize ] \
+            && git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git merge-base --is-ancestor "$BEFORE" "$HEAD_SHA"; then
+            previous=$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs" -f check_name="$CHECK" \
+              --jq '[.check_runs[] | select(.status == "completed")] | sort_by(.completed_at) | last | .conclusion' \
+              || echo unknown)
+            scope=$(git diff --name-only "$BEFORE" "$HEAD_SHA" | node .github/scripts/ci-scope.js --previous "$previous")
+            echo "push anterior $BEFORE: $previous"
+          fi
+          echo "alcance: $scope"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+      # La condición es la negativa a propósito: una salida vacía o rara corre la suite entera.
       - name: Validate and test
+        if: steps.scope.outputs.scope != 'docs'
         run: npm run ci
+      - name: Validate the documents only
+        if: steps.scope.outputs.scope == 'docs'
+        run: npm run ci:docs
 
   # Una propuesta pendiente se firma aprobando el PR que la lleva, y GitHub no deja aprobar el propio. Si
   # lo abre la misma cuenta que después tiene que firmarlo, la firma no se dispara nunca — y eso no se ve

@@ -1065,6 +1065,7 @@ library
 license
 lifecycle
 lift
+light
 like
 limit
 limits
