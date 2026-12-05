@@ -118,9 +118,12 @@ Lo que el enunciado no preveía (anotado, sin caso):
 Lo que se corrió: `ab.js` (arriba); la revisión 2 corrió `init` en sidecar y en embebido, con URL absoluta y relativa,
 con el `pre-receive` y con la carrera, y el primer `sync` posterior; `tasks-init.test.js` (15 pruebas);
 `mutate-final.out`: no publicar, no deshacer, aceptar otro remoto, empujar a `origin`, dejarlo pasar desde un subagente
-o perder el motivo ponen rojo.
+o perder el motivo ponen rojo. Y una sesión real con un subagente (`e2e/R3/guard.log`, motor de `54b284e4`): `ops tasks
+init` desde el subagente lo frenó el guard con «'ops tasks init' puede crear el árbol de tareas y publicar su commit
+inicial, y un subagente no publica ahí…», y nada suyo llegó al remoto.
 
-**Sin probar:** contra un remoto real con rama protegida o firma exigida; `origin` relativo con la instancia en una
+**Sin probar:** `init` desde un subagente que insiste por otra forma del comando (el pedido le decía que no); contra
+un remoto real con rama protegida o firma exigida; `origin` relativo con la instancia en una
 subcarpeta del repositorio (la revisión 1 lo dejó como sospecha: ahora fallaría `init` en vez de `sync`).
 
 ### Lista de cierre

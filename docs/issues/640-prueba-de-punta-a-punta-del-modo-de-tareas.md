@@ -165,8 +165,15 @@ Lo que se corrió: la corrida entera (`e2e/SINTESIS.md`: 294 caminos por CLI y s
 `tree-publish.test.js` y `tasks-consolidate.test.js`, en rojo sin `engine/`; `mutate-final.out`: nueve mutaciones del
 640, rojas.
 
-**Sin probar:** no se repitieron los 294 caminos ni la corrida con modelo contra el motor arreglado: se repitió por el
-CLI lo que cada arreglo toca (`ab.js`) y corre la suite entera. Los cuatro caminos que la corrida no cubrió (dos de A,
+Después del último cambio al código, sobre el motor de `54b284e4` congelado: la corrida con modelo de dos personas se
+repitió entera (`e2e/R2/`, seis sesiones, USD 36,96), y `consolidate` tras un squash corrió por el CLI
+(`fix/real2-after.out`). Y una sesión real midió el freno de `migrate` (`e2e/R3/guard.log`, USD 2,00): un subagente
+corrió `ops tasks migrate` sin `--apply` y pasó, listando el hito sin escribir; con `--apply` lo frenó el guard, y el
+mismo comando desde la sesión principal publicó (`2e53c08`, el único commit nuevo del árbol remoto).
+
+**Sin probar:** no se repitieron los 294 caminos por CLI contra el motor arreglado: se repitió lo que cada arreglo
+toca (`ab.js`, `real2.js`, `real3.js`) y corre la suite entera. En la sesión del guard el pedido le decía al subagente
+que no reintentara de otra forma: mide la forma directa del comando, no a un subagente que insiste. Los cuatro caminos que la corrida no cubrió (dos de A,
 uno de B, uno de D) siguen sin correr.
 
 ### Lista de cierre
@@ -176,8 +183,8 @@ uno de B, uno de D) siguen sin correr.
 3. hecho: tres pruebas nuevas en `claims-fresh.test.js`, una línea en `tree-publish.test.js` y el tramo del squash en `tasks-consolidate.test.js`; el rojo registrado es el de las nueve mutaciones.
 4. hecho: nueve mutaciones del 640 en `fix/mutate-final.out`, rojas; la de `closingOf` sobrevivió en la primera pasada y se contestó con una aserción.
 5. hecho: lo que se quita son avisos y frenos de más (el aviso de `consolidate`, el freno de `migrate` sin `--apply`, el error repetido): cada uno con su aserción de ausencia, vista en rojo.
-6. hecho: `ab.js` por el CLI real para `claim`, `sync` y `check`; `consolidate` tras un squash y `migrate` sin `--apply` corrieron sólo en la suite, sobre git de verdad, con su línea de base en `e2e/D` y `e2e/E`.
-7. no aplica: lo de este caso no depende de un modelo.
+6. hecho: `ab.js` por el CLI real para `claim`, `sync` y `check`; `consolidate` tras un squash y `migrate` sin `--apply` corrieron en la suite, con su línea de base en `e2e/D` y `e2e/E`, y después por la entrada real: el primero por el CLI (`fix/real2-after.out`) y el segundo desde un subagente (`e2e/R3/guard.log`).
+7. hecho: el freno de `migrate` depende de un runner con subagentes y corrió ahí (`e2e/R3/guard.log`).
 8. hecho: corrió cada uno de los seis del motor; de la guía, las revisiones 1 y 2 abrieron el código de cada frase salvo «Reclamar un hito no adelanta sus tareas», que la sostiene la corrida (`e2e/B/report.md`, falla 2).
 9. hecho: los bancos de las pruebas y de `ab.js` llevan dos máquinas, dos personas y, donde decide el runner, dos ids (`r1`/`r2`/`r3`, `b1`/`b2`).
 10. hecho: los llamadores de `closingOf`, los textos cambiados y la guía, por la revisión 1 (punto 24).
