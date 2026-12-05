@@ -15,7 +15,10 @@ recording=''
 [ "${1:-}" = "--update" ] && { runs=3; recording=1; }
 
 lcovs=()
-cleanup() { rm -f "${lcovs[@]}"; }
+# Qué pruebas abren lo que el CI deja pasar con un alcance menor que la suite: se anota acá y se juzga al final.
+reads=$(mktemp)
+export CAUCE_READ_TRACE="$reads"
+cleanup() { rm -f "${lcovs[@]}" "$reads"; }
 # Sólo en la salida sana. Al abortar, esto se llevaba los lcov ya medidos, que son el único material con
 # el que se podría reintentar desde donde murió: quien quedaba a mitad tenía que regenerarlos enteros.
 trap cleanup 0
@@ -36,7 +39,7 @@ for _ in $(seq "$runs"); do
   # no arrancó —un error de sintaxis— con un lcov vacío detrás, y un lcov vacío no se distingue de uno
   # sano mirando el código de salida: hay que mirar si trajo algo.
   status=0
-  node --test \
+  NODE_OPTIONS="${NODE_OPTIONS:-} --require \"$PWD/test/support/read-trace.js\"" node --test \
     --experimental-test-coverage \
     --test-coverage-include='engine/**/*.js' \
     --test-coverage-include='automatization/**/*.js' \
@@ -56,6 +59,8 @@ for _ in $(seq "$runs"); do
     exit "$status"
   fi
 done
+
+node test/tools/read-scope.js "$reads"
 
 # El total de arriba no ve el reparto: un módulo al 100% tapa a uno flojo. Éste pide que ninguno baje.
 node test/tools/coverage-files.js "${lcovs[@]}" ${1:+"$1"}

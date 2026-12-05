@@ -47,7 +47,7 @@ function lineCommand(input) {
   const held = AP.pendingNow(opsRoot(input), [...new Set(acts.map((one) => `línea ${one.line}`))], input)
   if (!held.length) return
   const what = acts.filter((one) => held.includes(`línea ${one.line}`)).map((one) => `${one.why} la línea ${one.line}`)
-  block(`Este comando ${what.join('; ')}, y una línea —su rama, sus árboles, lo que escribe en ops.config.json— la `
+  block(`Este comando ${what.join('; ')}, y una línea —su rama, sus árboles, su declaración— la `
     + 'decide la persona. Si la pidió, que la nombre en el chat («la línea <nombre>»).\n'
     + AP.HOW(null, held, input, held, { turn: true }))
 }

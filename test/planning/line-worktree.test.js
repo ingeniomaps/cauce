@@ -79,7 +79,7 @@ test('una línea vacía no arma nada, y la primera tarea que pide su árbol le s
   const asked = run(['worktree', planning, 'cobro', '--line', 'piloto'])
   assert.equal(asked.status, 0, asked.stderr)
   assert.match(asked.stdout, /⚠ producto también es de la línea otra/, 'lo que ops line avisaría al armarlo')
-  assert.match(asked.stdout, /producto se sumó a la línea piloto: ops\.config\.json la declara con él/)
+  assert.match(asked.stdout, /producto se sumó a la línea piloto: ops\.config\.json la declara con él, commitealo/)
   assert.deepEqual(declared(), { piloto: ['producto'], otra: ['producto'] })
   assert.deepEqual(panorama().repos.map((one) => one.repo), ['producto'],
     'y con el repositorio, su árbol')

@@ -359,8 +359,8 @@ test('dos raíces con el mismo nombre avisan y no rompen check', () => {
 })
 
 // La advertencia de override nombra los IDs que el archivo propio deja de definir, y eso sólo tiene
-// sentido en `rules/`: un ADR o una regla de negocio se sobrescriben enteros y no definen números que
-// otro archivo pueda seguir exigiendo. Decirle «deja de regir» a un ADR sería inventar una pérdida.
+// sentido en `rules/`: una regla de negocio se sobrescribe entera y no define números que otro archivo
+// pueda seguir exigiendo. Decirle «deja de regir» sería inventar una pérdida.
 test('el override dice qué reglas retira, y sólo donde hay reglas', () => {
   const base = tempRoot('cauce-override-check-')
   const target = path.join(base, 'demo-ops')
@@ -375,15 +375,14 @@ test('el override dice qué reglas retira, y sólo donde hay reglas', () => {
   assert.match(output, /rules\/process\.md sobrescribe process\.md \(override explícito\); deja de regir R2/)
   assert.doesNotMatch(output, /deja de regir[^\n]*R1\b/, 'la que sí redefine no se reporta perdida')
 
-  // Un ADR propio con el número de uno del sistema es override igual, y no retira ninguna regla.
-  const adr = path.join(planning, 'adr')
-  const template = fs.readFileSync(path.join(adr, 'system', fs.readdirSync(path.join(adr, 'system'))[0]), 'utf8')
-  const label = fs.readdirSync(path.join(adr, 'system'))[0]
-  fs.writeFileSync(path.join(adr, label), template)
-  const withAdr = run(['check', planning])
-  const adrOutput = withAdr.stdout + withAdr.stderr
-  assert.match(adrOutput, new RegExp(`adr/${label.replace('.', '\\.')} sobrescribe`), 'el override se reporta')
-  assert.doesNotMatch(adrOutput, new RegExp(`adr/${label.replace('.', '\\.')}[^\\n]*deja de regir`))
+  // Una regla de negocio propia con el ID de una del sistema es override igual, y no retira ninguna regla.
+  const rules = path.join(planning, 'business-rules')
+  const label = fs.readdirSync(path.join(rules, 'system')).find((name) => name.endsWith('.md'))
+  fs.copyFileSync(path.join(rules, 'system', label), path.join(rules, label))
+  const withRule = run(['check', planning])
+  const ruleOutput = withRule.stdout + withRule.stderr
+  assert.match(ruleOutput, new RegExp(`business-rules/${label.replace('.', '\\.')} sobrescribe`), 'se reporta')
+  assert.doesNotMatch(ruleOutput, new RegExp(`business-rules/${label.replace('.', '\\.')}[^\\n]*deja de regir`))
 })
 
 // El README manda editar el draft y después correr `check`. Seguido al pie, `check` fallaba: editar

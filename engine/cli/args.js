@@ -8,8 +8,14 @@
 const VALUED_FLAGS = new Set([
   '--name', '--mode', '--fixture', '--payload', '--period', '--record', '--runner', '--integration',
   '--task', '--promote', '--hito', '--reason', '--service', '--line', '--hash', '--closed', '--fields', '--max-mb',
-  '--files', '--label', '--session',
+  '--files', '--label', '--session', '--pr', '--branch', '--runner-id', '--runner-root', '--resolve',
+  '--sync-every', '--to',
 ])
+
+// Las que valen en cualquier comando y por eso no declara ninguno. `--runner-id` fija el id del runner como
+// `CAUCE_RUNNER` (caso 606): global para que quien la dicta no tenga que saber qué comandos lo leen. `--runner-root`
+// es global por lo mismo (caso 608).
+const GLOBAL_FLAGS = new Set(['--help', '--runner-id', '--runner-root'])
 
 // Qué acepta cada comando, y a la vez qué comandos existen. Una bandera desconocida se rechaza en vez
 // de ignorarse: `check --jsonn` imprimía la salida humana con código 0, así que quien esperaba JSON
@@ -20,7 +26,7 @@ const FLAGS = {
   onboard: ['--json'],
   check: ['--json', '--skip-roots', '--closed'],
   tree: ['--json', '--no-color'],
-  context: ['--json', '--hito', '--line'],
+  context: ['--json', '--hito', '--line', '--sync-every'],
   contract: ['--json'],
   bench: ['--force'],
   copy: ['--max-mb'],
@@ -33,11 +39,15 @@ const FLAGS = {
   'renumber-epic': [],
   line: ['--json', '--env'],
   lines: ['--json', '--apply'],
-  claim: ['--json', '--line'],
+  claim: ['--json', '--line', '--here'],
   runners: ['--json'],
   worktree: ['--json', '--line'],
+  tasks: ['--now', '--resolve', '--background', '--to', '--apply'],
   release: ['--line'],
-  done: ['--fields', '--line', '--skip-roots'],
+  offboard: ['--to'],
+  done: ['--fields', '--line', '--skip-roots', '--reviewer'],
+  review: ['--pr', '--branch'],
+  'review-take': ['--json', '--line'],
   'review-read': ['--files', '--label', '--session'],
   governed: ['--json', '--service'],
   evidence: ['--json', '--task'],
@@ -84,11 +94,10 @@ function parse(argv) {
     has: (flag) => flags.has(flag),
     value: (flag, fallback = '') => values[flag] || fallback,
     // Lo que el comando no declara en `FLAGS`. Se calcula sobre `flags` y no sobre argv crudo para
-    // que el valor de una bandera con valor no se confunda con una bandera suelta. `--help` la acepta
-    // cualquier comando y por eso no la declara ninguno: sin esta excepción, pedir ayuda sería una
-    // bandera desconocida.
+    // que el valor de una bandera con valor no se confunda con una bandera suelta. Sin la excepción de
+    // las globales, pedir ayuda sería una bandera desconocida.
     unknown: (command) => [...flags]
-      .filter((flag) => flag !== '--help')
+      .filter((flag) => !GLOBAL_FLAGS.has(flag))
       .filter((flag) => !accepted(command).includes(flag)),
   }
 }

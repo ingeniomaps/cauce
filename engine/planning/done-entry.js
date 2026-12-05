@@ -138,18 +138,21 @@ const NO_REVIEW = /^n\/a\b/i
 // `sin clasificar` queda afuera del cruce a propósito: el recorrido corre esas tareas por el carril
 // completo, pero eso lo sabe el recorrido y no la entrada. Avisar sobre lo que hay que deducir es lo que
 // llena de ruido un aviso que después nadie mira.
+// Los avisos que cuentan entradas viejas no dicen qué hacer con ellas, y la respuesta no cabe en una línea (caso 580).
+const DEBT = ' (qué hacer con este aviso: planning/OPERATING.md, «Avisos de `check` que se dejan como deuda»)'
+
 function doneCeremonyWarnings(done, adopted = new Set()) {
   const own = done.entries.filter((entry) => !adopted.has(entry.slug))
   const warnings = []
   const withoutLane = own.filter((entry) => !entry.lane)
   if (withoutLane.length) {
     warnings.push(`planning/done: ${withoutLane.length} entrada(s) sin lane:, así que no se puede comprobar `
-      + 'sobre el registro que la ceremonia que recibieron fue la que su superficie pedía (OPS-006)')
+      + `sobre el registro que la ceremonia que recibieron fue la que su superficie pedía (OPS-006)${DEBT}`)
   }
   const withoutReview = own.filter((entry) => !entry.review)
   if (withoutReview.length) {
     warnings.push(`planning/done: ${withoutReview.length} entrada(s) sin review:, que es la dimensión con la `
-      + 'que OPS-006 dice que se mide si el carril elegido fue el correcto')
+      + `que OPS-006 dice que se mide si el carril elegido fue el correcto${DEBT}`)
   }
   const skipped = own.filter((entry) => REVIEWED_LANES.includes(entry.lane)
     && entry.review && NO_REVIEW.test(entry.review))
@@ -168,7 +171,7 @@ function doneCeremonyWarnings(done, adopted = new Set()) {
   const before = full.filter((entry) => !entry.critique && !owed(entry))
   if (before.length) {
     warnings.push(`planning/done: ${before.length} entrada(s) full sin critique: cerradas antes de que esta instancia `
-      + 'escribiera el campo, así que no queda en el registro qué objetó la crítica del plan')
+      + `escribiera el campo, así que no queda en el registro qué objetó la crítica del plan${DEBT}`)
   }
   const uncritiqued = full.filter((entry) => (entry.critique ? NO_REVIEW.test(entry.critique) : owed(entry)))
   if (uncritiqued.length) {

@@ -19,7 +19,7 @@ test('un plan que toca gobernanza sin aprobar para antes de construir, y dice qu
 
   // Y lo que se pregunta son los archivos del plan, desde el servicio de la tarea.
   const asked = run.prompts.find((one) => one.key.endsWith('|governed'))
-  assert.match(asked.prompt, /ops\.js governed '\S+' --service '\.\/api' --json 'api\/alta\.go'/)
+  assert.match(asked.prompt, /ops\.js governed '\S+' --service '\.\/api' --json(?: --runner-\S+ \S+)? 'api\/alta\.go'/)
 
   // Y lo que deja escrito: la fila, la reserva suelta y el asunto del commit de planning.
   assert.ok(run.asked.includes('Critique|governance-human') || run.asked.includes('Plan|governance-human'),
@@ -56,6 +56,6 @@ test('sin servicio, la pregunta no le pasa un --service vacío', async () => {
   const asked = run.prompts.find((one) => one.key.endsWith('|governed'))
   assert.ok(asked, 'no se preguntó')
   assert.doesNotMatch(asked.prompt, /--service/)
-  assert.match(asked.prompt, /governed '\S+' --json 'api\/alta\.go'/)
+  assert.match(asked.prompt, /governed '\S+' --json(?: --runner-\S+ \S+)? 'api\/alta\.go'/)
 })
 

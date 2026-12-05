@@ -197,6 +197,12 @@ test('ningún comentario cita algo que dejó de existir',
 // día que moleste, que es el día en que está funcionando; sin la razón, aceptar no dejaría rastro. Se
 // cuenta cuántos pares hay entre cada dos archivos para que un segundo no entre a la sombra del primero.
 const ACCEPTED_PAIRS = {
+  'automatization/hooks/run-hook.sh::automatization/hooks/tasks-sync.sh':
+    { pairs: 1, reason: 'La marca de cada copia de `packagePath`, como la de las secuencias de abajo.' },
+  'automatization/hooks/run-hook.sh::automatization/runners/antigravity/hook.js':
+    { pairs: 1, reason: 'La misma marca, entre la primera copia y el puente.' },
+  'automatization/hooks/tasks-sync.sh::automatization/runners/antigravity/hook.js':
+    { pairs: 1, reason: 'La misma marca, entre el lanzador del sync y el puente.' },
   'automatization/workflows/integrations/promote.js::automatization/workflows/integrations/sync.js':
     { pairs: 1, reason: 'Workflows gemelos: cada uno viaja y se lee solo, y difieren en el verbo que importa.' },
   'automatization/hooks/guard-files.sh::automatization/hooks/guard-shell.sh':
@@ -278,7 +284,7 @@ test('ninguna razón está escrita en dos lugares sin decir por qué', () => {
 // acepta abajo, con su razón y cuántas veces, igual que arriba.
 const SEQUENCE = 12
 const ACCEPTED_SEQUENCES = {
-  'automatization/hooks/run-hook.sh::automatization/runners/antigravity/hook.js':
+  'automatization/hooks/run-hook.sh::automatization/hooks/tasks-sync.sh::automatization/runners/antigravity/hook.js':
     { pairs: 1, reason: 'La marca de cada copia de `packagePath`, puesta a propósito para que apunte al original.' },
 }
 // Los shims salen de una misma plantilla y su línea repetida es la forma: reescritos por separado divergirían.

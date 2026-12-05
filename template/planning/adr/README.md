@@ -29,8 +29,9 @@ Lo que una decisión reemplaza va en el encabezado, junto al estado. Los follow-
 
 ## Cómo crear una ADR del proyecto
 
-1. Copiar `000-template.md` como `NNN-slug-corto.md`. El nombre lleva el número: es de donde sale la
-   identidad con que se detecta un override, y por él se cita la decisión.
+1. Copiar `000-template.md` como `NNN-slug-corto.md`. El nombre lleva el número: por él se cita la decisión.
+   Una ADR de `system/` no se reemplaza copiándola con su nombre; si el proyecto se aparta de una, la propia lo
+   declara.
 2. Documentar contexto, fuentes, supuestos, decisión, alternativas y costos.
 3. Declarar por separado lo construido y lo pendiente.
 4. Al reemplazarla, enlazar la nueva ADR sin borrar el historial.

@@ -78,7 +78,7 @@ function engineAt(root, file) {
     path.join(root, 'engine', 'hooks', file),
     path.join(root, '..', 'node_modules', '@ingeniomaps', 'cauce', 'engine', 'hooks', file),
   ]
-  // Copia de `packagePath`; su porqué vive allá. Son tres los que la repiten y el motor los nombra.
+  // Copia de `packagePath`; su porqué vive allá. Son cuatro los que la repiten y el motor los nombra.
   return candidates.find(fs.existsSync) || ''
 }
 
@@ -150,6 +150,8 @@ function normalize(input, root, markers = MARKERS) {
 function respond(value) {
   process.stdout.write(`${JSON.stringify(value)}\n`)
 }
+
+const STOP_NOTICE = 'Cauce, aviso de un guard del proyecto: '
 
 function refusal(event, message, blocking) {
   const reason = `Cauce: ${message}`
@@ -238,18 +240,33 @@ function pendingNotices(input) {
   return text ? { injectSteps: [{ ephemeralMessage: `Aviso de un guard del proyecto:\n${text}` }] } : {}
 }
 
+// Antigravity no tiene fin de sesión: su `Stop` es el fin de turno que lanza el sync del árbol de tareas (caso 615). Lo
+// que falle ahí no cambia lo que contesta el puente. Con la entrada vacía no lanza: es la sonda de `doctor` o una
+// invocación a mano, no un turno que terminó.
+function launchSync(root, input) {
+  if (!Object.keys(input).length) return
+  try {
+    const launcher = engineAt(root, 'sync-launch.js')
+    if (launcher) require(launcher).launch(root, 'turn-end')
+  } catch { /* el sync no es un guard */ }
+}
+
 function evaluate(event, input) {
   if (elsewhere(input)) return event === 'stop' ? { decision: 'stop' } : { decision: 'allow' }
   try {
     const root = findRoot(input)
     process.env.OPS_ROOT = root
+    if (event === 'stop') launchSync(root, input)
     const hooks = runtimeAt(root)
     const normalized = normalize(input, root)
     if (!hooks.hookGroups[event]) throw new Error(`Evento Antigravity desconocido: ${event || '(vacío)'}`)
     const missing = undescribed(event, input, normalized)
     if (missing) throw new Error(missing)
     const notices = hooks.executeAll([event], normalized)
-    if (event === 'stop') return { decision: 'stop' }
+    // Un guard de cierre que falla avisa y deja cerrar (caso 559); por qué lleva prefijo, en `probe-bridge.js`.
+    if (event === 'stop') {
+      return notices.length ? { decision: 'stop', reason: `${STOP_NOTICE}${notices.join('\n')}` } : { decision: 'stop' }
+    }
     if (!notices.length) return { decision: 'allow' }
     keepNotices(input, notices)
     return { decision: 'allow' }

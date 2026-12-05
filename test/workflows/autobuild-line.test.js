@@ -33,7 +33,7 @@ test('en una línea la tarea se construye en un árbol propio, y todas las fases
   const { result, asked, prompts } = await runFlow(inLine())
   ranToEnd(result)
   assert.ok(asked.indexOf(WORKTREE) < asked.indexOf(KEY.plan), 'antes de planificar, que ya inspecciona el código')
-  assert.match(promptOf(prompts, WORKTREE), /ops\.js worktree \S+ T-1 --json/)
+  assert.match(promptOf(prompts, WORKTREE), /ops\.js worktree \S+ T-1(?: --runner-\S+ \S+)? --json/)
   for (const key of [KEY.build, KEY.review, KEY.verify, KEY.qa]) {
     const prompt = promptOf(prompts, key)
     assert.ok(prompt.includes(TREE.work), `${key} no sabe dónde está el trabajo`)
@@ -171,7 +171,8 @@ test('la línea sale del argumento, y los comandos que contestan por la sesión 
     const commands = asked(prompts, /tools\/ops\.js (context|claim|release|done) /)
     assert.ok(commands.length > 1, JSON.stringify(args))
     for (const prompt of commands) {
-      const asks = /tools\/ops\.js (context|claim|release|done) \S+( T-1)?( --fields <[^>]+>)? --line pagos[" ]/
+      const asks = new RegExp('tools/ops\\.js (context|claim|release|done) \\S+( T-1)?( --fields <[^>]+>)?'
+        + '( --sync-every 10m)? --line pagos[" ]')
       assert.match(prompt, asks, JSON.stringify(args))
     }
     // El cierre suelta la reserva de la línea por `ops done` (caso 538).
@@ -196,7 +197,7 @@ test('en una línea declarada se construye y se commitea en el árbol de la lín
   const { result, prompts } = await runFlow(inLine({ ...declared(), [WORKTREE]: LINE_TREE }, { line: 'pagos' }),
     { args: 'pagos' })
   ranToEnd(result)
-  assert.match(promptOf(prompts, WORKTREE), /ops\.js worktree \S+ T-1 --line pagos --json/)
+  assert.match(promptOf(prompts, WORKTREE), /ops\.js worktree \S+ T-1 --line pagos(?: --runner-\S+ \S+)? --json/)
   assert.ok(promptOf(prompts, KEY.build).includes(LINE_TREE.work))
   const commit = promptOf(prompts, KEY.commit)
   assert.match(commit, /árbol de la línea pagos, \/s\/lines\/pagos\/api, en la rama line\/pagos/)

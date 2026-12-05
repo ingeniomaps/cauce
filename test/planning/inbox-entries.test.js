@@ -132,3 +132,10 @@ test('ops inbox imprime cada entrada con su sección y su archivo, y lo mismo en
   assert.equal(json.lecciones[0].file, 'INBOX.md')
   assert.equal(json.skipped, 1)
 })
+
+test('un título que nombra dos secciones cuenta sus entradas en las dos', () => {
+  const dir = planning('inbox-two-names')
+  fs.writeFileSync(path.join(dir, 'INBOX.md'), `# Inbox\n\n## Deuda e ideas\n\n${entry('doble')}- sin nombre\n`)
+  const read = P.readInbox(dir)
+  assert.deepEqual([read.deuda, read.ideas, read.propuestas, read.skipped], [1, 1, 0, 1])
+})

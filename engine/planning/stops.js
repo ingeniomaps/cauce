@@ -10,7 +10,7 @@
 // (caso 390). La compara ahora `autobuild-stops.test.js`, en los dos sentidos.
 const STOP_FAMILIES = {
   Arranque: ['adapter-stale', 'agent-unavailable', 'contract-unavailable', 'context-unavailable', 'root-unreadable',
-    'role-unknown'],
+    'role-unknown', 'task-unknown'],
   Cola: ['queue-unavailable', 'claim-stuck', 'manual-held', 'manual-critical', 'worktree-failed', 'review-not-ready'],
   Persona: ['awaiting-review', 'blocked-on-human', 'governance-approval-needed', 'commit-needs-approval',
     'review-pending', 'planning-uncommitted'],
@@ -18,7 +18,8 @@ const STOP_FAMILIES = {
     'split-left-dependents'],
   Plan: ['plan-rejected', 'plan-blocked', 'critique-unbacked', 'wip-malformed', 'wip-not-persisted'],
   Construcción: ['build-blocked', 'build-closed-task', 'build-unproven', 'edge-unproven'],
-  Revisión: ['review-blocked', 'review-failed', 'review-unbacked', 'review-unverified', 'review-returned'],
+  Revisión: ['review-blocked', 'review-failed', 'review-unbacked', 'review-unverified', 'review-returned',
+    'review-findings'],
   Verificación: ['verify-failed', 'verify-hollow', 'verify-untested', 'acceptance-ambiguous', 'qa-failed'],
   Cierre: ['commit-failed', 'planning-check-failed', 'milestone-too-long'],
 }

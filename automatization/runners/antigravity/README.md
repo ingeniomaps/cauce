@@ -36,7 +36,7 @@ como siempre.
 
 `agy plugin validate .agents/plugins/cauce` comprueba el plugin del proyecto.
 
-El plugin aporta hooks `PreToolUse` y `Stop`, reglas Cauce y los cinco recorridos —`/cauce:onboard`,
+El plugin aporta hooks `PreToolUse` y `Stop` —que en modo de tareas además lanza `ops tasks sync`—, reglas Cauce y los cinco recorridos —`/cauce:onboard`,
 `/cauce:flow`, `/cauce:autobuild`, `/cauce:integration-sync` y `/cauce:integration-promote`— más el
 catálogo de cargos como skills. El bridge convierte el contrato JSON camelCase de Antigravity al motor
 compartido de guards y devuelve decisiones nativas `allow`, `deny` o `continue`.

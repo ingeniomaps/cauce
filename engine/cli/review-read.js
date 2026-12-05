@@ -15,9 +15,9 @@
 // cerrar.
 
 const fs = require('node:fs')
-const os = require('node:os')
 const path = require('node:path')
 const { fail, USAGE, REFUSED } = require('./io')
+const { claudeHome } = require('../core/claude-home')
 
 const lines = (file) => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((one) => JSON.parse(one))
 
@@ -25,7 +25,7 @@ const modified = (dir) => fs.statSync(path.join(dir, 'journal.jsonl')).mtimeMs
 
 // Los agentes con la etiqueta pedida del recorrido más nuevo de esa sesión, desde la última lista del diff: un
 // recorrido hace varias tareas, y lo que leyó el revisor de la anterior no cuenta para ésta.
-function located(session, label, projects = path.join(os.homedir(), '.claude', 'projects')) {
+function located(session, label, projects = path.join(claudeHome(), 'projects')) {
   let folders = []
   try { folders = fs.readdirSync(projects) } catch { return null }
   const runs = folders.flatMap((one) => {

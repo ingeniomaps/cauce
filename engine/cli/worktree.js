@@ -12,6 +12,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const ST = require('../planning/state')
+const V = require('../planning/view')
 const CL = require('../planning/claims')
 const R = require('../core/repos')
 const O = require('../core/ownership')
@@ -19,6 +20,7 @@ const { treeOf } = require('../core/task-trees')
 const LT = require('../core/line-trees')
 const LN = require('../planning/lines')
 const LN_CLI = require('./lines')
+const F = require('./tasks-fresh')
 const { fail, planningRoot, shellWord, USAGE, REFUSED } = require('./io')
 
 const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' })
@@ -39,6 +41,7 @@ function existing(repo, branch) {
 function worktree(dir, slug, cli) {
   const root = planningRoot(dir)
   if (!slug) return fail('Falta el slug. `ops worktree <planning-dir> <tarea>`', USAGE)
+  F.current(path.resolve(root, '..'))
   const state = ST.snapshot(root)
   const task = state.milestones.flatMap((milestone) => milestone.tasks).find((one) => one.slug === slug)
   if (!task) return fail(`${slug} no está en BACKLOG: sólo se prepara trabajo ya promovido.`, USAGE)
@@ -55,6 +58,9 @@ function worktree(dir, slug, cli) {
   // armar el árbol le suma el repositorio de la tarea (caso 421), y con una tarea ajena eso le ensanchaba al agente
   // dónde puede escribir (caso 422) sin que nadie lo aprobara.
   const milestone = state.milestones.find((one) => one.tasks.includes(task))
+  if (V.heldByOther(milestone)) return fail(V.HELD(slug, milestone), REFUSED)
+  if (V.elsewhere(milestone)) return fail(V.AWAY(slug, milestone), REFUSED)
+  if (V.fromTree(milestone) && state.done.set.has(slug)) return fail(V.CLOSED(slug), REFUSED)
   if (LN.scope([milestone], asked.line).hidden.length) {
     return fail(`${slug} ${LN.whereToTake(milestone)}.`, REFUSED)
   }
@@ -167,7 +173,8 @@ function lineWork(root, task, repo, name, cli) {
   if (cli.has('--json')) return console.log(JSON.stringify(report))
   console.log(`${joined ? '✓' : '='} ${own.tree}  (${branch || 'sin rama'})`)
   if (report.joined) {
-    console.log(`  ${own.repo} se sumó a la línea ${name}: ops.config.json la declara con él, commitealo`)
+    console.log(`  ${own.repo} se sumó a la línea ${name}: ${joined.declaredIn} la declara con él, ${
+      joined.declaredIn === 'ops.config.json' ? 'commitealo' : 'sale con el cierre del día'}`)
   }
   if (joined && joined.unlinked.length) console.log(`  sin los enlaces de antes: ${joined.unlinked.join(', ')}`)
   for (const warning of warnings) console.log(`⚠ ${warning}`)

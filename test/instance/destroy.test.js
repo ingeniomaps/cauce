@@ -29,6 +29,18 @@ test('destroy avisa qué se pierde y no borra hasta que se lo pidan dos veces', 
   assert.match(warning.stdout, /saca el wiring de: claude/)
   assert.equal(fs.existsSync(path.join(target, 'planning')), true)
 
+  // Lo del árbol de tareas compartido no se pierde al borrar la instancia, así que no se cuenta.
+  const config = JSON.parse(fs.readFileSync(path.join(target, 'ops.config.json'), 'utf8'))
+  fs.writeFileSync(path.join(target, 'ops.config.json'),
+    JSON.stringify({ ...config, tasks: { repo: 'https://example.com/ops.git', branch: 'tasks' } }))
+  fs.writeFileSync(path.join(target, 'organization', 'people.json'),
+    JSON.stringify({ people: { ana: { ids: ['ana@example.com'] } } }))
+  const tree = path.join(target, '..', 'ops-tasks', 'people', 'ana', 'human')
+  fs.mkdirSync(tree, { recursive: true })
+  fs.writeFileSync(path.join(tree, 'cuenta.md'), '---\ntask: x\nstatus: pendiente\norigin: Ready\n---\n\nAbrir.\n')
+  fs.writeFileSync(path.join(target, 'ops.config.local.json'), JSON.stringify({ tasksPath: '../ops-tasks' }))
+  assert.match(run(['destroy', target], undefined, { CAUCE_OWNER: 'ana@example.com' }).stdout, /nada escrito todavía/)
+
   // Con trabajo escrito, lo enumera antes de tocar nada.
   fs.appendFileSync(path.join(target, 'planning', 'HUMAN_ACTIONS.md'), '| algo | pendiente | onboard | x |\n')
   assert.match(run(['destroy', target]).stdout, /1 acción\(es\) humana\(s\)/)

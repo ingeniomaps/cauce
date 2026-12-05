@@ -49,6 +49,11 @@
     "branches": 87,
     "functions": 100
   },
+  "engine/automation/hook-gap.js": {
+    "lines": 100,
+    "branches": 85,
+    "functions": 100
+  },
   "engine/automation/hooks.js": {
     "lines": 98,
     "branches": 88,
@@ -119,6 +124,11 @@
     "branches": 34,
     "functions": 90
   },
+  "engine/cli/claims-tree.js": {
+    "lines": 97,
+    "branches": 79,
+    "functions": 97
+  },
   "engine/cli/claims.js": {
     "lines": 100,
     "branches": 75,
@@ -144,9 +154,24 @@
     "branches": 69,
     "functions": 100
   },
+  "engine/cli/done-review.js": {
+    "lines": 100,
+    "branches": 47,
+    "functions": 100
+  },
+  "engine/cli/evidence.js": {
+    "lines": 100,
+    "branches": 92,
+    "functions": 100
+  },
   "engine/cli/governed.js": {
     "lines": 94,
     "branches": 64,
+    "functions": 100
+  },
+  "engine/cli/inbox-human.js": {
+    "lines": 100,
+    "branches": 100,
     "functions": 100
   },
   "engine/cli/instance.js": {
@@ -174,6 +199,11 @@
     "branches": 86,
     "functions": 90
   },
+  "engine/cli/offboard.js": {
+    "lines": 91,
+    "branches": 55,
+    "functions": 88
+  },
   "engine/cli/ops.js": {
     "lines": 88,
     "branches": 67,
@@ -187,6 +217,66 @@
   "engine/cli/promote.js": {
     "lines": 100,
     "branches": 100,
+    "functions": 100
+  },
+  "engine/cli/tasks-consolidate.js": {
+    "lines": 86,
+    "branches": 64,
+    "functions": 92
+  },
+  "engine/cli/tasks-disk.js": {
+    "lines": 100,
+    "branches": 93,
+    "functions": 100
+  },
+  "engine/cli/tasks-closing.js": {
+    "lines": 100,
+    "branches": 90,
+    "functions": 80
+  },
+  "engine/cli/tasks-fresh.js": {
+    "lines": 100,
+    "branches": 92,
+    "functions": 100
+  },
+  "engine/cli/tasks-kept.js": {
+    "lines": 98,
+    "branches": 95,
+    "functions": 100
+  },
+  "engine/cli/tasks-mark.js": {
+    "lines": 97,
+    "branches": 75,
+    "functions": 93
+  },
+  "engine/cli/tasks-pace.js": {
+    "lines": 100,
+    "branches": 92,
+    "functions": 95
+  },
+  "engine/cli/tasks-publish.js": {
+    "lines": 92,
+    "branches": 83,
+    "functions": 93
+  },
+  "engine/cli/tasks-state.js": {
+    "lines": 100,
+    "branches": 98,
+    "functions": 100
+  },
+  "engine/cli/tasks-sync.js": {
+    "lines": 97,
+    "branches": 81,
+    "functions": 100
+  },
+  "engine/cli/tasks-upkeep.js": {
+    "lines": 100,
+    "branches": 88,
+    "functions": 92
+  },
+  "engine/cli/tasks.js": {
+    "lines": 94,
+    "branches": 58,
     "functions": 100
   },
   "engine/cli/upgrade-report.js": {
@@ -209,6 +299,11 @@
     "branches": 52,
     "functions": 100
   },
+  "engine/config/machine.js": {
+    "lines": 100,
+    "branches": 94,
+    "functions": 100
+  },
   "engine/config/paths.js": {
     "lines": 100,
     "branches": 100,
@@ -222,6 +317,11 @@
   "engine/core/changelog.js": {
     "lines": 100,
     "branches": 88,
+    "functions": 100
+  },
+  "engine/core/claude-home.js": {
+    "lines": 100,
+    "branches": 100,
     "functions": 100
   },
   "engine/core/evidence.js": {
@@ -364,9 +464,19 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/hooks/people-registry.js": {
+    "lines": 100,
+    "branches": 97,
+    "functions": 100
+  },
   "engine/hooks/project-guards.js": {
     "lines": 100,
     "branches": 97,
+    "functions": 100
+  },
+  "engine/hooks/push-destination.js": {
+    "lines": 100,
+    "branches": 100,
     "functions": 100
   },
   "engine/hooks/push.js": {
@@ -407,6 +517,11 @@
   "engine/hooks/shell.js": {
     "lines": 91,
     "branches": 89,
+    "functions": 100
+  },
+  "engine/hooks/sync-launch.js": {
+    "lines": 96,
+    "branches": 75,
     "functions": 100
   },
   "engine/hooks/trail.js": {
@@ -479,6 +594,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/planning/claim-age.js": {
+    "lines": 100,
+    "branches": 95,
+    "functions": 100
+  },
   "engine/planning/claims.js": {
     "lines": 100,
     "branches": 88,
@@ -492,6 +612,11 @@
   "engine/planning/contracts.js": {
     "lines": 99,
     "branches": 95,
+    "functions": 100
+  },
+  "engine/planning/dependents.js": {
+    "lines": 100,
+    "branches": 88,
     "functions": 100
   },
   "engine/planning/done-commits.js": {
@@ -524,9 +649,24 @@
     "branches": 93,
     "functions": 100
   },
+  "engine/planning/people.js": {
+    "lines": 96,
+    "branches": 91,
+    "functions": 100
+  },
+  "engine/planning/personal-age.js": {
+    "lines": 100,
+    "branches": 95,
+    "functions": 100
+  },
   "engine/planning/promote.js": {
     "lines": 100,
     "branches": 70,
+    "functions": 100
+  },
+  "engine/planning/publishable.js": {
+    "lines": 100,
+    "branches": 96,
     "functions": 100
   },
   "engine/planning/recurring.js": {
@@ -535,6 +675,11 @@
     "functions": 100
   },
   "engine/planning/renumber.js": {
+    "lines": 100,
+    "branches": 86,
+    "functions": 100
+  },
+  "engine/planning/reviews.js": {
     "lines": 100,
     "branches": 86,
     "functions": 100
@@ -684,10 +829,30 @@
     "branches": 94,
     "functions": 100
   },
+  "engine/hooks/tree-publish.js": {
+    "lines": 100,
+    "branches": 89,
+    "functions": 100
+  },
   "engine/cli/review-read.js": {
     "lines": 98,
     "branches": 88,
     "functions": 100
+  },
+  "engine/cli/review.js": {
+    "lines": 100,
+    "branches": 68,
+    "functions": 100
+  },
+  "engine/cli/tasks-age.js": {
+    "lines": 100,
+    "branches": 85,
+    "functions": 100
+  },
+  "engine/cli/review-take.js": {
+    "lines": 92,
+    "branches": 50,
+    "functions": 93
   },
   "engine/hooks/unrecorded.js": {
     "lines": 100,
@@ -754,14 +919,49 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/planning/offboard.js": {
+    "lines": 100,
+    "branches": 91,
+    "functions": 100
+  },
   "engine/core/remote-credentials.js": {
     "lines": 100,
     "branches": 96,
     "functions": 100
   },
+  "engine/core/secret-scan.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/planning/critical-surface.js": {
     "lines": 100,
     "branches": 75,
+    "functions": 100
+  },
+  "engine/planning/view.js": {
+    "lines": 100,
+    "branches": 96,
+    "functions": 100
+  },
+  "engine/planning/tree-check.js": {
+    "lines": 97,
+    "branches": 96,
+    "functions": 95
+  },
+  "engine/cli/tasks-migrate.js": {
+    "lines": 97,
+    "branches": 56,
+    "functions": 87
+  },
+  "engine/core/review-trees.js": {
+    "lines": 97,
+    "branches": 74,
+    "functions": 100
+  },
+  "engine/planning/migrate.js": {
+    "lines": 94,
+    "branches": 80,
     "functions": 100
   }
 }

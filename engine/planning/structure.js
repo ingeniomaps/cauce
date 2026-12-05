@@ -54,27 +54,38 @@ function validateBacklogStructure(dir) {
   const errors = []
   const where = new Map()
   for (const file of BK.backlogFiles(dir)) {
-    const text = P.withoutComments(P.read(path.join(dir, file)))
     const label = file === 'BACKLOG.md' ? 'BACKLOG' : file
-    const slugs = validateBacklogFile(text, label, errors)
+    const { slugs, lines, shape } = backlogFileErrors(dir, file, label)
+    errors.push(...lines)
     for (const slug of slugs) {
       if (!where.has(slug)) { where.set(slug, label); continue }
       errors.push(`${label}: el hito ${slug} ya está en ${where.get(slug)}; un hito vive en un solo archivo`)
     }
-    if (file === 'BACKLOG.md') continue
-    // Un archivo, un hito, con su nombre: es lo que hace que dos líneas de trabajo no escriban el mismo
-    // archivo, y lo que deja encontrar el hito sin abrirlo (caso 212).
-    const expected = path.basename(file, '.md')
-    if (slugs.length !== 1 || slugs[0] !== expected) {
-      errors.push(`${label}: tiene que tener un solo hito, ## Hito ${expected} — <Título>; tiene `
-        + `${slugs.length ? slugs.join(', ') : 'ninguno'}`)
-    }
-    if (P.frontmatter(text)('order') === '' || !Number.isFinite(Number(P.frontmatter(text)('order')))) {
-      errors.push(`${label}: falta order en el frontmatter; partida la cola, el lugar de cada hito lo dice ese `
-        + 'número y no la posición en un archivo')
-    }
+    errors.push(...shape)
   }
   return errors
+}
+
+// Lo que se juzga de un archivo de la cola por sí solo, en dos partes: sus viñetas (`lines`) y su forma de un hito por
+// archivo (`shape`). El árbol de tareas lo usa archivo por archivo (caso 589).
+function backlogFileErrors(dir, file, label) {
+  const lines = []
+  const shape = []
+  const text = P.withoutComments(P.read(path.join(dir, file)))
+  const slugs = validateBacklogFile(text, label, lines)
+  if (file === 'BACKLOG.md') return { slugs, lines, shape }
+  // Un archivo, un hito, con su nombre: es lo que hace que dos líneas de trabajo no escriban el mismo
+  // archivo, y lo que deja encontrar el hito sin abrirlo (caso 212).
+  const expected = path.basename(file, '.md')
+  if (slugs.length !== 1 || slugs[0] !== expected) {
+    shape.push(`${label}: tiene que tener un solo hito, ## Hito ${expected} — <Título>; tiene `
+      + `${slugs.length ? slugs.join(', ') : 'ninguno'}`)
+  }
+  if (P.frontmatter(text)('order') === '' || !Number.isFinite(Number(P.frontmatter(text)('order')))) {
+    shape.push(`${label}: falta order en el frontmatter; partida la cola, el lugar de cada hito lo dice ese `
+      + 'número y no la posición en un archivo')
+  }
+  return { slugs, lines, shape }
 }
 
 function validateBacklogFile(text, label, errors) {
@@ -244,8 +255,8 @@ function validateAdrFile(at, text) {
   return errors
 }
 
-// El nombre lleva el id porque de ahí sale la identidad con que se detecta un override, y porque una
-// decisión se cita por número. Sin él, el archivo existe y no lo alcanza ninguna referencia.
+// El nombre lleva el id porque una decisión se cita por número. Sin él, el archivo existe y no lo alcanza ninguna
+// referencia.
 function validateAdr(dir) {
   const adr = path.join(dir, 'adr')
   const errors = []
@@ -259,8 +270,11 @@ function validateAdr(dir) {
       const at = `adr/${sub ? `${sub}/` : ''}${entry.name}`
       const id = entry.name.match(pattern)
       if (!id) {
+        // Con la forma de una del sistema fuera de `system/`, es una copia para reemplazarla, y eso no se ofrece.
+        const copied = !sub && /^[A-Z][A-Z0-9]*-\d{3}-/.test(entry.name)
+          ? ' Para apartarte de una del sistema, escribí una ADR propia que documente la excepción.' : ''
         errors.push(`${at}: nadie lo lee como decisión. Una ADR se nombra NNN-<slug>.md, `
-          + 'y la del sistema <ID>-NNN-<slug>.md en system/.')
+          + `y la del sistema <ID>-NNN-<slug>.md en system/.${copied}`)
         continue
       }
       if (numbers.has(id[1])) errors.push(`${at}: ${id[1]} ya lo usa ${numbers.get(id[1])}`)
@@ -277,6 +291,7 @@ module.exports = {
   looseRuleHeadings,
   validateRoadmapStructure,
   validateBacklogStructure,
+  backlogFileErrors,
   competingSections,
   unreadStories,
   retiredByOverride,

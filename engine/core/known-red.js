@@ -48,13 +48,13 @@ function readKnownRed(planning, roots = null, today = '') {
     const [, root, gate, reason, expires = ''] = match
     if (!GATES.includes(gate)) errors.push(`${at}: el gate «${gate}» no existe; son ${GATES.join(', ')}`)
     else if (roots && !roots.includes(root)) errors.push(`${at}: la raíz «${root}» no está en workspaceRoots`)
-    // Mal escrita cuenta como sin fecha: una errata no apaga la exención en silencio. `check` la nombra.
     // Un vencimiento con texto detrás no cierra la línea y quedaba adentro del motivo: se dice, como una fecha mal
     // escrita.
     else if (/·\s*vence\b/i.test(reason)) {
       errors.push(`${at}: el vencimiento va al final de la línea, «· vence AAAA-MM-DD» y nada después`)
       entries.push({ root, gate, reason, expires: '' })
     } else if (expires && !isDate(expires)) {
+      // Mal escrita cuenta como sin fecha: una errata no apaga la exención en silencio. `check` la nombra.
       errors.push(`${at}: «vence ${expires}» no es una fecha`)
       entries.push({ root, gate, reason, expires: '' })
     }

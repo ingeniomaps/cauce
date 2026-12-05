@@ -9,6 +9,8 @@ const { FLAGS, parse } = require('./args')
 const { fail, useRoot, USAGE, REFUSED } = require('./io')
 const IN = require('./instance')
 const PL = require('./planning')
+const IH = require('./inbox-human')
+const EVC = require('./evidence')
 const LN = require('./lines')
 const LJ = require('./lines-join')
 const LE = require('./line-env')
@@ -168,7 +170,7 @@ function usage() {
   ops onboard [ops-root] [--json]
   ops check <planning-dir> [--json] [--skip-roots] [--closed <tarea>[,<tarea>]]
   ops tree <planning-dir> [--no-color] [--json]
-  ops context <planning-dir> [--hito <slug>] [--line <nombre>] [--json]
+  ops context <planning-dir> [--hito <slug>] [--line <nombre>] [--sync-every <45s|10m>] [--json]
   ops contract <ops-root> [--json]
   ops bench <suelto|tarea|sidecar> [--force]
   ops copy <repo> [destino] [--max-mb N]
@@ -180,14 +182,21 @@ function usage() {
   ops promote <planning-dir> <epic-NNN-slug>
   ops renumber-epic <planning-dir> <epic-NNN-slug> <NNN>
   ops line <ops-root> <nombre> [<repo>...] [--env] [--json]
+  ops tasks init <ops-root>
+  ops tasks sync <ops-root> [--now | --resolve <ruta> | --background]
+  ops tasks consolidate <ops-root> <hito>
+  ops tasks migrate <ops-root> --to <alcance> [--apply]
+  ops offboard <ops-root> <persona> --to <persona>
   ops lines <ops-root> [--json]
   ops lines join <ops-root> <nombre> [--apply] [--json]
   ops lines migrate <ops-root> <nombre> <repo>... [--apply] [--json]
   ops lines env <ops-root> <nombre> [--apply] [--json]
   ops runners <planning-dir> [--json]
-  ops claim <planning-dir> <tarea> [--line <nombre>]
-  ops release <planning-dir> <tarea> [--line <nombre>]
-  ops done <planning-dir> <tarea> --fields <archivo> [--line <nombre>] [--skip-roots]
+  ops claim <planning-dir> <tarea>|<hito>... [--line <nombre>] [--here]
+  ops release <planning-dir> <tarea>|<hito> [--line <nombre>]
+  ops done <planning-dir> <tarea> --fields <archivo> [--line <nombre>] [--skip-roots] [--reviewer]
+  ops review <planning-dir> <tarea> --pr <url> [--branch <rama>]
+  ops review-take <planning-dir> <tarea> [--json]
   ops governed <planning-dir> <archivo>... [--service <dir>] [--json]
   ops review-read <raíz-del-repositorio> --files <a,b> [--label review] [--session <id>]
   ops worktree <planning-dir> <tarea> [--line <nombre>] [--json]
@@ -225,6 +234,10 @@ function usage() {
   ops flow resume save <archivo> --hash <suma> [ops-root]
   ops flow resume show <archivo> [ops-root]
 
+Cualquier comando acepta --runner-id <id>: fija el id del runner y manda sobre CAUCE_RUNNER, venga de donde venga.
+Y --runner-root <raíz>: sin ninguno de los dos, el id se deduce de esa carpeta y no de la actual. Con --line no cambia
+nada: el id de una línea ya sale de la raíz de la instancia.
+
 Códigos de salida:
   2  no se llegó a la pregunta: el comando no existe, falta un argumento, o la raíz no es lo que dice ser.
   1  se llegó y la respuesta es que no: una validación encontró problemas, el estado se niega, o una
@@ -251,6 +264,31 @@ async function run(cli) {
     const accepts = FLAGS[command].length ? `Acepta: ${FLAGS[command].join(', ')}.` : 'No acepta banderas.'
     fail(`${command}: bandera desconocida ${unknown.join(', ')}. ${accepts}`, USAGE)
   }
+  // El id va al entorno y no a cada comando: `runner()` lo lee de ahí, así que la línea se le suma igual que a la
+  // variable (casos 394 y 429). Vacía se niega, porque caer en el id del cwd es justo lo que vino a evitar; partida
+  // también, porque escribiría campos de más en el frontmatter del reclamo.
+  if (cli.has('--runner-id')) {
+    const id = cli.value('--runner-id').trim()
+    if (!id) {
+      fail('--runner-id necesita el id del runner: el que imprime `ops claim` o el campo runner de '
+        + '`ops context --json`.', USAGE)
+    }
+    if (/[\r\n]/.test(id)) fail('--runner-id va en una sola línea: el id se escribe en el reclamo.', USAGE)
+    require('../planning/claims').declare(id)
+  }
+  // La ruta física, porque es la que da el `cd` de una persona: el instalador pudo escribir la raíz por un enlace, y
+  // sin git el id sería la ruta tal como llegó (caso 608).
+  if (cli.has('--runner-root')) {
+    const given = cli.value('--runner-root')
+    let dir = ''
+    if (given.trim() && !/[\r\n]/.test(given)) {
+      try { dir = fs.statSync(given).isDirectory() ? fs.realpathSync(given) : '' } catch { dir = '' }
+    }
+    if (!dir) {
+      fail(`--runner-root necesita una carpeta que exista: ${JSON.stringify(given)}.`, USAGE)
+    }
+    require('../planning/claims').baseAt(dir)
+  }
   const arg = cli.positional
   // De acá sale el huso con que se fecha: el porqué, junto a `TODAY`.
   useRoot(arg[1])
@@ -265,8 +303,8 @@ async function run(cli) {
   else if (command === 'copy') require('./copy').copy(arg[1], arg[2], cli)
   else if (command === 'recurring') PL.recurring(arg[1], cli)
   else if (command === 'lessons') PL.lessons(arg[1], cli)
-  else if (command === 'inbox') PL.inbox(arg[1], cli)
-  else if (command === 'human') PL.human(arg[1], cli)
+  else if (command === 'inbox') IH.inbox(arg[1], cli)
+  else if (command === 'human') IH.human(arg[1], cli)
   else if (command === 'split-backlog') PL.splitBacklog(arg[1])
   else if (command === 'promote') PR.promote(arg[1], arg[2])
   else if (command === 'renumber-epic') PL.renumberEpic(arg[1], arg[2], arg[3])
@@ -276,13 +314,17 @@ async function run(cli) {
   else if (command === 'lines' && arg[1] === 'env') LE.env(arg[2], arg[3], cli)
   else if (command === 'lines') LN.lines(arg[1], cli)
   else if (command === 'runners') CLM.runners(arg[1], cli)
-  else if (command === 'claim') CLM.claim(arg[1], arg[2], cli)
+  else if (command === 'claim') CLM.claim(arg[1], arg.slice(2), cli)
   else if (command === 'release') CLM.release(arg[1], arg[2], cli)
+  else if (command === 'offboard') require('./offboard').offboard(arg[1], arg[2], cli)
   else if (command === 'done') require('./done').done(arg[1], arg[2], cli)
+  else if (command === 'review') require('./review').review(arg[1], arg[2], cli)
+  else if (command === 'review-take') require('./review-take').reviewTake(arg[1], arg[2], cli)
   else if (command === 'review-read') require('./review-read').reviewRead(arg[1], cli)
   else if (command === 'governed') GOV.governed(arg[1], arg.slice(2), cli)
   else if (command === 'worktree') WT.worktree(arg[1], arg[2], cli)
-  else if (command === 'evidence') PL.evidence(arg[1], cli)
+  else if (command === 'tasks') require('./tasks').tasks(arg[1], arg[2], cli)
+  else if (command === 'evidence') EVC.evidence(arg[1], cli)
   else if (command === 'upgrade') IN.upgrade(arg[1], cli)
   else if (command === 'destroy') require('./destroy').destroy(arg[1], cli)
   else if (command === 'agents') CAT.agents(arg[1], arg[2], arg[3], cli)

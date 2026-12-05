@@ -56,10 +56,24 @@ function unverifiableAcceptance(milestones = []) {
 // (caso 535). Es aviso y no error, porque el WIP no viaja por git y lo que se repara es local.
 const STALE_ADVICE = 'El cierre quedó a medias: dejá el WIP en status: IDLE (PROTOCOL, punto 4 de los gates de '
   + 'arranque); lo que sigue es la cola.'
+// Quién cerró una entrada revisándola, o '' (caso 601).
+const reviewerOf = (entry) => (((entry && entry.raw) || '').match(/^[^\S\n]+reviewer:[^\S\n]*(\S+)/m) || [])[1] || ''
+// Si la cerró quien la revisó, el cierre está completo: lo único que quedó es el WIP de esta máquina, que nadie pasó a
+// IDLE porque era de otra persona.
+const REVIEWED_ADVICE = (who) => `La cerró ${who}, que la revisó: no quedó nada a medias. Dejá el WIP en status: IDLE; `
+  + 'lo que sigue es la cola.'
+const staleAdvice = (done, slug) => {
+  const who = reviewerOf((done.entries || []).find((one) => one.slug === slug))
+  return who ? REVIEWED_ADVICE(who) : STALE_ADVICE
+}
 function staleWips(wips = [], done = { set: new Set() }) {
   return wips.filter((wip) => done.set.has(wip.task))
-    .map((wip) => `wip/${wip.runner}.md: ${wip.task} ya está en done/. ${STALE_ADVICE}`)
+    .map((wip) => `wip/${wip.runner}.md: ${wip.task} ya está en done/. ${staleAdvice(done, wip.task)}`)
 }
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+// En `teams/` y `global/` del árbol el id de un hito lleva adelante la clave de quien lo creó (plan, sección 5).
+const SHARED_SLUG = /^[a-z0-9][a-z0-9_-]*\.[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 function duplicates(values) {
   return [...new Set(values.filter((value, index) => values.indexOf(value) !== index))]
@@ -132,63 +146,14 @@ function dependencyErrors(milestones, done) {
   return [...new Set(errors)]
 }
 
-// Todo lo que se juzga sobre el estado ya leído: épicas, hitos, tareas, WIP, evidencia y acciones
-// humanas. Vive acá y no en el CLI porque es de la misma clase que `validateEpic`, `validateRules` y
-// `validateDoneEntry` —ésta, en `done-entry.js`— y estaba creciendo del otro lado sólo porque ahí era más
-// rápido escribirla. No lee nada: recibe el estado, así que se prueba sin tocar disco.
-function validateState({
-  epics, milestones, done, wips = [], roles = new Set(), humanActions = [], adopted = new Set(),
-}) {
+// Lo que se juzga de los hitos y sus tareas. El árbol de tareas lo corre archivo por archivo (caso 589), con `shared`
+// en sus alcances compartidos.
+function milestoneErrors(milestones, { epics = [], roles = new Set(), done, shared = false }) {
   const errors = []
-  const epicNums = new Map()
-  const storySlugs = new Set()
-  const backlogSlugs = new Set(milestones.flatMap((milestone) => milestone.tasks).map((task) => task.slug))
-  for (const duplicate of done.duplicates) errors.push(`DONE duplicado: ${duplicate}`)
-  // El slug es lo único que ata la cola con lo reclamado y lo hecho (R25): repetido, nada lo cruza (caso 335).
-  const queued = new Map()
-  for (const milestone of milestones) {
-    for (const task of milestone.tasks) queued.set(task.slug, [...(queued.get(task.slug) || []), milestone.slug])
-  }
-  for (const [slug, at] of queued) {
-    if (at.length > 1) errors.push(`BACKLOG ${slug}: repetida en la cola (${at.join(', ')})`)
-  }
-  for (const epic of epics) {
-    const at = `roadmap/${epic.file}`
-    errors.push(...validateEpic(epic, done.set))
-    if (!/^\d{3}$/.test(epic.num)) errors.push(`${at}: epic debe ser NNN`)
-    // Nombra las dos y la salida: la que se mueve es la que todavía no llegó a la rama principal (caso 217).
-    if (epicNums.has(epic.num)) {
-      errors.push(`${at}: número de épica duplicado ${epic.num}, también en roadmap/${epicNums.get(epic.num)}. `
-        + 'Mové la que todavía no llegó a la rama principal: node tools/ops.js renumber-epic planning '
-        + `<epic-${epic.num}-slug> ${RN.nextFree(epics, done)}`)
-    }
-    epicNums.set(epic.num, epic.file)
-    if (!epic.title) errors.push(`${at}: falta title`)
-    if (!P.EPIC_STATES.includes(epic.status)) errors.push(`${at}: status inválido "${epic.status}"`)
-    if (!epic.criteria.length) errors.push(`${at}: falta al menos un criterio observable`)
-    if (!epic.stories.length) errors.push(`${at}: falta al menos una historia`)
-    if (!epic.hasContext) errors.push(`${at}: falta "## Contexto relevante"`)
-    const criteria = new Set(epic.criteria.map((criterion) => criterion.id))
-    for (const story of epic.stories) {
-      if (storySlugs.has(story.slug)) errors.push(`${at}: slug de historia duplicado ${story.slug}`)
-      storySlugs.add(story.slug)
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(story.slug)) errors.push(`${at}: slug inválido ${story.slug}`)
-      if (!story.criteria.length) errors.push(`${at}: ${story.slug} no rastrea a un criterio`)
-      for (const criterion of story.criteria) {
-        if (!criteria.has(criterion)) errors.push(`${at}: ${story.slug} cita ${criterion}, que no existe`)
-      }
-      if (!story.service) errors.push(`${at}: ${story.slug} no declara (service: <ruta>)`)
-    }
-    const missing = epic.stories.filter((story) => !done.set.has(story.slug))
-    // `open` también: es el estado en que se queda la épica cuando el recorrido no pasa por promote (caso 529).
-    if (['open', 'active'].includes(epic.status) && epic.stories.length && !missing.length) {
-      errors.push(`${at}: ${epic.status} sin historias pendientes; debe cerrar`)
-    }
-  }
-
+  const valid = shared ? SHARED_SLUG : SLUG
   const milestoneSlugs = new Set()
   for (const milestone of milestones) {
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(milestone.slug)) errors.push(`hito con slug inválido: ${milestone.slug}`)
+    if (!valid.test(milestone.slug)) errors.push(`hito con slug inválido: ${milestone.slug}`)
     if (milestoneSlugs.has(milestone.slug)) errors.push(`hito duplicado: ${milestone.slug}`)
     // La misma puerta que la épica y la tarea, en el nivel que no la tenía. Un hito agrupa trabajo bajo
     // un nombre, y abrirlo con el nombre puesto para después es el camino natural: nadie promueve una
@@ -237,12 +202,70 @@ function validateState({
       if (done.set.has(task.slug)) errors.push(`${task.slug}: está en BACKLOG y DONE`)
     }
   }
+  return errors
+}
+
+// Todo lo que se juzga sobre el estado ya leído: épicas, hitos, tareas, WIP, evidencia y acciones
+// humanas. Vive acá y no en el CLI porque es de la misma clase que `validateEpic`, `validateRules` y
+// `validateDoneEntry` —ésta, en `done-entry.js`— y estaba creciendo del otro lado sólo porque ahí era más
+// rápido escribirla. No lee nada: recibe el estado, así que se prueba sin tocar disco.
+function validateState({
+  epics, milestones, done, wips = [], roles = new Set(), humanActions = [], adopted = new Set(), treeSlugs = new Set(),
+}) {
+  const errors = []
+  const epicNums = new Map()
+  const storySlugs = new Set()
+  const backlogSlugs = new Set(milestones.flatMap((milestone) => milestone.tasks).map((task) => task.slug))
+  for (const duplicate of done.duplicates) errors.push(`DONE duplicado: ${duplicate}`)
+  // El slug es lo único que ata la cola con lo reclamado y lo hecho (R25): repetido, nada lo cruza (caso 335).
+  const queued = new Map()
+  for (const milestone of milestones) {
+    for (const task of milestone.tasks) queued.set(task.slug, [...(queued.get(task.slug) || []), milestone.slug])
+  }
+  for (const [slug, at] of queued) {
+    if (at.length > 1) errors.push(`BACKLOG ${slug}: repetida en la cola (${at.join(', ')})`)
+  }
+  for (const epic of epics) {
+    const at = `roadmap/${epic.file}`
+    errors.push(...validateEpic(epic, done.set))
+    if (!/^\d{3}$/.test(epic.num)) errors.push(`${at}: epic debe ser NNN`)
+    // Nombra las dos y la salida: la que se mueve es la que todavía no llegó a la rama principal (caso 217).
+    if (epicNums.has(epic.num)) {
+      errors.push(`${at}: número de épica duplicado ${epic.num}, también en roadmap/${epicNums.get(epic.num)}. `
+        + 'Mové la que todavía no llegó a la rama principal: node tools/ops.js renumber-epic planning '
+        + `<epic-${epic.num}-slug> ${RN.nextFree(epics, done)}`)
+    }
+    epicNums.set(epic.num, epic.file)
+    if (!epic.title) errors.push(`${at}: falta title`)
+    if (!P.EPIC_STATES.includes(epic.status)) errors.push(`${at}: status inválido "${epic.status}"`)
+    if (!epic.criteria.length) errors.push(`${at}: falta al menos un criterio observable`)
+    if (!epic.stories.length) errors.push(`${at}: falta al menos una historia`)
+    if (!epic.hasContext) errors.push(`${at}: falta "## Contexto relevante"`)
+    const criteria = new Set(epic.criteria.map((criterion) => criterion.id))
+    for (const story of epic.stories) {
+      if (storySlugs.has(story.slug)) errors.push(`${at}: slug de historia duplicado ${story.slug}`)
+      storySlugs.add(story.slug)
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(story.slug)) errors.push(`${at}: slug inválido ${story.slug}`)
+      if (!story.criteria.length) errors.push(`${at}: ${story.slug} no rastrea a un criterio`)
+      for (const criterion of story.criteria) {
+        if (!criteria.has(criterion)) errors.push(`${at}: ${story.slug} cita ${criterion}, que no existe`)
+      }
+      if (!story.service) errors.push(`${at}: ${story.slug} no declara (service: <ruta>)`)
+    }
+    const missing = epic.stories.filter((story) => !done.set.has(story.slug))
+    // `open` también: es el estado en que se queda la épica cuando el recorrido no pasa por promote (caso 529).
+    if (['open', 'active'].includes(epic.status) && epic.stories.length && !missing.length) {
+      errors.push(`${at}: ${epic.status} sin historias pendientes; debe cerrar`)
+    }
+  }
+
+  errors.push(...milestoneErrors(milestones, { epics, roles, done }))
 
   errors.push(...dependencyErrors(milestones, done))
 
   for (const wip of wips) {
     const at = `wip/${wip.runner}.md`
-    if (!backlogSlugs.has(wip.task) && !done.set.has(wip.task)) {
+    if (!backlogSlugs.has(wip.task) && !done.set.has(wip.task) && !treeSlugs.has(wip.task)) {
       errors.push(`${at}: ${wip.task} no existe en BACKLOG ni DONE`)
     }
   // El WIP es el punto de retorno tras una interrupción, y el protocolo manda seguir desde el primer
@@ -313,9 +336,10 @@ function closedErrors(slugs, { milestones, done }) {
 // deja los suyos al proyecto, pero con su razón: dependen del lenguaje y de la superficie. Cinco
 // condiciones que un plan tiene que satisfacer a la vez no dependen de ninguna de las dos.
 module.exports = {
-  staleWips, STALE_ADVICE,
+  staleWips, staleAdvice, reviewerOf,
   closedErrors,
   validateState,
+  milestoneErrors,
   unverifiableAcceptance,
   validateEpic,
 }

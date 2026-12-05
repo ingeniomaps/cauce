@@ -13,6 +13,8 @@ const { MKTEMP, madeUnder } = require('./mktemp')
 const { spawnSync } = require('node:child_process')
 const { writableOutsideRoots } = require('../config/paths')
 const { withTaskTrees } = require('../core/task-trees')
+const { landing } = require('../core/files')
+const V = require('../planning/view')
 const LT = require('../core/line-trees')
 const { unreadableConfig } = require('./unreadable-config')
 const { shellWord, unquoted, withoutContinuations, withoutHeredocBodies } = require('./quoting')
@@ -351,21 +353,41 @@ function findOpsRoot(start) {
 // tarea de sus repositorios, y las rutas que exentó sin que sean código. Lo preguntan los dos guards de
 // límites —el que mira un `Write` y el que mira el destino de un comando— y tienen que responder lo mismo:
 // con dos copias, una herramienta escribiría donde la otra bloquea, que es exactamente el agujero que el
-// segundo vino a cerrar.
+// segundo vino a cerrar. `written`, las rutas que la escritura toca, va a `taskTrees`. El árbol de tareas no está
+// acá: lo juzga `beyond` por la tabla.
 //
 // Sin raíz legible no hay lista, y quien pregunta se abstiene: el guard que no sabe dónde está no
 // inventa un límite.
-function writableRoots(input) {
+function writableRoots(input, written) {
   const root = opsRoot(input)
   if (!root) return null
   const config = configOf(root)
   const declared = (config.workspaceRoots || []).map((entry) => path.resolve(root, entry.path))
   return [
-    ...withTaskTrees(root, declared),
+    ...withTaskTrees(root, declared, written),
     ...writableOutsideRoots(root, config).map((entry) => entry.path),
     ...sessionScratch(input),
     ...runnerScratch(input),
   ]
+}
+
+// Una vez por llamada del hook: cada guard la pide por cada archivo, y armarla lanza git.
+const views = new WeakMap()
+const viewOf = (input, root) => {
+  const key = input && typeof input === 'object' ? input : null
+  if (!key) return V.of(path.join(root, 'planning'))
+  if (!views.has(key)) views.set(key, V.of(path.join(root, 'planning')))
+  return views.get(key)
+}
+
+// El árbol de tareas montado, por dónde cae de verdad, y quién es «yo» en él (null si el registro no lo dice): una
+// raíz declarada que lo contiene —la `..` que siembra una sidecar— no lo vuelve escribible entero (caso 596). `named`
+// es la ruta declarada, por la que se escribe si el árbol entero es un enlace. Null sin árbol.
+function treeZone(input) {
+  const root = opsRoot(input)
+  const { tree } = root ? viewOf(input, root) : {}
+  if (!tree || !tree.mounted) return null
+  return { dir: landing(path.sep, tree.dir), named: tree.dir, me: tree.me }
 }
 
 // El scratchpad que el runner le da a la sesión para sus archivos de paso. Claude Code lo manda en cada
@@ -431,5 +453,5 @@ module.exports = {
   assignedValues,
   runnerScratch,
   findOpsRoot, opsRoot, within, realPath, toplevel,
-  writableRoots, outsideRoots, DECLARE_IT, unquoted,
+  writableRoots, outsideRoots, treeZone, DECLARE_IT, unquoted,
 }

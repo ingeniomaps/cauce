@@ -13,7 +13,8 @@
 //
 // - **El lugar es uno solo.** No es «cualquier árbol registrado», que cualquiera arma con
 //   `git worktree add <ruta>`, ni el de una línea de trabajo, que es la instancia de otra sesión.
-// - **La tarea está viva.** Sin reclamo no hay árbol que abrir, y al soltarse la tarea se cierra solo.
+// - **La tarea está viva.** Sin reclamo no hay árbol que abrir, y al soltarse la tarea se cierra solo. La excepción es
+//   el árbol de quien revisa una tarea ajena, que no la reserva: ahí lo vivo es su WIP en Review (`reviewedTrees`).
 // - **Es de ese repositorio.** La entrada del registro nombra la carpeta, la carpeta apunta de vuelta a la
 //   entrada, y la entrada es del repositorio de la raíz. Una vecina con el nombre justo no alcanza.
 //
@@ -26,13 +27,17 @@
 // la carpeta de trabajo detrás de un enlace, la real y la que se escribe no coinciden.
 //
 // Abre lo mismo que se puede escribir en el árbol principal: cada carpeta que se le pasa —la instancia,
-// cada raíz— se abre en el árbol en su mismo lugar. Y no lanza procesos: corre antes de cada escritura.
+// cada raíz— se abre en el árbol en su mismo lugar. Y no lanza procesos, porque corre antes de cada escritura: la
+// excepción es el modo de tareas, donde saber quién es «yo» puede pedirle a git el email y la raíz (caso 568).
 
 const fs = require('node:fs')
 const path = require('node:path')
 const { DIR: CLAIMS } = require('../planning/claims')
 const { BRANCH: LINE } = require('../planning/lines')
 const LT = require('./line-trees')
+const V = require('../planning/view')
+const RV = require('../planning/reviews')
+const { landing } = require('./files')
 
 const read = (file) => {
   try { return fs.readFileSync(file, 'utf8').trim() } catch { return '' }
@@ -97,23 +102,61 @@ function isLine(common, slug) {
 // quien lo arma y quien decide si se puede escribir ahí.
 const treeOf = (top, slug) => path.join(path.dirname(top), `${path.basename(top)}-${slug}`)
 
-// Las tareas con reclamo, por el nombre de su archivo: es lo único que hace falta saber de cada una.
-function claimed(planning) {
+const names = (dir) => {
   try {
-    return fs.readdirSync(path.join(planning, CLAIMS))
-      .filter((name) => name.endsWith('.md') && name !== 'README.md').map((name) => name.slice(0, -3))
+    return fs.readdirSync(dir).filter((name) => name.endsWith('.md') && name !== 'README.md')
+      .map((name) => name.slice(0, -3))
   } catch { return [] }
 }
 
-function taskTrees(planning, folders) {
+// Las tareas con reclamo, por el nombre de su archivo: es lo único que hace falta saber de cada una. En modo de tareas
+// suman las reservas de la carpeta de la persona en el árbol (caso 568); sin la clave no se lee nada más.
+function claimed(planning) {
+  const own = names(path.join(planning, CLAIMS))
+  if (!V.treeOf(planning)) return own
+  const { tree } = V.of(planning)
+  return tree && tree.me ? [...own, ...names(path.join(tree.dir, 'people', tree.me.key, CLAIMS))] : own
+}
+
+// El commit en que está un árbol, leído de su entrada en el `.git` común sin lanzar git: '' si no es uno suelto.
+function headOf(tree) {
+  const entry = path.resolve(tree, pointer(path.join(tree, '.git')))
+  const head = read(path.join(entry, 'HEAD'))
+  return /^[0-9a-f]{40,64}$/.test(head) ? head : ''
+}
+
+// Lo que revisa una persona en esta máquina (caso 605): por cada WIP en Review sobre una tarea ajena con la reserva
+// publicada en Review, el árbol que armó `ops review-take`, y sólo mientras siga suelto en el commit que ese WIP dice.
+// Quien revisa no reserva la tarea, así que sin esto Verify y QA no podían escribir en el árbol donde corren.
+function reviewedTrees(planning) {
+  if (!V.treeOf(planning)) return []
+  return RV.reviewing(planning).filter((one) => one.commit)
+    .map((one) => ({ slug: one.slug, commit: one.commit }))
+}
+
+// Si alguna de `files` cae en una carpeta `<repositorio>-<algo>` al lado de un repositorio de `repos`, que es el único
+// lugar donde puede estar el árbol de una tarea. Leer la revisión pide la vista y un `git show` por cada WIP en Review
+// (caso 605), y sin esto lo pagaba cada escritura, fuera a donde fuera (N5 del caso 625).
+function besideRepo(files, repos) {
+  const tops = repos.flatMap(({ top }) => [top, real(top)].filter(Boolean))
+  return files.some((file) => [path.resolve(file), landing(path.sep, file)].some((at) => tops.some((top) => path
+    .relative(path.dirname(top), at).split(path.sep)[0].startsWith(`${path.basename(top)}-`))))
+}
+
+// `written`, si se pasa, son las rutas que la escritura toca: el árbol de una revisión se busca sólo si alguna puede
+// caer en él.
+function taskTrees(planning, folders, written) {
   const slugs = claimed(planning)
+  let repos = null
+  const reposOf = () => (repos = repos || folders.map(repository).filter(Boolean))
+  const reviewed = !written || besideRepo(written, reposOf()) ? reviewedTrees(planning) : []
   const found = new Set()
-  for (const folder of slugs.length ? folders : []) {
-    const repo = repository(folder)
-    if (!repo) continue
-    for (const slug of slugs) {
+  for (const repo of slugs.length || reviewed.length ? reposOf() : []) {
+    const open = [...slugs.map((slug) => ({ slug })), ...reviewed]
+    for (const { slug, commit } of open) {
       const tree = treeOf(repo.top, slug)
       if (isLine(repo.common, slug) || !registered(tree, repo.common)) continue
+      if (commit && headOf(tree) !== commit) continue
       // Por donde la sesión lo ve y por donde está de verdad: `ops worktree` entrega la segunda cuando git
       // es quien la sabe, y con un enlace en el camino son dos textos para la misma carpeta.
       for (const seen of [tree, real(tree)]) found.add(path.join(seen, repo.inside))
@@ -136,7 +179,7 @@ function lineTrees(root) {
 // Lo escribible de un proyecto con sus árboles de tarea y de línea: la instancia, las raíces, y esas mismas
 // carpetas en cada árbol de tarea. Lo arman igual los guards que lo necesitan, para que no puedan contestar
 // distinto.
-const withTaskTrees = (root, declared) => [root, ...declared,
-  ...taskTrees(path.join(root, 'planning'), [root, ...declared]), ...lineTrees(root)]
+const withTaskTrees = (root, declared, written) => [root, ...declared,
+  ...taskTrees(path.join(root, 'planning'), [root, ...declared], written), ...lineTrees(root)]
 
-module.exports = { taskTrees, treeOf, withTaskTrees }
+module.exports = { taskTrees, treeOf, withTaskTrees, claimed, besideRepo, headOf }

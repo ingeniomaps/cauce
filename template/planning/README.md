@@ -43,4 +43,5 @@ Evidencia que no se reescribe.
 | `reports/` | Informes de recorridos de equipo. |
 
 El protocolo exacto está en `PROTOCOL.md`, la explicación visual en `FLOW.md` y los principios que
-sostienen a los dos en `METHODOLOGY.md`.
+sostienen a los dos en `METHODOLOGY.md`. Cómo se opera la instancia —acotar cada mecanismo en vez de apagarlo, y lo
+que Cauce no cubre— está en `OPERATING.md`.

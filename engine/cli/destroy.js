@@ -14,7 +14,7 @@ const R = require('../core/repos')
 const IB = require('../core/ignore-block')
 const P = require('../planning/parser')
 const BK = require('../planning/backlog')
-const ST = require('../planning/state')
+const HA = require('../planning/human-actions')
 const A = require('../automation')
 const { fail, USAGE } = require('./io')
 const { undeclareEngine } = require('./dependency')
@@ -27,7 +27,8 @@ const { undeclareEngine } = require('./dependency')
 function whatIsLost(root) {
   const planning = path.join(root, 'planning')
   const queued = BK.readBacklog(planning).reduce((total, milestone) => total + (milestone.tasks || []).length, 0)
-  const humanActions = ST.pendingHumanActions(planning).length
+  // Sólo lo de ops: el árbol de tareas compartido vive en otro lugar y borrar la instancia no lo toca.
+  const humanActions = HA.read(planning).filter((row) => !row.resolved).length
   return {
     epics: P.readEpics(planning).length,
     done: (P.readDone(planning).entries || []).length,

@@ -30,9 +30,9 @@ function taskLine(story, num) {
   return `- [ ] **${story.slug}** — ${rest}${ref ? ` ${ref}` : ''}${cites}`
 }
 
-// Las líneas que existen: las declaradas en `ops.config.json` (caso 394), y las de antes, que tienen su rama
-// en la instancia. Un hito de una línea que nadie armó no lo toma ninguna sesión, y `check` no lo dice. Se
-// avisa y no se niega, porque declarar el hito antes de armar la línea es un orden legítimo.
+// Las líneas que existen: las declaradas (caso 394; en modo de tareas, las propias del árbol, caso 633), y las de
+// antes, que tienen su rama en la instancia. Un hito de una línea que nadie armó no lo toma ninguna sesión, y `check`
+// no lo dice. Se avisa y no se niega, porque declarar el hito antes de armar la línea es un orden legítimo.
 function knownLines(root) {
   const refs = spawnSync('git', ['-C', root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/line/'],
     { encoding: 'utf8' })

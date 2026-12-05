@@ -10,11 +10,12 @@ const { spawnSync } = require('node:child_process')
 const path = require('node:path')
 const {
   patchOf, filesOf, contentOf, cwdOf, block, configOf, opsRoot,
-  writableRoots, outsideRoots, DECLARE_IT, runnerScratch,
+  writableRoots, outsideRoots, DECLARE_IT, runnerScratch, treeZone,
 } = require('./input')
+const { claudeHome } = require('../core/claude-home')
 const { landing } = require('../core/files')
 const { patchMoves } = require('../core/migrations')
-const { beyond, reached, refusal, inTemp } = require('./boundary')
+const { beyond, reached, real, refusal, inTemp } = require('./boundary')
 const AP = require('./approval')
 const CHAT = require('./chat')
 const { unrecordedNote } = require('./unrecorded')
@@ -37,7 +38,8 @@ const approved = (input, file) => !AP.pending(opsRoot(input), [AP.at(input, file
 // `secrets-read`, que frena leerla. Devuelve el motivo, o vacío.
 function credential(input, raw) {
   const base = path.basename(raw)
-  if (/^(?:\.env|\.env\..+)$/.test(base) && !/\.(?:example|sample|template|schema|dist|tpl)$/.test(base)) {
+  // El sufijo va tras un punto o un guion: `.env.local-template` es la misma plantilla que `.env.local.template`.
+  if (/^(?:\.env|\.env\..+)$/.test(base) && !/[.-](?:example|sample|template|schema|dist|tpl)$/.test(base)) {
     return 'parece contener secretos. Edita una plantilla o registra una acción humana.'
   }
   if (/^(?:accesos\.md|credenciales.*|credentials.*\.json|.*service-account.*\.json|.*\.(?:pem|key))$/i.test(base)) {
@@ -79,9 +81,10 @@ function secrets(input) {
 // grupo porque los guards de escritura frenarían leer fuera de las raíces o con el WIP vacío.
 // Un comodín también nombra: `rg -g '.env*'`, el `glob` del Grep de Claude o el `include_pattern` del
 // `grep_search` de Gemini recorren la carpeta buscando justo eso, y así leyeron el `.env` dos agentes en
-// sesiones reales (caso 104). Se prueba el nombre con el comodín vacío, la forma más corta que el patrón
-// acepta.
-const patternNames = (token) => (/[*?]/.test(token) ? [token.replace(/[*?]/g, '')] : [token]).filter(Boolean)
+// sesiones reales (caso 104). Se prueba el nombre con el comodín vacío y con un carácter en su lugar: el vacío
+// solo dejaba `.env.*` en `.env.`, que no es credencial, y el glob leía todos los `.env.<algo>` (caso 577).
+const patternNames = (token) => (/[*?]/.test(token)
+  ? [token.replace(/[*?]/g, ''), token.replace(/[*?]/g, 'x')] : [token]).filter(Boolean)
 
 function secretsRead(input) {
   if (process.env.OPS_SECRETS_READ_OVERRIDE === '1') return
@@ -199,6 +202,11 @@ function opsOwned(root, file) {
   return OPS_OWNED.some((prefix) => relative.startsWith(prefix))
 }
 
+// El árbol de tareas es planificación: en sidecar cuelga de la raíz `..` y sin esto contaba como producto (caso 626).
+// Se exime lo escrito en él que cae en él; lo que sale por un enlace se juzga donde cae, también en embebido.
+const under = (dir, at) => at === dir || at.startsWith(`${dir}${path.sep}`)
+const writtenInTree = (zone, file) => Boolean(zone) && (under(zone.dir, file) || under(zone.named, file))
+
 // Producto es el código de una raíz declarada, y la instancia sidecar no lo es aunque viva dentro de una:
 // `init` escribe `..` como raíz en sidecar, así que la carpeta de la instancia cae adentro. En embedded la
 // raíz de ops **es** una raíz de producto, y ahí sólo se exime lo que la instancia posee. Lo que queda
@@ -209,8 +217,14 @@ function opsOwned(root, file) {
 // editarlo, y frenar esa edición era el candado de arriba con otra forma.
 const INSTANCE_CONFIG = 'ops.config.json'
 
-function isProduct(root, file) {
+// `lands` sale de la ruta tal como llegó, con `landing`: `path.resolve` aplica un `..` antes que el enlace que lo
+// precede, y el disco al revés. Donde cae se compara contra las raíces reales, porque `lands` ya no pasa por ningún
+// enlace: ni el de la raíz de ops ni el de una raíz declarada.
+function isProduct(root, file, zone = null, lands = file, resolveRoot = (dir) => dir) {
   if (opsOwned(root, file) || file === path.join(root, INSTANCE_CONFIG)) return false
+  if (writtenInTree(zone, file)) {
+    return !under(zone.dir, lands) && isProduct(real(root), lands, null, lands, real)
+  }
   if (lineAt(root, file)) return true
   // La instancia en otro árbol responde como en el principal (caso 465). Va después de `lineAt`: en embedded, el árbol
   // de una línea también comparte el repositorio.
@@ -219,7 +233,7 @@ function isProduct(root, file) {
   const declared = configOf(root).workspaceRoots
   const roots = (Array.isArray(declared) ? declared : [])
     .filter((entry) => entry && typeof entry.path === 'string')
-    .map((entry) => path.resolve(root, entry.path))
+    .map((entry) => resolveRoot(path.resolve(root, entry.path)))
   // Sin raíces legibles no hay contra qué comparar, y se juzga como antes: frenar de más.
   if (!roots.length) return true
   if (outsideRoots(file, roots)) return false
@@ -303,9 +317,10 @@ function planFirst(input) {
     : `${state}, así que el plan todavía no está escrito.\n`
       + 'Escribí en tu planning/wip/<runner>.md la tarea y su plan aprobado —pasos numerados, cada uno con '
       + 'un estado verificable— y volvé al cambio. Si esto no es trabajo de una tarea, aprobá la ruta.\n'
+  const zone = treeZone(input)
   for (const raw of filesOf(input)) {
     const file = path.resolve(cwdOf(input), raw)
-    if (!isProduct(root, file)) continue
+    if (!isProduct(root, file, zone, landing(cwdOf(input), raw))) continue
     const lined = linePlan(root, planning, file)
     if (lined && lined.complete + lined.pending > 0) continue
     if (approved(input, raw)) continue
@@ -319,16 +334,18 @@ function planFirst(input) {
   }
 }
 
-// Lo que el runner escribe para sí y no es del proyecto. Claude Code guarda el plan de su modo plan en
-// `~/.claude/plans/`: sin esto el límite de escritura frenaba ese archivo, y en modo plan es lo único que el
-// runner escribe (caso 269). Angosto a propósito: esa carpeta y un `.md`, no `~/.claude` entero, que guarda
-// también la configuración y la memoria.
-const RUNNER_PLANS = path.join(os.homedir(), '.claude', 'plans') + path.sep
-const runnerOwn = (file) => file.startsWith(RUNNER_PLANS) && file.endsWith('.md')
+// Lo que el runner escribe para sí y no es del proyecto. Claude Code guarda el plan de su modo plan en `plans/` de su
+// carpeta, `~/.claude` o `CLAUDE_CONFIG_DIR` (caso 572): sin esto el límite de escritura frenaba ese archivo, y en
+// modo plan es lo único que el runner escribe (caso 269). Angosto a propósito: esa carpeta y un `.md`, no la carpeta
+// entera, que guarda también la configuración y la memoria.
+const runnerOwn = (file) => file.startsWith(path.join(claudeHome(), 'plans') + path.sep) && file.endsWith('.md')
 
 function workspaceBoundary(input) {
-  const allowed = writableRoots(input)
+  const allowed = writableRoots(input, filesOf(input).map((raw) => path.resolve(cwdOf(input), raw)))
   const deleted = new Set([...patchOf(input).matchAll(/^\*\*\* Delete File:[ \t]*(.+)$/gm)].map((one) => one[1].trim()))
+  // El origen de un renombrado se borra: en el árbol, editar lo ajeno puede estar abierto y borrarlo no.
+  const moves = patchOf(input).matchAll(/^\*\*\* Update File:[ \t]*(.+)\r?\n\*\*\* Move to:/gm)
+  for (const one of moves) deleted.add(one[1].trim())
   const found = []
   const strayed = []
   const inner = []
@@ -340,7 +357,7 @@ function workspaceBoundary(input) {
     // Lo mismo que en `shell-boundary`: la aprobación de la persona se juzga aunque no haya raíces.
     const own = selfApproval(input, file) || selfApproval(input, landing(cwdOf(input), raw))
     if (own) block(own)
-    const out = allowed && !inTemp(landing(cwdOf(input), raw)) && beyond(input, cwdOf(input), raw, allowed)
+    const out = allowed && !inTemp(lands) && beyond(input, cwdOf(input), raw, allowed, lands, deleted.has(raw))
     if (out) found.push({ verb: deleted.has(raw) ? 'borra' : 'escribe', out })
     const off = !out && LS.strayed(input, file, landing(cwdOf(input), raw))
     if (off) strayed.push(off)

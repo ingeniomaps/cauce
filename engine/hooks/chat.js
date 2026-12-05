@@ -163,7 +163,16 @@ function mentions(text, given, { command = false } = {}) {
 // el costo es volver a preguntar; si se equivocara al revés, un «no» o un «¿para qué sirve?» ejecutaría lo
 // que la persona no aprobó.
 const HALT = /^\s*(?:par[aá]|deten\p{L}*|esper[aá]|cancel\p{L}*|stop|wait|hold on)(?![\p{L}])/iu
-const refuses = (text) => NEGATION.test(text) || HALT.test(text) || /[?¿]/.test(text)
+// Qué del mensaje se leyó como negativa, para decírselo a quien reintenta (caso 631). La lectura es la del 184 y no
+// se afina: un «no» sobre otra cosa y un «dale, mejor no» no se separan por dónde está la palabra.
+function refusal(text) {
+  const halt = HALT.exec(text)
+  if (halt) return `«${halt[0].trim()}», que frena`
+  const no = NEGATION.exec(text)
+  if (no) return `la negación «${no[0].replace(/^[^\p{L}]/u, '')}»`
+  return /[?¿]/.test(text) ? 'una pregunta' : ''
+}
+const refuses = (text) => Boolean(refusal(text))
 
 // El hook de mensaje. Nunca frena: un mensaje de la persona no se bloquea, y sin registro los guards
 // deciden como antes. Un texto que empieza con una etiqueta no lo escribió una persona —Claude avisa así
@@ -212,12 +221,16 @@ function record(input) {
     const last = previous ? previous.spoken ?? (previous.human ? previous.text : '') : ''
     const spoken = human ? text : String(last || '')
     const pending = human || !previous ? [] : previous.pending
+    // La respuesta a un bloqueo que no aprobó nada, y por qué: el reintento lo dice en vez de repetir que un sí pasa.
+    const read = human && previous && (previous.pending || []).length && !flow ? refusal(text) : ''
+    const unconfirmed = human ? read && { items: previous.pending, by: read }
+      : (previous && previous.unconfirmed) || ''
     fs.mkdirSync(DIR, { recursive: true })
     // Sobre qué instancia se está hablando, que es lo que después deja filtrar lo concedido: por qué hace
     // falta, en `grantedIn`.
     fs.writeFileSync(recordPath(input.session_id), JSON.stringify(
       { id: idOf(input), text, spoken, human, askable, flow, root: opsRoot(input), approved, granted,
-        scopes, pending }))
+        scopes, pending, unconfirmed }))
   } catch { /* registrar es un extra: si falla, los guards siguen frenando lo que frenaban */ }
 }
 
@@ -274,6 +287,12 @@ function present(input) {
   if (process.env.CI || delegated() || !input.session_id) return null
   const saved = load(input.session_id)
   return saved && saved.askable ? saved : null
+}
+
+// Qué leyó el guard como negativa en la respuesta de la persona a lo que vuelve a frenar, o vacío.
+function misread(input, items) {
+  const { unconfirmed } = present(input) || {}
+  return unconfirmed && items.some((item) => unconfirmed.items.includes(item)) ? unconfirmed.by : ''
 }
 
 // Con qué autorización pasa un ítem, o vacío si no pasa: lo pidió este mensaje, un «dale» aprobó lo que
@@ -465,5 +484,5 @@ function grantedIn(root) {
 }
 
 module.exports = { DIR, record, recordPath, delegated, said, wordsOf, authorized, unauthorized, unauthorizedNow, hold,
-  grantedIn, grantRan, placed, spokenOf, isPush, refuses, namedUnasked, namedCommand, CLAUSE, ENCLITIC, HALT,
+  grantedIn, grantRan, placed, spokenOf, isPush, refuses, misread, namedUnasked, namedCommand, CLAUSE, ENCLITIC, HALT,
   NEGATION }

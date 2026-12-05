@@ -30,14 +30,14 @@ function alive(pid) {
   try { process.kill(pid, 0); return true } catch (error) { return error.code === 'EPERM' }
 }
 
-// Devuelve cómo soltarlo. Espera lo que puede durar la corrida de quien lo tiene: más que eso, ya debería
-// haberla cortado su propio tope, y lo que queda es decirlo en vez de colgar la sesión.
-function holdMachine(waitMs, file = lockFile()) {
+// Toma el candado de `file` esperando hasta `waitMs`: `{ release }` si lo tomó, y si no, `{ holder }` con el pid de
+// quien lo tiene. No frena: `ops tasks sync` no es un guard y no tiene a quién bloquear.
+function acquire(waitMs, file) {
   const started = Date.now()
   for (;;) {
     try {
       fs.writeFileSync(file, String(process.pid), { flag: 'wx' })
-      return () => release(file)
+      return { release: () => release(file) }
     } catch (error) {
       if (error.code !== 'EEXIST') throw error
     }
@@ -49,13 +49,19 @@ function holdMachine(waitMs, file = lockFile()) {
       fs.rmSync(file, { force: true })
       continue
     }
-    if (Date.now() - started >= waitMs) {
-      block(`otro verify corre en esta máquina (pid ${holder}) y no terminó en ${Math.round(waitMs / 1000)} s. `
-        + 'Uno por vez es a propósito: dos suites en paralelo son las que tiran la máquina. Esperá a que '
-        + `termine y volvé a commitear; si ese proceso ya no es un verify, borrá ${file}.`)
-    }
+    if (Date.now() - started >= waitMs) return { holder }
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, POLL_MS)
   }
+}
+
+// Devuelve cómo soltarlo. Espera lo que puede durar la corrida de quien lo tiene: más que eso, ya debería
+// haberla cortado su propio tope, y lo que queda es decirlo en vez de colgar la sesión.
+function holdMachine(waitMs, file = lockFile()) {
+  const { release: done, holder } = acquire(waitMs, file)
+  if (done) return done
+  block(`otro verify corre en esta máquina (pid ${holder}) y no terminó en ${Math.round(waitMs / 1000)} s. `
+    + 'Uno por vez es a propósito: dos suites en paralelo son las que tiran la máquina. Esperá a que '
+    + `termine y volvé a commitear; si ese proceso ya no es un verify, borrá ${file}.`)
 }
 
 // Si la memoria libre no alcanza para arrancar un gate, el motivo; si alcanza, vacío (caso 550). Decide y no frena, así
@@ -70,4 +76,4 @@ function memoryShort(minMb, { free = os.freemem(), platform = process.platform }
     + 'gate: una suite sin memoria es la que tira la máquina. Cerrá lo que la esté usando y volvé a commitear.'
 }
 
-module.exports = { holdMachine, lockFile, memoryShort }
+module.exports = { acquire, holdMachine, lockFile, memoryShort }

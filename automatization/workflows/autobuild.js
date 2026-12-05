@@ -38,11 +38,14 @@ const BACKLOG = `${P}/BACKLOG.md`
 // clasifica, se parte o se cierra es el archivo de la tarea, que `context` dice cuál es. Clasificar toda la cola
 // escribía en los hitos de otra línea de trabajo (caso 239).
 const QUEUE = `${BACKLOG} y los archivos de ${P}/backlog/`
-const queueFile = () => `${P}/${(planning && planning.file) || 'BACKLOG.md'}`
+// Con árbol de tareas, la tarea de un hito propio vive en la carpeta de la persona y `context` dice cuál (caso 569).
+const queueFile = () => `${(planning && planning.base) || P}/${(planning && planning.file) || 'BACKLOG.md'}`
 // Una tarea cerrada escribe su propio archivo, así que dos corridas en paralelo no comparten ninguno.
-const doneFile = (slug) => `${P}/done/${slug}.md`
-const HUMAN = humanWhere(P)
-const HUMAN_FORM = humanForm(P)
+const doneFile = (slug) => (planning && planning.doneFile) || `${P}/done/${slug}.md`
+// `writeTo` de `context` (caso 569); `HUMAN`, `HUMAN_FORM` y `BASE` se rehacen con él en `readContext`.
+const notes = () => (planning && planning.writeTo) || P
+let HUMAN = humanWhere(P)
+let HUMAN_FORM = humanForm(P)
 // El checkpoint de un hito vive en su propio archivo; `GATE` es el de las instancias anteriores, que el motor
 // sigue leyendo y que frena a todas las líneas. Por qué uno por hito está en `engine/planning/checkpoints.js`.
 const GATE = `${P}/AWAITING_REVIEW.md`
@@ -71,7 +74,9 @@ const CHECKPOINT_HELD = {
 
 const CONTEXT = {
   type: 'object', additionalProperties: false,
-  required: ['blocked', 'hasTask', 'wipActive', 'queued', 'cast', 'readOk'],
+  // `runner` y `wipFile` el motor los emite siempre. Opcionales, el transcriptor los podía omitir, y la corrida
+  // dictaba sin id y nombraba el plan como `undefined` (caso 606).
+  required: ['blocked', 'hasTask', 'wipActive', 'queued', 'cast', 'readOk', 'runner', 'wipFile'],
   properties: {
     // Si el comando salió con error no hay estado que reportar, y `hasTask: false, queued: 0` es
     // exactamente lo que un modelo completa cuando no tiene qué poner. Sin este campo esa invención se
@@ -90,6 +95,8 @@ const CONTEXT = {
     service: { type: 'string' }, acceptance: { type: 'string' }, epic: { type: 'string' },
     // El archivo de la cola donde vive la tarea, relativo al planning: `BACKLOG.md` o `backlog/<hito>.md`.
     file: { type: 'string' },
+    // Sólo con árbol de tareas (caso 569).
+    base: { type: 'string' }, doneFile: { type: 'string' }, writeTo: { type: 'string' },
     // Sin declararlo acá no llega, igual que le pasó a `epicContext`: `additionalProperties: false` lo
     // descarta y las fases lo reciben vacío para siempre.
     description: { type: 'string' },
@@ -105,6 +112,16 @@ const CONTEXT = {
     // Quién espera a quién: lo que la partición tiene que haber reapuntado se ve acá (caso 376).
     waiting: { type: 'array', items: { type: 'object', additionalProperties: false,
       properties: { slug: { type: 'string' }, dep: { type: 'string' }, owner: { type: 'string' } } } },
+    // Lo tomado por otro, y de qué hito si lo tiene otra persona: lo de un hito ajeno no se suelta desde acá
+    // (caso 592). `away`: el hito es mío, reclamado desde la máquina `machine` (caso 602).
+    // `reserved`: la reservó este runner antes de que el hito pasara a otra máquina, y se suelta desde acá (caso 620).
+    taken: { type: 'array', items: { type: 'object', additionalProperties: false,
+      properties: { slug: { type: 'string' }, owner: { type: 'string' }, milestone: { type: 'string' },
+        away: { type: 'boolean' }, machine: { type: 'string' }, reserved: { type: 'boolean' } } } },
+    // El WIP de este runner sobre una tarea de un hito que se trabaja desde otra máquina: no está activo (caso 620).
+    strandedWip: { type: 'object', additionalProperties: false,
+      properties: { file: { type: 'string' }, task: { type: 'string' }, milestone: { type: 'string' },
+        machine: { type: 'string' } } },
     // Quién entrega y quiénes miran, decidido al clasificar la tarea y escrito en su línea. Viene
     // siempre, aunque venga vacío: preguntar si el campo existe antes de leerlo es la clase de borde
     // que se olvida en una rama y revienta en la otra.
@@ -125,6 +142,10 @@ const CONTEXT = {
     // Dónde va el plan de este runner. El nombre sale de su id y el recorrido no lo deriva: lo
     // pregunta, igual que la fecha.
     wipFile: { type: 'string' },
+    // Con qué id contestó, que el recorrido dicta después en cada comando (caso 606).
+    runner: { type: 'string' },
+    // De quién es la tarea si el WIP es una revisión que trajo `ops review-take` (caso 605); vacío si no.
+    reviewOf: { type: 'string' },
     // La línea de trabajo de esta sesión, o vacío en el árbol principal. De ahí sale si la tarea se
     // construye en un árbol propio (caso 274).
     line: { type: 'string' },
@@ -165,6 +186,12 @@ const WORKTREE = {
     // El de una línea: no es de la tarea sino de la línea, y se commitea en su rama sin retirarlo (caso 394).
     line: { type: 'string' },
   },
+}
+// Lo que devuelve `ops review-take --json`: la tarea ajena en Review, traída y armada en un árbol suelto (caso 605).
+const REVIEW_TAKEN = {
+  type: 'object', additionalProperties: false, required: ['ok'],
+  properties: { ok: { type: 'boolean' }, details: { type: 'string' }, ...Object.fromEntries(['slug', 'owner',
+    'branch', 'pr', 'commit', 'repo', 'path', 'work'].map((name) => [name, { type: 'string' }])) },
 }
 const READY = {
   type: 'object', additionalProperties: false, required: ['ready', 'needsHuman'],
@@ -581,11 +608,12 @@ const joined = (first, second) => ({ ...first,
 // Lo que R8 permite: corregir el commit propio que no salió de la máquina, nunca otro ni lo publicado (caso 481).
 const NO_REWRITE = 'Nunca push; un amend, sólo para corregir el commit que acabás de crear en esta fase.'
 // Preámbulo invariante: no depende del proyecto y nunca obliga a leer un archivo.
-const BASE = `Nunca inventes credenciales ni decisiones; registrá los bloqueos externos en ${HUMAN}, un ` +
+const baseText = () => `Nunca inventes credenciales ni decisiones; registrá los bloqueos externos en ${HUMAN}, un ` +
   `archivo por bloqueo. Nunca ` +
   `ejecutes INBOX por tu cuenta. Nunca hagas push, deploy, force, amend de lo publicado ni git add -A. ` +
   `No edites la gobernanza del proceso, y no toques la contabilidad de planning salvo que este recorrido te lo ` +
   `pida explícitamente.`
+let BASE = baseText()
 // Lo que quien lanza la corrida le pide a la corrida: el texto de `args`, o su campo `note`. Hasta 0.100.0
 // este recorrido no leía `args`, así que una instrucción dada ahí no llegaba a ninguna fase y nada lo decía
 // (caso 252). Va a las tres fases que deciden cómo se hace el trabajo, y por debajo de la aceptación y de
@@ -608,7 +636,12 @@ const NAMED_LINE = String((typeof args === 'object' && args && args.line) || (RA
 // revisaba solo, que es justo lo que el rol existe para evitar.
 const ROLE_FLAG = /(?:^|\s)--role(?:=|\s+)(\S+)(?=\s|$)/
 const ROLE = String((typeof args === 'object' && args && args.role) || (RAW.match(ROLE_FLAG) || [])[1] || '')
-let ASKED = RAW.replace(MAX_FLAG, ' ').replace(LINE_FLAG, ' ').replace(ROLE_FLAG, ' ').trim()
+// La tarea de otra persona que quien revisa toma en el árbol de tareas (caso 605): `--task <slug>` en el texto, o
+// `task` si `args` es un objeto. Nombrada y no elegida, porque tomar cualquiera es decidir qué revisa una persona sin
+// preguntarle; y sólo con `--role review`, que es lo único que se hace con una tarea ajena.
+const TASK_FLAG = /(?:^|\s)--task(?:=|\s+)(\S+)(?=\s|$)/
+const NAMED_TASK = String((typeof args === 'object' && args && args.task) || (RAW.match(TASK_FLAG) || [])[1] || '')
+let ASKED = RAW.replace(MAX_FLAG, ' ').replace(LINE_FLAG, ' ').replace(ROLE_FLAG, ' ').replace(TASK_FLAG, ' ').trim()
 const OPERATOR = () => (ASKED ? ` Quien lanzó esta corrida pidió, para todas sus tareas: «${ASKED}». Cumplilo `
   + 'en lo que le toque a esta fase. No reemplaza la aceptación ni las reglas: si las contradice mandan ellas, y '
   + 'lo decís.' : '')
@@ -772,6 +805,10 @@ if (ROLE && !['build', 'review'].includes(ROLE)) {
     + 'y deja la tarea en phase: Review— y review —la juzga y la cierra o la devuelve—. Sin --role corre el recorrido '
     + 'entero.')
 }
+if (NAMED_TASK && (ROLE !== 'review' || !/^[a-z0-9][a-z0-9._-]*$/i.test(NAMED_TASK))) {
+  return stop('task-unknown', `--task ${NAMED_TASK} ${ROLE === 'review' ? 'no es el slug de una tarea' : 'va con '
+    + '--role review: nombra la tarea de otra persona que esta sesión revisa'}.`)
+}
 phase('Triage')
 // El contrato se lee una sola vez por corrida y viaja como texto: ningún subagente relee AGENTS.md,
 // workspace.md, ops.config.json ni PROTOCOL.md. `ops check` y el guard planning-drift siguen validando
@@ -806,6 +843,33 @@ if (!contract.rootOk) {
 const LINE = NAMED_LINE || ((contract.lines || []).includes(ASKED) ? ASKED : '')
 if (LINE && LINE === ASKED) ASKED = ''
 const ON_LINE = LINE ? ` --line ${LINE}` : ''
+// El id de runner de la corrida, dictado con `--runner-id` en cada comando de `ops` desde que se conoce (caso 606).
+// Cada agente corre en un shell propio y el `export` de `claim` no le llega a ninguno: sin el id, el comando lo
+// deducía del `cd` que cada uno pusiera, y en sidecar la reserva propia se leía «desde otro runner». Bandera y no
+// `CAUCE_RUNNER=` delante, porque un permiso `Bash(node:*)` no pasa esa asignación. Documentado y no verificado en una
+// sesión: «An allow rule won't match past an assignment of any other variable» (code.claude.com/docs/en/permissions,
+// leída 2026-11-28).
+//
+// Lo fija la primera lectura de planning, que ya resolvió la variable exportada y la línea (casos 394, 411 y 429), y
+// la fija venga como venga: si llega vacía, la corrida sigue sin id. Esperar a una relectura que lo traiga dejaba
+// fijarlo a una que pudo correr desde otra carpeta, que es el defecto que esto cierra. `null` es «todavía no se leyó».
+//
+// Sin id —esa primera lectura, o una que llegó vacía— se dicta de dónde deducirlo, `--runner-root` con la raíz: dos
+// sesiones cuyo agente corrió la primera lectura desde carpetas distintas fijaban ids distintos (caso 608). Con el id
+// fijado va sólo el id, que manda sobre la raíz: dictar las dos daría el mismo id y sólo agregaría una ruta más que
+// validar.
+let RUNNER = null
+const shellArg = (value) => (/^[\w@%+=:,./-][\w@%+=:,./#-]*$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`)
+const runnerFlag = () => (RUNNER ? ` --runner-id ${shellArg(RUNNER)}` : ` --runner-root ${shellArg(ROOT)}`)
+// Cada `context` integra el árbol de tareas si la última vez fue hace más de este intervalo (caso 622, decisión 1):
+// bajo autobuild, 10 minutos, y no en cada lectura de cada fase. Bandera y no variable, por lo mismo que `--runner-id`.
+const SYNC_EVERY = ' --sync-every 10m'
+// Un valor transcripto por un agente: el vacío a veces llega con sus comillas escritas (caso 083).
+const unquoted = (value) => {
+  let out = String(value || '').trim()
+  while (out.length > 1 && QUOTES.includes(out[0]) && out[out.length - 1] === out[0]) out = out.slice(1, -1).trim()
+  return out
+}
 
 const stale = (contract.staleAdapter || []).filter((file) => file.includes('.claude/'))
 if (stale.length) {
@@ -908,7 +972,8 @@ const registerHuman = async (prompt, label, slug = '') => {
   if (!slug) return ''
   const pending = async () => {
     const row = await clerk(
-      `Corré "node tools/ops.js context ${P}${ON_LINE} --json" desde ${ROOT}. Copiá en tasks el campo task de cada `
+      `Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}${runnerFlag()} ` +
+      `--json" desde ${ROOT}. Copiá en tasks el campo task de cada `
       + 'fila de humanActions, entero y tal cual, sin recortarlo ni corregirlo; si no hay ninguna, tasks va '
       + 'vacío. Poné readOk en true sólo si el comando salió con código 0 y devolvió JSON. El comando es la '
       + 'fuente de verdad: no abras archivos de planning.',
@@ -970,7 +1035,11 @@ let cut = false
 // Lo que el cierre de una tarea en una línea no pudo commitear (caso 450). Lo dice el final de la corrida, y también
 // la parada que llegue antes, que si no lo taparía.
 let stranded = ''
+// Lo que Review dejó anotado y todavía no se escribió. Lo escribe cualquier parada, que si no lo perdía (caso 607), y
+// antes de su commit, para que entre en él.
+let unwritten = null
 const halt = async (reason, detail = '', subject = '') => {
+  if (unwritten) await unwritten()
   if (holding) await commitBlocked(holding, subject || undefined)
   return stop(reason, stranded ? `${detail} · ${stranded}` : detail,
     stranded ? { done: completed, count: completed.length } : {})
@@ -978,19 +1047,33 @@ const halt = async (reason, detail = '', subject = '') => {
 
 // Gate, mutex de WIP y selección de tarea salen de un comando determinista: AWAITING_REVIEW, BACKLOG,
 // WIP y HUMAN_ACTIONS nunca entran al contexto de un modelo, y su tamaño deja de costar tokens.
-const readContext = () => clerk(
-  `Corré "node tools/ops.js context ${P}${ON_LINE} --json" desde ${ROOT} y reportá sólo lo que imprimió. ` +
+const readContext = () => readPlanning().then((read) => {
+  // En una sola línea: partido, cortaría cada comando que lo lleve.
+  if (read && read.readOk && RUNNER === null) RUNNER = /[\r\n]/.test(unquoted(read.runner)) ? '' : unquoted(read.runner)
+  if (read && read.writeTo) {
+    HUMAN = humanWhere(read.writeTo)
+    HUMAN_FORM = humanForm(read.writeTo, true)
+    BASE = baseText()
+  }
+  return read
+})
+const readPlanning = () => clerk(
+  `Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}${runnerFlag()} --json" desde ${ROOT} ` +
+  `y reportá sólo lo que imprimió. ` +
   // Sin nombrarlos, un agente los dedujo: con el WIP en phase: Review contestó `awaiting-review` sobre un comando que
   // había dicho `""`, y la corrida paró buscando un checkpoint que no existía (caso 430).
   `Copiá blocked y queued de sus campos, tal cual: no los deduzcas del WIP ni de su phase. Derivá hasTask ` +
-  `de si task es null, wipActive de si wip es null, claimed del campo claimed, today, wipFile, checkpoint y ` +
+  `de si task es null, wipActive de si wip es null, claimed del campo claimed, today, wipFile, runner, checkpoint y ` +
   `line de sus campos —line vacío si viene null—, rules del campo rules tal cual, wip con sus campos complete, ` +
   `pending y phase tal cual si viene —y ` +
   `omitilo entero si wip es null, sin inventar ceros—, y lane ` +
   `de task.tier; copiá slug, ` +
   `hito, service, acceptance, ` +
-  `epic, cast, description y file de task, epicContext de epic.context —vacío si no hay épica—, waiting con `
-  + `slug, dep y owner de cada entrada, manual, manualHeld e inbox tal `
+  `epic, cast, description, file, base y doneFile de task —base y doneFile vacíos si no vienen—, writeTo tal cual ` +
+  `—vacío si no viene—, epicContext de epic.context —vacío si no hay épica—, reviewOf de review.owner —vacío si no `
+  + `viene—, waiting con slug, dep y owner de cada entrada, taken con slug, owner, milestone, away, machine y reserved `
+  + `de cada entrada —milestone y machine vacíos y away y reserved false si no vienen—, strandedWip tal cual si viene `
+  + `—omitilo si no—, manual, manualHeld e inbox tal `
   + `cual. surfaces sale de surfaces.declared, una entrada por fila con la forma "<surface> (<lives>)", y `
   + `surfacesPending de surfaces.pending. El comando es ` +
   `la fuente de ` +
@@ -1003,13 +1086,7 @@ const readContext = () => clerk(
 let planning = await readContext()
 // La línea es la de la carpeta donde corre y no cambia en la corrida: se toma acá porque la última lectura,
 // con el hito ya terminado, es justo la que el cierre usa para escribir el checkpoint.
-// Llega transcripta por un agente, y un valor vacío a veces llega con sus comillas escritas (caso 083): lo que
-// no es un nombre de línea no se le dicta a quien escribe el checkpoint.
-const unquoted = (value) => {
-  let out = String(value || '').trim()
-  while (out.length > 1 && QUOTES.includes(out[0]) && out[out.length - 1] === out[0]) out = out.slice(1, -1).trim()
-  return out
-}
+// Lo que no es un nombre de línea no se le dicta a quien escribe el checkpoint.
 const runLine = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(unquoted((planning || {}).line)) ? unquoted(planning.line) : ''
 if (!planning) return halt('context-unavailable', `no se pudo leer el estado de ${P}`)
 // Que el agente conteste no significa que haya leído: el schema se completa igual con ceros. Parar acá
@@ -1063,6 +1140,8 @@ const nextUp = (state) => (state.hasTask ? state.slug : '(nada más en cola)')
 const classified = new Set()
 // Las que el clasificador devolvió a la sesión en esta corrida, con su motivo: van en el resultado (caso 380).
 const handedBack = new Map()
+// Lo que contestó `ops review-take` sobre la tarea de `--task`: con él, la revisión es de otra máquina (caso 605).
+let crossed = null
 
 while (rounds++ < MAX_TASKS) {
   phase('Pick')
@@ -1079,15 +1158,54 @@ while (rounds++ < MAX_TASKS) {
   // construyó.
   if (ROLE !== 'review' && planning.wipActive && /^review$/i.test(unquoted((planning.wip || {}).phase))) {
     return halt('review-pending', `${planning.slug} ya está entregada, con el WIP en phase: Review: la revisa otra `
-      + `sesión con /autobuild${LINE ? ` ${LINE}` : ''} --role review.`)
+      + `sesión con /autobuild${LINE ? ` ${LINE}` : ''} --role review${planning.reviewOf
+        ? ` --task ${planning.slug}` : ''}.`)
   }
   if (ROLE === 'review') {
     if (completed.length) break
+    // Un WIP que dejó `review-take` es la revisión de una tarea ajena, y sin --task no se toma nada ajeno (decisión 1
+    // del caso): seguir por el camino de una sola máquina la cerraba sin --reviewer y devolvía escribiendo el WIP.
+    if (!NAMED_TASK && unquoted(planning.reviewOf)) {
+      return halt('review-not-ready', `${P}/${planning.wipFile} es la revisión de ${planning.slug} de `
+        + `${unquoted(planning.reviewOf)}, traída de otra máquina: se retoma nombrándola, con `
+        + `/autobuild${LINE ? ` ${LINE}` : ''} --role review --task ${planning.slug}.`)
+    }
+    // La tarea que otra persona publicó en Review la trae el comando, y lo que contesta es lo que se revisa: la rama
+    // de su reserva, traída de origin, y el árbol suelto en ese commit (caso 605). Se corre en cada corrida, no sólo
+    // la primera: si quien construyó empujó una corrección, lo que se revisa es lo nuevo.
+    if (NAMED_TASK && !crossed) {
+      phase('Take')
+      crossed = await clerk(`Corré "node tools/ops.js review-take ${P} ${NAMED_TASK}${ON_LINE}${runnerFlag()} --json" `
+        + `desde ${ROOT} y reportá sólo lo que imprimió: ok=true con exit 0, y slug, owner, branch, pr, commit, repo, `
+        + 'path y work de sus campos. Si sale con otro código, ok=false y en details su mensaje tal cual. No escribas '
+        + 'ni traigas nada vos: lo hace el comando.', { schema: REVIEW_TAKEN, label: `review-take:${NAMED_TASK}` })
+      if (!crossed || !crossed.ok || !crossed.commit || !crossed.path || !crossed.work) {
+        return halt('review-not-ready', `${NAMED_TASK}: ${(crossed && crossed.details) || 'ops review-take no '
+          + 'devolvió resultado'}`)
+      }
+      planning = await readContext()
+      if (!planning || !planning.readOk) return halt('context-unavailable', `no se pudo releer el estado de ${P}`)
+      if (planning.slug !== NAMED_TASK) {
+        return halt('review-not-ready', `ops review-take dejó ${NAMED_TASK} en ${P}/${planning.wipFile}, y context `
+          + `devuelve ${planning.slug || 'ninguna tarea'}`)
+      }
+    }
+    // El plan propio sobre un hito que se trabaja desde otra máquina no se revisa desde ésta (caso 620).
+    if (planning.strandedWip && planning.strandedWip.file) {
+      return halt('review-not-ready', `${P}/${planning.strandedWip.file} apunta a ${planning.strandedWip.task}, del `
+        + `hito ${planning.strandedWip.milestone}, que se trabaja desde ${planning.strandedWip.machine
+          ? `la máquina ${planning.strandedWip.machine}` : 'una máquina que el reclamo no dice'}: o se pasa el hito `
+        + `a ésta con "ops claim <planning> ${planning.strandedWip.milestone} --here", o una persona escribe `
+        + 'status: IDLE en ese plan.')
+    }
     if (!planning.wipActive || !/^review$/i.test(unquoted((planning.wip || {}).phase))) {
       return halt('review-not-ready', `esta sesión no tiene una tarea en phase: Review en `
         + `${P}/${planning.wipFile || 'wip/'}: la deja ahí quien construye, con `
         + `/autobuild${LINE ? ` ${LINE}` : ''} --role build. Quien revisa usa el mismo id que quien construyó: `
-        + `dentro de una línea, la misma línea; con ids propios, el de quien construyó, que lista "ops runners ${P}".`)
+        + `dentro de una línea, la misma línea; con ids propios, el de quien construyó, que lista "ops runners ${P}".`
+        // En el árbol, la que construyó otra persona no está en el WIP de nadie de esta máquina: se nombra.
+        + (planning.writeTo ? ` En el árbol de tareas, la que otra persona pasó a Review se nombra: `
+          + `/autobuild${LINE ? ` ${LINE}` : ''} --role review --task <tarea>.` : ''))
     }
   }
   if (sessionHolds.length) {
@@ -1115,9 +1233,33 @@ while (rounds++ < MAX_TASKS) {
   // Lo que la cola tiene para la sesión no cuenta (caso 380).
   if (!planning.hasTask && planning.queued > (planning.manual || []).length) {
     const onSession = (planning.waiting || []).filter((one) => (planning.manual || []).includes(one.dep))
+    const taken = planning.taken || []
+    const held = [...new Set(taken.filter((one) => one.milestone).map((one) => `${one.milestone}\t${one.owner}`))]
+      .map((key) => {
+        const [milestone, owner] = key.split('\t')
+        const of = taken.filter((one) => one.milestone === milestone)
+        return { milestone, owner, slugs: of.map((one) => one.slug), away: of.some((one) => one.away),
+          machine: (of.find((one) => one.machine) || {}).machine || '',
+          reserved: of.filter((one) => one.reserved).map((one) => one.slug) }
+      })
+    // El hito de otra persona lo suelta ella: mandar a `ops release` desde acá contestaba «no está tomada». El mío
+    // desde otra máquina lo pasa una persona con `--here`, que sabe si allá sigue corriendo algo (caso 602).
+    const foreign = held.map((one) => `${one.slugs.join(' y ')} ${one.slugs.length > 1 ? 'son' : 'es'} del hito `
+      + `${one.milestone}, ${one.away ? `que tenés reclamado desde ${one.machine ? `la máquina ${one.machine}`
+        : 'una máquina que el reclamo no dice'}: si se trabaja desde ésta, lo pasa una persona con "ops claim `
+        + `<planning> ${one.milestone} --here"; esta corrida no lo mueve.`
+        + (one.reserved.length ? ` Tu reserva de ${one.reserved.join(' y ')} `
+          + `quedó en esta máquina: si no, soltala con "ops release <planning> ${one.reserved[0]}".` : '')
+        : `que tiene ${one.owner}: lo suelta quien lo reclamó, no esta corrida.`}`)
+      .join(' ')
+    const loose = taken.length > held.reduce((total, one) => total + one.slugs.length, 0)
+    const lost = planning.strandedWip && planning.strandedWip.file ? ` ${P}/${planning.strandedWip.file} apunta a `
+      + `${planning.strandedWip.task}, del hito ${planning.strandedWip.milestone}: o se pasa el hito a ésta, o una `
+      + 'persona escribe status: IDLE en ese plan para tomar otra tarea.' : ''
     return halt('queue-unavailable', `la cola tiene ${planning.queued} tarea(s) y ninguna disponible para `
-      + 'este runner. Mirá la línea TAKEN de "ops context": lo reclamado por otro se suelta con '
-      + '"ops release" o se retoma desde el runner que lo tiene; lo que espera una dependencia, no.'
+      + `este runner.${foreign ? ` ${foreign}` : ''}${lost}`
+      + (loose || !held.length ? ' Mirá la línea TAKEN de "ops context": lo reclamado por otro se suelta con '
+        + '"ops release" o se retoma desde el runner que lo tiene; lo que espera una dependencia, no.' : '')
       + (onSession.length ? ` ${onSession.map((one) => `${one.slug} espera a ${one.dep}`).join(', ')}, que hace `
         + 'la sesión a mano.' : ''))
   }
@@ -1156,7 +1298,8 @@ while (rounds++ < MAX_TASKS) {
   if (!planning.claimed && !planning.wipActive) {
     phase('Claim')
     const claim = await clerk(
-      `Corré "node tools/ops.js claim ${P} ${task.id}${ON_LINE}" desde ${ROOT}. No escribas ningún archivo vos: lo ` +
+      `Corré "node tools/ops.js claim ${P} ${task.id}${ON_LINE}${runnerFlag()}" ` +
+      `desde ${ROOT}. No escribas ningún archivo vos: lo ` +
       `escribe el comando. claimed=true sólo con exit 0; si falla porque la tomó otro, claimed=false y ` +
       `copiá el mensaje en details.${DECLINABLE(completed)}`,
       { schema: CLAIM, label: `claim:${task.id}` },
@@ -1272,7 +1415,8 @@ while (rounds++ < MAX_TASKS) {
       // falla, la relectura la trae en `manualHeld` y la vuelta siguiente para nombrándola.
       if ((planning.manual || []).includes(task.id)) {
         await clerk(
-          `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}" desde ${ROOT}: la clasificaste manual, ` +
+          `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}${runnerFlag()}" ` +
+          `desde ${ROOT}: la clasificaste manual, ` +
           `así que la ` +
           'hace la sesión y su reserva no reserva trabajo. No escribas ningún archivo vos: lo escribe el comando.',
           { label: `release:${task.id}` },
@@ -1378,7 +1522,8 @@ while (rounds++ < MAX_TASKS) {
   // Cuesta un agente, porque el recorrido no tiene con qué correr un comando. Un agente contra una
   // corrida entera.
   const releaseBlocked = async () => clerk(
-    `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}" desde ${ROOT}: quedó bloqueada por la fila que `
+    `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}${runnerFlag()}" ` +
+    `desde ${ROOT}: quedó bloqueada por la fila que `
     + 'acabás de registrar y todavía no hay nada construido, así que su reserva no reserva trabajo. No '
     + 'escribas ningún archivo vos: lo escribe el comando.',
     { label: `release:${task.id}` },
@@ -1430,10 +1575,14 @@ while (rounds++ < MAX_TASKS) {
   // pasa a ser dónde se trabaja. El comando reusa el árbol si ya existe, así que retomar cae en el mismo.
   const declared = task.service
   let tree = null
-  if (planning.line) {
+  if (crossed) {
+    tree = { path: crossed.path, work: crossed.work, repo: crossed.repo, branch: crossed.branch }
+    task.service = tree.work
+  } else if (planning.line) {
     phase('Worktree')
     tree = await clerk(
-      `Corré "node tools/ops.js worktree ${P} ${task.id}${ON_LINE} --json" desde ${ROOT} y reportá sólo lo que ` +
+      `Corré "node tools/ops.js worktree ${P} ${task.id}${ON_LINE}${runnerFlag()} ` +
+      `--json" desde ${ROOT} y reportá sólo lo que ` +
       `imprimió: ok=true con exit 0, y path, work, branch, repo y line de sus campos —line vacío si no viene—. ` +
       `Si falla, ok=false y el mensaje en ` +
       `details. No crees ni toques ningún archivo vos: el árbol lo arma el comando.`,
@@ -1446,9 +1595,15 @@ while (rounds++ < MAX_TASKS) {
   }
   // Acompaña a toda fase que mira o toca el trabajo: sin esto buscan el diff en el checkout compartido, que
   // en una línea no tiene nada.
-  const WHERE = tree ? ` El trabajo de ${task.id} está en ${tree.work}, un árbol de trabajo de ${tree.repo} en ` +
+  // Y git va con `-C`: un `cd <árbol> && git …` lo frena el permiso de Claude Code, «This command changes directory
+  // before running a version-control command» (corrida real del caso 605, 2026-11-28).
+  const GIT_HERE = () => ` Todo git va con git -C ${tree.path}, nunca con cd ${tree.path} && git.`
+  const WHERE = crossed ? ` Lo que revisás de ${task.id} está en ${tree.work}, un árbol suelto de ${tree.repo} en el `
+    + `commit ${crossed.commit} de la rama ${crossed.branch}, traído de origin: el diff, las pruebas y QA son ahí y no `
+    + `en el checkout de esta máquina, y ahí no se commitea nada.${GIT_HERE()}`
+    : tree ? ` El trabajo de ${task.id} está en ${tree.work}, un árbol de trabajo de ${tree.repo} en ` +
     `la rama ${tree.branch}: el diff, las pruebas y el commit son ahí y no en el checkout compartido, que no ` +
-    'se toca.' : ''
+    `se toca.${GIT_HERE()}` : ''
   const resumedFromWip = Boolean(planning.wipActive)
   if (!planning.wipActive) {
     if (!mechanical || !vouched) {
@@ -1580,7 +1735,8 @@ while (rounds++ < MAX_TASKS) {
         // Va **después** de la guarda de arriba y no antes de leer el contexto: si el reemplazo no
         // ocurrió, la tarea sigue viva y su reclamo tiene que seguir puesto (caso 163).
         await clerk(
-          `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}" desde ${ROOT}: quedó partida y su reserva `
+          `Corré "node tools/ops.js release ${P} ${task.id}${ON_LINE}${runnerFlag()}" ` +
+          `desde ${ROOT}: quedó partida y su reserva `
           + 'ya no aplica. No escribas ningún archivo vos: lo escribe el comando.',
           { label: `release:${task.id}` },
         )
@@ -1673,7 +1829,8 @@ while (rounds++ < MAX_TASKS) {
       const quoted = (one) => `'${String(one).replace(/'/g, `'\\''`)}'`
       const governed = await clerk(
         `Corré node tools/ops.js governed ${quoted(P)}${task.service ? ` --service ${quoted(task.service)}` : ''} `
-        + `--json ${plan.files.map(quoted).join(' ')} desde ${ROOT} y reportá lo que imprimió: readOk en true `
+        + `--json${runnerFlag()} `
+        + `${plan.files.map(quoted).join(' ')} desde ${ROOT} y reportá lo que imprimió: readOk en true `
         + 'sólo si salió con código 0 y devolvió JSON, y pending tal cual. No escribas ningún archivo.',
         { schema: GOVERNED, label: 'governed' },
       )
@@ -1727,7 +1884,8 @@ while (rounds++ < MAX_TASKS) {
       (critiqued ? `Escribí en el WIP una sección ## Crítica con esto, tal cual: ${JSON.stringify(critiqued)}. ` : '') +
       `Registrá el reparto de cargos ${JSON.stringify(cast)} en las decisiones del WIP, para que después se ` +
       `pueda auditar quién revisó qué. Seguí el contrato de WIP exactamente. Al terminar corré ` +
-      `"node tools/ops.js context ${P}${ON_LINE} --json" desde ${ROOT} y reportá con qué status quedó y, en steps, ` +
+      `"node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}${runnerFlag()} ` +
+      `--json" desde ${ROOT} y reportá con qué status quedó y, en steps, ` +
       `cuántos pasos pendientes cuenta ese comando en su campo wip. Tienen que ser ${plan.steps.length}: si ` +
       `cuenta otra cantidad, el formato de los pasos está mal; corregilo sin cambiar su texto y volvé a correrlo.`,
       { label: 'wip', schema: {
@@ -1773,6 +1931,13 @@ while (rounds++ < MAX_TASKS) {
   // Quien revisa devuelve con los hallazgos y un paso sin tildar que los nombra. Sin ese paso el plan quedaba
   // completo, y la vuelta siguiente de quien construye se salteaba Build y no corregía nada.
   const handBack = async (findings, label) => {
+    // Lo de otra máquina no se devuelve escribiendo: el WIP de quien construyó no está acá, y nada suyo se toca. Para,
+    // y los hallazgos los lleva la persona al PR (caso 605, decisión 4).
+    if (crossed) {
+      return halt('review-findings', `${task.id} no se cierra: la revisión encontró ${findings.join('; ')}. No se `
+        + `escribió nada de ${crossed.owner}: dejá estos hallazgos en el PR${crossed.pr ? ` ${crossed.pr}` : ''}, y `
+        + `cuando empuje la corrección, volvé a correr /autobuild --role review --task ${task.id}.`)
+    }
     await scribe(`Anotá en la sección "## Bloqueos" de ${P}/${planning.wipFile} —al final, si no está— estos `
       + `hallazgos de la revisión de ${task.id}, uno por renglón: ${JSON.stringify(findings)}. Agregá al final de `
       + '"## Plan aprobado" un paso sin tildar, numerado como el siguiente: "Corregir los hallazgos de ## Bloqueos". '
@@ -1800,25 +1965,34 @@ while (rounds++ < MAX_TASKS) {
   if (ROLE === 'review') {
     // Todos, del más viejo al más nuevo: después de una devolución la tarea tiene el commit original y el que corrige,
     // y mirando sólo el último se revisaba la corrección sin lo corregido, y `done/` citaba la mitad (R8).
-    handed = contract.commitPerTask ? await clerk(`No commitees nada: ${task.id} la commiteó quien la construyó. `
+    handed = contract.commitPerTask || crossed ? await clerk(`No commitees nada: ${task.id} la commiteó quien la `
+      + 'construyó. '
       + `Encontrá sus commits en el repositorio git dueño de ${task.service} con `
       // Git filtra por texto fijo, con el slug citado para el shell, y lo exacto se compara sobre el valor de cada
       // trailer. Un --grep de regex lee el slug como patrón —`Task: T-1` trae `T-10`, y `check` acepta `t-1.2`—, y sin
       // filtro el log entero de un repositorio grande no entra en lo que el agente lee. Un commit con dos `Task:` trae
       // los dos valores separados por coma.
-      + `"git log --reverse -F --grep=${`'${`Task: ${task.id}`.replace(/'/g, `'\\''`)}'`} `
-      + `--format='%h %(trailers:key=Task,valueonly,separator=%x2C)'" y su rama con "git branch --show-current".`
+      // Lo de otra máquina se busca en el commit traído, que no está en la rama de este checkout, con `-C` y el árbol
+      // dictados: con «corrido en <árbol>» el agente armó `cd <árbol> && git log` y el permiso lo frenó (caso 605).
+      + `"git${crossed ? ` -C ${crossed.path}` : ''} log --reverse -F --grep=`
+      + `${`'${`Task: ${task.id}`.replace(/'/g, `'\\''`)}'`} `
+      + `--format='%h %(trailers:key=Task,valueonly,separator=%x2C)'${crossed ? ` ${crossed.commit}` : ''}"`
+      + (crossed ? `, tal cual; su rama es ${crossed.branch}.`
+        : ' y su rama con "git branch --show-current", los dos con git -C <raíz del repositorio> y no con cd.')
       + `${WHERE} Del log quedate con los hashes que, entre sus valores separados por coma, uno es exactamente `
       + `${task.id}: committed=true, en hash todos ésos en ese orden separados por "; ", y branch; si no hay `
       + 'ninguno, committed=false y en reason lo que devolvió.',
     { schema: COMMIT, label: 'commit-found' }) : { committed: true, reason: 'runner.commitPerTask está apagado' }
     if (!handed) return halt('agent-unavailable', 'la búsqueda del commit de quien construyó no devolvió resultado')
-    if (!handed.committed || (contract.commitPerTask && !String(handed.hash || '').trim())) {
+    if (!handed.committed || ((contract.commitPerTask || crossed) && !String(handed.hash || '').trim())) {
       return halt('review-not-ready', `no encontré el commit de ${task.id} con "Task: ${task.id}": `
         + `${handed.reason || ''}`)
     }
   }
-  const build = ROLE === 'review' ? await clerk(`Leé ${P}/${planning.wipFile} y copiá de su sección "${EVIDENCE}" `
+  // La evidencia de Build de otra máquina no viaja: Verify y QA la rehacen acá, sobre el commit traído (caso 605).
+  const build = crossed ? { completed: true, closedTask: false, redFirst: [], discovered: [],
+    summary: `construida por ${crossed.owner} en otra máquina; la evidencia se rehace en esta revisión` }
+    : ROLE === 'review' ? await clerk(`Leé ${P}/${planning.wipFile} y copiá de su sección "${EVIDENCE}" `
     + 'lo que dejó quien construyó, tal cual: redFirst y discovered, con sus campos. Si la sección no está, los dos '
     + `vacíos. completed=true, closedTask=false y en summary «construida en otra sesión; ${planning.wip.complete} `
     + 'paso(s) tildado(s)». No abras otro archivo ni corras nada.', { schema: BUILD, label: 'build-evidence' })
@@ -1895,7 +2069,7 @@ while (rounds++ < MAX_TASKS) {
   const buildFact = build.summary + (spilled.length ? ` · ${spilled.join(' · ')}` : '')
   if (kept('debt').length) {
     const origin = inboxOrigin('autobuild', task.id, planning.today)
-    await write(`Registrá en ${inboxWhere(P, 'Deuda')} el trabajo que el build de ${task.id} identificó y ` +
+    await write(`Registrá en ${inboxWhere(notes(), 'Deuda')} el trabajo que el build de ${task.id} identificó y ` +
       `no es de esta tarea, sin promover ninguno. ${INBOX_FILES} ` +
       `${inboxAsk(['Deuda'], planning.inbox, origin)} ` +
       // Entero y no recortado, a diferencia de lo que anota Review: aquello sigue completo en `done/`, y
@@ -1979,6 +2153,34 @@ while (rounds++ < MAX_TASKS) {
   // `express` no convoca a nadie, y ése es el caso que se escribió como si un cargo hubiera aprobado.
   let reviewFact = 'no corrió (el carril express no convoca revisor)'
   if (express && planning.surfacesPending) reviewFact += ' · «Qué no se puede romper» tiene filas sin declarar'
+  // Se declaran acá y no en su fase: lo que Review deja anotado los lee al escribirse, también desde una parada de
+  // Verify, cuando QA todavía no corrió (caso 607).
+  let verified = null
+  let qa = null
+  // Lo que contestó la última pasada de Verify que contestó, y si a Verify y a QA se les preguntó: una pasada sin
+  // respuesta no vuelve «no llegó a correr» a lo que sí corrió.
+  let gatesSeen = null
+  const tried = { verify: false, qa: false }
+  const ranAfterReview = () => {
+    const reds = crossed ? 'la evidencia de Build no viaja desde otra máquina'
+      : build.redFirst.length ? `Build declaró en rojo ${JSON.stringify(build.redFirst)}`
+        : 'Build no declaró ningún rojo'
+    const commands = gatesSeen
+      && JSON.stringify((gatesSeen.commands || []).map(({ cmd, exitCode }) => ({ cmd, exitCode })))
+    const gates = gatesSeen ? `Verify corrió ${commands} y `
+      + (gatesSeen.passed ? 'pasó' : `no pasó (${gatesSeen.details})`)
+      + (verified ? '' : ', y la pasada siguiente no devolvió resultado')
+      : tried.verify ? 'a Verify se le preguntó y no devolvió resultado' : 'Verify no llegó a correr'
+    // En el carril mecánico `qa` es el resultado que reemplaza a QA, no uno que QA haya dado.
+    const checked = mechanical ? `QA no corre en el carril ${lane}`
+      + (unrun.length ? ': las mutaciones que Build declaró quedan sin correr' : '')
+      : qa ? `QA ${qa.passed ? 'pasó' : 'no pasó'}: ${qa.evidence}`
+        + ((qa.mutations || []).length ? `, y de las mutaciones: ${JSON.stringify(qa.mutations)}` : '')
+      : tried.qa ? 'a QA se le preguntó y no devolvió resultado' : 'QA no llegó a correr'
+    return `Lo anotado se escribió en Review, antes de Verify y QA. Lo que corrió: ${reds}; ${gates}; ${checked}. `
+      + 'Descartá sólo la nota que afirma que algo no corrió o no se vio —una prueba en rojo, una mutación, un gate— y '
+      + 'estos hechos muestran que sí; las demás van todas, aunque hablen de lo mismo.'
+  }
   // Con `--role build` la revisión es de otra sesión: correrla acá es revisarse solo (caso 430).
   if (!express && ROLE !== 'build') {
     phase('Review')
@@ -2011,7 +2213,8 @@ while (rounds++ < MAX_TASKS) {
       // pudo haber refinado en esta corrida (caso 210).
       `${asRole(cast.review)}Revisá el diff real de ${task.id} contra su aceptación —${task.acceptance}— y por ` +
       `regresiones, seguridad, arquitectura, código ` +
-      `generado, migraciones y alcance accidental. Cada cargo revisa su dominio, no el ajeno.${WHERE}` +
+      `generado, migraciones y alcance accidental. Cada cargo revisa su dominio, no el ajeno. El rojo previo lo ` +
+      `comprueban Build y QA.${WHERE}` +
       (approved.conditions.length ? ` La crítica aprobó el plan con estas condiciones; comprobá sobre el ` +
         `diff que cada una se cumplió, y la que no, es un hallazgo: ${approved.conditions.join('; ')}.`
         // Una corrida que retoma no pasó por la crítica, así que no las trae en memoria: están en el WIP,
@@ -2069,7 +2272,10 @@ while (rounds++ < MAX_TASKS) {
     // llevaría decisiones y sospechas como cosas a corregir, vuelta tras vuelta. Para, en los dos caminos. En el rol de
     // revisión el WIP queda en phase: Review, que es lo que `--role review` toma, y el mensaje dice cómo se retoma.
     if (review.verdict === 'bloqueado') {
-      return halt('review-blocked', (named(review).join('; ') || 'sin condiciones nombradas') + (ROLE === 'review'
+      return halt('review-blocked', (named(review).join('; ') || 'sin condiciones nombradas') + (crossed
+        ? `. No se escribió nada de ${crossed.owner}: lo que la bloquea va al PR${crossed.pr ? ` ${crossed.pr}` : ''}, `
+          + `y resuelto, volvé a correr /autobuild --role review --task ${task.id}.`
+        : ROLE === 'review'
         ? '. El WIP queda en phase: Review: resuelto lo que la bloquea, volvé a correr '
           + `/autobuild${LINE ? ` ${LINE}` : ''} --role review; si lo tiene que corregir quien la construyó, `
           + 'anotalo en ## Bloqueos y pasá el WIP a phase: Build.' : ''))
@@ -2188,7 +2394,8 @@ while (rounds++ < MAX_TASKS) {
       const note = await registerHuman(`Registrá en ${HUMAN} una fila por cada decisión que la revisión de `
         + `${task.id} dejó abierta, con qué la cierra y quién puede tomarla. El task nunca es `
         + `${task.id} —el porqué es el mismo que en Build—: va la épica, el hito o el recorrido al que `
-        + `alcanza. Antes corré "node tools/ops.js human ${P}" desde ${ROOT}: una decisión que ya tiene una fila `
+        + `alcanza. Antes corré "node tools/ops.js human ${P}${runnerFlag()}" `
+        + `desde ${ROOT}: una decisión que ya tiene una fila `
         + 'pendiente no se vuelve a registrar, aunque esté dicha con otras palabras.'
         + `${WHERE} No inventes responsables ni fechas: ${JSON.stringify(filed)}`, 'review-human')
       decidedNote = `${note}`
@@ -2198,7 +2405,8 @@ while (rounds++ < MAX_TASKS) {
     const seated = (one) => [tree && tree.work, tree && tree.path]
       .reduce((out, from) => (from ? out.split(from).join(declared) : out), one)
     const contrasted = required.length ? await clerk(`Corré "node tools/ops.js review-read <raíz del repositorio git `
-      + `dueño de ${task.service}> --files ${required.join(',')}" desde ${ROOT} y copiá found, why y unread de lo que `
+      + `dueño de ${task.service}> --files ${required.join(',')}${runnerFlag()}" `
+      + `desde ${ROOT} y copiá found, why y unread de lo que `
       + 'imprima, también si sale con 1. No abras ningún archivo ni corras otra cosa.' + WHERE,
     { schema: REVIEW_READ, label: 'review-read' }) : null
     reviewFact = `${review.verdict} por ${cast.review}, sobre `
@@ -2253,11 +2461,16 @@ while (rounds++ < MAX_TASKS) {
     if (noted.length > kept.length) {
       reviewFact += ` · ${noted.length - kept.length} anotado(s) sin volcar al INBOX`
     }
+    // Se escribe después de QA y no acá: «no se vio el rojo previo» salía publicado sobre un rojo que Build ya había
+    // declarado o que QA corría minutos después (caso 607). Qué nota contestan los hechos lo decide quien escribe.
     if (kept.length) {
-      await write(`Registrá en ${inboxWhere(P, 'Propuestas')} lo que la revisión de ${task.id} dejó ` +
-        `anotado sin frenar la entrega, sin promover ninguna. ${INBOX_FILES} ` +
-        `${inboxAsk(['Propuestas'], planning.inbox, origin)} ` +
-        `Lo anotado: ${JSON.stringify(kept)}`, { label: 'review-noted' })
+      unwritten = async () => {
+        unwritten = null
+        await write(`Registrá en ${inboxWhere(notes(), 'Propuestas')} lo que la revisión de ${task.id} dejó ` +
+          `anotado sin frenar la entrega, sin promover ninguna. ${INBOX_FILES} ` +
+          `${inboxAsk(['Propuestas'], planning.inbox, origin)} ${ranAfterReview()} ` +
+          `Lo anotado: ${JSON.stringify(kept)}`, { label: 'review-noted' })
+      }
     }
   }
 
@@ -2323,7 +2536,13 @@ while (rounds++ < MAX_TASKS) {
     `passed=true exige comandos corridos y ninguna regresión causada por la tarea. Marcá ranTests en el ` +
     `comando que haya corrido las pruebas, sea cual sea su nombre. ` +
     `Aceptación: ${checkable}.`
-  let verified = await run(VERIFY_ASK, { schema: VERIFY, label: 'verify' })
+  const askVerify = async () => {
+    tried.verify = true
+    const answer = await run(VERIFY_ASK, { schema: VERIFY, label: 'verify' })
+    if (answer) gatesSeen = answer
+    return answer
+  }
+  verified = await askVerify()
   if (!verified) return halt('agent-unavailable', 'Verify no devolvió resultado')
   // Un criterio que nadie sabe cómo aserciar no es trabajo que falta sino una definición que falta, y
   // definirla acá sería inventarla. Escribir la prueba que falta, en cambio, es trabajo del recorrido:
@@ -2376,7 +2595,7 @@ while (rounds++ < MAX_TASKS) {
       `previo, y no toques el código de producción: ${missing.join('; ')}`,
       { label: 'missing-tests' })
     asked.push(...missing)
-    verified = await run(VERIFY_ASK, { schema: VERIFY, label: 'verify' })
+    verified = await askVerify()
     if (!verified) {
       return halt('agent-unavailable', 'la pasada de Verify que sigue a las pruebas faltantes no devolvió resultado')
     }
@@ -2422,9 +2641,10 @@ while (rounds++ < MAX_TASKS) {
 
   // QA ejercita comportamiento, y lo mecánico no lo cambia: el valor literal que la aceptación nombra
   // ya lo comprobó Verify contra el test, y en `directo` además lo mira el revisor que nombra el cast.
-  let qa = { passed: true, evidence: 'carril mecánico: la aceptación queda comprobada en Verify' }
+  qa = { passed: true, evidence: 'carril mecánico: la aceptación queda comprobada en Verify' }
   if (!mechanical && ROLE !== 'build') {
     phase('QA')
+    tried.qa = true
     qa = await run(onlyDocument
       ? `${asRole(cast.qa)}${task.id} no tiene superficie ejecutable: comprobá que el documento existe y cubre ` +
         `cada elemento que la aceptación enumera, y en evidence decí cuáles encontraste y dónde. ` +
@@ -2444,6 +2664,7 @@ while (rounds++ < MAX_TASKS) {
     if (ROLE === 'review' && !qa.passed) return handBack([`QA en rojo: ${qa.evidence}`], 'qa-return')
     if (!qa.passed) return halt('qa-failed', qa.evidence)
   }
+  if (unwritten) await unwritten()
 
   // Lo que pasó con cada mutación declarada, dicho siempre: la que se puso roja, la que sobrevivió y la que
   // nadie corrió —porque el carril no pasa por QA, o porque QA no la reportó— se leen distinto en `done/`.
@@ -2503,7 +2724,13 @@ while (rounds++ < MAX_TASKS) {
     }
     return halt('review-pending', `${task.id} quedó construida, verificada y `
       + `${commit.hash ? `commiteada (${commit.hash})` : `sin commit (${commit.reason || 'no devolvió hash'})`}, `
-      + `con el WIP en phase: Review. La revisa otra sesión con /autobuild${LINE ? ` ${LINE}` : ''} --role review.`,
+      + `con el WIP en phase: Review. La revisa otra sesión con /autobuild${LINE ? ` ${LINE}` : ''} --role review.`
+      // En el árbol de tareas otra persona la revisa por el PR, que abre la persona después de empujar (caso 601).
+      // La rama es la que se commiteó, que puede no ser task/<id>: la de una línea, o la viva. Sin commit no hay qué
+      // empujar, y no se manda a hacerlo.
+      + (planning.base && commit.hash ? ' Para que la revise otra persona: empujá '
+        + `${commit.branch || `task/${task.id}`}, abrí el PR y publicalo con "ops review ${P} ${task.id}`
+        + `${commit.branch ? ` --branch ${commit.branch}` : ''} --pr <url>".` : ''),
     `hand ${task.id} to review`)
   }
 
@@ -2534,13 +2761,19 @@ while (rounds++ < MAX_TASKS) {
     'con las trazas de tests y las entradas de decisions separadas por «; ». Los campos son ' +
     'done, qa, tests, commit, review y critique, más decisions si corresponde; acept, fecha y lane no van, porque ' +
     `ops done los saca del disco. Después corré "cd ${ROOT} && node tools/ops.js done ${P} ${task.id} --fields <ruta ` +
-    `de ${fieldsFile}>${ON_LINE}", tal cual y en un solo comando: escribe ${doneFile(task.id)}, saca la tarea de ` +
-    `la cola, cierra el hito y la épica si corresponde, deja ${P}/${planning.wipFile} en status IDLE, suelta la ` +
-    'reserva y ' +
+    `de ${fieldsFile}>${ON_LINE}${crossed ? ' --reviewer' : ''}${runnerFlag()}", tal cual y en un solo comando: ` +
+    `escribe ${doneFile(task.id)}${crossed ? ` con owner ${crossed.owner} y reviewer vos` : ''}, ` +
+    `${planning.base ? 'deja la tarea en su hito del árbol de tareas sin tocar la épica' : 'saca la tarea de la cola, '
+      + 'cierra el hito y la épica si corresponde'}, deja ${P}/${planning.wipFile} en status IDLE, ` +
+    `${crossed ? `no toca la reserva de ${crossed.owner}` : 'suelta la reserva'} y ` +
     // El WIP que deja en IDLE es el de quien lo corre, y quién es sale de la carpeta: corrido desde otra, en una
     // corrida real cerró la tarea y dejó el WIP de esta sesión apuntándola, como de otra (caso 538).
     `corre check --closed. Si dice que ${planning.wipFile} es de otra sesión, lo corriste desde otra carpeta: volvé ` +
-    `a correrlo desde ${ROOT}, que no reescribe la entrada y deja ese WIP en IDLE. Si dice «No se ` +
+    `a correrlo desde ${ROOT}, que no reescribe la entrada y deja ese WIP en IDLE. ` +
+    // En el árbol el comando publica lo que otra persona espera (caso 593); lo demás lo publica quien lanzó la corrida.
+    (planning.base ? 'En el árbol de tareas, ops done publica solo el cierre que otra persona espera; si avisa que no '
+      + 'se publicó o sugiere ops tasks sync --now, no lo corras ni lo arregles desde acá: decilo. ' : '') +
+    'Si dice «No se ' +
     'escribió nada», corregí el campo que nombra, sin cambiar los hechos, y volvé a correrlo; si escribió y el ' +
     'check del final queda en rojo, no toques la entrada y decí qué marcó, que lo mira el cierre de la corrida; si ' +
     'se niega por otra razón —la tarea es de otra línea, o hay una entrada que no la cierra—, no lo fuerces y ' +
@@ -2658,11 +2891,13 @@ const CHECKED = {
 }
 // `--closed` le dice a check qué cerró esta corrida (caso 463).
 const closedFlag = completed.length ? ` --closed ${completed.join(',')}` : ''
-const checkedBy = `Corré "node tools/ops.js check ${P} --json${closedFlag}" desde ${ROOT} y copiá de su salida ok, `
+const checkedBy = `Corré "node tools/ops.js check ${P} --json${closedFlag}${runnerFlag()}" `
+  + `desde ${ROOT} y copiá de su salida ok, `
   + 'errors y warnings tal cual, sin resumir ni reordenar. Que salga con un código distinto de 0 no es una falla tuya: '
   + 'es lo que hay que devolver.'
 const readCheck = () => clerk(
-  `${checkedBy} No arregles nada. Después corré "node tools/ops.js lessons ${P} --json" y copiá su campo ` +
+  `${checkedBy} No arregles nada. Después corré "node tools/ops.js lessons ${P} --json${runnerFlag()}" ` +
+  `y copiá su campo ` +
   'proposals tal cual en lessons, vacío si no hay.',
   { label: 'closing', schema: CHECKED },
 )
@@ -2674,7 +2909,8 @@ const failures = (verdict) => (verdict.errors || []).join(' | ') || 'check sali�
 if (!closing.ok) {
   const broken = failures(closing)
   const repaired = await write(
-    `"node tools/ops.js check ${P}${closedFlag}" salió en rojo al cerrar la corrida, con estos errores: ${broken}. ` +
+    `"node tools/ops.js check ${P}${closedFlag}${runnerFlag()}" ` +
+    `salió en rojo al cerrar la corrida, con estos errores: ${broken}. ` +
     'Reparás sólo estado derivado determinista —un formato, un campo que se deduce de otro, una referencia que quedó ' +
     'vieja—; nunca reescribas aceptación, evidencia ni decisiones para forzar el verde, y si un error pide eso ' +
     'lo dejás como está. En fixed, cada archivo que tocaste; vacío si ninguno.',
@@ -2697,7 +2933,8 @@ if (!closing.ok) {
     const noted = await registerHuman(
       `Registrá en ${HUMAN} una fila: al cerrar la corrida` +
       `${currentMilestone ? ` del hito ${currentMilestone}` : ''}, ` +
-      `"node tools/ops.js check ${P}${closedFlag}" quedó en rojo y repararlo pedía algo que no es estado derivado. ` +
+      `"node tools/ops.js check ${P}${closedFlag}${runnerFlag()}" ` +
+      `quedó en rojo y repararlo pedía algo que no es estado derivado. ` +
       `Los errores, textuales: ${left}. El task es autobuild, nunca una tarea: esto no frena ninguna en ` +
       'particular. Decí qué lo cierra —quien pueda aportar lo que falta, o decidir qué se hace con la entrada— ' +
       'sin inventar responsables ni fechas.',
@@ -2746,7 +2983,7 @@ if (learned.length) {
   const entries = learned.map((one) => withOrigin(`${one.name}: la revisión corrigió ${one.ref} en `
     + `${one.tasks.length} tareas${one.reopened ? ', con tareas nuevas desde que se rechazó' : ''}; ¿le falta `
     + `a la regla un ejemplo, claridad o visibilidad? (${one.tasks.join(', ')})`, origin))
-  await write(`Registrá en ${inboxWhere(P, 'Lecciones')} una entrada por cada una de éstas, con el `
+  await write(`Registrá en ${inboxWhere(notes(), 'Lecciones')} una entrada por cada una de éstas, con el `
     + `nombre que trae antes de los dos puntos, sin promover ninguna. ${INBOX_FILES} `
     + `${inboxAsk(['Lecciones'], planning.inbox, origin)} `
     + `Y por cada una, una fila en la tabla de la sección Registro de ${P}/LESSONS.md —actualizando la que ya `
@@ -2770,7 +3007,8 @@ if (learned.length) {
 // ningún valor. Lo que se comprueba es que `context` frene, no que el archivo esté — y que frene por éste:
 // con otro checkpoint pendiente la línea está frenada igual, y resuelto aquél arrancaría sin esta revisión.
 let checkpointNote = ''
-if (completed.length && contract.humanCheckpoint && !cut) {
+// El hito de una revisión de otra máquina es de otra persona: su checkpoint no es de esta instancia (caso 605).
+if (completed.length && contract.humanCheckpoint && !cut && !crossed) {
   const file = `${CHECKPOINTS}/${currentMilestone}.md`
   const front = `"status: pendiente", "hito: ${currentMilestone}" y `
     + (runLine ? `"line: ${runLine}"` : '"line:" a secas, sin valor')
@@ -2790,7 +3028,8 @@ if (completed.length && contract.humanCheckpoint && !cut) {
   )
   const holds = async () => {
     const read = await clerk(
-      `Corré "node tools/ops.js context ${P}${ON_LINE} --json" desde ${ROOT}. Copiá blocked y checkpoints de ` +
+      `Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}${runnerFlag()} ` +
+      `--json" desde ${ROOT}. Copiá blocked y checkpoints de ` +
       `sus campos, ` +
       'tal cual. Poné readOk en true sólo si el comando salió con código 0 y devolvió JSON. El comando es la ' +
       'fuente de verdad: no abras archivos de planning.',

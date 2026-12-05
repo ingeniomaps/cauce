@@ -98,7 +98,7 @@ test('lo anotado en una pasada que se re-revisa llega igual al INBOX', async () 
   const run = await runFlow(script(reviewed('con-condiciones', [B1, note]),
     reviewed('aprobado', [doubt], [confirmed('r1-B1')])))
   ranToEnd(run.result)
-  const inbox = (run.prompts.find((one) => one.key === 'Review|review-noted') || {}).prompt || ''
+  const inbox = (run.prompts.find((one) => one.key === 'QA|review-noted') || {}).prompt || ''
   assert.match(inbox, /podría ser más claro/, 'lo anotado en la primera pasada se perdió')
   assert.match(inbox, /\[sin verificar\] el total podría desbordar/, 'la sospecha de la re-revisión se perdió')
 
@@ -107,7 +107,7 @@ test('lo anotado en una pasada que se re-revisa llega igual al INBOX', async () 
   const three = await runFlow(script(reviewed('con-condiciones', [B1]),
     reviewed('con-condiciones', [B2, doubt], [confirmed('r1-B1')]), reviewed('aprobado', [], [confirmed('r2-B1')])))
   ranToEnd(three.result)
-  assert.match((three.prompts.find((one) => one.key === 'Review|review-noted') || {}).prompt || '',
+  assert.match((three.prompts.find((one) => one.key === 'QA|review-noted') || {}).prompt || '',
     /\[sin verificar\] el total podría desbordar/, 'la sospecha de la vuelta intermedia se perdió')
 })
 

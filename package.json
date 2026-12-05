@@ -35,6 +35,8 @@
     "coverage:update": "bash test/tools/coverage.sh --update",
     "dead-code": "node test/tools/dead-code.js",
     "ci": "npm run check && npm run automation:check && npm run integration:check && npm run dead-code && npm run coverage",
+    "ci:docs": "npm run check && npm run automation:check && npm run integration:check && npm run dead-code && node --test \"test/repo/*.test.js\"",
+    "ci:data": "npm run check && npm run automation:check && npm run integration:check && npm run dead-code && node --test \"test/repo/*.test.js\" \"test/agents/*.test.js\" \"test/flows/*.test.js\" \"test/instance/*.test.js\"",
     "prepublishOnly": "npm run ci"
   },
   "engines": {
