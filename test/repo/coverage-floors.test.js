@@ -293,6 +293,8 @@ const withSuite = (repo, output) => {
     `[ -n "$dest" ] && cat > "$dest" <<'LCOV'`,
     lcovOf(floors()).trimEnd(),
     'LCOV',
+    // La puerta exige además que el rastreo de lecturas haya anotado algo: sin esta línea frena por eso.
+    'printf \'test/repo/repo.test.js\\tdocs\\n\' >> "$CAUCE_READ_TRACE"',
     `exit ${output}`,
     '',
   ].join('\n'))

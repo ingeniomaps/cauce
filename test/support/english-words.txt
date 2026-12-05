@@ -240,6 +240,7 @@ caches
 cadence
 call
 callable
+callback
 called
 calling
 calls
@@ -305,6 +306,7 @@ claim
 claimed
 claims
 class
+classes
 classification
 classified
 classify
@@ -473,6 +475,7 @@ decline
 declined
 decompose
 dedupe
+deep
 default
 defect
 deferred
@@ -1552,6 +1555,7 @@ recovered
 recreated
 recurrence
 recurring
+recursive
 red
 redirect
 redirected

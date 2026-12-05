@@ -1,22 +1,70 @@
 'use strict'
 
-// Qué corre el CI por un push a un PR: `docs` —las puertas que leen documentos— o `full`, la suite entera. Es `docs`
-// sólo si todo lo que cambió desde el push anterior está en `LIGHT` y ese push terminó en verde: así el verde de un
-// commit sigue diciendo que la suite entera pasó sobre ese código, aunque no haya corrido en él. Todo lo demás —una
-// ruta fuera de la lista, ningún archivo, un anterior cortado o sin corrida— es `full` (R27).
+// Qué corre el CI por un cambio: `docs`, `data` o `full`, la suite entera. Cada clase nombra los archivos que deja
+// pasar, la zona donde viven y las carpetas de pruebas que la leen; lo que no está en ninguna —una ruta nueva, ningún
+// archivo, un diff que no se pudo leer— es `full` (R27). Un cambio con archivos de dos clases corre la más amplia,
+// y cada una incluye las pruebas de la anterior.
+//
+// Quién lee cada zona se mide en cada corrida de la suite entera: `test/tools/coverage.sh` la corre con
+// `test/support/read-trace.js` puesto y falla si una prueba de otra carpeta abre algo de una zona.
+const CLASSES = [
+  {
+    scope: 'docs',
+    files: [/^docs\/issues\/[^/]+\.md$/],
+    area: /^docs\/issues(\/|$)/,
+    roots: ['docs/issues'],
+    tests: ['test/repo'],
+  },
+  {
+    // Lo que escribe el ciclo de aprendizaje y deja una evaluación: nunca el contrato de un cargo ni sus casos.
+    scope: 'data',
+    files: [
+      /^(agents|flows)\/.+\/learning\/(reports|proposals)\/[^/]+\.md$/,
+      /^(agents|flows)\/.+\/learning\/HISTORY\.md$/,
+      /^(agents|flows)\/.+\/evaluations\/results\/[^/]+\.md$/,
+    ],
+    area: /^(agents|flows)\/(.+\/)?(learning|evaluations\/results)(\/|$)/,
+    roots: ['agents', 'flows'],
+    tests: ['test/repo', 'test/agents', 'test/flows', 'test/instance'],
+  },
+]
 
-// Lo que sólo leen las pruebas de `test/repo/`; `test/repo/ci-scope.test.js` falla si otra prueba empieza a leerlo.
-const LIGHT = [/^docs\/issues\/[^/]+\.md$/]
+// El PR de release cambia sólo el número, y la suite entera corre igual antes de publicar.
+const VERSION_LINE = /^[+-] {2}"version": "\d+\.\d+\.\d+",$/
 
-function scopeOf({ files, previous }) {
-  if (previous !== 'success' || !files.length) return 'full'
-  return files.every((file) => LIGHT.some((one) => one.test(file))) ? 'docs' : 'full'
+function versionOnly(patch) {
+  const lines = patch.split('\n').filter((line) => /^[+-](?![+-]{2} )/.test(line))
+  return lines.length === 2 && lines.every((line) => VERSION_LINE.test(line))
+}
+
+function scopeOf({ files, versionOnly: bump = false }) {
+  if (!files.length) return 'full'
+  let widest = 0
+  for (const file of files) {
+    const at = file === 'package.json' && bump ? 0
+      : CLASSES.findIndex((one) => one.files.some((pattern) => pattern.test(file)))
+    if (at < 0) return 'full'
+    widest = Math.max(widest, at)
+  }
+  return CLASSES[widest].scope
+}
+
+// El alcance de lo que cambió entre dos commits, leído de git en la carpeta actual.
+function scopeBetween(base, head) {
+  const { execFileSync } = require('node:child_process')
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  try {
+    const files = git('diff', '--name-only', base, head).split('\n').filter(Boolean)
+    const bump = files.includes('package.json') && versionOnly(git('diff', '-U0', base, head, '--', 'package.json'))
+    return scopeOf({ files, versionOnly: bump })
+  } catch {
+    return 'full'
+  }
 }
 
 if (require.main === module) {
-  const at = process.argv.indexOf('--previous')
-  const files = require('node:fs').readFileSync(0, 'utf8').split('\n').filter(Boolean)
-  process.stdout.write(`${scopeOf({ files, previous: at < 0 ? '' : process.argv[at + 1] })}\n`)
+  const [base, head] = process.argv.slice(2)
+  process.stdout.write(`${base && head ? scopeBetween(base, head) : 'full'}\n`)
 }
 
-module.exports = { scopeOf, LIGHT }
+module.exports = { scopeOf, versionOnly, scopeBetween, CLASSES }
