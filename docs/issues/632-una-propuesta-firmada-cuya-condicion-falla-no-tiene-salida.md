@@ -114,7 +114,15 @@ Lo que se corrió, guardado en el scratchpad de la sesión, fuera del repositori
   El corte por estado va antes que el de firma y fue el que disparó; con la firma leída como no aprobada, el de firma
   también habría parado.
 
-**Sin probar:** el camino de revertir después de que `agent-promote` selló `applied`: las cuatro reales se revirtieron antes de sellar.
+- El camino de revertir después del sello, recorrido a mano en `proof/632` con una quinta, machine-learning-engineer: la
+  revisión de esa rama encontró que su caso 03 cumplía la refutación de su «Evaluación» y `agent-promote` ya la había
+  sellado `applied`. Se revirtió el commit que la aplicó y se corrió el comando con `--case 03-unlicensed-training-data`:
+  exit 0, `status: archived`, la fila `no aplicada` y `--check-signature` exit 0. Lo que no se preveía: revertir después
+  del sello deja vencidos los veredictos del cargo aunque su `SKILL.md` vuelva al texto ya medido, porque
+  `test/repo/verdicts.test.js` fecha el contrato por el último commit que lo toca (`engine/agents/evaluations.js:161`);
+  se declaró en `UNMEASURED` con esa razón.
+
+**Sin probar:** la re-evaluación del cargo cerrado después del sello, que quedó declarado en `UNMEASURED`.
 
 ### Lista de cierre
 
