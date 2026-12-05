@@ -189,7 +189,8 @@ test('el workflow corre todo salvo que el alcance sea uno de los menores, y cada
 // Las clases valen mientras cada zona la lean sólo las carpetas que su alcance corre. Eso lo mide la corrida de
 // cobertura, que es la que ve qué abre cada prueba; acá se prueba que el juez de esa medición frena.
 test('una prueba de otra carpeta que lee una zona pone la puerta en rojo', () => {
-  assert.deepEqual(strays('test/repo/a.test.js\tdocs\ntest/agents/a.test.js\tdata\ntest/repo/a.test.js\tdata\n'), [])
+  const inside = 'test/repo/a.test.js\tdocs\ntest/agents/a.test.js\tdata\ntest/instance/a.test.js\tdocs\n'
+  assert.deepEqual(strays(inside), [])
   assert.deepEqual(strays('test/agents/a.test.js\tdocs\n').map((one) => one.owner), ['test/agents/a.test.js'])
   assert.deepEqual(strays('test/hooks/a.test.js\tdata\ntest/repository/a.test.js\tdocs\n').length, 2)
   const coverage = fs.readFileSync(path.join(ROOT, 'test', 'tools', 'coverage.sh'), 'utf8')

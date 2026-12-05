@@ -13,7 +13,8 @@ const CLASSES = [
     files: [/^docs\/issues\/[^/]+\.md$/],
     area: /^docs\/issues(\/|$)/,
     roots: ['docs/issues'],
-    tests: ['test/repo'],
+    // `test/instance` empaqueta el repositorio, y el npm de alguna versión de Node recorre `docs/` al hacerlo.
+    tests: ['test/repo', 'test/instance'],
   },
   {
     // Lo que escribe el ciclo de aprendizaje y deja una evaluación: nunca el contrato de un cargo ni sus casos.
