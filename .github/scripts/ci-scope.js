@@ -7,12 +7,20 @@
 //
 // Quién lee cada zona se mide en cada corrida de la suite entera: `test/tools/coverage.sh` la corre con
 // `test/support/read-trace.js` puesto y falla si una prueba de otra carpeta abre algo de una zona.
+// Lo que se lee y no corre, de una sola ruta. El CHANGELOG queda afuera: decide la versión y lo leen otras carpetas.
+const LOOSE = ['README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', 'test/README.md',
+  '.github/CODEOWNERS', '.github/dependabot.yml']
+const literal = (text) => text.replace(/[.\/]/g, '\\$&')
+const loose = LOOSE.map(literal).join('|')
+
 const CLASSES = [
   {
+    // El markdown de `template/`, `automatization/`, `agents/`, `flows/` e `integrations/` no entra: es producto, y
+    // lo leen las pruebas de casi todas las carpetas.
     scope: 'docs',
-    files: [/^docs\/issues\/[^/]+\.md$/],
-    area: /^docs\/issues(\/|$)/,
-    roots: ['docs/issues'],
+    files: [/^docs\/.+\.md$/, /^\.github\/ISSUE_TEMPLATE\/[^/]+\.yml$/, new RegExp(`^(${loose})$`)],
+    area: new RegExp(`^(docs(\\/|$)|\\.github\\/ISSUE_TEMPLATE(\\/|$)|(${loose})$)`),
+    roots: ['docs', '.github/ISSUE_TEMPLATE', ...LOOSE],
     // `test/instance` empaqueta el repositorio, y el npm de alguna versión de Node recorre `docs/` al hacerlo.
     tests: ['test/repo', 'test/instance'],
   },
