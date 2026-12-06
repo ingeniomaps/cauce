@@ -1910,6 +1910,7 @@ surface
 survey
 survive
 suspicion
+sweep
 switch
 switches
 symlink

@@ -249,6 +249,9 @@ diseño — eso vive en el commit y en el código.
   motivo y si espera a una persona. `autobuild` para antes de construir con la parada nueva `plan-needs-approval`
   cuando alguno espera a una persona; lo que quien construye resuelve solo le llega como condición. Los guards que leen
   la sesión o el contenido siguen contestando en Build.
+- **`ops copy --sweep` y `ops copy --commit <ref>`** (caso 651). El barrido lista las copias `cauce-copy-*` que
+  quedaron en el temporal y, con `--apply`, borra las que no tienen nada escrito hace `--older-than` horas —6 por
+  defecto— ni un proceso trabajando adentro. `--commit` copia lo que ese commit graba, sin tocar el índice ni el árbol.
 - **El guard `wait-loop` frena un bucle que espera con `pgrep -f`** (caso 649). El patrón está en la línea de comando
   del shell que espera, así que `pgrep -f` se encuentra a sí mismo y el bucle no termina. Pasan `pgrep` sin `-f` y el
   patrón que no coincide con su propio texto: con una clase entre corchetes, anclado, exacto con `-x` o en una
