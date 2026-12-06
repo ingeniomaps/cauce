@@ -31,6 +31,8 @@ const CHAT = require('./chat')
 const CF = require('./confirm')
 
 const APPROVAL = '.ops-approval'
+// Con lo que abre el bloqueo que quien trabaja resuelve solo. `ops governed` lo busca para saber si espera a alguien.
+const SELF_FIX = 'Esto lo corregís vos, con lo que dice arriba: no hace falta preguntarle a nadie. '
 
 // Una ruta se aprueba absoluta, que es la única forma que nombra un checkout. Relativa, `package.json` era el
 // manifiesto de todos los repositorios de un sidecar y de todos los árboles de sus líneas de trabajo, así que
@@ -158,7 +160,7 @@ function HOW(variable, lines, input, pasteable = lines,
   // Un subagente no puede esperar la respuesta —su turno termina antes—, así que lo que le toca es
   // devolver el bloqueo: preguntar lo hace quien lo lanzó, y el reintento pasa aunque vuelva a ser delegado
   // (caso 186).
-  const fix = 'Esto lo corregís vos, con lo que dice arriba: no hace falta preguntarle a nadie. '
+  const fix = SELF_FIX
   const lead = fixable
     ? fix + (input.agent_id
       // Lo mismo que la rama del subagente de abajo: sin decir quién confirma, la frase siguiente —«esa confirmación
@@ -308,5 +310,5 @@ function warnings(root) {
 module.exports = {
   APPROVAL, at, inRepo, locate, placed: CHAT.placed, spokenOf: CHAT.spokenOf, isPush: CHAT.isPush, lines, read,
   namedCommand: CHAT.namedCommand,
-  pending, pendingNow, where, HOW, REFUSED, warnings,
+  pending, pendingNow, where, HOW, REFUSED, SELF_FIX, warnings,
 }

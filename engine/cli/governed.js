@@ -38,15 +38,53 @@ function real(target) {
   return path.join(realPath(dir), path.relative(dir, target))
 }
 
+// Los guards de archivos que juzgan la ruta sola, preguntados con la edición que haría quien construye (caso
+// 650). Son los mismos guards, no una copia, así que descuentan su aprobación y su variable de escape como al
+// editar. Quedan afuera los que leen la sesión que edita o el contenido que entra: `workspace-boundary`,
+// `plan-first`, `ops-config`, `runtime` y `test-evidence` siguen contestando recién en Build.
+const PATH_GUARDS = ['secrets', 'generated', 'migrations', 'integration-snapshot', 'engine']
+
+function guardOf(ops, target) {
+  const HOOKS = require('../hooks/run')
+  const fields = fs.existsSync(target) ? { old_string: '', new_string: '' } : { content: '' }
+  const input = { cwd: ops, tool_name: fields.content === '' ? 'Write' : 'Edit',
+    tool_input: { file_path: target, ...fields } }
+  const stopped = (name, ask) => {
+    try { ask() } catch (error) {
+      // Lo que quien construye resuelve solo, cambiando qué edita, lo dice el propio bloqueo; el resto espera.
+      if (error && error.blocked) {
+        // `approve` es lo que una persona pega en `.ops-approval`; un guard del proyecto no lo lee, y va vacío.
+        return { guard: name, reason: String(error.message).split('\n')[0],
+          needsPerson: !String(error.message).includes(AP.SELF_FIX),
+          approve: name === 'project' ? '' : AP.at(input, target) }
+      }
+      throw error
+    }
+    return null
+  }
+  for (const name of PATH_GUARDS) {
+    const found = stopped(name, () => HOOKS.execute(name, input))
+    if (found) return found
+  }
+  // Los `guards.pre-files` que declara el proyecto, por el mismo camino que al editar (caso 428).
+  return stopped('project', () => require('../hooks/project-guards')
+    .runProjectGuards(['pre-files'], input, HOOKS.hookGroups))
+}
+
 function governed(dir, files, cli) {
   const root = planningRoot(dir)
   if (!files.length) return fail('Faltan los archivos. `ops governed <planning-dir> <archivo>...`', USAGE)
   const ops = path.dirname(root)
   const approved = new Set(AP.read(ops))
   const found = []
+  const guarded = []
   for (const file of files) {
-    for (const reading of readings(file, cli.value('--service', ''))) {
-      const target = real(reading)
+    const targets = readings(file, cli.value('--service', '')).map(real)
+    for (const target of targets) {
+      const stop = guardOf(ops, target)
+      if (stop) { guarded.push({ file, ...stop }); break }
+    }
+    for (const target of targets) {
       const repo = toplevel(existingDir(target))
       // Se juzga con la ruta del índice y se nombra como el guard la coteja: entera desde la raíz de su
       // repositorio, que es lo que una persona escribe al aprobar (caso 445).
@@ -55,7 +93,10 @@ function governed(dir, files, cli) {
   }
   // El mismo escape que el guard: con la variable puesta no frena nada, así que acá tampoco hay nada pendiente.
   const pending = process.env.OPS_GOVERNANCE_OVERRIDE === '1' ? [] : found.filter((one) => !approved.has(one))
-  if (cli.has('--json')) return console.log(JSON.stringify({ governed: found, pending }))
+  if (cli.has('--json')) return console.log(JSON.stringify({ governed: found, pending, guarded }))
+  for (const one of guarded) {
+    console.log(`! un guard de archivos va a frenar ${one.file} (${one.guard}): ${one.reason}`)
+  }
   if (!pending.length) return console.log('✓ nada de esto pide aprobación de gobernanza')
   console.log(`! piden aprobación de gobernanza: ${pending.join(', ')}`)
   console.log(`  Una persona las aprueba escribiéndolas en ${path.join(root, AP.APPROVAL)}, una por línea.`)

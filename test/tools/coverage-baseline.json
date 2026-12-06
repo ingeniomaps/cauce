@@ -166,7 +166,7 @@
   },
   "engine/cli/governed.js": {
     "lines": 94,
-    "branches": 64,
+    "branches": 90,
     "functions": 100
   },
   "engine/cli/inbox-human.js": {

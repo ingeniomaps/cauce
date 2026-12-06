@@ -211,7 +211,13 @@ const ESTIMATE = {
 }
 const GOVERNED = {
   type: 'object', additionalProperties: false, required: ['readOk', 'pending'],
-  properties: { readOk: { type: 'boolean' }, pending: { type: 'array', items: { type: 'string' } } },
+  properties: {
+    readOk: { type: 'boolean' }, pending: { type: 'array', items: { type: 'string' } },
+    guarded: { type: 'array', items: { type: 'object', required: ['file', 'guard', 'reason'], properties: {
+      file: { type: 'string' }, guard: { type: 'string' }, reason: { type: 'string' },
+      needsPerson: { type: 'boolean' }, approve: { type: 'string' },
+    } } },
+  },
 }
 const PLAN = {
   type: 'object', additionalProperties: false, required: ['approach', 'steps', 'files', 'testStrategy'],
@@ -1831,7 +1837,7 @@ while (rounds++ < MAX_TASKS) {
         `Corré node tools/ops.js governed ${quoted(P)}${task.service ? ` --service ${quoted(task.service)}` : ''} `
         + `--json${runnerFlag()} `
         + `${plan.files.map(quoted).join(' ')} desde ${ROOT} y reportá lo que imprimió: readOk en true `
-        + 'sólo si salió con código 0 y devolvió JSON, y pending tal cual. No escribas ningún archivo.',
+        + 'sólo si salió con código 0 y devolvió JSON, y pending y guarded tal cual. No escribas ningún archivo.',
         { schema: GOVERNED, label: 'governed' },
       )
       if (governed && governed.readOk && governed.pending.length) {
@@ -1846,6 +1852,32 @@ while (rounds++ < MAX_TASKS) {
         return halt('governance-approval-needed', `el plan de ${task.id} toca gobernanza protegida: ${paths}. `
           + 'Para antes de construir porque el commit de esta corrida no puede esperar a una persona: aprobalas en '
           + `${P}/.ops-approval, una por línea, y reanudá.${note}`, `await governance approval for ${task.id}`)
+      }
+      // Lo mismo con los guards de archivos que juzgan la ruta sola (caso 650): una credencial frena a quien
+      // construye, que es un subagente y no puede esperar la aprobación. Lo que se resuelve cambiando qué se edita
+      // —un generado, una migración que ya viajó— no para: viaja como condición a quien construye. Lo que frena un
+      // guard del proyecto no se aprueba en `.ops-approval`, que ese guard no lee: se dice aparte.
+      const stopped = governed && governed.readOk ? governed.guarded || [] : []
+      const told = (one) => `${one.file} (${one.guard}: ${one.reason})`
+      const waits = stopped.filter((one) => one.needsPerson !== false)
+      if (waits.length) {
+        const named = waits.map(told).join('; ')
+        const paste = waits.map((one) => one.approve).filter(Boolean)
+        const how = [
+          paste.length ? `aprobar en ${P}/.ops-approval, una por línea: ${paste.join(', ')}` : '',
+          paste.length < waits.length ? 'lo que frena un guard del proyecto, resolverlo como dice su motivo' : '',
+          'o cambiar la tarea para que no los toque',
+        ].filter(Boolean).join('; ')
+        const note = await registerHuman(`Registrá ${task.id} en ${HUMAN}: su plan edita archivos que un guard `
+          + `frena (${named}) y quien construye no puede esperar a una persona. La acción humana es ${how}; y `
+          + 'resolver esta fila.', 'guarded-human', task.id)
+        await releaseBlocked()
+        return halt('plan-needs-approval', `el plan de ${task.id} edita archivos que un guard frena: ${named}. `
+          + `Para antes de construir porque quien construye no puede esperar a una persona. Lo que sigue: ${how}; `
+          + `y reanudá.${note}`, `await file approval for ${task.id}`)
+      }
+      for (const one of stopped) {
+        approved.conditions.push(`el plan nombra ${told(one)}: ese guard lo va a frenar, resolvelo como dice.`)
       }
     }
     testStrategy = plan.testStrategy || ''

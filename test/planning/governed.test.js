@@ -6,7 +6,7 @@
 // `test/hooks/commit.test.js`.
 
 const { tempRoot, run } = require('../support/environment')
-const { initRepo } = require('../support/hooks-harness')
+const { git, initRepo } = require('../support/hooks-harness')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -74,4 +74,65 @@ test('governed nombra la ruta del índice aunque el plan llegue por un enlace si
   const root = instance('ops-governed-link-')
   fs.symlinkSync(path.join(root, 'planning'), path.join(root, 'planning-enlace'))
   assert.deepEqual(pending(root, ['planning-enlace/FLOW.md']), at(root, 'planning/FLOW.md'))
+})
+
+// Los guards de archivos que juzgan la ruta sola (caso 650): lo que frenaría la edición se sabe con el plan.
+const guarded = (root, args, extra) => {
+  const result = run(['governed', 'planning', '--json', ...args], root, extra)
+  assert.equal(result.status, 0, result.stderr)
+  return JSON.parse(result.stdout).guarded.map((one) => `${one.file} ${one.guard} ${one.needsPerson}`)
+}
+
+test('governed nombra lo que un guard de archivos frenaría al editar, y si espera a una persona', () => {
+  const root = instance('ops-governed-guards-')
+  fs.mkdirSync(path.join(root, 'app', 'migrations'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'app', 'migrations', '001_alta.sql'), 'CREATE TABLE alta (id int);\n')
+  git(['add', 'app/migrations/001_alta.sql'], root)
+  git(['commit', '-qm', 'migration'], root)
+  assert.deepEqual(
+    guarded(root, ['.env.staging', 'app/api.generated.ts', 'app/migrations/001_alta.sql',
+      'app/migrations/002_nueva.sql', 'app/alta.js']),
+    ['.env.staging secrets true', 'app/api.generated.ts generated false',
+      'app/migrations/001_alta.sql migrations false'])
+})
+
+test('governed descuenta de los guards de archivos lo aprobado y lo que su variable apaga', () => {
+  const root = instance('ops-governed-guards-approved-')
+  assert.deepEqual(guarded(root, ['.env.staging']), ['.env.staging secrets true'])
+  fs.writeFileSync(path.join(root, 'planning', '.ops-approval'), `${at(root, '.env.staging')}\n`)
+  assert.deepEqual(guarded(root, ['.env.staging']), [])
+  fs.mkdirSync(path.join(root, 'app', 'migrations'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'app', 'migrations', '001_alta.sql'), 'CREATE TABLE alta (id int);\n')
+  git(['add', 'app/migrations/001_alta.sql'], root)
+  git(['commit', '-qm', 'migration'], root)
+  assert.deepEqual(guarded(root, ['app/migrations/001_alta.sql'], { OPS_MIGRATIONS_OVERRIDE: '1' }), [])
+})
+
+// La lectura desde el servicio es la que existe, y es la que dice que la migración ya viajó.
+test('governed pregunta a los guards por las dos lecturas de la ruta', () => {
+  const root = instance('ops-governed-guards-service-')
+  fs.mkdirSync(path.join(root, 'app', 'migrations'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'app', 'migrations', '001_alta.sql'), 'CREATE TABLE alta (id int);\n')
+  git(['add', 'app/migrations/001_alta.sql'], root)
+  git(['commit', '-qm', 'migration'], root)
+  assert.deepEqual(guarded(root, ['--service', 'app', 'migrations/001_alta.sql']),
+    ['migrations/001_alta.sql migrations false'])
+})
+
+test('governed pregunta también a los guards de archivos que declara el proyecto', () => {
+  const root = instance('ops-governed-guards-project-')
+  fs.mkdirSync(path.join(root, 'guards'))
+  fs.writeFileSync(path.join(root, 'guards', 'no-templates.sh'),
+    '#!/usr/bin/env bash\ngrep -q \'plantilla\\.env\' && { echo "las plantillas de entorno las edita una persona" >&2; '
+    + 'exit 2; }\nexit 0\n', { mode: 0o755 })
+  const config = path.join(root, 'ops.config.json')
+  fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, 'utf8')),
+    guards: { 'pre-files': ['guards/no-templates.sh'] } }))
+  assert.deepEqual(guarded(root, ['app/plantilla.env', 'app/alta.js']), ['app/plantilla.env project true'])
+  const [own] = JSON.parse(run(['governed', 'planning', '--json', 'app/plantilla.env'], root).stdout).guarded
+  assert.match(own.reason, /^\[guards\/no-templates\.sh\] las plantillas de entorno las edita una persona$/)
+  assert.equal(own.approve, '', 'un guard del proyecto no lee .ops-approval')
+  // Y lo que sí se aprueba ahí trae la ruta que se pega, que es la que después lo descuenta.
+  const [secret] = JSON.parse(run(['governed', 'planning', '--json', '.env.staging'], root).stdout).guarded
+  assert.equal(secret.approve, at(root, '.env.staging')[0])
 })

@@ -34,6 +34,33 @@ test('si la pregunta no se pudo hacer, o nada pide aprobación, la corrida sigue
   ranToEnd((await runFlow(asking({ readOk: true, pending: [] }))).result)
 })
 
+// Los guards de archivos que juzgan la ruta sola, por la misma pregunta (caso 650).
+test('un plan que edita lo que un guard de archivos frena para antes de construir', async () => {
+  const secret = { file: 'api/.env.staging', guard: 'secrets', reason: 'parece contener secretos', needsPerson: true,
+    approve: '/w/api/.env.staging' }
+  const own = { file: 'api/plantilla.env', guard: 'project', reason: '[guards/x.sh] la edita una persona',
+    needsPerson: true, approve: '' }
+  const run = await runFlow(asking({ readOk: true, pending: [], guarded: [secret, own] }))
+  assert.equal(run.result.reason, 'plan-needs-approval', JSON.stringify(run.result).slice(0, 160))
+  assert.match(run.result.detail, /api\/\.env\.staging \(secrets: parece contener secretos\)/)
+  // Lo que se pega es la ruta que el guard coteja, y sólo la de un guard que lee `.ops-approval`.
+  assert.match(run.result.detail, /\.ops-approval, una por línea: \/w\/api\/\.env\.staging;/)
+  assert.match(run.result.detail, /lo que frena un guard del proyecto, resolverlo como dice su motivo/)
+  assert.ok(!run.phases.includes('Build'), `construyó igual: ${run.phases.join(', ')}`)
+  assert.ok(run.asked.some((key) => key.endsWith('|guarded-human')), run.asked.join(', '))
+  const block = run.prompts.find((one) => one.key.endsWith('|planning-block'))
+  assert.match(block.prompt, /chore\(planning\): await file approval for T-1/)
+})
+
+test('lo que quien construye resuelve solo no para: viaja como condición', async () => {
+  const made = { file: 'api/alta.gen.go', guard: 'generated', reason: 'parece código generado', needsPerson: false }
+  const run = await runFlow(asking({ readOk: true, pending: [], guarded: [made] }))
+  ranToEnd(run.result)
+  assert.ok(!run.asked.some((key) => key.endsWith('|guarded-human')), run.asked.join(', '))
+  assert.ok(run.prompts.some((one) => /api\/alta\.gen\.go \(generated: parece código generado\)/.test(one.prompt)),
+    'la condición llega a un pedido posterior')
+})
+
 test('un commit frenado por una aprobación pendiente para sin rotular la tarea como bloqueada', async () => {
   const run = await runFlow({ [KEY.commit]: { committed: false, needsApproval: ['planning/FLOW.md'] } })
   assert.equal(run.result.reason, 'commit-needs-approval', JSON.stringify(run.result).slice(0, 160))
