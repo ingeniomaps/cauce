@@ -36,8 +36,11 @@ adversarial
 after
 again
 against
+age
 agent
 agents
+ago
+agree
 agy
 alembic
 alias
@@ -53,6 +56,7 @@ always
 amend
 ana
 analysis
+ancestor
 ancestors
 anchor
 and
@@ -91,7 +95,14 @@ art
 article
 artifact
 artifacts
+aside
 ask
+asking
+asks
+assert
+assertion
+asserts
+assigned
 assumed
 assumptions
 async
@@ -108,7 +119,12 @@ autobuild
 automation
 autonomy
 available
+away
+awk
+aws
+axis
 back
+backdated
 backend
 background
 backlog
@@ -141,6 +157,7 @@ bindings
 binds
 blind
 blob
+blobs
 block
 blocked
 blocker
@@ -150,6 +167,7 @@ blocks
 bodies
 body
 bogota
+boolean
 border
 borders
 borrowed
@@ -176,6 +194,7 @@ bullet
 bullets
 bump
 business
+busy
 but
 buy
 bypasspermissions
@@ -183,6 +202,9 @@ byte
 bytes
 caches
 call
+callable
+callback
+called
 calling
 calls
 can
@@ -209,6 +231,7 @@ changed
 changelog
 changes
 changing
+channel
 characters
 chat
 chats
@@ -230,6 +253,7 @@ cites
 claim
 claims
 class
+classes
 classification
 classify
 claude
@@ -363,8 +387,10 @@ declare
 declared
 declares
 decline
+declined
 decompose
 dedupe
+deep
 default
 defect
 deferred
@@ -400,6 +426,7 @@ describing
 description
 design
 destination
+destinations
 destroy
 destructive
 destructure
@@ -462,6 +489,7 @@ early
 earned
 edge
 edit
+edits
 edpb
 effect
 effective
@@ -472,6 +500,8 @@ embedded
 empty
 enabled
 end
+ended
+ends
 engine
 english
 enter
@@ -550,11 +580,15 @@ feed
 feeds
 fence
 fetch
+fetched
+fetches
 few
 field
 fields
+fifo
 figure
 file
+filed
 files
 final
 find
@@ -611,12 +645,15 @@ gaps
 gate
 gates
 gemini
+generate
 generated
 get
 gets
 git
 github
 gitignore
+gitlab
+give
 given
 glob
 global
@@ -628,6 +665,7 @@ gov
 govern
 governance
 governed
+gpg
 grant
 granted
 graphql
@@ -648,6 +686,7 @@ hard
 harness
 has
 hash
+hashed
 hashes
 have
 head
@@ -680,6 +719,7 @@ hook
 hooks
 hops
 host
+hour
 hours
 how
 however
@@ -725,10 +765,14 @@ instead
 instructions
 int
 intake
+integrate
+integrated
 integration
 integrations
 intent
 internal
+interpreted
+interval
 intl
 into
 intros
@@ -758,6 +802,7 @@ judge
 just
 justified
 keep
+keeps
 kept
 key
 keys
@@ -790,6 +835,7 @@ lease
 leaves
 ledger
 left
+leftovers
 legacy
 less
 lessons
@@ -798,6 +844,9 @@ levels
 library
 license
 lifecycle
+lift
+light
+like
 limit
 limits
 line
@@ -833,9 +882,12 @@ look
 looking
 looks
 loop
+loosened
+loses
 loss
 lowercase
 machine
+machines
 made
 magic
 main
@@ -867,6 +919,7 @@ measure
 measures
 mechanism
 medium
+memo
 memory
 mentions
 merge
@@ -878,6 +931,7 @@ metadata
 method
 metric
 metrics
+midnight
 mig
 migrate
 migration
@@ -956,6 +1010,11 @@ observable
 october
 ofccp
 off
+offboard
+offered
+offers
+offline
+offset
 old
 older
 onboard
@@ -979,6 +1038,7 @@ org
 organization
 origin
 original
+orphan
 other
 our
 out
@@ -999,6 +1059,7 @@ owner
 owners
 ownership
 owns
+pack
 package
 page
 pages
@@ -1015,6 +1076,11 @@ partnerships
 parts
 pass
 passed
+passes
+passing
+past
+paste
+pasteable
 patch
 patched
 patches
@@ -1023,9 +1089,12 @@ paths
 pathspec
 pattern
 patterns
+pause
+paying
 payload
 pcaob
 pecr
+pem
 pending
 people
 per
@@ -1056,6 +1125,7 @@ planning
 plans
 platform
 plugin
+plural
 pnpm
 poc
 point
@@ -1079,6 +1149,7 @@ primary
 principal
 print
 printed
+prior
 prioridad
 privacy
 private
@@ -1117,6 +1188,7 @@ prune
 psd
 public
 publish
+publishable
 published
 publisher
 publishes
@@ -1145,6 +1217,9 @@ race
 raid
 rails
 ran
+random
+range
+rank
 raw
 reach
 read
@@ -1158,10 +1233,15 @@ ready
 real
 reason
 reasons
+reassigned
 rebase
 rebuild
 rebuilding
 received
+receives
+recent
+recognise
+recognize
 recommend
 recommendation
 reconcile
@@ -1171,6 +1251,7 @@ recording
 records
 recurrence
 recurring
+recursive
 red
 redirect
 redirected
@@ -1200,6 +1281,9 @@ rejected
 rejection
 relative
 release
+released
+releases
+relies
 remote
 removal
 remove
@@ -1207,6 +1291,8 @@ removed
 rename
 render
 rendered
+renewed
+reopen
 repair
 repeatable
 replace
@@ -1229,6 +1315,7 @@ requires
 rerun
 research
 reservation
+reservations
 reserve
 reset
 resolves
@@ -1242,6 +1329,7 @@ restores
 result
 results
 resume
+retained
 retire
 retired
 retry
@@ -1249,6 +1337,7 @@ return
 reuse
 rev
 revert
+reverted
 review
 reviewed
 reviewer
@@ -1301,12 +1390,16 @@ scripts
 seal
 search
 second
+seconds
 secret
 secrets
 section
 security
 sed
 seed
+seen
+segment
+select
 selected
 selection
 self
@@ -1358,6 +1451,7 @@ skip
 skipped
 slack
 slash
+sleep
 sli
 slug
 slugs
@@ -1369,6 +1463,8 @@ sources
 space
 spec
 specific
+specs
+spending
 split
 splits
 spoken
@@ -1428,6 +1524,7 @@ switch
 symlink
 symlinks
 sync
+synced
 syncs
 system
 systems
@@ -1539,6 +1636,8 @@ unclassified
 uncovered
 undefined
 under
+undo
+unexplained
 uninstall
 unique
 unit
@@ -1562,6 +1661,7 @@ upgrade
 upgrades
 ups
 upstream
+urgent
 uri
 url
 urls
@@ -1594,6 +1694,7 @@ versioning
 versions
 via
 view
+views
 visible
 vitest
 vocabulary
@@ -1609,6 +1710,7 @@ way
 ways
 web
 week
+weeks
 were
 what
 when

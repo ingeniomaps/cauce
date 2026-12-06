@@ -22,6 +22,14 @@ test('el consejo de upgrade corresponde a quién posee cada archivo', () => {
   assert.match(rule, /escribí la tuya al/, 'una regla del sistema se sobrescribe al lado')
   assert.doesNotMatch(rule, /configuración de tu runner/, 'y no recibe el consejo del runtime')
 
+  // Caso 573: una ADR del sistema no se reemplaza al lado, así que no recibe el consejo del override.
+  const decision = adviceFor(['planning/adr/system/OPS-002-runtime-autocontenido-y-neutral-al-runner.md'])
+  assert.match(decision, /ADR propia en planning\/adr\/ que documente la excepción/)
+  assert.doesNotMatch(decision, /override explícito/)
+  const both = adviceFor(['planning/adr/system/OPS-002-x.md', 'planning/rules/system/process.md'])
+  assert.match(both, /escribí la tuya al/, 'con una regla además, la regla recibe el suyo')
+  assert.match(both, /ADR propia en planning\/adr\//, 'y la ADR, el suyo')
+
   const guard = adviceFor(['automatization/hooks/guard-verify.sh'])
   assert.match(guard, /configuración de tu runner/)
   assert.doesNotMatch(guard, /override explícito/)

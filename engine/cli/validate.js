@@ -42,6 +42,11 @@ const LN = require('../planning/lines')
 const EM = require('../planning/epic-milestones')
 const CK = require('../planning/checkpoints')
 const HA = require('../planning/human-actions')
+const PE = require('../planning/people')
+const V = require('../planning/view')
+const ST = require('../planning/state')
+const RV = require('../planning/reviews')
+const TC = require('../planning/tree-check')
 const OW = require('../automation/own-workflows')
 const CT = require('./contract')
 const { fail, planningRoot, TODAY, REFUSED } = require('./io')
@@ -49,6 +54,22 @@ const { fail, planningRoot, TODAY, REFUSED } = require('./io')
 // Un lint con `--fix` no lo corre `verify` cuando el commit coincide con el árbol, porque escribiría en él
 // (caso 240). Un hook no tiene cómo avisar sin frenar, así que lo dice `check`: si no, el gate se saltea en
 // silencio y el commit pasa sin lint. Una raíz que declara su `verify` corre ése y no los del stack (caso 547).
+// Mi reserva del árbol sobre una tarea ya cerrada: queda así cuando la cerró quien la revisó, que no toca lo ajeno
+// (caso 601). No reserva nada, y la suelta su dueño. Sólo ese aviso: los otros de `CL.warnings` son para ops.
+function closedReservations(view, doneRead) {
+  if (!view.tree || !view.tree.me) return []
+  const closed = V.done(view, doneRead).set
+  return V.claims(view).filter((one) => one.scope !== 'ops' && closed.has(one.slug))
+    .map((one) => `${one.scope}/${one.at}: ${one.slug} ya está en done/; soltala con \`ops release\``)
+}
+
+// Las reservas propias que quedaron de un hito que ya no tengo (caso 618): no ocupan, y su dueño las suelta.
+function orphanReservations(view) {
+  if (!view.tree || !view.tree.me) return []
+  return ST.orphans(V.claims(view), V.backlog(view)).map(({ claim, milestone }) => `${claim.scope}/${claim.at}: tu `
+    + `reserva de ${claim.slug} es de ${milestone}, un hito que ya no tenés: soltala con \`ops release\``)
+}
+
 function lintThatWrites(opsDir, workspace) {
   if (typeof workspace.verify === 'string' && workspace.verify.trim()) return []
   let lint
@@ -143,7 +164,9 @@ function check(dir, cli) {
   const epics = P.readEpics(root)
   const milestones = BK.readBacklog(root)
   const done = P.readDone(root)
-  errors.push(...B.validate(path.join(root, 'business-rules')))
+  const overrides = O.overrides(path.resolve(root, '..'))
+  const replacedRules = overrides.filter((one) => one.collection === 'planning/business-rules').map((one) => one.system)
+  errors.push(...B.validate(path.join(root, 'business-rules'), replacedRules))
   const lineage = B.lineage(path.join(root, 'business-rules'))
   errors.push(...lineage.errors)
   warnings.push(...lineage.warnings)
@@ -165,19 +188,32 @@ function check(dir, cli) {
   const humanActions = HA.read(root)
   errors.push(...HA.errors(root, humanActions))
   warnings.push(...LN.mergeWarnings(root, milestones, humanActions.filter((row) => !row.file).length))
+  // Lo que `done` acaba de cerrar puede estar en el árbol de tareas: se busca en la unión, que sin árbol es lo de ops.
+  const view = V.of(root)
+  const doneRead = V.doneSources(view, done)
+  // Un WIP sobre una tarea del árbol la nombra donde ops no la tiene: se busca también en la vista (caso 601), y en las
+  // tareas ajenas que se publicaron en Review, que son lo que revisa quien tiene ese WIP (caso 605).
+  const treeSlugs = view.tree ? new Set([...V.backlog(view).flatMap((one) => one.tasks).map((task) => task.slug),
+    ...V.done(view, doneRead).set, ...RV.reviewing(root).map((one) => one.slug)]) : new Set()
   errors.push(...PC.validateState({
     epics, milestones, done, wips, roles, adopted: new Set(adopted),
-    humanActions: humanActions.filter((row) => !row.file || row.valid),
+    humanActions: humanActions.filter((row) => !row.file || row.valid), treeSlugs,
   }))
   errors.push(...PC.closedErrors(cli.value('--closed').split(',').map((one) => one.trim()).filter(Boolean),
-    { milestones, done }))
+    { milestones: V.backlog(view), done: V.done(view, doneRead) }))
   warnings.push(...AD.report({ done, epics, adopted }))
   warnings.push(...DE.doneCeremonyWarnings(done, new Set(adopted)))
   warnings.push(...DE.unprovenWarnings(done, new Set(adopted)))
   // Antes de que el recorrido pague Build para descubrirlo en Verify. Cuesta un regex sobre la cola y
   // corre en los cuatro carriles, incluidos los que saltean Ready (caso 140).
   warnings.push(...PC.unverifiableAcceptance(milestones))
-  warnings.push(...PC.staleWips(wips, done))
+  // Lo hecho es la unión: una tarea del árbol que cerró quien la revisó deja el WIP de quien la construyó apuntándola.
+  warnings.push(...PC.staleWips(wips, V.done(view, doneRead)))
+  if (view.tree) warnings.push(...unmigrated(root, milestones, humanActions))
+  // El árbol de una revisión que cerró otra persona no lo retira ningún cierre de esta máquina (caso 636).
+  if (view.tree) {
+    warnings.push(...require('../core/review-trees').leftover(path.resolve(root, '..'), V.done(view, doneRead).set))
+  }
   warnings.push(...require('../planning/links').linkWarnings(path.resolve(root, '..')))
   warnings.push(...R.coverageWarnings(path.resolve(root, '..'), done))
   errors.push(...DE.surfaceWithoutTests(done.entries, R.commitFiles(path.resolve(root, '..')), new Set(adopted)))
@@ -192,15 +228,13 @@ function check(dir, cli) {
   // la bloquea para siempre. Lo primero es error; lo segundo avisa, porque abandonar no es un defecto.
   const claims = CL.read(root)
   errors.push(...CL.validate({ claims, milestones, done }))
-  // Si la rama de cada tarea tomada se movió, que es lo único barato que distingue una tarea larga de
+  // Si cada tarea tomada tiene commits nuevos, que es lo único barato que distingue una tarea larga de
   // una abandonada. Sin repositorio resoluble el mapa queda vacío y el aviso vuelve a mirar sólo la
   // fecha, que es lo que había antes: degrada, no rompe.
-  const activity = new Map()
-  for (const claim of claims.filter((one) => !done.set.has(one.slug))) {
-    const at = R.lastCommit(R.repoOf(path.join(root, '..'), claim.service), CL.branchOf(claim.slug))
-    if (at) activity.set(claim.slug, at)
-  }
+  const held = claims.filter((one) => !done.set.has(one.slug))
+  const activity = R.taskActivity(path.join(root, '..'), held, CL.taskBranch, CL.activitySince(held))
   warnings.push(...CL.warnings({ claims, done, today: TODAY(), activity }))
+  warnings.push(...closedReservations(view, doneRead), ...orphanReservations(view))
   const recurring = RC.read(root)
   errors.push(...RC.validate(recurring))
   errors.push(...LS.validate(root))
@@ -243,7 +277,8 @@ function check(dir, cli) {
   warnings.push(...SR.looseRuleHeadings(root))
   // Sobrescribir una entrada de system/ es legítimo y esperado; lo que no puede pasar es que
   // ocurra en silencio, porque esa entrada deja de recibir las mejoras del toolkit.
-  for (const override of O.overrides(path.resolve(root, '..'))) {
+  // Una ADR no se reemplaza por nombre, y el error de su nombre ya dice el camino: avisar «override» lo contradiría.
+  for (const override of overrides.filter((one) => one.collection !== 'planning/adr')) {
     // Y con qué se queda el proyecto: un override sano redefine lo que reemplaza, y el que deja IDs
     // afuera los retira sin decirlo. Nombrarlos es lo único que separa una decisión de un descuido.
     const retired = override.collection === 'planning/rules'
@@ -268,6 +303,25 @@ function check(dir, cli) {
 
   warnings.push(...OB.missingSections(path.resolve(root, '..')))
   warnings.push(...OB.orphanCredentials(path.resolve(root, '..')))
+  // Lo que impide leer el árbol de tareas: sin él, la cola se arma sólo con ops y nadie lo nota.
+  errors.push(...V.errors(view))
+  // El registro de personas no lo exige nadie todavía; si está, se valida, porque el árbol de tareas decide con él.
+  const people = PE.read(path.resolve(root, '..'))
+  // El que no se puede leer ya lo dijo el árbol, arriba, si el modo está prendido.
+  const found = people ? (people.error ? [people.error] : PE.errors(people.registry)) : []
+  errors.push(...found.filter((one) => !errors.includes(one)))
+  // Sin «yo» no hay reparto entre lo propio y lo ajeno, y lo que lo impide ya es un error de arriba.
+  if (view.tree && view.tree.mounted && view.tree.me) {
+    const remote = () => {
+      const main = require('./tasks-sync').opsBranch(path.resolve(root, '..'))
+      const read = main && require('./tasks-mark').opsDone(path.resolve(root, '..'), main)
+      return read ? { slugs: read.slugs, name: `origin/${main}` } : null
+    }
+    const tree = TC.check(view.tree.dir, view.tree.me.key, { epics, roles, registry: people.registry, done: doneRead,
+      remote })
+    errors.push(...tree.errors)
+    warnings.push(...tree.warnings)
+  }
 
   if (cli.has('--json')) {
     console.log(JSON.stringify({
@@ -290,6 +344,25 @@ function check(dir, cli) {
     `✓ planning válido: ${epics.length} épica(s), ${backlog.length} tarea(s) en cola, ` +
       `${done.entries.length} terminada(s)`,
   )
+}
+
+// Con el modo prendido, la cola de ops se sigue tomando con la mecánica de antes hasta que se migra (caso 637), y su
+// inbox y sus acciones humanas quedan fuera de todo alcance del árbol (caso 638): lo que `ops tasks migrate` llevaría.
+function unmigrated(root, milestones, humanActions) {
+  // Una entrada bajo un título de dos secciones está en las dos listas, y se lleva una vez.
+  const entries = new Set(Object.values(P.inboxSections(root).entries).flat()).size
+  const pending = humanActions.filter((row) => row.file && row.valid && !row.resolved).length
+  const parts = [milestones.length && `${milestones.length} hito(s) en cola`,
+    entries && `${entries} entrada(s) de inbox`, pending && `${pending} acción(es) humana(s) pendiente(s)`]
+    .filter(Boolean)
+  if (!parts.length) return []
+  const why = [
+    milestones.length && 'los hitos se toman con la mecánica de antes (claims/ de ops, commit y push a mano)',
+    (entries || pending) && `${[entries && 'el inbox', pending && 'las acciones humanas'].filter(Boolean)
+      .join(' y ')} no ${entries && !pending ? 'está' : 'están'} en ningún alcance del árbol`].filter(Boolean)
+  return [`el planning/ de ops tiene ${parts.slice(0, -1).join(', ')}${parts.length > 1 ? ' y ' : ''}${parts.at(-1)} `
+    + `con el modo de tareas prendido: ${why.join('; ')}. Llevalos al árbol con ops tasks migrate <ops-root> --to `
+    + '<alcance>, que sin --apply sólo los lista.']
 }
 
 module.exports = { check }

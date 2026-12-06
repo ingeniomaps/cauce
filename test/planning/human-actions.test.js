@@ -136,3 +136,19 @@ test('check rechaza la fila que una fusión por unión devolvió a pendiente', (
     '| t-auth | pendiente | QA | falta la cuenta de pruebas |'), 'otro bloqueo')
   assert.deepEqual(revived(), [])
 })
+
+// Caso 611.
+test('el lector lee for y urgent, y sólo la urgent pendiente para otra persona la bloquea', () => {
+  const HA = require('../../engine/planning/human-actions')
+  const file = (fields, status = 'pendiente') => HA.parse('ana.x.md', `---\ntask: cobrar\nstatus: ${status}\n`
+    + `origin: manual\n${fields}---\nDar acceso.\n`)
+  const row = file('for: beto\nurgent: true\n')
+  assert.deepEqual([row.task, row.for, row.urgent, row.action], ['cobrar', 'beto', 'true', 'Dar acceso.'])
+  assert.equal(HA.blocksOther(row, 'ana'), true)
+  assert.equal(HA.blocksOther(row, 'beto'), false, 'para quien la escribió no bloquea a nadie')
+  assert.equal(HA.blocksOther(file('for: beto\n'), 'ana'), false, 'sin urgent')
+  assert.equal(HA.blocksOther(file('urgent: true\n'), 'ana'), false, 'sin for')
+  assert.equal(HA.blocksOther(file('for: beto\nurgent: "true"\n'), 'ana'), true, 'entre comillas')
+  assert.equal(HA.blocksOther(file('for: beto\nurgent: true\n', 'resuelta'), 'ana'), false, 'resuelta')
+  assert.deepEqual([file('').for, file('').urgent], ['', ''])
+})

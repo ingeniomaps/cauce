@@ -96,13 +96,18 @@ invariantes.
     ni la tarea ni el WIP lo saben. Quien construye saltea Review y QA, que son de quien revisa, y se detiene acá
     con el WIP en `phase: Review`. Quien revisa toma la tarea por ese estado, corre Review, Verify y QA sobre lo
     commiteado y hace Done; si no aprueba, no corrige: anota los hallazgos en `## Bloqueos` del WIP y lo devuelve a
-    `phase: Build` (`delivery/teamwork.md`, «Una sesión construye y otra revisa»).
+    `phase: Build` (`delivery/teamwork.md`, «Una sesión construye y otra revisa»). Con el árbol de tareas quien revisa
+    puede estar en otra máquina: quien construye empuja la rama y corre `ops review <planning> <tarea> --pr <url>`, y
+    quien revisa corre `/autobuild --role review --task <tarea>`, que trae la rama con `ops review-take` y cierra con
+    `ops done --reviewer` (`delivery/tasks.md`, «Revisar la tarea de otra persona»).
 13. Done: sacar la tarea de la cola, escribir su evidencia en `done/<slug>.md`, limpiar WIP, soltar
     el reclamo y cerrar la épica si no le queda ninguna historia abierta. `ops done <planning> <tarea>
     --fields <archivo>` —con `--line` en una sesión de línea— hace las cinco en una llamada: el archivo
     lleva una línea `campo: valor` por cada campo que juzgaste —done, qa, tests, commit, review,
     critique, y decisions si hubo alguna—, y acept, fecha y lane los lee del disco; si algo está mal no escribe nada. No
-    commitea. El estado de planning se
+    commitea, salvo con el árbol de tareas: ahí no edita el hito ni la épica, y publica en el momento el cierre que
+    otra persona espera, y lo demás sale con el cierre del día (`delivery/tasks.md`, «Cuándo se publica»). Sin el
+    árbol, el estado de planning se
     commitea en la rama en la que está el repositorio de la instancia. Si ésa es una rama viva que no
     admite push, va a **una** rama de trabajo que se acumula, con un solo PR abierto: la que ya exista,
     y no una nueva por cada cambio de estado.
@@ -185,9 +190,9 @@ saltar. Una tarea mal marcada `express` es justamente la que se salta la fase do
 Toda parada se nombra con una de éstas, en cualquier runner. Van agrupadas por familia, que es el tramo donde
 paró y lo primero que dice quién la destraba:
 
-- **Arranque** — no se pudo leer el contrato, el estado o el adaptador, o el pedido nombra un rol que no existe:
-  `adapter-stale` · `agent-unavailable` · `contract-unavailable` · `context-unavailable` · `root-unreadable` ·
-  `role-unknown`
+- **Arranque** — no se pudo leer el contrato, el estado o el adaptador, o el pedido nombra un rol que no existe o una
+  tarea que no se puede revisar: `adapter-stale` · `agent-unavailable` · `contract-unavailable` · `context-unavailable` ·
+  `root-unreadable` · `role-unknown` · `task-unknown`
 - **Cola** — hay trabajo y no se pudo tomar: `queue-unavailable` · `claim-stuck` · `manual-held` ·
   `manual-critical` · `worktree-failed` · `review-not-ready`
 - **Persona** — lo que sigue lo decide o lo aprueba alguien, o lo revisa otra sesión: `awaiting-review` ·
@@ -199,8 +204,9 @@ paró y lo primero que dice quién la destraba:
   `critique-unbacked` · `wip-malformed` · `wip-not-persisted`
 - **Construcción** — lo construido no se puede dar por bueno: `build-blocked` · `build-closed-task` ·
   `build-unproven` · `edge-unproven`
-- **Revisión** — la revisión no aprobó, o aprobó sin respaldo, o quien revisa la devolvió: `review-blocked` ·
-  `review-failed` · `review-unbacked` · `review-unverified` · `review-returned`
+- **Revisión** — la revisión no aprobó, o aprobó sin respaldo, o quien revisa la devolvió, o desde otra máquina dejó
+  sus hallazgos para el PR: `review-blocked` · `review-failed` · `review-unbacked` · `review-unverified` ·
+  `review-returned` · `review-findings`
 - **Verificación** — un criterio sin prueba, una prueba que no corrió o un QA en rojo: `verify-failed` ·
   `verify-hollow` · `verify-untested` · `acceptance-ambiguous` · `qa-failed`
 - **Cierre** — el trabajo está y no se pudo commitear o cerrar: `commit-failed` · `planning-check-failed` ·

@@ -5,19 +5,19 @@
 // que fija el protocolo. Vivía en el CLI, donde nadie podía ejercitarlo sin lanzar un proceso.
 
 const P = require('./parser')
-const HA = require('./human-actions')
-const BK = require('./backlog')
-const C = require('./claims')
+const V = require('./view')
 
+// Con árbol de tareas, la cola, lo hecho, los reclamos y el inbox salen de la vista compuesta; lo demás es de ops.
 function snapshot(root) {
-  const milestones = BK.readBacklog(root)
+  const view = V.of(root)
+  const milestones = V.backlog(view)
   return {
     epics: P.readEpics(root),
     milestones,
-    done: P.readDone(root),
+    done: V.done(view),
     wips: P.readWips(root),
-    inbox: P.readInbox(root),
-    claims: C.read(root),
+    inbox: V.inbox(view),
+    claims: V.claims(view),
     queued: new Set(milestones.flatMap((m) => m.tasks.map((t) => t.slug))),
   }
 }
@@ -25,9 +25,20 @@ function snapshot(root) {
 
 // Acciones humanas que todavía bloquean: las pendientes y también las mal escritas, porque una fila
 // cuyo estado no se entiende no se puede dar por resuelta. `check` es quien las nombra.
+// En modo de tareas, cada una dice además para quién es y si es urgente (caso 611).
 function pendingHumanActions(root) {
-  return HA.read(root).filter((row) => !row.resolved)
-    .map((row) => ({ task: row.task, state: row.state, action: row.action }))
+  const view = V.of(root)
+  const tree = Boolean(view.tree)
+  return V.human(view).filter((row) => !row.resolved)
+    .map((row) => ({ task: row.task, state: row.state, action: row.action,
+      ...(tree && row.for ? { for: row.for } : {}), ...(tree && row.urgent === 'true' ? { urgent: true } : {}) }))
+}
+
+// La línea `HUMAN` de `context`. La que es para quien lee, por su clave o por un rol suyo, lo dice (caso 611).
+function humanLine(action, me) {
+  const to = !me || !action.for ? '' : action.for === me.key ? 'vos'
+    : me.roles.includes(action.for) ? `vos, como ${action.for}` : ''
+  return `HUMAN  ${action.task}: ${action.action}${to ? ` (para ${to}${action.urgent ? ', urgente' : ''})` : ''}`
 }
 
 
@@ -51,15 +62,45 @@ function ownWip({ wips = [], done }, runner) {
   return { wip: stale ? null : own, stale }
 }
 
-function currentTask({ milestones, done, wips = [], claims = [] }, blockers = [], runner = '') {
+// Las reservas propias de un hito compartido que quien las hizo ya no tiene: lo soltó quien lidera (caso 618) o él
+// mismo desde otra máquina (caso 620). Quedan en su carpeta, que nadie más toca, y no ocupan: tomarlas por propias le
+// daría a esta máquina una tarea de un hito que ahora es de otra persona, o de nadie.
+function orphans(claims, milestones) {
+  const away = new Map(milestones.filter((one) => V.shared(one) && !one.mine)
+    .flatMap((one) => one.tasks.map((task) => [task.slug, V.idOf(one)])))
+  return claims.filter((one) => one.scope && one.scope.startsWith('people/') && away.has(one.slug))
+    .map((claim) => ({ claim, milestone: away.get(claim.slug) }))
+}
+
+// La tarea de un WIP que quedó en un hito trabajado desde otra máquina, con ese hito y esa máquina (caso 620).
+function strandedOf(milestones, slug) {
+  const milestone = milestones.find((one) => one.tasks.some((task) => task.slug === slug))
+  return { task: slug, milestone: V.idOf(milestone), machine: milestone.held.machine || '' }
+}
+
+function currentTask({ milestones, done, wips = [], claims: all = [] }, blockers = [], runner = '') {
+  const orphaned = new Set(orphans(all, milestones).map((one) => one.claim))
+  const claims = all.filter((one) => !orphaned.has(one))
   // El plan de otro runner no es asunto de éste: leerlo como propio era lo que le entregaba a un agente
   // la tarea que otro estaba construyendo, con el WIP ajeno adentro y diciéndole que estaba libre.
   const { wip } = ownWip({ wips, done }, runner)
-  const queue = milestones.flatMap((milestone) => milestone.tasks.map((task) => ({ ...task, hito: milestone.slug })))
+  // Con árbol de tareas, cada tarea dice de qué carpeta salió (caso 569); sin él, la tarea de siempre.
+  const origin = (milestone) => (milestone.base ? { base: milestone.base, scope: milestone.scope } : {})
+  const queue = milestones.flatMap((milestone) => milestone.tasks
+    .map((task) => ({ ...task, hito: milestone.slug, ...origin(milestone) })))
   const mine = new Set(claims.filter((one) => runner && one.runner === runner).map((one) => one.slug))
   // El reclamo entero y no sólo su dueño: quién lo tomó alcanza para decir que la tarea está ocupada, y
   // no para decir cómo volver a ella. Eso lo dice el id desde el que se tomó, que vive en el mismo archivo.
   const others = new Map(claims.filter((one) => !mine.has(one.slug)).map((one) => [one.slug, one]))
+  // Y la tarea de un hito compartido que reclamó otra persona: el reclamo es del hito entero (caso 592). O que reclamé
+  // yo desde otra máquina, que `claim` niega igual: si la cola la ofreciera, se vería recién al reservarla (caso 602).
+  for (const milestone of milestones.filter((one) => V.heldByOther(one) || V.elsewhere(one))) {
+    const away = V.elsewhere(milestone) ? { away: true, machine: milestone.held.machine } : {}
+    for (const task of milestone.tasks.filter((one) => !others.has(one.slug))) {
+      others.set(task.slug, { slug: task.slug, owner: milestone.held.owner, runner: '', milestone: V.idOf(milestone),
+        ...away })
+    }
+  }
   // Lo que es de la sesión no se le ofrece a un runner: tomarla es lanzar el recorrido que `manual` existe
   // para evitar (caso 380). Queda fuera de `pending`, así que tampoco se cuenta como tomada ni en espera; un WIP
   // sobre ella sigue mandando.
@@ -69,7 +110,11 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
   // soltarla— se nombra aparte: sin eso, el reclamo siguiente se niega con «este runner ya tiene» sobre una
   // tarea que ninguna línea de `context` mostraba.
   const manualHeld = manual.filter((slug) => mine.has(slug))
-  if (wip) {
+  // Lo que este runner reservó, o planeó, en un hito que ahora se trabaja desde otra máquina no es su tarea: `done` lo
+  // niega (caso 620). Tampoco se le ofrece otra, porque `claim` la negaría por la que ya tiene.
+  const awayTasks = new Set(milestones.filter(V.elsewhere).flatMap((one) => one.tasks.map((task) => task.slug)))
+  const stuck = wip ? awayTasks.has(wip.task) : [...mine].some((slug) => awayTasks.has(slug) && !done.set.has(slug))
+  if (wip && !stuck) {
     const active = queue.find((task) => task.slug === wip.task)
       || {
         slug: wip.task, hito: '', tier: wip.lane || '', cast: { build: '', review: [] },
@@ -83,9 +128,11 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
   // le ofrece a nadie, y en particular no a otro runner: lo que sigue a una tarea en vuelo es trabajo
   // del que la tiene, y dárselo a otro produce dos ramas que se van a pisar al integrar.
   const ready = (task) => (task.depends || []).every((dep) => done.set.has(dep))
-  const claimed = pending.find((task) => mine.has(task.slug))
+  const claimed = stuck ? null : pending.find((task) => mine.has(task.slug))
   return {
-    task: claimed || pending.find((task) => !others.has(task.slug) && ready(task)) || null,
+    task: stuck ? null : claimed || pending.find((task) => !others.has(task.slug) && ready(task)) || null,
+    // El plan en vuelo que quedó así, con su hito: `context` lo nombra, porque no lo ofrece y sin eso calla.
+    stranded: stuck && wip ? strandedOf(milestones, wip.task) : null,
     // Que la tarea devuelta ya sea mía o esté libre cambia lo que corresponde hacer con ella, y desde
     // afuera las dos se ven igual.
     claimed: Boolean(claimed),
@@ -97,8 +144,11 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
     // los dos: el id crudo, que es lo que se exporta para volver, y el plan que ese id dejó, si lo dejó.
     taken: pending.filter((task) => others.has(task.slug)).map((task) => {
       const claim = others.get(task.slug)
-      const plan = wips.find((one) => one.task === task.slug && one.runner === P.wipName(claim.runner))
-      return { slug: task.slug, owner: claim.owner, runner: claim.runner, wip: plan ? `${plan.runner}.md` : '' }
+      const plan = claim.runner && wips.find((one) => one.task === task.slug && one.runner === P.wipName(claim.runner))
+      return { slug: task.slug, owner: claim.owner, runner: claim.runner, wip: plan ? `${plan.runner}.md` : '',
+        ...(claim.milestone ? { milestone: claim.milestone } : {}),
+        ...(claim.away ? { away: true, machine: claim.machine, ...(mine.has(task.slug) ? { reserved: true } : {}) }
+          : {}) }
     }),
     // Lo que espera a otra tarea, con cuál y quién la tiene: la tercera causa por la que una cola puede
     // no ofrecer nada, y `context` las distingue por la misma razón que distingue las otras dos.
@@ -121,10 +171,10 @@ function currentTask({ milestones, done, wips = [], claims = [] }, blockers = []
 // `automation check`, para poder decir que ese guard está inerte. Vive acá y no en el guard porque con
 // dos copias una se pudre y el reporte anuncia una condición distinta de la que el guard aplica.
 function hasTasks(root) {
-  return BK.readBacklog(root).some((milestone) => milestone.tasks.length > 0)
-    || P.readDone(root).entries.length > 0
+  const view = V.of(root)
+  return V.backlog(view).some((milestone) => milestone.tasks.length > 0) || V.done(view).entries.length > 0
 }
 
 
 module.exports = {
-  ownWip, snapshot, pendingHumanActions, currentTask, hasTasks }
+  ownWip, snapshot, pendingHumanActions, humanLine, currentTask, hasTasks, orphans }

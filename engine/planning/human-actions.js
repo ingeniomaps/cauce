@@ -42,12 +42,19 @@ function parse(name, raw) {
   const repeated = ['task', 'status', 'origin'].filter((key) => all(key).length > 1)
   const state = field('status')
   const known = repeated.includes('status') ? '' : (state.match(STATE) || [])[1] || ''
+  // `for` y `urgent` los escribe una acción para otra persona en el árbol de tareas (caso 611); sin la clave `tasks`
+  // nadie los mira, y la fila se lee como siempre.
   return {
     task: field('task'), state, origin: field('origin'), action: oneLine(text.slice((front[0] || '').length)),
     valid: Boolean(known), resolved: known.toLowerCase() === 'resuelta', raw: '', file: `${DIR}/${name}`,
-    readable: Boolean(front[0]), repeated,
+    readable: Boolean(front[0]), repeated, for: field('for'), urgent: field('urgent'),
   }
 }
+
+// La que bloquea a otra persona o rol y por eso sale en el momento (plan de equipos grandes, sección 8): pendiente,
+// `urgent: true` y un `for` que no es `key`, la clave de quien la escribió.
+const blocksOther = (row, key) => row.valid && !row.resolved && row.urgent === 'true' && Boolean(row.for)
+  && row.for !== key
 
 const entries = (dir) => {
   try { return fs.readdirSync(path.join(dir, DIR), { withFileTypes: true }) } catch { return [] }
@@ -122,4 +129,4 @@ function unrecorded(dir, rows) {
 const asRow = (row) => row.raw
   || `| ${[row.task, row.state, row.origin, row.action].map((cell) => cell.replace(/(?<!\\)\|/g, '\\|')).join(' | ')} |`
 
-module.exports = { DIR, ARCHIVE, read, errors, unrecorded, asRow }
+module.exports = { DIR, ARCHIVE, read, errors, unrecorded, asRow, parse, blocksOther }

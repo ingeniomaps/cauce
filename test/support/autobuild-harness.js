@@ -165,7 +165,7 @@ async function runFlow(changes = {}, options = {}) {
     // R29 nombra de la precondición de un caso. Caso 087.
     await new Promise((resolve) => { setImmediate(resolve) })
     asked.push(key)
-    prompts.push({ key, prompt, agentType: options.agentType || '' })
+    prompts.push({ key, prompt, agentType: options.agentType || '', schema: options.schema })
     // `silent` simula el agente que se lanza y no contesta. Sin él no hay forma de medir qué hace el
     // recorrido cuando la escritura que deja el rastro de una parada no ocurre, que es la mitad del
     // caso 087 que no se ve mirando la corrida feliz.

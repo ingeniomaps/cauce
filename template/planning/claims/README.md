@@ -69,3 +69,24 @@ de otra forma— el aviso vuelve a mirar sólo la fecha. Degrada a lo que había
 
 Soltarlo es borrar el archivo a mano, y `ops release` se niega a hacerlo por vos: liberar el trabajo de
 otro es una decisión, no un comando.
+
+## Con el árbol de tareas
+
+Con la clave `tasks` en `ops.config.json` se reclama el hito, no la tarea: `ops claim` publica `claims/<hito>.md` en la
+raíz del árbol, y la tarea se reserva en tu carpeta, `people/<vos>/claims/<tarea>.md`, con el mismo `owner` y `runner`
+de arriba —`owner` es ahí tu clave del registro de personas, no el email—. Esta carpeta de ops queda para lo que todavía
+se toma con la mecánica de antes. El reclamo viejo de un hito lo suelta quien lidera su alcance con `ops release`, sin
+borrar nada a mano. Todo eso está en `delivery/tasks.md`.
+
+Cuando la tarea pasa a Review para que la revise otra persona, `ops review <planning> <tarea> --pr <url>` escribe en la
+reserva tres campos y la publica en el momento:
+
+```markdown
+phase: review
+branch: task/cobrar
+pr: https://github.com/acme/pagos/pull/42
+```
+
+`phase: review` es lo que busca quien revisa —`ops review-take` se niega sin él—, `branch` es la rama que se empujó,
+`task/<tarea>` si no se dice otra con `--branch`, y `pr` es por donde quien revisa lee el código. La reserva la lee toda
+la organización: `--pr` se niega con usuario, clave, query o fragmento en el enlace.

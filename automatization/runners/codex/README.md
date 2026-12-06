@@ -15,6 +15,14 @@ Codex guarda la confianza contra el hash del archivo y saltea en silencio lo nue
 una sesión y usá `/hooks` para revisarlos y confiarlos; hay que repetirlo cada vez que el wiring cambie,
 porque cambia el hash. No se usa `--dangerously-bypass-hook-trust`.
 
+**Y el proyecto también se confía.** Con `codex-cli` 0.169.0, `codex exec` en una carpeta sin confiar saltea su
+`.codex/`: los hooks no corren, ni siquiera saltándose su confianza con `--dangerously-bypass-hook-trust` (medido en el
+caso 583), y según las notas de esa versión tampoco se lee la config del proyecto, que es donde vive el bloque del
+sandbox de abajo. Vale la carpeta o la raíz git que la contiene —en un worktree, también el repo principal—, por su ruta
+real; una de más arriba no. `codex exec --trust` una vez la guarda, y abrir `codex` ahí y aceptar «Trust this folder?»
+escribe lo mismo; `automation doctor` da error mientras falte. Fuera de un repositorio git, `codex exec` pide además
+`--skip-git-repo-check`.
+
 **El sandbox y `.git`.** Con `-s workspace-write`, Codex monta `.git` en sólo lectura, y una tarea no puede cortar
 su rama ni commitear: medido con `codex-cli` 0.163.0, `git switch -c` da `Read-only file system`. `install` escribe en
 `.codex/config.toml` un bloque entre `# >>> cauce` y `# <<< cauce` con `sandbox_workspace_write.writable_roots`: el

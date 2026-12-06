@@ -15,4 +15,33 @@ function fakeCommand(dir, name, script) {
   return file
 }
 
-module.exports = { fakeCommand }
+// Credenciales con la forma de cada formato que `secret-scan.js` busca, armadas al correr (caso 591): con la forma
+// completa en un archivo trackeado, el escaneo de este repositorio daría positivo. `body` no tiene prefijo, así que
+// solo no es ninguna; las claves privadas son reales y no salen de la corrida.
+function fakeSecrets() {
+  const { generateKeyPairSync, randomBytes } = require('node:crypto')
+  const body = 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'
+  const pem = (type, options) => generateKeyPairSync(type, { modulusLength: 1024, namedCurve: 'prime256v1' })
+    .privateKey.export(options)
+  const lines = randomBytes(300).toString('base64').match(/.{1,70}/g).join('\n')
+  const dash = '-'.repeat(5)
+  return {
+    github: ['ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_', 'github_pat_'].map((one) => `${one}${body}`),
+    gitlab: ['glpat', 'gldt', 'glrt', 'glrtr', 'glcbt', 'glptt', 'glft', 'glimt', 'glagent', 'glwt', 'glsoat', 'glffct',
+      'gloas'].map((one) => `${one}-${body.slice(0, 24)}`),
+    aws: ['AK', 'AS'].map((one) => `${one}IAQWERTYUIOP234567`),
+    slack: ['xoxb', 'xoxp', 'xapp', 'xoxe.xapp', 'xwfp'].map((one) => `${one}-1234567890-${body}`),
+    'private-key': [
+      pem('ed25519', { type: 'pkcs8', format: 'pem' }),
+      pem('rsa', { type: 'pkcs1', format: 'pem' }),
+      pem('ec', { type: 'sec1', format: 'pem' }),
+      pem('ed25519', { type: 'pkcs8', format: 'pem', cipher: 'aes-256-cbc', passphrase: 'prueba' }),
+      // La PEM tradicional cifrada, con `Proc-Type:` y `DEK-Info:` antes del cuerpo.
+      pem('rsa', { type: 'pkcs1', format: 'pem', cipher: 'aes-256-cbc', passphrase: 'prueba' }),
+      // `export` no escribe el formato de OpenSSH: el encabezado de `ssh-keygen` sobre un cuerpo al azar.
+      `${dash}BEGIN OPENSSH PRIVATE KEY${dash}\n${lines}\n${dash}END OPENSSH PRIVATE KEY${dash}\n`,
+    ],
+  }
+}
+
+module.exports = { fakeCommand, fakeSecrets }

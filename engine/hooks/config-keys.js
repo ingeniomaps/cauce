@@ -6,7 +6,8 @@
 // próxima nace en rojo y no abierta (R27). Una subllave nueva de un objeto no: la cubre su regla, o nada.
 //
 // Cada regla devuelve qué afloja, y lo que angosta no se pregunta. Lo que devuelve va en el ítem que la persona
-// confirma o pega, así que una línea pegada abre ese valor y no cualquier cambio futuro de la llave.
+// confirma o pega, así que una línea pegada abre ese valor y no cualquier cambio futuro de la llave (qué no se ofrece
+// para pegar, en `ops-config.js`).
 
 const M = require('../core/migrations')
 
@@ -48,6 +49,18 @@ const comments = (before, after) => {
       ? [`inlineMax ${now.inlineMax ?? 'sin tope'}`] : []),
   ]
 }
+// A dónde publica la sincronización del árbol de tareas: prenderlo o cambiar de repositorio o de rama es elegir
+// un destino de push. Prenderlo sin destino también afloja, porque ya abre la carpeta propia del árbol (caso 586).
+const target = (before, after) => {
+  const on = (value) => object(value) === value
+  if (!on(after)) return []
+  const [was, now] = [object(before), object(after)]
+  // Sin `#` propio: el archivo de aprobación lo lee como comentario.
+  const to = typeof now.repo === 'string' && typeof now.branch === 'string' ? [`${now.repo} rama ${now.branch}`] : []
+  if (!on(before)) return to.length ? to : ['on']
+  // Con el modo ya prendido, sacar el destino o dejarlo a medias no publica en ningún lado: no afloja.
+  return was.repo !== now.repo || was.branch !== now.branch ? to : []
+}
 const toolkit = (before, after) => (after === 'toolkit' && before !== 'toolkit' ? ['toolkit'] : [])
 
 // La llave, qué frena, y con qué cambio deja de frenarlo. `null` es que no frena nada, o que lo cuida este mismo guard.
@@ -67,6 +80,7 @@ const KEYS = {
   comments, // comments: quitarlo apaga el guard; subir `inlineMax` lo afloja
   migrations: uncovered, // migrations
   mode: toolkit, // en `toolkit` no corre engine-writes
+  tasks: target, // el destino del push del árbol de tareas
   // Los cuida este mismo guard: el permiso de push (caso 114) y las raíces (caso 373).
   'runner.allowPush': null,
   'runner.pushToLiveBranches': null,

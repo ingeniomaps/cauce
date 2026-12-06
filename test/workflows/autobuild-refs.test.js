@@ -41,7 +41,7 @@ test('un bloqueante sin comprobar no manda a corregir y queda anotado como sospe
   const run = await flow([finding({ ref: RULE, verified: false })])
   ranToEnd(run.result)
   assert.ok(!run.asked.includes('Review|review-fix'), 'una hipótesis mandó a tocar código')
-  assert.match(prompt(run, 'Review|review-noted'), /\[sin verificar\] la clave viaja en el log/)
+  assert.match(prompt(run, 'QA|review-noted'), /\[sin verificar\] la clave viaja en el log/)
 })
 
 // La cita sin base sigue viaje marcada (R14): ni se borra el hallazgo, ni se corrige la cita en silencio.
@@ -143,7 +143,7 @@ test('la sospecha de la primera pasada llega al INBOX aunque la re-revisión no 
     finding({ detail: 'puede haber una carrera en el alta', ref: 'criterio', verified: false }),
   ])
   ranToEnd(run.result)
-  assert.match(prompt(run, 'Review|review-noted'), /\[sin verificar\] puede haber una carrera en el alta/)
+  assert.match(prompt(run, 'QA|review-noted'), /\[sin verificar\] puede haber una carrera en el alta/)
 })
 
 // La ruta como la escribe el revisor —con `./` delante— y `criterio` con mayúscula no son citas sin base.

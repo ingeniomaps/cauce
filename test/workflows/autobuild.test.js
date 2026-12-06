@@ -118,7 +118,7 @@ test('un WIP cuyos pasos el motor no cuenta no entra a construir', async () => {
   const { prompts } = await runFlow()
   const wip = prompts.find((one) => one.key === KEY.wip).prompt
   assert.match(wip, /numerados y sin tildar, uno por línea —«1\. \[ \] paso»—/)
-  assert.match(wip, /context \S+ --json" desde \S+ y reportá con qué status quedó y, en steps/)
+  assert.match(wip, /context \S+ --sync-every 10m(?: --runner-\S+ \S+)? --json" desde \S+ y reportá con qué status/)
   assert.match(wip, /Tienen que ser 1: si cuenta otra cantidad/)
 })
 

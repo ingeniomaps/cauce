@@ -25,6 +25,38 @@ diseño — eso vive en el commit y en el código.
   niega a aplicar una archivada. El caso tiene que estar nombrado en la «Evaluación» firmada, y el informe siguiente
   la lista aparte de lo descartado: el hallazgo sigue abierto y lo que se le pide es otra forma de cerrarlo.
 
+- **Con el árbol de tareas, una línea de trabajo es de una persona** (caso 633). `ops line` la declara en
+  `people/<vos>/lines/<línea>.json` del árbol, que sale con el cierre del día, y su rama es `line/<vos>-<línea>`: dos
+  personas que eligen el mismo nombre ya no empujan a la misma rama. Se niega si esa rama es de otra declaración del
+  árbol o ya existe en el remoto, y el retiro borra la declaración. Las `lines` de `ops.config.json` no declaran nada
+  en ese modo, y `check` da error nombrando el `ops line` que las pasa. Sin la clave `tasks`, todo como antes.
+- **`ops review-take` recibe `--line`** (caso 634), y `/autobuild <línea> --role review --task <tarea>` se lo pasa. La
+  sesión que revisa dentro de una línea queda alcanzada por el guard de la línea —antes no lo estaba y podía escribir
+  en el checkout principal— y escribe en el árbol de su revisión, no en el de la revisión de otro runner. También
+  `ops done --reviewer` recibe `--line`: antes se negaba, aunque `autobuild` se lo dictaba.
+- **`ops context` resume lo que espera en tus equipos y en lo global** (caso 635): una línea `WAITING` por alcance,
+  con cuántos hitos y tareas nadie reclamó y el que más tiempo lleva esperando, desde la fecha en que su archivo entró
+  al árbol. En `--json`, `waitingScopes`.
+- **`ops done --reviewer` retira el árbol de la revisión** (caso 636): el `<repo>-<tarea>` que armó `ops review-take`,
+  si sigue suelto en el commit revisado, un ref lo alcanza y no tiene cambios. Si no, lo deja, dice por qué y da el
+  comando. `check` avisa de los que siguen en disco cuando la revisión la cerró otra máquina.
+- **`ops tasks migrate <ops-root> --to <alcance> [--apply]`** (caso 637) lleva al árbol de tareas los hitos que siguen
+  en `BACKLOG.md` y `backlog/` del `planning/` de ops. En un alcance compartido les pone el prefijo y el `owner`. Los
+  publica juntos, y recién entonces los saca de ops, sin commitear. Se niega mientras haya una tarea de ops tomada o en
+  un WIP. Sin `--apply` sólo los lista. `check` avisa mientras ops tenga cola con el modo de tareas prendido.
+- **`ops tasks migrate` lleva también el inbox y las acciones humanas** (caso 638): las entradas de `inbox/<sección>/`,
+  las viñetas con nombre de `INBOX.md` (cada una a su archivo) y las acciones pendientes de `human/`, al mismo alcance
+  y en la misma publicación que los hitos. A una acción sin `for:` le pone el de quien migra, y lo dice. La prosa de
+  `INBOX.md`, sus viñetas sin nombre, `HUMAN_ACTIONS.md` y las acciones resueltas se quedan en ops. `check` las cuenta
+  en su aviso mientras queden.
+- **Una guía del árbol de tareas en el molde,** `planning/delivery/tasks.md` (caso 639): cómo se prende, las carpetas y
+  quién escribe qué, reclamar y reservar, cuándo se publica, lo que muestra `ops context`, la revisión por otra persona,
+  las acciones `urgent`, consolidar, los reclamos viejos, el archivo personal, la baja de una persona y el modelo de
+  amenaza con el CI. `upgrade` la instala. Y **`teamwork.md` da vuelta su recomendación**: para más de veinte personas
+  ya no dice una instancia por equipo, sino la misma instancia con el árbol de tareas, con el porqué y la alternativa
+  descartada. Una instancia ya partida por equipo puede quedarse así. `PROTOCOL.md`, `AGENTS.md` y `claims/README.md`
+  suman lo que cambia con el árbol: el cierre que publica, el subagente que publica por la clave `tasks`, la revisión
+  entre máquinas y los campos de `ops review`.
 - **Un rojo declarado en `gate-known-red` vence** (caso 560). Cada fila puede terminar en `· vence AAAA-MM-DD`; vencida
   no cuenta, y `verify` vuelve a frenar nombrando el vencimiento: renovarla es volver a decidirla. Una fila sin fecha
   sigue contando en esta versión y `check` lo avisa: **deja de contar en la minor siguiente**, así que conviene
@@ -41,7 +73,285 @@ diseño — eso vive en el commit y en el código.
   cuida un paso, se intenta antes de preguntar, porque un sí dado antes no aprueba nada. Vale sólo donde se sabe que un
   guard frena esa forma del comando; donde no, se sigue preguntando antes. El bloque de reglas pasa a pesar 48,0 KB por agente.
 
+- **Si `organization/people.json` existe, `check` lo valida** (caso 566). Es el registro de personas que va a usar el
+  modo de tareas compartido: la clave de cada persona, sus emails o identidades, sus equipos, quién lidera cada alcance
+  y los roles. Una clave con mayúsculas o puntos, o un email que apunta a dos personas, frenan. Sin el archivo no
+  cambia nada. Y un agente que lo escribe frena hasta que una persona lo confirme cuando ensancha quién es quién —una
+  persona nueva, un id, un equipo, un rol— (caso 571), como las llaves de `ops.config.json`; lo que angosta pasa.
+
+- **Primeras piezas del modo de tareas compartido, sin anunciar todavía** (casos 567 a 570, 586 a 593, 596, 598, 600 a
+  605). Con la clave `tasks` en `ops.config.json`, el motor lee además un árbol de tareas montado al lado de
+  la instancia: la cola propia, la de los equipos y la global, lo hecho y las acciones humanas. Las tareas de los hitos
+  propios se toman, se sueltan y se cierran en el árbol —la reserva en la carpeta de la persona, la entrada de `done/`
+  con su `owner`, sin editar el hito ni cerrar la épica—. Un hito de equipo o global se reclama entero: `ops claim`
+  acepta uno o varios hitos y los publica en un solo commit, tomar una tarea de un hito libre reclama su hito, lo que
+  tiene otra persona sale como tomado con su dueño, y si el reclamo no sale —sin red, o porque otra persona lo publicó
+  antes— no queda ni el reclamo ni la reserva; `ops release <hito>` lo suelta y lo publica en el momento. El reclamo
+  dice desde qué máquina se trabaja el hito, con un id que se genera la primera vez y se guarda en
+  `ops.config.local.json` —nunca el nombre del equipo—: desde otra máquina de la misma persona la cola lo da por tomado
+  y reservar una de sus tareas se niega, y `ops claim <hito> --here` lo pasa a la máquina actual y lo publica en el
+  momento. Cerrar una tarea de la que depende una tarea abierta de otra persona —buscada en todo el árbol, no sólo en lo
+  que ve quien cierra— publica el cierre en el momento con todo lo propio pendiente, también desde un subagente; el que
+  nadie espera queda en la máquina, y si no sale lo dice. Quien espera ve a quién preguntar: `WAIT` nombra al dueño del
+  hito de la dependencia. La tarea de una persona la puede revisar y cerrar otra, a mano: `ops review <planning> <tarea>
+  --pr <url>` publica en el momento que la tarea pasó a Review, con la rama y el enlace al PR que la persona empujó y
+  abrió antes —el comando no empuja nada—, y quien revisa la cierra con `ops done --reviewer`, que escribe la entrada
+  con el `owner` de quien tiene el hito y su propio `reviewer` y la publica en el momento; sin `--reviewer`, la tarea de
+  otra persona se niega diciendo de quién es. Desde otra máquina lo hace también `autobuild --role review --task
+  <tarea>`: `ops review-take` trae de `origin` sólo la rama de la reserva, arma un árbol aparte en ese commit, que el
+  guard de límites abre mientras dure la revisión, y deja el WIP de quien revisa en Review; Verify y QA rehacen la
+  evidencia ahí, y si la revisión aprueba cierra con `ops done --reviewer`. Con hallazgos, la corrida se detiene sin
+  escribir nada de la otra persona, y los hallazgos los lleva quien revisa al PR. Las paradas `task-unknown` y
+  `review-findings` se suman a la lista de `planning/PROTOCOL.md`, que llega a las instancias con su próximo `upgrade`.
+  `autobuild` y `flow` escriben el inbox y las acciones humanas en la
+  carpeta de la persona, y el guard de límites deja escribir ahí, en el hito que la persona tiene reclamado y en nada
+  más del árbol, también cuando una raíz declarada lo contiene. Un árbol montado que no es el de la clave —otra rama,
+  otro repositorio, una carpeta suelta— se lee como sin montar. Prenderla lo confirma una persona, también sin destino,
+  y la línea que ofrece el bloqueo para el archivo de aprobación ahora se puede pegar. A dónde puede publicar un push lo
+  decide una función aparte del guard, que va a usar también la sincronización del árbol; lo que el guard frena no
+  cambió. `ops tasks init` crea el árbol y publica su commit inicial, o lo monta si el remoto ya lo tiene. `ops tasks sync` trae al
+  árbol lo que publicaron los demás sin pisar lo que esta máquina escribe: lo modificado en local se queda en disco y se
+  nombra, los commits sin empujar se rebasan sobre lo publicado, y un árbol publicado con rutas que no se pueden
+  escribir o con symlinks que salen de él se niega sin integrar nada. `ops tasks sync --now` publica lo propio, a
+  pedido: deja afuera, y lo lista, lo de otra persona, lo que falla `check`, un nombre repetido y lo que parece una
+  credencial; juzga igual cada commit local que saldría en el mismo push, y empuja sin los hooks de la instancia,
+  firmado si la configuración lo pide. Ese push corre dentro del motor, donde ningún guard lo ve, y por eso R10 suma un
+  tercer canal: la clave `tasks` autoriza a los comandos de `ops` que publican el árbol a empujarlo a su repositorio y
+  su rama, y a nada más. Es una regla del sistema, así que llega a todas las instancias con su próximo `upgrade`, y el
+  bloque de reglas pasa de 48,1 a 48,4 KB por agente. `check` valida también el árbol entero: lo propio roto frena, y lo
+  de otra persona sale como un solo aviso con su dueño, así que no frena la sesión de nadie más. Los nombres del árbol
+  son únicos, entre hitos y tareas y contra el `done/` de ops: una tarea con el nombre de una ya consolidada es error
+  para su dueño, porque nacería hecha, y un nombre repetido entre dos personas es un aviso para las dos. `check` avisa
+  además de lo que parece una credencial —un token de GitHub, GitLab, AWS o Slack, o una clave privada— en lo que la
+  persona publica del árbol, con el archivo, la línea y el formato y nunca el valor; avisa y no frena. Fuera de los
+  reclamos y de lo que otra persona espera, lo propio sale con el cierre del día, que lanzan los fines de sesión y de
+  turno (caso 615, abajo). Con el reclamo viejo, `ops offboard` y el archivado de lo personal (casos 618, 619 y 624,
+  abajo), la fase 1c del plan queda completa, salvo la reescritura de `teamwork.md`, que es de la fase 5. Lo que falta
+  antes de que el modo lo use alguien fuera de un piloto son los guards de la fase 2: el que frena por ruta y dueño,
+  también desde el shell; el que frena el commit y el push a mano dentro del árbol, y `ops tasks sync` desde un
+  subagente, que hasta entonces sostiene sólo R10; que los guards lean sin integrar; y el aviso de `check` sobre los
+  workflows sin filtro. Sin la clave, la salida de cada comando y lo que se le dicta a un agente son los de siempre.
+
+- **`ops tasks consolidate <ops-root> <hito>` lleva a ops lo cerrado en un hito del árbol** (caso 616). Integra, se
+  niega nombrando lo que falta —una tarea sin cerrar, una entrada que no le toca, una retenida por `sync`, un hito que
+  tiene otra persona—, archiva el hito y lo publica en el árbol, y arma `consolidate/<persona>/<hito>` sobre el `main`
+  de ops con las entradas de `done/` y el cierre de cada épica que ese PR completa, sin tocar el checkout. No empuja ni
+  abre el PR: dice el comando, porque publicar en ops es de la persona. Avisa de la épica que queda abierta, con lo que
+  le falta y de quién es, y de otra rama `consolidate/*` que trae historias de la misma épica. En un hito compartido,
+  quien lo tiene lleva también lo que cerró quien lo tuvo antes. Y la tarea del árbol con el nombre de una consolidada
+  por quien tiene el hito pasa de error a aviso: es la misma tarea, que ops trajo antes que el árbol, y la salida dice
+  que se integre. Sin la clave `tasks`, se niega como cualquier subcomando que no aplica.
+
+- **Lo que ops ya consolidó se marca y se archiva en el árbol** (caso 617). Cuando un comando que integra el árbol
+  —`ops tasks sync`, `--now`, `claim`, `done`, `review`, `consolidate`— ve en el `main` de ops que trajo una entrada de
+  `done/` propia, con el mismo `owner`, le escribe `status: consolidated` y la mueve a `archive/<fecha>/done/`, y lo
+  marcado sale con la publicación siguiente; así `done/` del árbol deja de crecer. Lee lo traído de origin, no el
+  checkout de la persona, que no se toca. No marca lo ajeno ni lo que en disco difiere de lo publicado; esto último lo
+  dice `ops tasks sync`, que lo reintenta en cada vuelta. Si el texto de ops difiere del del árbol, archiva el del árbol
+  y avisa una vez qué difiere: una corrección posterior a la consolidación se lleva a ops con un PR a mano. `check` avisa de una entrada marcada que ops ya no tiene, como la de
+  un PR revertido. Sin la clave `tasks`, nada cambia.
+
+- **El commit del árbol de tareas dice por qué salió, y desde el cuarto del día `ops` avisa** (casos 612 y 613). Lo que
+  otra persona espera —el cierre que alguien espera, el paso a Review, el cierre de quien revisa— sale como `publish
+  ana: 1 done (someone waits)`; lo pedido a mano, sin sufijo, y el reclamo, `claim <hito> (ana)`, como antes; el cierre
+  del día sale con ` (day close)`. Cada comando que publica en el árbol —`done`,
+  `review`, `--now`, `claim`, `release`, `--here` y `consolidate`— cuenta los commits de la persona en el día sobre lo
+  publicado, por la clave que dice el mensaje y no por el autor de git, así que dos máquinas de la misma persona suman.
+  Desde el cuarto lo dice, con el desglose —«2 que alguien esperaba, 2 a pedido»—, y no frena nada. Quien lidera un
+  equipo, o toda la organización, ve en `ops context` una línea `PACE` —`pace` en `--json`— por cada persona de su
+  alcance que pasó de 3 en un día de los últimos 7. Sin la clave `tasks`, nada cambia.
+
+- **El cierre del día, y lo que se lee del árbol se integra antes** (casos 610, 622 y 614). `ops tasks sync` sin `--now`
+  integra y, pasada la hora de `tasks.closing` (17:00 si falta), publica lo propio pendiente como `publish ana: … (day
+  close)`: el primer sync pasada la hora que tenga algo propio pendiente, una vez por día en esta máquina, y en
+  cualquier sync lo que lleva pendiente desde un día anterior. Lo que esa publicación no llevaría —lo de otra persona,
+  lo que frena `check`, un secreto, lo retenido— no lo dispara, y sin nada propio no hay commit. Lo pendiente y desde
+  cuándo quedan escritos por máquina, fuera del repositorio, y `ops context` dice `LOCAL` cuando algo lleva más de un
+  día sin salir. Con `--background`, que pone el disparo de fin de sesión y de turno (caso 615), antes de publicar
+  espera al azar hasta 5 s por persona del registro, con tope de 10 minutos, fuera del candado, y `context` dice a qué
+  hora sale; a mano publica en el momento. `ops done`, `ops claim` y el aviso de más de 3 dicen cuándo sale y quién lo
+  lanza. `ops context` integra antes de listar si la última vez fue hace más
+  de 60 segundos —`--sync-every`, hasta 10 minutos, y `autobuild` lo dicta en 10—, y si no puede, lista lo local con una
+  línea `ÁRBOL` que dice desde cuándo y por qué; una línea `OPS` nombra la épica que citan las tareas del árbol y el
+  `main` local de ops no tiene, y las entradas de `done/` consolidadas que le faltan. `ops done` integra antes de buscar
+  quién espera, así que una dependencia que otra persona publicó después de la última integración lo hace publicar en el
+  momento; sin red lo decide sobre lo local y lo dice. Las dos lecturas esperan el candado 2 s y la red 15 s, no el
+  minuto y los 120 s de `sync`. Sin la clave `tasks`, nada cambia.
+
+- **Lo que un guard del proyecto le puede pedir al motor está escrito** (caso 575). Que `said()`, `wordsOf()` y
+  `unauthorizedNow()` de `chat.js`, `HOW` de `approval.js` y `native()` de `confirm.js` son API para esos guards se decidió en el 556 y quedó sólo en su
+  cierre: quien escribía un guard no lo encontraba y terminaba frenando también lo que pedía la persona. Ahora lo dicen
+  `AGENTS.md`, el encabezado de `engine/hooks/project-guards.js` —qué devuelve cada uno, cómo se carga desde la
+  instancia y cómo frenar algo que la persona apruebe con un «sí»— y `docs/public-api.md`.
+
+- **`planning/OPERATING.md`, para quien opera la instancia** (casos 580 y 578). Cómo se acota `verify` en vez de apagarlo, el
+  rojo conocido y su vencimiento, los guards propios, el checkpoint entre hitos, `ops promote` y `ops adopt`, qué hacer
+  con los avisos de `check` que cuentan deuda, y una sección «Lo que Cauce no cubre» con cada límite decidido y su
+  salida. No se carga en cada sesión: `AGENTS.md` lo nombra en una línea. Los avisos de `done/` que cuentan entradas
+  viejas remiten a él, y `upgrade` lo reemplaza como al resto de las guías.
+
+- **«Lo que Cauce no cubre» trae los límites decididos que una instancia puede chocar** (caso 582). Treinta y tres
+  entradas sacadas de los cierres de 151 casos, cada una contrastada con su caso y con el código de hoy. Cubren lo que
+  los guards no leen, lo que frena siempre y cómo se aprueba lo que sí tiene salida, cómo lee el chat una orden, los
+  formatos de `planning/`, las líneas de trabajo, los runners, Jira y los secretos.
+
+- **`automation doctor` repite el límite de los repos de producto con git propio** (caso 578). Lo decía sólo `install`,
+  una vez: abierta en un repo así, una sesión no corre los guards de Cauce. Ahora `doctor` lo avisa mientras la
+  instancia declare uno, con la salida y dónde está escrito el límite, y el aviso de `install` remite ahí.
+
+- **El cierre del día se lanza solo al terminar una sesión o un turno** (caso 615). Con la clave `tasks`, un hook
+  nuevo, `automatization/hooks/tasks-sync.sh`, lanza `ops tasks sync --background` despegado y vuelve enseguida, siempre
+  con 0: en Claude Code y Gemini, al fin de sesión y, como mucho cada 30 minutos, al de turno; en Codex, sólo al fin de
+  sesión; en Antigravity, en su `Stop`. No es un guard y no frena nada. Lo que devolvió ese sync queda en el git-dir del
+  árbol, y si el cierre no salió —una firma que falló, un error al ver qué publicaría— `ops context` lo dice en una
+  línea `SYNC` mientras quede algo propio sin publicar —con qué hacer, si fue la firma u otro rechazo—, hasta que algo
+  propio salga o, si fue un error al ver qué publicaría, hasta el próximo sync que lo vea. Medido desde el proceso
+  despegado, gpg firma si la frase está en la caché de gpg-agent, y la firma SSH con la clave en `ssh-agent`; sin caché,
+  `pinentry-curses` no puede pedir la frase, no se publica nada y la línea lo dice. `ops done`, `ops claim` y el aviso
+  de más de 3 nombran quién lanza el cierre en cada runner. **El próximo `upgrade` agrega el hook**: `SessionEnd` en
+  Claude Code y en Gemini, que el adaptador no instalaba, y una entrada más en su fin de turno y en el `SessionEnd` de
+  Codex. Después del `upgrade` hay que reinstalar el adaptador con `automation install`, que `doctor` pide; y **en Codex
+  hay que volver a confiar los hooks** con `/hooks`, porque el nuevo llega sin confiar y Codex no lo corre hasta
+  entonces. Sin la clave `tasks`, el hook sale con 0 sin crear nada y la salida de cada runner es la de siempre.
+
+- **Una acción humana que bloquea a otra persona sale en el momento** (caso 611). En el árbol de tareas, una acción
+  para otra persona va en el `human/` del equipo o en `global/human/`, con el prefijo de quien la escribe, `for:` con la
+  clave de una persona o un rol del registro y, si la bloquea, `urgent: true`. Una `urgent` propia sin publicar hace
+  lanzar el fin de turno aunque no hayan pasado 30 minutos, y cualquier `ops tasks sync` la publica sin la espera al
+  azar, como `publish ana: … (someone waits)`, junto con todo lo propio pendiente; una que no puede salir se intenta una
+  vez por contenido, y no en cada turno. `check` avisa de un `for` que el registro no conoce, y es error una `urgent` en
+  la carpeta personal, sin `for` o para uno mismo. Quien la recibe la ve en `ops context` como `HUMAN  cobrar: … (para
+  vos, urgente)`, también por un rol suyo, y todos ven una línea `URGENT` —`urgent` en `--json`— con cuántas puso cada
+  persona en los últimos 7 días. `autobuild` y `flow` le dictan esa forma al agente cuando escriben en el árbol. Sin la
+  clave `tasks`, `check`, `context` y lo que se le dicta a un agente son los de siempre.
+
+- **Un reclamo de hito envejece, y quien lidera lo suelta** (caso 618). En el árbol de tareas, el reclamo de un hito de
+  equipo o global está viejo cuando su dueño no publica nada de sus tareas —un cierre, o una reserva renovada— en más
+  de 5 días laborales, de lunes a viernes. Quien lidera ese equipo, o lo global, lo ve en `ops context` como `STALE`, y
+  `ops release <planning> <hito>` lo suelta y lo publica en el momento, como `release <hito> of <dueño> (<quien
+  lidera>)`; antes de que envejezca, la negativa le dice desde cuándo puede. Quien lo tiene ve en su `context` cuándo
+  envejece (`AGE`). El cierre del día renueva `seen:` en las reservas que una sesión trabajó, haya o no otra cosa que
+  publicar, así que una tarea larga no se lee como abandono. Las reservas que quedan de un hito que su dueño ya no
+  tiene dejan de ocupar la tarea, y `check` le pide al dueño que las suelte. Sin la clave `tasks`, nada cambia.
+
+- **Lo personal sin tocar en 4 semanas se archiva solo** (caso 624). El primer `ops tasks sync` del día pasada la hora
+  de cierre —nunca `--now`— mueve a `archive/<fecha>/people/<persona>/` lo de la carpeta propia cuyo último commit
+  tiene más de 28 días: el inbox, las notas, las acciones humanas resueltas y los hitos sin tareas abiertas. Lo publica
+  con el cierre del día, haya o no otra cosa, y `ops` deja de leerlo. Un hito con tareas abiertas o una acción
+  pendiente no se mueve: `ops context` lo avisa con una línea `HITO` u `OLD`. Lo modificado en disco no se archiva.
+  Sin la clave `tasks`, nada cambia.
+
+- **`ops offboard <ops-root> <persona> --to <persona>`, la baja de una persona del árbol de tareas** (caso 619). La baja
+  se declara con `left: "AAAA-MM-DD"` en `organization/people.json`, por PR en ops, y `check` valida la fecha. Después
+  de bajar ese merge, quien lidera un equipo de esa persona o lo global corre el comando. Pasa a `--to` sus hitos
+  personales, su inbox y sus acciones humanas abiertas, con los mismos nombres; suelta sus reclamos; reasigna a `--to`
+  las acciones dirigidas a ella; y archiva su carpeta. Todo sale en un commit, en el momento, como `offboard <persona>
+  → <to> (<quien lidera>)`. Se niega sin `left`, si quien lo corre no lidera, si algo choca con lo de `--to` o si hay
+  cambios sin publicar en lo que toca, y no escribe nada. Lo que la persona dejó cerrado sin consolidar va a una rama
+  `consolidate/<quien lidera>/offboard-<persona>` sobre el `main` de ops, que no se empuja sola, y después del merge
+  lo marca el sync de quien lidera. Correrlo otra vez no mueve nada y rehace la rama. Sin la clave `tasks`, se niega.
+
+### Cambiado
+
+- **En el árbol de tareas, un commit o un push a mano se frenan siempre** (caso 629). El árbol lo publica `ops tasks
+  sync --now`, que antes comprueba que lo que sale sea tuyo, pase `check` y no traiga un secreto; un `git commit` o un
+  `git push` a mano no pasaban por nada de eso, y con `runner.allowPush` o una orden en el chat publicaban lo ajeno. Un
+  guard nuevo de `pre-shell`, `tree-publish`, los frena desde la sesión y desde un subagente, y no lo destraba
+  `allowPush`, `pushToLiveBranches`, una orden en el chat ni una confirmación: el mensaje manda a `ops tasks sync
+  --now`. Frena también, en sidecar, el push de la instancia a la rama del árbol. Desde un subagente frena además
+  `ops tasks sync`, `tasks consolidate`, `release` y `offboard`, que publican todo lo propio pendiente; `claim`, `done`
+  y `review` siguen publicando. Frena igual lo que deja un commit sin decirlo —`pull`, `merge`, `rebase`, `cherry-pick`,
+  `revert`, `am`—. `git add` y `git reset` en el árbol no se frenan. Es un freno de forma: no ve un script
+  que los corra adentro. Si `sync` se niega por un commit que ya está delante, ahora dice quién lo hizo, con qué
+  asunto, y el `git reset --soft` que lo deshace dejando sus cambios en disco. R10 lo dice para el árbol. Sin la clave
+  `tasks`, nada cambia.
+- **`ops tasks sync` ya no publica un hito nuevo en un equipo del que no sos parte** (caso 625). Un hito con tu prefijo
+  en `teams/<otro>/backlog/` salía igual que uno de tu equipo. Ahora queda sin publicar y el sync lo dice: «un hito
+  nuevo se crea en un equipo tuyo». Cuenta como tuyo también el equipo que liderás aunque no seas miembro. A otro equipo
+  se le suma algo por su inbox, y ahí, como en `human/`, se sigue pudiendo crear con tu prefijo en cualquier equipo. Un
+  hito tuyo que ya existe en otro equipo lo seguís editando. El guard de límites aplica la misma regla. Mientras una
+  máquina de la organización tenga una versión anterior, esa máquina lo sigue publicando. Sin la clave `tasks`, nada
+  cambia.
+
 ### Corregido
+
+- **Los comandos que deciden sobre un reclamo integran el árbol antes** (caso 641). Después de pasar un hito a otra
+  máquina con `--here`, la máquina de antes seguía reservando y cerrando sus tareas mientras no corriera `sync`, y la
+  publicación siguiente llevaba esa reserva al remoto. `ops claim`, `release`, `done`, `worktree` y `review-take` traen
+  ahora lo publicado antes de leer el estado; sin red deciden con lo de la máquina y lo dicen. De paso, `claim` ve la
+  dependencia que otra persona acaba de cerrar, y `review-take` la reserva que acaba de pasar a Review.
+- **El cierre del día que el sync del hook no pudo integrar queda dicho** (caso 642). Sin red al fin de sesión, pasada
+  la hora de cierre, no quedaba ningún rastro y `ops context` no mostraba nada con la red de vuelta. Ahora muestra la
+  línea `SYNC` hasta que algo propio sale.
+- **`ops tasks init` publica el commit inicial del árbol** (caso 643). Dos máquinas que lo corrían antes de la primera
+  publicación creaban cada una su rama, sin historia común, y `sync` se negaba para siempre. Si no puede publicarlo no
+  crea nada, y desde un subagente frena. En sidecar exige que `tasks.repo` sea el `origin` de la instancia: con otro
+  remoto montaba un árbol que `sync` después rechazaba. La negativa de `sync` por historias sin relación dice la salida.
+- **`ops evidence` lee también el `done/` del árbol de tareas** (caso 644): antes contestaba que la entrada no existía.
+- **Revisarse entre dos personas tiene salida dicha** (caso 645). El runner que espera la revisión de su tarea no toma
+  otra, así que `ops review-take` se negaba en las dos máquinas. La negativa y la guía dicen ahora que se revisa con
+  otro `CAUCE_RUNNER`.
+- **Lo menor que dejó la prueba de punta a punta del modo de tareas** (caso 640). Una `tasks.closing` que no es `HH:MM`
+  ya no deja a la máquina sin cierre: vale 17:00 y `sync` lo avisa. `claim` dice por qué no leyó el árbol cuando no
+  sabe quién sos, `check` no repite el error de un `people.json` ilegible, `ops tasks migrate` sin `--apply` pasa desde
+  un subagente, y el aviso de otra `consolidate/*` se va cuando esa rama entró por squash. La guía `tasks.md` corrige
+  el orden en que `context` ofrece el trabajo, qué excepciones no escribe un agente, cuándo `sync` nombra un commit a
+  mano, cómo se vuelve a montar el árbol y qué pasa sin `timeZone`.
+- **El árbol de una revisión se cierra cuando otra persona cierra la tarea** (caso 627). El guard lo abría mientras el
+  WIP de quien revisa y la reserva del dueño siguieran en Review, y cerrar con `ops done --reviewer` no toca la reserva,
+  así que el árbol seguía abierto con la tarea ya cerrada. Ahora una tarea en cualquier `done/` —el de ops, el del árbol o uno
+  archivado— ya no tiene revisión pendiente.
+
+- **`ops review-take` no mueve un árbol con commits sueltos porque el WIP lo diga** (caso 628). Para reusar un árbol
+  suelto en un commit que ningún ref alcanza, le creía al `commit:` del WIP propio, y escribir ahí el sha del commit
+  suelto lo dejaba colgado. Ahora la excepción es una punta que `origin` publicó en la rama de la reserva, según el
+  reflog de esa rama en este clon, que deja el push forzado de quien construyó y no el WIP.
+
+- **El reintento dice por qué no pasó un sí que traía un «no» sobre otra cosa** (caso 631). Una respuesta a un bloqueo
+  que niega o pregunta en cualquier parte no aprueba lo frenado, y eso sigue igual: ninguna lectura por posición separa
+  «dale, y no te olvides del log» de «dale, mejor no», medido en el caso. Lo que fallaba es que el reintento frenaba con
+  el mismo mensaje de antes, que le decía al agente que un sí pasa, y el agente volvía a preguntar sin poder explicarlo.
+  Ahora el bloqueo dice que la respuesta no se tomó como un sí y qué leyó —la negación «no», una pregunta—, y que si
+  dudaba no se reintente.
+
+- **`automation doctor` de Codex da error si el proyecto no está confiado** (caso 583). Con `codex-cli` 0.169.0,
+  `codex exec` en una carpeta sin confiar saltea los hooks de su `.codex/`, así que corría sin un solo guard de Cauce,
+  y `doctor` decía «adaptador operativo». Ahora mira también `[projects."<ruta>"]` en el `config.toml` de Codex, con lo que Codex acepta —la carpeta, su raíz git o, en un worktree, el repo principal, por su
+  ruta real—, y dice cómo confiarla. Medido con el binario: lo que escribe `codex exec --trust` es lo que `doctor` lee.
+
+- **Un guard del proyecto ve el archivo que edita Codex** (caso 584). Codex escribe con `apply_patch`, que llega con el
+  parche en `command` y sin `file_path`, así que un guard de `guards.pre-files` escrito como un hook de Claude Code no
+  veía ningún archivo y dejaba pasar. Ahora el motor lo corre una vez por cada archivo del parche, con su `file_path` y
+  el parche entero en `command`, y basta un freno para frenar el parche. Medido en una sesión real de Codex 0.169.0: un
+  parche de tres archivos con un guard que cuida el tercero se creaba entero, y ahora frena sin escribir ninguno.
+
+- **Reemplazar una regla de negocio del sistema ya no deja `check` en rojo** (caso 573). Un archivo de
+  `planning/business-rules/` con el nombre o el ID de uno de `system/` salía como override explícito y, en la misma
+  corrida, como «duplicado», con exit 1: el único camino que `AGENTS.md` ofrecía para cambiar una regla del sistema no
+  pasaba la puerta. Ahora el reemplazado deja de contar, y un ID repetido entre archivos que no se reemplazan sigue
+  siendo error. `planning/adr/` sale de esa lista: una ADR del sistema no se reemplaza por nombre (ya fallaba por el
+  nombre), y `check` dice el camino, una ADR propia que documente la excepción.
+
+- **El motor busca lo de Claude Code en `CLAUDE_CONFIG_DIR` cuando está puesta** (caso 572). Armaba `~/.claude` fijo en
+  tres lugares: `ops review-read` no encontraba la transcripción del revisor y salía con `found: false`, el límite de
+  escritura frenaba el plan del modo plan, y la línea de `automation doctor` no contaba el `CLAUDE.md` ni las reglas del
+  usuario. Ahora los tres usan la carpeta de la variable, y sin ella siguen en `~/.claude`.
+
+- **Una raíz declarada dentro de otra ya no sale dos veces** (caso 574). Un sidecar que declara la raíz del workspace y
+  además cada repo listaba cada servicio como `main/bff` y como `bff`, en `scan`, en `onboard` y en el aviso de
+  credenciales sin dueño de `check`, que contaba el doble. Ahora la raíz de arriba saltea el subárbol de las que
+  contiene, comparando rutas reales, y cada servicio sale una vez con el nombre de su propia raíz.
+
+- **Un comodín `.env.*` ya no lee los `.env` sin frenar** (caso 577). Un `Grep` con `glob: '.env.*'`, un `rg -g
+  '.env.*'` o un `grep --include='.env.*'` pasaban `secrets-read` y `secrets-shell` y metían en la sesión el contenido
+  de `.env.local`, `.env.production` y los demás, mientras `.env*` sí frenaba. Ahora frenan igual, y también
+  `.env.example*`, que encuentra `.env.example.local`. Sobre los 1.112 patrones reales de comodín medidos, `.env.*` es el
+  único que cambia de veredicto.
+
+- **Una plantilla `.env` con guion ya no frena como credencial** (caso 565). `.env.local-template` o
+  `.env.production-example` se trataban como un `.env` real, al editarlos y por el shell, porque el sufijo de plantilla
+  sólo valía después de un punto. Ahora vale también después de un guion, con la misma confianza que ya tenía
+  `.env.template`; `.env.local` y `.env.production` siguen frenando.
 
 - **Los guards ya no dejan pasar todo cuando el motor no carga** (caso 557). Un `require` roto —un paquete a medio
   actualizar— hacía salir a `run-hook.sh` con 1, y Claude Code sólo frena con 2. Ahora frena y dice por qué, salvo en
@@ -53,11 +363,87 @@ diseño — eso vive en el commit y en el código.
   «Razón de baja» vacías contaban como escritas.
 
 - **En `stop`, un guard del proyecto que falla o se pasa de tiempo avisa y deja cerrar** (caso 559). Frenaba el
-  cierre aunque el planning estuviera sano. El que frena con 2 sigue frenando.
+  cierre aunque el planning estuviera sano. El que frena con 2 sigue frenando. En Antigravity el aviso va en el
+  `reason` de la respuesta de cierre, y `automation doctor` no lo toma por un puente roto.
 
 - **El bloqueo de `verify` dice cuándo un gate murió por una señal** (caso 564). Salía como «exit null», y un 137 como
   un código más; ahora lo nombra, y para `SIGKILL` y 137 sugiere falta de memoria. Y una suite que pasa e imprime más
   de 1 MB ya no falla en Verify: Node la cortaba por el búfer.
+
+- **`autobuild` dicta el id de runner en cada comando de `ops`** (caso 606). Cada agente corre en un shell propio y el
+  `export CAUCE_RUNNER` que imprime `ops claim` no le llega a ninguno, así que el id salía de la carpeta desde donde
+  cada uno corriera `ops`: en una instancia sidecar, el que lo corría desde otra carpeta leía la reserva propia como de
+  otro runner, y la corrida paraba en Pick. Ahora `autobuild` toma el id de la primera lectura de planning y lo pasa
+  con `--runner-id <id>`, una bandera nueva que acepta cualquier comando y que manda sobre `CAUCE_RUNNER`; `ops
+  context --json` dice con qué id contestó. Sin la bandera, el id se deduce como siempre.
+- **La primera lectura de `autobuild` ya no fija el id de runner según la carpeta del agente** (caso 608). Sin
+  `CAUCE_RUNNER`, si el agente de una sesión la corría desde la instancia y el de otra desde la carpeta de afuera, build
+  y review fijaban ids distintos, y review no encontraba el WIP de build. Ahora, mientras no tiene el id, `autobuild`
+  dicta `--runner-root <raíz>`, una bandera nueva que acepta cualquier comando y hace que el id se deduzca de esa
+  carpeta y no de la actual; `CAUCE_RUNNER`, `--runner-id` y la línea siguen mandando. Sin la bandera, el id se deduce
+  como siempre.
+- **`autobuild` dicta `git -C` donde antes decía en qué carpeta correr git** (caso 605). Claude Code frena un
+  `cd <carpeta> && git …`, y una corrida real paró así en la búsqueda del commit. En una línea de trabajo, las fases que
+  miran el árbol (Build, Review, Verify y QA) reciben ahora «Todo git va con git -C <árbol>, nunca con cd <árbol> &&
+  git», también sin la clave `tasks`. En una sola máquina, la búsqueda del commit que revisa pide lo mismo para el
+  `log` y la rama. Es prosa nueva en lo que se le dicta a un agente: lo que se busca y dónde no cambia.
+- **`ops runners` y el aviso de reservas quietas de `check` encuentran los commits de una tarea fuera de `task/<slug>`**
+  (caso 609): los buscan por su trailer `Task:` en todas las ramas, además de por la rama, así que una tarea que
+  `autobuild` commiteó en `<tipo>/<slug>` o en otra rama ya no sale «sin commits en su rama». También leen el `branch:`
+  de la reserva, y el aviso de `check` ya no cuenta los commits anteriores a que se tomara: dice «no hay commits de la
+  tarea desde que se tomó».
+- **Lo que Review deja anotado se escribe en el INBOX después de QA, con lo que corrió** (caso 607): `autobuild` lo
+  escribe después de QA, o en el carril directo después de Verify, o en la parada que llegue antes. Quien lo escribe
+  recibe el rojo que Build declaró, lo que corrió Verify y lo que vio QA, con el pedido de descartar la nota que esos
+  hechos contestan. Que el agente la descarte no se midió con modelo, y lo que ya quedó en un INBOX no se corrige solo.
+- **Lo que `ops tasks sync` retuvo ya no lo pisa el `--now` siguiente** (caso 621). Una ruta que llegó cambiada de otra
+  máquina y también había cambiado en ésta se nombraba sólo en el sync que la encontraba: el siguiente la daba al día, y
+  el próximo `--now` publicaba la versión local y sacaba la otra de la punta del árbol. Ahora queda escrita por worktree
+  en `<git-dir>/cauce-sync.kept`, y lo que se publique después no la lleva, ni lo que cuelga de ella o la contiene, ni
+  un commit a mano que la toque, hasta que el disco quede igual a lo publicado o la persona corra `ops tasks sync
+  --resolve <ruta>`.
+  `ops context` la muestra con `KEPT`, junto con lo que el índice perdió de stage y lo que apartó un sync que se cortó.
+  Sin la clave `tasks` nada cambia.
+- **Un hito pasado a otra máquina con `--here` ya no se trabaja ni se suelta desde la de antes** (caso 620). Desde
+  ahí `ops done` cerraba la tarea y `ops release <hito>` soltaba y publicaba el hito que la otra máquina estaba
+  trabajando, así que otra persona podía reclamarlo y tomar una tarea reservada sin publicar. Ahora `done`,
+  `worktree`, `review` y `release <hito>` se niegan desde la máquina de antes, y nombran el `--here`. `ops release
+  <tarea>` sigue soltando la reserva propia. `ops context` no ofrece esa tarea ni otra, y dice que la reserva o el
+  plan quedaron en esa máquina y cómo salir. `autobuild` para nombrando lo mismo. La reserva de un hito compartido
+  dice ahora su `machine:`, y `--here` lista las reservas publicadas que quedaron en la otra máquina, con el aviso de
+  que lo no publicado no se ve. Un reclamo de hito sin `machine` niega `release <hito>` hasta un `--here`, como ya
+  hacía `claim`. Sin la clave `tasks` nada cambia.
+- **`ops human` y `ops inbox` listan también lo del árbol de tareas** (caso 623). Leían sólo el `planning/` de ops: con
+  una acción abierta en `teams/<t>/human/`, `human` decía «no hay acciones humanas registradas» mientras `context` la
+  mostraba, e `inbox` listaba menos ideas de las que contaba `ops tree`. Ahora leen ops, lo propio, los equipos propios
+  y global, y cada fila dice de qué alcance salió: una columna «Alcance» en `human`, `(<alcance>)` después de la ruta en
+  `inbox` y `scope` en `--json`. Las rutas del árbol son relativas a su raíz, que la salida de texto nombra en una línea
+  y `inbox --json` en `tree`. Con el árbol sin leer, los dos avisan por stderr que sólo se leyó ops. El `inbox` de
+  `context --json` junta los nombres de todos los alcances sin repetirlos, así que los recorridos que escriben en el
+  INBOX reciben también los nombres del árbol para no repetirlos. Sin la clave `tasks`, la salida es la de antes, byte
+  por byte.
+- **En una sidecar, `plan-first` ya no toma el árbol de tareas por producto** (caso 626). Con la clave `tasks`, el
+  árbol cuelga de la raíz `..` que siembra `init`, así que escribir en la carpeta propia sin un WIP con plan —una
+  entrada de inbox o una acción humana de `flow`, o la lección que deja `autobuild` (medida por el guard, sin correr
+  `autobuild`)— frenaba con
+  «cambia el producto sin plan». Ahora lo que se escribe en el árbol y cae en él no es producto. Qué se puede escribir
+  ahí lo sigue decidiendo el guard de límites. Lo que se escribe en el árbol y sale por un enlace se juzga donde cae.
+  Por eso, **también en embebido, escribir por un enlace del árbol hacia el producto pide plan**, igual que escribir
+  ahí directo; antes pasaba. Y en sidecar, un enlace del árbol a la instancia (`planning/`, `src/`) deja de frenar,
+  igual que escribir ahí directo. Sin la clave `tasks`, nada cambia.
+- **Dentro del árbol de tareas, el guard de límites deja escribir lo que la tabla de quién escribe qué publica** (caso
+  625). Abría sólo la carpeta propia y los hitos con reclamo propio, así que frenaba lo que `sync` sí publicaba: la
+  acción humana para otra persona en `teams/<equipo>/human/<tu clave>.<nombre>.md`, que es justo donde los recorridos
+  mandan a escribirla, las entradas de inbox y los hitos con el prefijo propio, y el `status` de una acción dirigida a
+  vos. Ahora los dos guards, el de archivos y el de shell, le preguntan a la misma tabla que `sync`, por la ruta, y
+  contestan igual. `scratch/` propio sigue abierto. Siguen cerrados, nombrando el comando que los escribe, los reclamos
+  (`ops claim`, `ops release`), `archive/` (`ops tasks sync`, `ops offboard`), crear una entrada de `done/` (`ops done`)
+  y borrar lo de otra persona; la entrada propia de `done/` ya publicada se puede editar. Un renombrado por
+  `apply_patch` cuenta como borrar el origen, también con fin de línea CRLF. El bloqueo dice de quién es la ruta, quién
+  tiene reclamado el hito o qué fila faltó, en vez de «fuera de tu carpeta». El shell sigue leyendo redirecciones y
+  comandos que escriben: un `node -e`, un `python3 -c` o un `git checkout --` sobre el árbol pasan, y lo que no deja
+  salir lo ajeno es `sync`. Y una escritura con un WIP en Review ya no lee la revisión si no puede caer en el árbol de
+  una tarea: el guard medido en proceso bajó de 35,1 a 20,5 ms, lo mismo que en IDLE. Sin la clave `tasks`, nada cambia.
 
 ### Cargos
 
