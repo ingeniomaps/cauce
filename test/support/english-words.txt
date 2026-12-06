@@ -242,6 +242,7 @@ call
 callable
 callback
 called
+caller
 calling
 calls
 campaign
@@ -923,6 +924,7 @@ ignored
 ignores
 ignoring
 images
+impact
 implicit
 import
 imported

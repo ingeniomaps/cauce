@@ -220,13 +220,30 @@ const GOVERNED = {
   },
 }
 const PLAN = {
-  type: 'object', additionalProperties: false, required: ['approach', 'steps', 'files', 'testStrategy'],
+  type: 'object', additionalProperties: false, required: ['approach', 'steps', 'files', 'testStrategy', 'impact'],
   properties: {
     approach: { type: 'string' }, steps: { type: 'array', items: { type: 'string' } },
     files: { type: 'array', items: { type: 'string' } }, risks: { type: 'array', items: { type: 'string' } },
     testStrategy: { type: 'string' },
+    // Quién usa lo que el plan cambia (caso 652). Un cambio de contrato rompe al consumidor que nadie listó, y eso
+    // pasa la suite del servicio: por eso se busca antes de construir y quien revisa lo vuelve a buscar.
+    impact: { type: 'array', items: { type: 'string' } },
   },
 }
+// Acompaña a todo prompt con schema PLAN. La forma de «ninguno» es la que `consumers` reconoce.
+const IMPACT = ' En impact, por cada función, ruta, contrato o conducta que el plan cambia, quién la usa: cada '
+  + 'llamador con su archivo:línea, buscado en todo el alcance y no sólo en los archivos del plan. Si nadie la usa, '
+  + 'una sola entrada: «ninguno —» y qué buscaste.'
+// Sólo la forma que el pedido dicta, «ninguno —»: cualquier otra frase cuenta como consumidor, que es el lado seguro.
+const NOBODY = /^[\s«"'`*-]*ningun[oa]\b[»"'`*\s]*(?:[—–:-]|$)/i
+const consumers = (plan) => (plan.impact || []).filter((one) => !NOBODY.test(String(one)))
+// Acompaña a todo prompt con schema CRITIQUED (caso 654). Una crítica abierta encuentra lo que quien critica sabe
+// mirar; los fallos caros —un reintento a mitad, el alcance recortado sin decirlo— no salen si nadie los pregunta.
+const FAILURE_MODES = ' Buscá además, uno por uno, estos modos de fallo: alcance achicado —el plan entrega menos de '
+  + 'lo que la aceptación pide—; una premisa sobre el código que el plan da por cierta y no abriste; un consumidor de '
+  + 'lo que cambia que falta en impact; una prueba que no se pondría roja si se rompe lo que dice cuidar; si la tarea '
+  + 'mueve estado, qué pasa cuando un reintento, otra instancia o un corte entran a mitad; un paso que la aceptación '
+  + 'no pide; y una tarea que son dos resultados con vidas distintas.'
 // Un veredicto sin manifiesto no se puede contrastar: `consulted` enumera lo que quien revisó abrió de
 // verdad, y es lo único que separa al que miró del que aprobó de memoria. No prueba que lo haya leído bien
 // —para eso habría que releerlo—, y esa asimetría es la que lo deja barato (R14).
@@ -287,7 +304,7 @@ const CRITICAL_MANY = {
 // terminaron en `review-failed` con la suite del producto en verde y los tres casos de la aceptación
 // dando lo pedido, y las dos por un hallazgo que el propio revisor describió como una decisión que no le
 // tocaba.
-const REVIEWED = { ...DECISION, required: [...DECISION.required, 'rules', 'critical'],
+const REVIEWED = { ...DECISION, required: [...DECISION.required, 'rules', 'critical', 'callers'],
   properties: {
     ...DECISION.properties,
     rules: { type: 'array', items: { type: 'string' } },
@@ -297,6 +314,9 @@ const REVIEWED = { ...DECISION, required: [...DECISION.required, 'rules', 'criti
     // Qué superficie de las que la empresa declaró crítica toca el diff, o vacío. Viaja al hecho de
     // revisión, que llega a `done/`: es lo que dice después con qué rigor se miró la entrega (caso 205).
     critical: { type: 'string' },
+    // Los llamadores de lo que el diff cambia, buscados por quien revisa y no copiados del plan (caso 652). Viajan al
+    // hecho de revisión; vacío se anota como «sin declarar», que no es lo mismo que «ninguno».
+    callers: { type: 'array', items: { type: 'string' } },
     // Extiende el concern de `DECISION` en vez de reescribirlo: copiado entero, un campo nuevo allá no
     // llegaría acá y ninguna prueba lo notaría.
     concerns: { ...DECISION.properties.concerns,
@@ -308,12 +328,14 @@ const REVIEWED = { ...DECISION, required: [...DECISION.required, 'rules', 'criti
         // `proposes` separa, entre lo que no bloquea, lo que propone algo de la constancia de haber mirado
         // y encontrado bien. Sin el campo las dos iban al INBOX como propuestas: en una corrida real, dos de
         // las tres entradas eran «la revisión no encontró nada que corregir» (caso 262).
-        required: [...DECISION.properties.concerns.items.required, 'ref', 'verified', 'proposes'],
+        //
+        // `preExisting` dice de quién es el hallazgo (caso 653); qué hace el recorrido con eso está en `blockers`.
+        required: [...DECISION.properties.concerns.items.required, 'ref', 'verified', 'proposes', 'preExisting'],
         // `fixable` es de la re-revisión: un bloqueante nuevo cuya corrección el revisor escribió entera compra
         // una corrección más en vez de parar (caso 343). Opcional y cerrado por defecto: sin el campo, para.
         properties: { ...DECISION.properties.concerns.items.properties, decision: { type: 'boolean' },
           ref: { type: 'string' }, verified: { type: 'boolean' }, proposes: { type: 'boolean' },
-          fixable: { type: 'boolean' } },
+          fixable: { type: 'boolean' }, preExisting: { type: 'boolean' } },
       } },
   } }
 // Lo que devuelve una corrección: qué notas de construcción dejó sin efecto, por su número, y cuáles agrega.
@@ -609,6 +631,7 @@ const joined = (first, second) => ({ ...first,
   consulted: [...new Set([...first.consulted, ...second.consulted])],
   opened: [...new Set([...(first.opened || []), ...(second.opened || [])])],
   rules: [...new Set([...(first.rules || []), ...(second.rules || [])])],
+  callers: [...new Set([...(first.callers || []), ...(second.callers || [])])],
   critical: first.critical || second.critical || '' })
 
 // Lo que R8 permite: corregir el commit propio que no salió de la máquina, nunca otro ni lo publicado (caso 481).
@@ -698,7 +721,14 @@ const RULED = ' En rules nombrá, por su ruta, cada una de las reglas que rigen 
   + ' constancia de algo que miraste y está bien: ésa queda en el cierre de la tarea y no va al INBOX.'
   + ' Y marcá fixable=true sólo en el bloqueante comprobado cuya corrección escribiste entera en el'
   + ' hallazgo —qué cambiar y por qué—, de modo que quien corrige no tenga nada que decidir: en la'
-  + ' re-revisión eso compra una corrección más en vez de parar. Ante la duda, no lo marques.'
+  + ' re-revisión eso compra una corrección más en vez de parar. Y sólo si además comprobaste en el código'
+  + ' que cada nombre, campo o valor que esa corrección usa existe y tiene valor en ese punto: quien corrige la'
+  + ' aplica tal cual, sin rehacer tu análisis. Ante la duda, no lo marques.'
+  + ' Y preExisting es true si lo que el hallazgo señala ya estaba antes de esta entrega y la entrega no lo'
+  + ' empeoró —está fuera del diff, o en líneas que el diff no tocó—, y false si la entrega lo escribió o lo'
+  + ' empeoró. Lo que ya estaba no manda a corregir: se registra como propuesta, salvo sobre una superficie crítica.'
+  + ' En callers, los llamadores de lo que el diff cambia —una función, una ruta, un contrato— que encontraste'
+  + ' buscando vos, cada uno con su archivo:línea. Si no hay, una sola entrada: «ninguno —» y qué buscaste.'
 // También acompaña a todo prompt con schema REVIEWED, y es función porque las superficies se leen después.
 const SURFACED = () => ((planning && (planning.surfaces || []).length)
   ? ` En critical poné la superficie de esta lista que el diff toca, tal cual, o vacío si no toca ninguna: `
@@ -713,8 +743,13 @@ const SURFACED = () => ((planning && (planning.surfaces || []).length)
 // Un hallazgo que el revisor no comprobó tampoco manda a corregir: es R14 —una hipótesis no sostiene una
 // negativa— con mecanismo (caso 206). Se compara contra `false` y no por verdad porque Critique no
 // declara el campo, y para él todo bloqueante sigue bloqueando; el esquema de Review lo exige.
-const blockers = (verdict) => verdict.concerns
-  .filter((one) => one.blocking && !one.decision && one.verified !== false).map(cite)
+//
+// Y lo que ya estaba antes de la entrega tampoco (caso 653): mandarlo a corregir convertía cada tarea en una limpieza
+// de lo que no tocó. Sobre una superficie crítica sí corrige: es lo que la empresa dijo que no se puede romper.
+const inherited = (verdict, one) => one.preExisting === true && !verdict.critical
+const fixes = (verdict) => verdict.concerns
+  .filter((one) => one.blocking && !one.decision && one.verified !== false && !inherited(verdict, one))
+const blockers = (verdict) => fixes(verdict).map(cite)
 // Lo que la crítica del plan deja para después de aprobarlo, en sus dos clases. Se compara contra `false`
 // igual que `verified` arriba: un bloqueante que no dice cuál es pide replan, que es el lado que frena.
 const replans = (verdict) => verdict.concerns
@@ -1765,7 +1800,7 @@ while (rounds++ < MAX_TASKS) {
       `El plan cubre ` +
       `sólo el cambio dentro de ${task.service}: correr los gates del repositorio, hacer QA, commitear y ` +
       `cerrar la tarea son fases posteriores de este recorrido, cada una con su dueño, así que no van como ` +
-      `pasos.${OPERATOR()}`,
+      `pasos.${IMPACT}${OPERATOR()}`,
       { schema: PLAN, label: 'plan' },
     )
     if (!plan) return halt('agent-unavailable', 'Plan no devolvió resultado')
@@ -1773,8 +1808,8 @@ while (rounds++ < MAX_TASKS) {
       phase('Critique')
       let critique = await read(
         `Atacá este plan por correctitud, alcance, seguridad, pruebas y conflictos con el código ` +
-        `existente, contra ${task.acceptance}.${DECIDED()}${OPERATOR_SAID()}${MANIFEST}${VERDICT}${REPLANNED} ` +
-        `Plan: ${JSON.stringify(plan)}`,
+        `existente, contra ${task.acceptance}.${FAILURE_MODES}${DECIDED()}${OPERATOR_SAID()}${MANIFEST}${VERDICT}`
+        + `${REPLANNED} Plan: ${JSON.stringify(plan)}`,
         { schema: CRITIQUED, label: 'critique' },
       )
       if (!critique) return halt('agent-unavailable', 'Critique no devolvió resultado')
@@ -1802,11 +1837,12 @@ while (rounds++ < MAX_TASKS) {
           + (first.noted.length
             ? ` La crítica anotó además esto sin bloquear: ${first.noted.join('; ')}. Aplicá lo que ahí ya `
               + 'venga decidido y no amplíes el plan por el resto.' : '')
-          + ` Plan: ${JSON.stringify(plan)}`,
+          + `${IMPACT} Plan: ${JSON.stringify(plan)}`,
           { schema: PLAN, label: 'replan' },
         )
         critique = await read(
-          `Volvé a criticar el plan corregido contra ${task.acceptance}.${DECIDED()}${OPERATOR_SAID()}${MANIFEST}` +
+          `Volvé a criticar el plan corregido contra ${task.acceptance}.${FAILURE_MODES}${DECIDED()}` +
+          `${OPERATOR_SAID()}${MANIFEST}` +
           `${VERDICT}` +
           `${REPLANNED} Plan: ${JSON.stringify(plan)}`,
           { schema: CRITIQUED, label: 'critique' },
@@ -1879,6 +1915,12 @@ while (rounds++ < MAX_TASKS) {
       for (const one of stopped) {
         approved.conditions.push(`el plan nombra ${told(one)}: ese guard lo va a frenar, resolvelo como dice.`)
       }
+    }
+    // Lo que el plan declara que alguien usa viaja como condición: llega a quien construye por el WIP y a quien
+    // revisa por el pedido, que es el camino que ya comprueba sobre el diff que cada una se cumplió (caso 652).
+    if (consumers(plan).length) {
+      approved.conditions.push(`lo que el plan cambia lo usan ${consumers(plan).join(', ')}: cada uno queda `
+        + 'funcionando igual o se actualiza en este mismo cambio.')
     }
     testStrategy = plan.testStrategy || ''
     phase('WIP')
@@ -2296,6 +2338,10 @@ while (rounds++ < MAX_TASKS) {
     // Lo que esta pasada sospechó sin comprobar va al INBOX y no a corregir. Se guarda por lo mismo que
     // `fixed`: si la re-revisión no lo repite, sin esto no llegaba a ningún lado.
     const suspected = review.concerns.filter((one) => one.blocking && !one.decision && one.verified === false)
+    // Y lo que ya estaba antes de la entrega: tampoco manda a corregir, y se guarda por lo mismo que `suspected`.
+    const older = (verdict) => verdict.concerns
+      .filter((one) => one.blocking && !one.decision && one.verified !== false && inherited(verdict, one))
+    const heldOver = older(review)
     // Lo anotado sin bloquear de una pasada que después se re-revisa: `noted` lee sólo la última, y con dos vueltas
     // lo de las anteriores se perdía (revisión del caso 484).
     const passed = []
@@ -2377,6 +2423,7 @@ while (rounds++ < MAX_TASKS) {
         if (unprovenAgain) return unprovenAgain
         reviewDecisions.push(...review.concerns.filter((one) => one.decision))
         suspected.push(...review.concerns.filter((one) => one.blocking && !one.decision && one.verified === false))
+        heldOver.push(...older(review))
         // El id se compara sin mayúsculas: `R1-B1` mal escrito no puede comprar una vuelta sobre trabajo correcto.
         const key = (id) => String(id || '').trim().toLowerCase()
         const answers = new Map((review.previous || []).map((one) => [key(one.id), one]))
@@ -2386,7 +2433,7 @@ while (rounds++ < MAX_TASKS) {
         // Lo que no se confirmó sigue pendiente con su id: sin respuesta no es corregido, es no mirado.
         const unconfirmed = pending.filter((one) => !ok(one))
           .map((one) => ({ ...one, still: String((answers.get(key(one.id)) || {}).evidence || '').trim() }))
-        const again = review.concerns.filter((one) => one.blocking && !one.decision && one.verified !== false)
+        const again = fixes(review)
         const buys = round < ROUNDS && again.every((one) => one.fixable === true)
           && (!again.length || review.verdict === 'con-condiciones')
         if (review.verdict === 'bloqueado' || ((again.length || unconfirmed.length) && !buys)) {
@@ -2446,6 +2493,8 @@ while (rounds++ < MAX_TASKS) {
       + (filed.length ? ` · ${filed.length} decisión(es) registrada(s)${decidedNote}` : '')
       + (decided.length > filed.length ? ` · ${decided.length - filed.length} decisión(es) sin volcar` : '')
       + ((review.rules || []).length ? ` · reglas: ${review.rules.join(', ')}` : '')
+      + ` · llamadores: ${(review.callers || []).length
+        ? unsplit(review.callers.map((one) => local(seated(String(one))))) : 'sin declarar'}`
     if (required.length) {
       reviewFact += !contrasted ? ' · opened declarado, no comprobado (el contraste no devolvió resultado)'
         : !contrasted.found ? ` · opened declarado, no comprobado (${contrasted.why || 'sin transcripción'})`
@@ -2483,9 +2532,11 @@ while (rounds++ < MAX_TASKS) {
       reviewFact += ` · constató: ${records.slice(0, INBOX_CAP).join(' | ')}`
         + (records.length > INBOX_CAP ? ` · y ${records.length - INBOX_CAP} más` : '')
     }
-    const noted = [...new Set([...review.concerns, ...suspected, ...passed]
-      .filter((one) => !one.decision && !isRecord(one) && (!one.blocking || one.verified === false))
-      .map((one) => withOrigin(`${one.blocking ? '[sin verificar] ' : ''}${cite(one)}`, origin)))]
+    // Lo heredado va primero: es un bloqueante que nadie va a corregir, y al final lo cortaba el tope.
+    const noted = [...new Set([...heldOver.map((one) => withOrigin(`[ya estaba] ${cite(one)}`, origin)),
+      ...[...review.concerns, ...suspected, ...passed]
+        .filter((one) => !one.decision && !isRecord(one) && (!one.blocking || one.verified === false))
+        .map((one) => withOrigin(`${one.blocking ? '[sin verificar] ' : ''}${cite(one)}`, origin))])]
     const kept = noted.slice(0, INBOX_CAP)
     // Lo que pasa del tope no se escribe y tampoco desaparece: queda contado en el hecho de revisión, que
     // viaja a `done/`. Una revisión que anota treinta y seis cosas no está priorizando, y el INBOX no las

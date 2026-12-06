@@ -243,6 +243,14 @@ diseño — eso vive en el commit y en el código.
   cambios sin publicar en lo que toca, y no escribe nada. Lo que la persona dejó cerrado sin consolidar va a una rama
   `consolidate/<quien lidera>/offboard-<persona>` sobre el `main` de ops, que no se empuja sola, y después del merge
   lo marca el sync de quien lidera. Correrlo otra vez no mueve nada y rehace la rama. Sin la clave `tasks`, se niega.
+- **El recorrido censa quién usa lo que cambia** (caso 652). El plan declara en `impact` los llamadores de lo que
+  cambia, con `archivo:línea`; lo declarado viaja como condición a quien construye y a quien revisa, y quien revisa
+  declara en `callers` los que encontró buscando por su cuenta, que llegan a `done/`.
+- **Un hallazgo dice si ya estaba antes de la entrega** (caso 653). Un bloqueante de Review con `preExisting` no manda
+  a corregir: va al INBOX marcado `[ya estaba]`. Sobre una superficie crítica corrige igual.
+- **La crítica del plan busca modos de fallo nombrados** (caso 654): alcance achicado, premisas sin abrir, consumidores
+  que faltan, pruebas que no se pondrían rojas, estados intermedios, pasos de más y tareas que son dos.
+- **`fixable` pide haber comprobado la corrección** contra el código, no sólo haberla escrito entera (caso 655).
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su
