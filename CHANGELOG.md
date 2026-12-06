@@ -275,6 +275,10 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **La fila del historial ya no corta el motivo a mitad de frase** (caso 646). Cortaba en el carácter 160, donde
+  cayera, y dejaba filas que terminaban en «y el» y se leían como enteras. Ahora corta en una palabra y lo dice: `…`, y
+  `(sigue en «Motivo»)` cuando la propuesta archivada trae el motivo entero. Se corrigieron las seis filas ya escritas.
+
 - **Los comandos que deciden sobre un reclamo integran el árbol antes** (caso 641). Después de pasar un hito a otra
   máquina con `--here`, la máquina de antes seguía reservando y cerrando sus tareas mientras no corriera `sync`, y la
   publicación siguiente llevaba esa reserva al remoto. `ops claim`, `release`, `done`, `worktree` y `review-take` traen
