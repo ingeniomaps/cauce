@@ -27,6 +27,10 @@ cleanup() { rm -f "${lcovs[@]}" "$reads"; }
 # el que se podría reintentar desde donde murió: quien quedaba a mitad tenía que regenerarlos enteros.
 trap cleanup 0
 
+# Las pruebas esperan a `git` y al CLI más de lo que calculan, así que entran más archivos a la vez que núcleos
+# hay: en cuatro núcleos, ocho a la vez bajaron la suite de 457 a 357 s. Con más núcleos manda el default de Node.
+parallel=$(node -e 'console.log(Math.max(8, require("node:os").availableParallelism() - 1))')
+
 for _ in $(seq "$runs"); do
   lcov=$(mktemp)
   lcovs+=("$lcov")
@@ -44,6 +48,7 @@ for _ in $(seq "$runs"); do
   # sano mirando el código de salida: hay que mirar si trajo algo.
   status=0
   NODE_OPTIONS="${NODE_OPTIONS:-} $preload" node --test \
+    --test-concurrency="$parallel" \
     --experimental-test-coverage \
     --test-coverage-include='engine/**/*.js' \
     --test-coverage-include='automatization/**/*.js' \
