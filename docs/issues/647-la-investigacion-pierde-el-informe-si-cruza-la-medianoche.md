@@ -136,7 +136,7 @@ Lo que se corrió:
 - Corrida real en GitHub sobre la rama, `gh workflow run agent-learning.yml --ref fix/647-research-date-across-days -f
   agent=kyc-aml-specialist -f phase=research` (run 47596647666): `Prepare report` imprimió `+ …/reports/2026-12-06.md`,
   `Collect report` recibió esa ruta en `REPORT`, el artifact subió (14.430 bytes), `download-artifact` lo dejó en
-  `/home/runner/work/_temp/report`, el job del PR sacó la fecha del nombre, empujó la rama y abrió el PR #1085, que se
+  `runner.temp/report`, el job del PR sacó la fecha del nombre, empujó la rama y abrió el PR #1085, que se
   cerró sin mergear. El paso terminó en rojo al armar el auto-merge: «Protected branch rules not configured for this
   branch», porque la base era la rama del arreglo y no `main`, que sí tiene reglas. La corrida costó USD 6,66.
 
