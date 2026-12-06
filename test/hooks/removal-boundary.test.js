@@ -346,7 +346,9 @@ test('un comando largo con funciones y llaves se lee en un tiempo que crece con 
     ['heredocs', `${'cat <<EOF\n'.repeat(20000)}rm -rf service/src`]]) {
     const from = Date.now()
     steps(text, '/srv/proyecto')
-    assert.ok(Date.now() - from < 500, `${name}: ${Date.now() - from} ms`)
+    // Con más archivos de prueba a la vez que núcleos, la lectura sana llegó a 942 ms. La que esto frena tardaba
+    // más de un segundo con seis mil heredocs, y acá van veinte mil.
+    assert.ok(Date.now() - from < 2000, `${name}: ${Date.now() - from} ms`)
   }
 })
 
