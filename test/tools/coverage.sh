@@ -28,7 +28,8 @@ cleanup() { rm -f "${lcovs[@]}" "$reads"; }
 trap cleanup 0
 
 # Las pruebas esperan a `git` y al CLI más de lo que calculan, así que entran más archivos a la vez que núcleos
-# hay: en cuatro núcleos, ocho a la vez bajaron la suite de 457 a 357 s. Con más núcleos manda el default de Node.
+# hay: en cuatro núcleos, ocho a la vez bajaron esta corrida de 546 a 426 s. Desde diez núcleos manda el default de
+# Node, que ya es mayor.
 parallel=$(node -e 'console.log(Math.max(8, require("node:os").availableParallelism() - 1))')
 
 for _ in $(seq "$runs"); do
