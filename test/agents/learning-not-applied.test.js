@@ -209,3 +209,36 @@ test('lo que se escribe bajo la aprobación no cuenta como condición', () => {
   assert.notEqual(out.status, 0, out.stdout)
   assert.match(out.stderr, /«Evaluación» no lo nombra/, out.stderr)
 })
+
+// El motivo de una no aplicada empieza con unos 70 caracteres de prefijo, así que el corte de la celda es el caso
+// habitual: tiene que caer entre palabras y decir dónde sigue, no terminar en «y el» como si fuera entera (caso 646).
+test('la fila de un motivo largo corta entre palabras y dice que sigue en «Motivo»', () => {
+  const { target, file, history } = signedProposal('Motivo largo', 'probe9')
+  // Con este motivo el carácter 160 cae dentro de «lo»: un corte por carácter no pasa por casualidad.
+  const reason = 'el escalamiento sigue sin nombrar a Security (nombra a Privacy, Legal y los dueños de los datos), '
+    + 'que es lo que la refuta. El cambio se revirtió.'
+  const done = run(['learn', 'probe9', '--archived', '--not-applied', '--case', '07-el-caso', '--period', '2099-01',
+    '--reason', reason], target, { CAUCE_OWNER: 'quien@acme.test' })
+  assert.equal(done.status, 0, `${done.stdout}${done.stderr}`)
+
+  const written = fs.readFileSync(file, 'utf8').match(/^- Motivo: No aplicada: (.+)$/m)[1]
+  const cell = rows(history)[0].split(' | ').at(-1).replace(/ \|$/, '')
+  assert.match(cell, / … \(sigue en «Motivo»\)$/, `la fila dice que sigue y dónde: ${cell}`)
+  const kept = cell.replace(/ … \(sigue en «Motivo»\)$/, '')
+  assert.ok(kept.length <= 160, `lo que queda entra en la celda: ${kept.length}`)
+  assert.ok(written.startsWith(kept), `y es el principio del motivo: ${kept}`)
+  const after = written.slice(kept.length)
+  assert.match(after, /^[\s,;:]/, `cortado entre palabras: «${after.slice(0, 20)}»`)
+  assert.equal(written.slice(kept.length, 160).trim().includes(' '), false,
+    `y en el último espacio antes del tope: ${kept}`)
+})
+
+test('un motivo que entra en la celda va entero y sin marca de corte', () => {
+  const { target, history } = signedProposal('Motivo corto', 'probe10')
+  const done = run(['learn', 'probe10', '--archived', '--not-applied', '--case', '07-el-caso', '--period', '2099-01',
+    '--reason', 'la re-corrida siguió sin nombrar X'], target, { CAUCE_OWNER: 'quien@acme.test' })
+  assert.equal(done.status, 0, `${done.stdout}${done.stderr}`)
+  const [row] = rows(history)
+  assert.match(row, /la re-corrida siguió sin nombrar X \|$/, `entero: ${row}`)
+  assert.equal(/…|sigue en/.test(row), false, `sin marca: ${row}`)
+})
