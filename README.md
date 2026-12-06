@@ -384,6 +384,22 @@ conserva su intención, estado y evidencia, mientras el motor reusable permanece
 
 Para trabajar sobre este repositorio, lee [AGENTS.md](AGENTS.md).
 
+## Hecho con Cauce
+
+Proyectos que se construyeron usando Cauce. El trabajo es de quienes los hicieron; Cauce les dio un
+orden.
+
+_Todavía no hay ninguno en la lista. El primero puede ser el tuyo._
+
+¿Construiste algo con Cauce?
+[Contanos](https://github.com/ingeniomaps/cauce/issues/new?template=built-with-cauce.yml): revisamos
+cada pedido y, si lo aprobamos, tu proyecto queda acá con su enlace. Y si querés mencionarlo en tu
+README, alcanza con una línea, que es opcional:
+
+```markdown
+Organizado con [Cauce](https://github.com/ingeniomaps/cauce).
+```
+
 ## Licencia
 
 [MIT](LICENSE). Sin dependencias: no hay licencias de terceros que arrastrar.

@@ -1,0 +1,54 @@
+name: Lo construí con Cauce
+description: Contanos qué hiciste con Cauce. Si lo aprobamos, tu proyecto aparece en el README.
+title: "Hecho con Cauce: <nombre del proyecto>"
+labels: ["hecho-con-cauce"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por contarlo. El trabajo es tuyo: Cauce sólo le dio un orden.
+
+        Revisamos cada pedido a mano. Si lo aprobamos, agregamos tu proyecto a la sección
+        «Hecho con Cauce» del README y cerramos este issue con el enlace al cambio.
+  - type: input
+    id: name
+    attributes:
+      label: Nombre del proyecto
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Repositorio o sitio
+      description: Un enlace público. Es a donde va a apuntar tu entrada en la lista.
+      placeholder: https://github.com/tu-cuenta/tu-proyecto
+    validations:
+      required: true
+  - type: input
+    id: summary
+    attributes:
+      label: Qué es, en una línea
+      description: Sale tal cual al lado del nombre.
+    validations:
+      required: true
+  - type: textarea
+    id: usage
+    attributes:
+      label: Cómo usaste Cauce
+      description: Opcional. Qué te sirvió y qué no; no se publica en el README.
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Autorización
+      options:
+        - label: Tengo permiso para publicar este proyecto y autorizo que aparezca en el README de Cauce.
+          required: true
+  - type: markdown
+    attributes:
+      value: |
+        **Si querés mencionarlo en tu README**, alcanza con esta línea. Es opcional y no cambia
+        si aprobamos tu pedido:
+
+        ```markdown
+        Organizado con [Cauce](https://github.com/ingeniomaps/cauce).
+        ```
