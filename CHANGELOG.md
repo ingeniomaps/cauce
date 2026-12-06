@@ -258,7 +258,8 @@ diseño — eso vive en el commit y en el código.
   cuando alguno espera a una persona; lo que quien construye resuelve solo le llega como condición. Los guards que leen
   la sesión o el contenido siguen contestando en Build.
   Con `--service`, ubica el servicio donde la instancia lo declara —en un sidecar vive al lado— y nombra cada
-  lectura que un guard frena.
+  lectura que un guard frena. El guard que frena leer credenciales por shell deja pasar esa pregunta, que nombra
+  el archivo sin abrirlo: frenarla dejaba al recorrido sin respuesta.
 - **`ops copy --sweep` y `ops copy --commit <ref>`** (caso 651). El barrido lista las copias `cauce-copy-*` que
   quedaron en el temporal y, con `--apply`, borra las que no tienen nada escrito hace `--older-than` horas —6 por
   defecto— ni un proceso trabajando adentro. `--commit` copia lo que ese commit graba, sin tocar el índice ni el árbol.

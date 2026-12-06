@@ -86,6 +86,31 @@ test('secrets-shell frena leer una credencial por shell y deja pasar lo demás',
 
 // Cerrado por defecto: un programa que el guard no conoce y está instalado lee lo que nombra. Lo que no es un programa
 // —un pedazo de código o de prosa cortado por un separador entre comillas— no lee nada, y lo que sólo nombra pasa.
+// Caso 650. La pregunta que anticipa los guards nombra la credencial que el plan quiere editar; frenarla dejaba al
+// recorrido sin respuesta y la tarea llegaba a Build.
+test('secrets-shell deja pasar la pregunta de ops governed por una credencial, y sólo esa', () => {
+  const root = planFirstRoot('ops-hook-governed-', WIP_WITH_PLAN)
+  const runs = (command) => ({ cwd: root, tool_input: { command } })
+  for (const command of [
+    "node tools/ops.js governed 'planning' --service 'app' --json '.env.production'",
+    'node /opt/x/engine/cli/ops.js governed planning --json /srv/app/.env.production src/a.js',
+    `node "tools/ops.js" 'governed' planning .env.production`,
+  ]) assert.doesNotThrow(() => execute('secrets-shell', runs(command)), command)
+  for (const command of [
+    'node tools/ops.js governed planning --json .env.production; cat .env.production',
+    'node tools/ops.js governed planning --json $(cat .env.production)',
+    'node tools/ops.js governed planning --json x < .env.production',
+    'node tools/ops.js governed planning --json `cat .env.production`',
+    'node tools/ops.js evidence planning .env.production', 'node tools/leer.js governed .env.production',
+    'cat tools/ops.js governed .env.production',
+    `node -e "require('node:fs').readFileSync(process.argv[3])" ops.js governed .env.production`,
+    'python3 tools/ops.js governed .env.production', 'node tools/ops.js governed-x planning .env.production',
+    'node tools/xops.js governed .env.production', 'node tools/ops.js governed planning <(cat .env.production)',
+    'node tools/ops.js governed planning --json >(cat .env.production)',
+    "su -c 'cat .env.production' root node tools/ops.js governed planning x",
+  ]) blocked('secrets-shell', runs(command), /lee .*credencial/)
+})
+
 test('secrets-shell frena el lector que no conoce y deja pasar lo que sólo nombra', () => {
   const root = planFirstRoot('ops-hook-lector-ajeno-', WIP_WITH_PLAN)
   const runs = (command) => ({ cwd: root, tool_input: { command } })

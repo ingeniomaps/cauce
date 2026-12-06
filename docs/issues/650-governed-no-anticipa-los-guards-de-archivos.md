@@ -1,14 +1,15 @@
 ---
 caso: 650
 titulo: ops governed sólo anticipa el guard de gobernanza, y los de archivos se descubren en Build
-estado: abierto
+estado: resuelto
+resuelto-en: 0.125.0
 prioridad: media
 version-detectada: 0.125.0
 ---
 
 # 650 — `ops governed` sólo anticipa el guard de gobernanza, y los de archivos se descubren en Build
 
-**🔴 abierto** · detectado en 0.125.0 · prioridad **media**: es un pedido. Una instancia tuvo dos tareas cuyo plan
+**🟢 resuelto en 0.125.0** · detectado en 0.125.0 · prioridad **media**: es un pedido. Una instancia tuvo dos tareas cuyo plan
 pedía editar una plantilla de entorno y una migración ya commiteada; quien construye es un subagente, no puede esperar
 la aprobación, y se supo recién en Build.
 
@@ -107,6 +108,12 @@ aunque se edite una sola; los guards del proyecto corren una vez por lectura. Si
 carpeta propia con el nombre del servicio, esa lectura ya no se pregunta, y una ruta escrita `./servicio/…` sigue
 armando `servicio/servicio`. Anotados, sin caso.
 
+**Lo que mostró el recorrido real.** Una respuesta de `governed` con `readOk: false` sigue sin frenar nada: el
+recorrido continúa como antes de este caso. La línea aprobada no se borra al cerrar la tarea y vale también para leer
+ese archivo por shell; `closing` lo avisa. La exención del guard deja pasar lecturas armadas a propósito que ya pasaban
+con otro verbo —`… governed .env | xargs cat`, un `ops.js` propio, `NODE_OPTIONS`—: es la clase que el encabezado del
+guard declara abierta. El paso `review-read` no corrió, como en el 652. Anotados, sin caso.
+
 **Qué se corrió.**
 
 - `ops governed planning --json` sobre la misma instancia de sonda: con el motor de `main`
@@ -131,25 +138,41 @@ armando `servicio/servicio`. Anotados, sin caso.
 - Con el motor final, la misma pregunta por CLI en el banco de la sonda: una entrada con el motor anterior, bajo la
   instancia; dos con éste, la segunda bajo el servicio.
 
-**Sin probar:** el tiempo de los guards del proyecto con muchos archivos; la parada `plan-needs-approval` y su
-reanudación de punta a punta en un recorrido real: sus piezas se midieron por separado. Un servicio declarado en dos
-raíces. `approve` medido sólo con `secrets`. `--service` con guards del proyecto.
+- Un `/autobuild` real en un banco sidecar instalado, con una tarea cuya aceptación no nombra el archivo y cuyo plan
+  elige solo crear `.env.production` en el servicio. Con el motor de ese momento **la parada no ocurrió**: el guard
+  que frena leer credenciales por shell frenó la propia pregunta `ops governed … .env.production`, la respuesta
+  volvió con `readOk: false`, el recorrido la ignoró y terminó en `build-blocked` (USD 9,00).
+- El arreglo: `secrets-shell` deja pasar esa pregunta, que consulta rutas y no las abre, y sólo ésa. Prueba nueva con
+  tres formas que pasan y catorce que frenan; siete mutaciones rojas en una copia. La revisión independiente comparó
+  103 comandos contra el motor anterior y halló dos retrocesos —`>(cat …)` y `su -c '…'` delante—, cerrados con su
+  prueba. Midió además que `ops governed` no imprime el contenido de lo que recibe.
+- El banco rehecho, con el motor arreglado: `governed` volvió con `readOk: true` y el guard `secrets`, y el recorrido
+  paró con `plan-needs-approval` sin WIP ni Build, con su fila humana y la ruta del servicio a aprobar (USD 6,72).
+- Con esa ruta pegada en `.ops-approval` y la fila pasada a resuelta, se relanzó `/autobuild` —una corrida nueva, no
+  la reanudación por id que la anterior ofrecía—: `governed` devolvió `guarded` vacío, Build escribió el archivo, la
+  tarea cerró con su commit y la corrida terminó en el checkpoint del hito (USD 17,30, con Ready y Plan rehechos).
+- Un primer intento no valió (USD 2,61): se lanzó desde la carpeta de la instancia y no desde la raíz del banco.
+
+**Sin probar:** el tiempo de los guards del proyecto con muchos archivos. Un servicio declarado en dos raíces. Dos
+entradas `guarded` del mismo archivo en un recorrido real. `approve` medido sólo con `secrets`. `--service` con guards
+del proyecto. La reanudación por id de corrida; relanzar con sólo la línea aprobada o sólo la fila resuelta. La parada
+con un guard del proyecto en un recorrido real.
 
 ### Lista de cierre
 
 1. hecho: `ops governed --json` con el motor de `main`, sin `guarded`, y los dos guards frenando la edición.
 2. hecho: rama `feat/instance-audit-defects`.
 3. hecho: las pruebas del motor y del recorrido pasan con el cambio; el rojo de cada una se vio por mutación, porque se escribieron junto con el código.
-4. hecho: nueve mutaciones en una copia; ocho rojas, y lo que mutaba la novena se quitó.
-5. hecho: lo que cambia es que la corrida para donde antes seguía; el arnés lo muestra antes y después —sin `guarded` llega al final, con una credencial para sin Build— y la parada de gobernanza queda igual.
+4. hecho: nueve mutaciones en una copia; ocho rojas, y lo que mutaba la novena se quitó. De la exención del guard, siete mutaciones rojas; las seis que la revisión vio sobrevivir sumaron su caso.
+5. hecho: la exención del guard es una quita; su antes y después son 103 comandos corridos contra el motor anterior, y los dos retrocesos que salieron tienen aserción de que frenan.
 6. hecho: el comando real en una instancia de sonda y en un banco, y el guard real de edición antes y después de aprobar.
-7. pendiente: el guard corre de verdad, el agente de oficina real devolvió `guarded` tal cual dos de dos, y la parada corre en el arnés. La parada de punta a punta y su reanudación no corrieron con agentes reales: falta que la persona decida si se cierra así.
+7. hecho: `/autobuild` real en un banco sidecar instalado, con el motor final: paró con `plan-needs-approval` sin WIP ni Build, y relanzado con la ruta aprobada construyó, commiteó y cerró la tarea. Con el motor anterior al arreglo del guard la misma tarea llegó a Build y paró con `build-blocked`.
 8. hecho: corrieron secretos, generado, migración que ya viajó, aprobado, variable de escape, guard del proyecto y las dos lecturas con `--service`; no corrieron `integration-snapshot` ni `engine`. Con `--service` corrieron además el servicio declarado al lado y el servicio sin declarar; no corrieron dos raíces. La sonda real es anterior a ese cambio: con el motor final la pregunta se rehízo por CLI.
 9. no aplica: no coordina runners ni ramas.
-10. hecho: consumidores de `ops governed --json`: sólo `autobuild`, cuyo esquema `GOVERNED` se amplió; `stops.js` y `PROTOCOL.md` al día; `AP.HOW` usa la misma constante `SELF_FIX`.
-11. hecho: dos pasadas de revisión independiente; la segunda sin nada que impida entregar. Una tercera pasada revisó cómo se reconoce «ninguno» y las lecturas de `governed`: nada que impida entregar. Lo que anotó se corrigió con prueba y mutación —el prefijo `servicio/servicio` y las dos formas de «ninguno»— o quedó declarado. Esa corrección la miró el contraste del cierre, no una cuarta pasada: sin retrocesos contra el motor anterior en 27 configuraciones.
+10. hecho: consumidores de `ops governed --json`: sólo `autobuild`, cuyo esquema `GOVERNED` se amplió; `stops.js` y `PROTOCOL.md` al día; `AP.HOW` usa la misma constante `SELF_FIX`. De que `node … .env*` frenara siempre dependían el encabezado de `secrets-shell.js` y el README de hooks: ninguno lo afirma así, y la exención queda dicha junto a su código.
+11. hecho: dos pasadas de revisión independiente; la segunda sin nada que impida entregar. Una tercera pasada revisó cómo se reconoce «ninguno» y las lecturas de `governed`: nada que impida entregar. Lo que anotó se corrigió con prueba y mutación —el prefijo `servicio/servicio` y las dos formas de «ninguno»— o quedó declarado. Esa corrección la miró el contraste del cierre, no una cuarta pasada: sin retrocesos contra el motor anterior en 27 configuraciones. La exención del guard tuvo su propia pasada independiente; la corrección que propuso se aplicó tal cual, con los casos que pidió, y esa versión no tuvo otra pasada.
 12. hecho: pasada de comentarios sobre el diff.
-13. hecho: `npm run ci` con lo nuevo stageado, 2627 de 2627, exit 0; después cambió sólo el texto de los casos y el CHANGELOG y se repitió `issues.test.js`. El piso de ramas de `governed.js` subió de 64 a 90.
+13. hecho: `npm run ci` con lo nuevo stageado, 2628 de 2628, exit 0, con el estado del caso ya puesto.
 14. hecho: recorre las dos partes del Fix propuesto y los Tradeoffs.
 15. hecho: nombra lo corrido con su salida y lleva `**Sin probar:**`.
-16. pendiente: el estado se cambia cuando el punto 7 esté resuelto; la entrada está en «Agregado» de 0.125.0.
+16. hecho: `resuelto` con `resuelto-en: 0.125.0` en los dos lugares; entrada en «Agregado» de 0.125.0.

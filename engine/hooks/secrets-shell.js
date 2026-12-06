@@ -300,6 +300,12 @@ function moved(base, to) {
   return path.resolve(base, target.replace(/^~(?=$|\/)/, os.homedir()))
 }
 
+// `ops governed` pregunta a los guards por rutas y no las abre: nombrar ahí una credencial no la lee (caso 650).
+const onlyAsks = (words, verb) => {
+  const [script, sub] = words.slice(words.indexOf(verb) + 1).map(shellWord)
+  return path.basename(verb) === 'node' && path.basename(script || '') === 'ops.js' && sub === 'governed'
+}
+
 // Las palabras de cada tramo que lee, con la carpeta desde la que se resuelven: el que empieza con un lector, o el que
 // redirige un archivo a la entrada. Lo entrecomillado se mira, porque el código de un `node -e` nombra el archivo ahí
 // adentro.
@@ -331,7 +337,8 @@ function readTokens(command, cwd, depth = 0) {
       if (/^\s*(?:else|elif)\b/.test(piece) && base !== cwd) base = null
       const verb = verbOf(words)
       if (verb === 'cd') pending = scoped ? null : moved(base, words[words.indexOf(verb) + 1])
-      const reading = /<(?![<(])/.test(piece) ? 'all' : readingOf(words, verb, base)
+      const asks = onlyAsks(words, verb) && !/<|>\(/.test(piece)
+      const reading = asks ? null : /<(?![<(])/.test(piece) ? 'all' : readingOf(words, verb, base)
       // Lo que va después de `>` es el destino, no lo que se lee: `cat > .npmrc` escribe, y eso lo juzga
       // `writtenCredentials` como escritura (caso 402).
       const read = withoutPattern(piece, verb).replace(REDIRECT, ' ')
