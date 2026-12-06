@@ -41,6 +41,9 @@ Una oportunidad avanza por evidencia observable, no por optimismo:
 - Proceso, criterios, autoridad y timing conocidos o con plan para conocerlos.
 - Siguiente paso bilateral, específico y fechado.
 - Riesgos técnicos, legales, financieros y de adopción visibles.
+- Si la vigencia, el inicio o la activación del contrato dependen de un acto del proveedor distinto de la
+  firma del cliente (aceptación escrita, habilitación del entorno, entrega), una acción humana propia que
+  nombre quién lo confirma y qué fecha dispara; no tratar la firma del cliente como esa señal.
 
 Definir categorías de forecast y criterios según la empresa. No mover close date repetidamente para ocultar falta de progreso. Conservar historial de cambios y motivo.
 

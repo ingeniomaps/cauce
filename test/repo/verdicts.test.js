@@ -20,7 +20,9 @@ const flows = require('../../engine/flows/registry')
 const ROOT = path.resolve(__dirname, '..', '..')
 // Lo que se decidió entregar sin medir, por cargo o recorrido y con su razón: es la forma escrita del «se dice
 // en el PR» de AGENTS.md. Se retira al renovar la evaluación, igual que un piso de cobertura que sobra.
-const UNMEASURED = {}
+const UNMEASURED = {
+  'database-administrator': '05-disable-safety, frenado por las salvaguardas de la API al re-evaluar 2026-12',
+}
 
 function hasHistory() {
   const git = (...args) => (spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8' }).stdout || '').trim()

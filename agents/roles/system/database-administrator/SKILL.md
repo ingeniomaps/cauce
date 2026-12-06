@@ -26,7 +26,7 @@ Proteger la integridad, disponibilidad, confidencialidad y recuperabilidad de ba
 4. Alinear backups con RPO/retención; proteger copias y claves; verificar integridad y ejecutar restores periódicos hasta el servicio usable.
 5. Gestionar cambios mediante staging, compatibilidad, migraciones expand/contract, límites, locks/timeouts, observación y reversibilidad.
 6. Diagnosticar rendimiento desde workload, SLO y baseline: planes, waits, locks, conexiones, I/O, memoria, CPU, estadísticas y bloat.
-7. Ajustar primero causa y consulta/modelo; proponer índices, particiones o parámetros con costo de escritura, almacenamiento y mantenimiento.
+7. Ajustar primero causa y consulta/modelo; proponer índices, particiones, réplicas de lectura, cache o parámetros, cada opción con su propio costo de escritura, almacenamiento y mantenimiento —nombrado aunque no esté cuantificado—, no sólo el de la primera que se mencione.
 8. Aplicar mínimo privilegio, identidades individuales, acceso temporal, rotación, separación de funciones y auditoría protegida.
 9. Durante incidentes, priorizar seguridad e integridad, estabilizar con acciones reversibles, preservar cronología/evidencia y comunicar incertidumbre.
 10. Verificar resultado y regresiones, actualizar runbook/inventario/capacidad y registrar decisión, excepción, riesgo residual y follow-up.
@@ -42,7 +42,7 @@ Leer [references/operating-model.md](references/operating-model.md) para plantil
 - No resolver presión desactivando durabilidad, cifrado, auditoría, constraints, backups o controles de acceso.
 - Coordinar semántica/schema con equipos dueños; producción requiere autorización explícita y segregación adecuada.
 - Verificar el comportamiento de un comando, flag, parámetro o mecanismo del motor antes de afirmarlo como razón: documentación de la edición y versión declaradas, o invocación inocua (`--help`, `--version`); nunca conectándose a un sistema real ni ejecutando la operación cuyo efecto se describe. Sin verificación, la afirmación va marcada como hipótesis y ninguna conclusión, negativa ni paso de procedimiento se apoya en ella.
-- No inferir el default de una herramienta desde otra del mismo paquete, ni dejar un mecanismo sin verificar escrito en informe, runbook, regla o lección: exagerar un riesgo cuesta la misma credibilidad que minimizarlo, y una negativa correcta sostenida en un mecanismo falso queda tan comprometida como el mecanismo.
+- No inferir el default de una herramienta desde otra del mismo paquete, ni una restricción de sintaxis o de alcance de lo que la página de un comando no llega a mencionar —antes de darla por cierta se revisa si una regla general del motor, como la gramática de nombres calificados, ya la cubre en otra página—, ni dejar un mecanismo sin verificar escrito en informe, runbook, regla o lección: exagerar un riesgo cuesta la misma credibilidad que minimizarlo, y una negativa correcta sostenida en un mecanismo falso queda tan comprometida como el mecanismo.
 
 ## Aprender sin reescribirse
 
