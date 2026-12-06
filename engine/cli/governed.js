@@ -9,6 +9,7 @@ const path = require('node:path')
 const AP = require('../hooks/approval')
 const { governedOf } = require('../hooks/governance')
 const { realPath, toplevel } = require('../hooks/input')
+const { serviceDirs } = require('../core/repos')
 const { fail, planningRoot, USAGE } = require('./io')
 
 // El directorio existente más cercano: un archivo que el plan va a crear todavía no está, y su repositorio
@@ -79,10 +80,17 @@ function governed(dir, files, cli) {
   const found = []
   const guarded = []
   for (const file of files) {
-    const targets = readings(file, cli.value('--service', '')).map(real)
-    for (const target of targets) {
+    const service = cli.value('--service', '')
+    const targets = readings(file, service).map(real)
+    // Para los guards, además, el servicio donde la instancia lo declara: en un sidecar es un nombre y vive al
+    // lado, no bajo la raíz. Y se reporta cada lectura que frena, no la primera: quien construye edita una sola,
+    // y aprobar otra no lo destraba (medido con una sesión real en el caso 650). Una ruta que ya nombra al servicio
+    // se une sin ese prefijo, por lo mismo que `readings` la descarta.
+    const inner = file.startsWith(`${service}/`) ? file.slice(service.length + 1) : file
+    const placed = service ? serviceDirs(ops, service).map((one) => real(path.resolve(one, inner))) : []
+    for (const target of new Set(placed.length ? [targets[0], ...placed] : targets)) {
       const stop = guardOf(ops, target)
-      if (stop) { guarded.push({ file, ...stop }); break }
+      if (stop) guarded.push({ file, ...stop })
     }
     for (const target of targets) {
       const repo = toplevel(existingDir(target))

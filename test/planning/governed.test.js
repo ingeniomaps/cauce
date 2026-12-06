@@ -119,6 +119,28 @@ test('governed pregunta a los guards por las dos lecturas de la ruta', () => {
     ['migrations/001_alta.sql migrations false'])
 })
 
+// En un sidecar el servicio es un nombre y vive al lado de la instancia: la ruta a aprobar es la de ahí.
+test('governed pregunta a los guards por el servicio donde la instancia lo declara', () => {
+  const base = tempRoot('ops-governed-sidecar-')
+  const root = path.join(base, 'ops')
+  fs.mkdirSync(path.join(base, 'app'), { recursive: true })
+  fs.mkdirSync(root)
+  initRepo(root)
+  initRepo(path.join(base, 'app'))
+  fs.writeFileSync(path.join(root, 'ops.config.json'),
+    JSON.stringify({ mode: 'sidecar', workspaceRoots: [{ name: 'app', path: '../app' }], runner: {} }))
+  fs.cpSync(TEMPLATE, path.join(root, 'planning'), { recursive: true })
+  const result = run(['governed', 'planning', '--json', '--service', 'app', '.env.production', 'src/app.js'], root)
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout).guarded.map((one) => one.approve),
+    [path.join(fs.realpathSync(root), '.env.production'), path.join(fs.realpathSync(base), 'app', '.env.production')])
+  const named = run(['governed', 'planning', '--json', '--service', 'app', 'app/.env.production'], root)
+  assert.deepEqual(JSON.parse(named.stdout).guarded.map((one) => one.approve),
+    ['ops/app', 'app'].map((dir) => path.join(fs.realpathSync(base), dir, '.env.production')))
+  const absent = run(['governed', 'planning', '--json', '--service', 'web', '.env.production'], root)
+  assert.equal(JSON.parse(absent.stdout).guarded.length, 2)
+})
+
 test('governed pregunta también a los guards de archivos que declara el proyecto', () => {
   const root = instance('ops-governed-guards-project-')
   fs.mkdirSync(path.join(root, 'guards'))

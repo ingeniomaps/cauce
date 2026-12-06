@@ -102,6 +102,11 @@ quitaba sobrevivió— y se sacó. El motor enlazado y la ruta por enlace simbó
 Tradeoffs, sin caso, porque el bloqueo de Build nombra la línea correcta. `guardOf` no deja estado: la revisión midió
 `git status` y el registro del chat iguales antes y después.
 
+**Lo que mostró la sonda real.** Con `--service`, un archivo frenado pide una aprobación por lectura y la corrida no sigue hasta que estén todas,
+aunque se edite una sola; los guards del proyecto corren una vez por lectura. Si la instancia sidecar tiene además una
+carpeta propia con el nombre del servicio, esa lectura ya no se pregunta, y una ruta escrita `./servicio/…` sigue
+armando `servicio/servicio`. Anotados, sin caso.
+
 **Qué se corrió.**
 
 - `ops governed planning --json` sobre la misma instancia de sonda: con el motor de `main`
@@ -116,9 +121,19 @@ Tradeoffs, sin caso, porque el bloqueo de Build nombra la línea correcta. `guar
   pide escribir `.env.production`: paró sin construir, pero en Ready, con `not-ready` y su fila humana, que manda a
   pegar en `.ops-approval` la misma ruta absoluta. Costó USD 5,72. La parada nueva no llegó a ejercerse: cuando la
   aceptación nombra el archivo, Ready lo ve antes. Queda para el plan que elige solo un archivo que la tarea no nombra.
+- Dos sesiones reales de `claude -p` con el pedido textual de la fase, sacado del arnés, en un banco sidecar, con el pedido de gobernanza sobre un plan que edita `.env.production`: las dos
+  devolvieron `readOk: true` y `guarded` tal cual, con `guard`, `needsPerson` y `approve`.
+- Esa sonda mostró un defecto: en un sidecar el servicio es un nombre y vive al lado de la instancia, y la ruta a
+  aprobar salía bajo la instancia. Ahora `governed` ubica el servicio donde la instancia lo declara y reporta cada
+  lectura que frena, no la primera. Prueba nueva roja con el motor anterior y verde después; siete mutaciones rojas
+  en una copia. Sobreviven cinco —sin `new Set`, sin `real()` en esas rutas, sin mirar si hay servicio, sólo la
+  primera raíz, y el prefijo comparado sin la barra—: anotadas.
+- Con el motor final, la misma pregunta por CLI en el banco de la sonda: una entrada con el motor anterior, bajo la
+  instancia; dos con éste, la segunda bajo el servicio.
 
-**Sin probar:** el tiempo de los guards del proyecto con muchos archivos; una corrida real de `autobuild` con agentes hasta la parada y su reanudación —unos USD 7—, que es el
-punto 7 pendiente. `approve` medido sólo con `secrets`. `--service` con guards del proyecto.
+**Sin probar:** el tiempo de los guards del proyecto con muchos archivos; la parada `plan-needs-approval` y su
+reanudación de punta a punta en un recorrido real: sus piezas se midieron por separado. Un servicio declarado en dos
+raíces. `approve` medido sólo con `secrets`. `--service` con guards del proyecto.
 
 ### Lista de cierre
 
@@ -128,13 +143,13 @@ punto 7 pendiente. `approve` medido sólo con `secrets`. `--service` con guards 
 4. hecho: nueve mutaciones en una copia; ocho rojas, y lo que mutaba la novena se quitó.
 5. hecho: lo que cambia es que la corrida para donde antes seguía; el arnés lo muestra antes y después —sin `guarded` llega al final, con una credencial para sin Build— y la parada de gobernanza queda igual.
 6. hecho: el comando real en una instancia de sonda y en un banco, y el guard real de edición antes y después de aprobar.
-7. pendiente: una corrida real paró en Ready antes de llegar a la parada nueva; falta una con una tarea que no nombre el archivo frenado, y su reanudación. Espera que la persona decida si se corre o se cierra sin ella.
-8. hecho: corrieron secretos, generado, migración que ya viajó, aprobado, variable de escape, guard del proyecto y las dos lecturas con `--service`; no corrieron `integration-snapshot` ni `engine`.
+7. pendiente: el guard corre de verdad, el agente de oficina real devolvió `guarded` tal cual dos de dos, y la parada corre en el arnés. La parada de punta a punta y su reanudación no corrieron con agentes reales: falta que la persona decida si se cierra así.
+8. hecho: corrieron secretos, generado, migración que ya viajó, aprobado, variable de escape, guard del proyecto y las dos lecturas con `--service`; no corrieron `integration-snapshot` ni `engine`. Con `--service` corrieron además el servicio declarado al lado y el servicio sin declarar; no corrieron dos raíces. La sonda real es anterior a ese cambio: con el motor final la pregunta se rehízo por CLI.
 9. no aplica: no coordina runners ni ramas.
 10. hecho: consumidores de `ops governed --json`: sólo `autobuild`, cuyo esquema `GOVERNED` se amplió; `stops.js` y `PROTOCOL.md` al día; `AP.HOW` usa la misma constante `SELF_FIX`.
-11. hecho: dos pasadas de revisión independiente; la segunda sin nada que impida entregar.
+11. hecho: dos pasadas de revisión independiente; la segunda sin nada que impida entregar. Una tercera pasada revisó cómo se reconoce «ninguno» y las lecturas de `governed`: nada que impida entregar. Lo que anotó se corrigió con prueba y mutación —el prefijo `servicio/servicio` y las dos formas de «ninguno»— o quedó declarado. Esa corrección la miró el contraste del cierre, no una cuarta pasada: sin retrocesos contra el motor anterior en 27 configuraciones.
 12. hecho: pasada de comentarios sobre el diff.
-13. hecho: `npm run ci` con lo nuevo stageado, 2614 de 2614, exit 0; el piso de ramas de `governed.js` subió de 64 a 90.
+13. hecho: `npm run ci` con lo nuevo stageado, 2627 de 2627, exit 0; después cambió sólo el texto de los casos y el CHANGELOG y se repitió `issues.test.js`. El piso de ramas de `governed.js` subió de 64 a 90.
 14. hecho: recorre las dos partes del Fix propuesto y los Tradeoffs.
 15. hecho: nombra lo corrido con su salida y lleva `**Sin probar:**`.
-16. hecho: `resuelto` con `resuelto-en: 0.125.0` en los dos lugares; entrada en «Agregado» de 0.125.0.
+16. pendiente: el estado se cambia cuando el punto 7 esté resuelto; la entrada está en «Agregado» de 0.125.0.

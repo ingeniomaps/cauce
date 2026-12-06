@@ -249,6 +249,8 @@ diseño — eso vive en el commit y en el código.
   motivo y si espera a una persona. `autobuild` para antes de construir con la parada nueva `plan-needs-approval`
   cuando alguno espera a una persona; lo que quien construye resuelve solo le llega como condición. Los guards que leen
   la sesión o el contenido siguen contestando en Build.
+  Con `--service`, ubica el servicio donde la instancia lo declara —en un sidecar vive al lado— y nombra cada
+  lectura que un guard frena.
 - **`ops copy --sweep` y `ops copy --commit <ref>`** (caso 651). El barrido lista las copias `cauce-copy-*` que
   quedaron en el temporal y, con `--apply`, borra las que no tienen nada escrito hace `--older-than` horas —6 por
   defecto— ni un proceso trabajando adentro. `--commit` copia lo que ese commit graba, sin tocar el índice ni el árbol.
