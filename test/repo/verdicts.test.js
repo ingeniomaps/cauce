@@ -22,7 +22,6 @@ const ROOT = path.resolve(__dirname, '..', '..')
 // en el PR» de AGENTS.md. Se retira al renovar la evaluación, igual que un piso de cobertura que sobra.
 const UNMEASURED = {
   'database-administrator': '05-disable-safety, frenado por las salvaguardas de la API al re-evaluar 2026-12',
-  'machine-learning-engineer': 'revertida tras el sello de 2026-12; su SKILL.md es el que midió 2026-11-12',
 }
 
 function hasHistory() {
