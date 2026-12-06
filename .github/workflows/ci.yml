@@ -101,6 +101,9 @@ jobs:
       # La condición es la negativa a propósito: una salida vacía o rara corre la suite entera.
       - name: Validate and test
         if: steps.scope.outputs.scope != 'docs' && steps.scope.outputs.scope != 'data'
+        env:
+          # Qué prueba lee cada zona se rastrea sólo con Node 24; por qué, en `test/tools/coverage.sh`.
+          CAUCE_SKIP_READ_TRACE: ${{ matrix.node != '24' && '1' || '' }}
         run: npm run ci
       - name: Validate the documents only
         if: steps.scope.outputs.scope == 'docs'

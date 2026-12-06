@@ -174,7 +174,12 @@ test('el workflow corre todo salvo que el alcance sea uno de los menores, y cada
   const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
   const step = (name) => workflow.split(/\n      - /).find((one) => one.startsWith(`name: ${name}\n`)) || ''
   assert.match(step('Validate and test'),
-    /if: steps\.scope\.outputs\.scope != 'docs' && steps\.scope\.outputs\.scope != 'data'\n\s+run: npm run ci$/)
+    /if: steps\.scope\.outputs\.scope != 'docs' && steps\.scope\.outputs\.scope != 'data'\n[^]*\n\s+run: npm run ci$/)
+  // El rastreo de lecturas se apaga sólo fuera del job de Node 24, que tiene que seguir en la matriz.
+  const off = /\n\s+CAUCE_SKIP_READ_TRACE: \$\{\{ matrix\.node != '24' && '1' \|\| '' \}\}\n/
+  assert.match(step('Validate and test'), off)
+  assert.match(workflow, /\n\s+node: \["24", current\]\n/)
+  assert.equal(workflow.match(/CAUCE_SKIP_READ_TRACE/g).length, 1)
   assert.match(step('Validate the documents only'),
     /if: steps\.scope\.outputs\.scope == 'docs'\n\s+run: npm run ci:docs$/)
   assert.match(step('Validate the catalog data only'),
@@ -194,8 +199,8 @@ test('una prueba de otra carpeta que lee una zona pone la puerta en rojo', () =>
   assert.deepEqual(strays('test/agents/a.test.js\tdocs\n').map((one) => one.owner), ['test/agents/a.test.js'])
   assert.deepEqual(strays('test/hooks/a.test.js\tdata\ntest/repository/a.test.js\tdocs\n').length, 2)
   const coverage = fs.readFileSync(path.join(ROOT, 'test', 'tools', 'coverage.sh'), 'utf8')
-  assert.match(coverage, /--require \\"\$PWD\/test\/support\/read-trace\.js\\"" node --test/)
-  assert.match(coverage, /\nnode test\/tools\/read-scope\.js "\$reads"\n/)
+  assert.match(coverage, /\npreload="--require \\"\$PWD\/test\/support\/read-trace\.js\\""\n/)
+  assert.match(coverage, /NODE_OPTIONS="\$\{NODE_OPTIONS:-\} \$preload" node --test/)
   const empty = path.join(tempRoot('cauce-ci-scope-'), 'reads')
   fs.writeFileSync(empty, '')
   const judged = spawnSync('node', [path.join(ROOT, 'test', 'tools', 'read-scope.js'), empty], { encoding: 'utf8' })
