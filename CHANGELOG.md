@@ -243,6 +243,10 @@ diseño — eso vive en el commit y en el código.
   cambios sin publicar en lo que toca, y no escribe nada. Lo que la persona dejó cerrado sin consolidar va a una rama
   `consolidate/<quien lidera>/offboard-<persona>` sobre el `main` de ops, que no se empuja sola, y después del merge
   lo marca el sync de quien lidera. Correrlo otra vez no mueve nada y rehace la rama. Sin la clave `tasks`, se niega.
+- **El guard `wait-loop` frena un bucle que espera con `pgrep -f`** (caso 649). El patrón está en la línea de comando
+  del shell que espera, así que `pgrep -f` se encuentra a sí mismo y el bucle no termina. Pasan `pgrep` sin `-f` y el
+  patrón que no coincide con su propio texto: con una clase entre corchetes, anclado, exacto con `-x` o en una
+  variable. El bloqueo dice las salidas.
 
 ### Cambiado
 

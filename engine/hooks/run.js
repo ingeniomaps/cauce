@@ -25,6 +25,7 @@ const { lineCommand } = require('./line-command')
 const { jiraAdf } = require('./jira')
 const { mcpWrites, mcpGranted } = require('./mcp-writes')
 const { testWorkers } = require('./workers')
+const { waitLoop } = require('./wait-loop')
 const { comments } = require('./comments')
 const { liveCommit } = require('./live-commit')
 const { aiSignature } = require('./ai-signature')
@@ -100,6 +101,7 @@ const guards = {
   'mcp-writes': mcpWrites,
   'mcp-granted': mcpGranted,
   'test-workers': testWorkers,
+  'wait-loop': waitLoop,
   comments,
   chat: chat.record,
   'rules-notice': rulesNotice,
@@ -112,7 +114,7 @@ const hookGroups = {
   'pre-shell': ['tree-publish', 'destructive', 'git-add', 'dependencies', 'governance', 'live-commit', 'ai-signature',
     'comments', 'verify',
     'shell-boundary', 'secrets-shell', 'test-evidence-shell', 'ops-config-shell', 'runtime-shell', 'line-command',
-    'test-workers'],
+    'test-workers', 'wait-loop'],
   'pre-files': ['secrets', 'generated', 'workspace-boundary', 'engine', 'migrations',
     'integration-snapshot', 'test-evidence', 'plan-first', 'ops-config', 'runtime'],
   'pre-read': ['secrets-read'],
@@ -192,6 +194,11 @@ const hookMetadata = [
     name: 'test-workers',
     event: 'PreToolUse · shell',
     purpose: 'Frena jest o vitest llamados sin cota de workers, que lanzan tantos procesos como núcleos.',
+  },
+  {
+    name: 'wait-loop',
+    event: 'PreToolUse · shell',
+    purpose: 'Frena un bucle que espera con pgrep -f, que se encuentra a sí mismo y no termina nunca.',
   },
   {
     name: 'jira-adf',
