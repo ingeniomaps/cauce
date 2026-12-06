@@ -303,7 +303,9 @@ test('el ciclo de aprendizaje llega del informe semanal al contrato', () => {
   bash(`export GITHUB_OUTPUT=${JSON.stringify(output)}\n${detect}`)
   assert.match(fs.readFileSync(output, 'utf8'), /^changed=true$/m, 'el informe recién escrito es un cambio')
 
-  const report = bash(`AGENT=probe; stamp=${stamp}\n${workflowCommand(yml, 'report')}\nprintf '%s' "$report"`)
+  // La ruta la pasa `Prepare report`, que la toma de lo que `learn` dijo haber creado (caso 647).
+  const report = bash(`REPORT=agents/roles/probe/learning/reports/${reportText}\n`
+    + `${workflowCommand(yml, 'report')}\nprintf '%s' "$report"`)
   assert.equal(report, `agents/roles/probe/learning/reports/${reportText}`, 'y el paso lo encuentra por su ruta')
 
   // El chequeo que exige el informe y nada más, con `reports/` estrenándose.

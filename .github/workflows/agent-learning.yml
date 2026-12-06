@@ -214,9 +214,21 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - name: Prepare report
+        id: prepare
         env:
           AGENT: ${{ matrix.agent }}
-        run: node "$OPS" learn "$AGENT"
+        # La ruta sale de lo que `learn` dice haber creado y viaja como salida: el informe lleva la fecha
+        # del día en que se creó, y volver a calcularla después de la investigación daba otro día cuando
+        # la corrida cruzaba la medianoche UTC (caso 647).
+        run: |
+          created="$(node "$OPS" learn "$AGENT")"
+          printf '%s\n' "$created"
+          named="$(printf '%s\n' "$created" | sed -n 's/^[+=] //p' | head -1)"
+          if [ -z "$named" ]; then
+            echo "learn no nombró el informe de $AGENT." >&2
+            exit 1
+          fi
+          echo "report=$named" >> "$GITHUB_OUTPUT"
       # El prompt no lo escribe este archivo: lo declara el propio cargo en su
       # `learning/AUTOMATION.md`. Así un cargo nuevo trae su investigación sin tocar el cron.
       - name: Install Claude Code
@@ -415,9 +427,9 @@ jobs:
         id: collect
         env:
           AGENT: ${{ matrix.agent }}
+          REPORT: ${{ steps.prepare.outputs.report }}
         run: |
-          stamp="$(date -u +%Y-%m-%d)"
-          report="$(git ls-files --others --modified --exclude-standard -- "agents/*/$AGENT/learning/reports/$stamp.md")"
+          report="$(git ls-files --others --modified --exclude-standard -- "$REPORT")"
           if [ -z "$report" ]; then
             echo "El agente no escribió su informe; lo que haya tocado no sale de acá." >&2
             git status --porcelain >&2
@@ -487,7 +499,6 @@ jobs:
             exit 1
           fi
           echo "path=$report" >> "$GITHUB_OUTPUT"
-          echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
       # Qué fuentes de las que el cargo declara no se pudieron abrir en esta corrida. Una fuente ilegible y
       # una que no cambió producen el mismo informe —«sin novedades»— pero no son lo mismo: la primera no
       # se comprobó. Sin esto la diferencia sólo vivía en la prosa, donde nadie la agrega, y la cadencia
@@ -695,7 +706,9 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: research-${{ matrix.agent }}
-          path: ${{ github.workspace }}
+          # Fuera del checkout: el informe se reconoce por ser el único `.md` que llega, y en la raíz del
+          # repositorio conviviría con el README y los demás.
+          path: ${{ runner.temp }}/report
       # Sólo cuando la pérdida es real, y por eso mira el agregado de la matriz. `research` verde
       # implica artifact subido —`Prepare report` siempre escribe el informe, así que `Collect report`
       # siempre corre y falla ruidoso si quedó vacío—, de modo que con la investigación entera en verde
@@ -714,11 +727,21 @@ jobs:
         env:
           AGENT: ${{ matrix.agent }}
           GH_TOKEN: ${{ github.token }}
+          ARTIFACT_DIR: ${{ runner.temp }}/report
         run: |
-          stamp="$(date -u +%Y-%m-%d)"
+          # La fecha es la del informe, que nació en el otro job y puede ser de ayer: este job corre
+          # después y su reloj no dice cuándo se investigó (caso 647).
+          file="$(find "$ARTIFACT_DIR" -maxdepth 1 -name '*.md' -print)"
+          stamp="$(basename "$file" .md)"
+          if [ "$(printf '%s\n' "$file" | grep -c .)" -ne 1 ] \
+             || ! printf '%s' "$stamp" | grep -qxE '[0-9]{4}-[0-9]{2}-[0-9]{2}'; then
+            echo "No llegó el informe de $AGENT: el artifact tiene que traer un solo <fecha>.md." >&2
+            ls -la "$ARTIFACT_DIR" >&2 || true
+            exit 1
+          fi
           branch="automation/$AGENT-research-$stamp"
           # El artifact trae contenido, no destino: `upload-artifact` aplana la ruta de un archivo
-          # suelto, así que llega como `<fecha>.md` a la raíz. Dónde va se resuelve **acá**, con el
+          # suelto, así que llega como `<fecha>.md` a la raíz de la descarga. Dónde va se resuelve **acá**, con el
           # mismo CLI que resolvió el catálogo antes, y eso además es la garantía: nada de lo que
           # venga en el artifact puede redirigir dónde aterriza el archivo.
           dir="$(node "$OPS" agents list --json | node -e '
@@ -729,12 +752,8 @@ jobs:
               console.log(found.path)
             })')"
           dest="$dir/learning/reports/$stamp.md"
-          if [ ! -f "$stamp.md" ]; then
-            echo "No llegó el informe de $AGENT: el artifact no trae $stamp.md." >&2
-            exit 1
-          fi
           mkdir -p "$(dirname "$dest")"
-          mv "$stamp.md" "$dest"
+          mv "$file" "$dest"
           # `-uall` y no el default: sin él git colapsa un directorio sin trackear en una sola línea
           # —`?? .../learning/reports/`— y el chequeo, que compara contra la ruta del archivo, no la
           # encontraba. Como `reports/` nace con el primer informe, eso abortaba la publicación del
@@ -1002,24 +1021,23 @@ jobs:
           DECIDED: ${{ steps.decision.outputs.decided || steps.proposal.outputs.decided }}
           ARCHIVED: ${{ steps.archive.outputs.archived }}
         run: |
-          period="$(date -u +%Y-%m)"
           # Consolidar **sella** lo que consume, así que el diff trae la propuesta y además los informes
           # y las corridas que entraron. Los tres van al PR: stageando sólo la propuesta, el sello se
           # quedaba en el runner y el mes siguiente el mismo hallazgo entraba de nuevo, que es
           # exactamente lo que el sello existe para evitar. Pasó con `backend-engineer` el 2026-08-28 y
           # hubo que sellarlo a mano sobre la rama del PR.
           changed="$(git ls-files --others --modified --exclude-standard -- "agents/*/$AGENT/**")"
-          # El período y no el archivo: una propuesta ya aplicada se corrige abriendo `<período>-rN.md`,
-          # y buscando sólo `<período>.md` esa revisión no aparecía. El paso la leía como «cambió
-          # archivos fuera de su propuesta» y la dejaba sin PR, que es justo cuando el ciclo la necesita.
-          proposal="$(printf '%s\n' "$changed" | grep -F "/learning/proposals/$period" || true)"
+          # La que cambió, sin nombrar el período: una propuesta ya aplicada se corrige abriendo
+          # `<período>-rN.md`, que buscando `<período>.md` no aparecía, y el mes recalculado acá podía no
+          # ser el del documento que `learn` acababa de escribir (caso 647).
+          proposal="$(printf '%s\n' "$changed" | grep -F "/learning/proposals/" || true)"
           if [ -z "$proposal" ]; then
             echo "El agente cambió archivos fuera de su propuesta; no se abre PR." >&2
             git status --porcelain >&2
             exit 1
           fi
           if [ "$(printf '%s\n' "$proposal" | wc -l)" -gt 1 ]; then
-            echo "Se esperaba una sola propuesta de $AGENT para $period:" >&2
+            echo "Se esperaba una sola propuesta de $AGENT:" >&2
             printf '%s\n' "$proposal" >&2
             exit 1
           fi
@@ -1125,21 +1143,20 @@ jobs:
           FLOW: ${{ matrix.flow }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          period="$(date -u +%Y-%m)"
           # `/**` y no `/`: un pathspec con comodín y barra final no matchea nada, así que esto
           # devolvía vacío siempre y todos los recorridos morían en «cambió archivos fuera de su
           # propuesta». Comprobado con git 2.43.0 sobre el caso real —una propuesta nueva y dos
           # corridas selladas—: `flows/*/<slug>/` da 0 y `flows/*/<slug>/**` da los 3 archivos. El
           # comodín sí cruza `/`; lo que no funciona es la forma de directorio.
           changed="$(git ls-files --others --modified --exclude-standard -- "flows/*/$FLOW/**")"
-          proposal="$(printf '%s\n' "$changed" | grep -F "/learning/proposals/$period" || true)"
+          proposal="$(printf '%s\n' "$changed" | grep -F "/learning/proposals/" || true)"
           if [ -z "$proposal" ]; then
             echo "El recorrido cambió archivos fuera de su propuesta; no se abre PR." >&2
             git status --porcelain >&2
             exit 1
           fi
           if [ "$(printf '%s\n' "$proposal" | wc -l)" -gt 1 ]; then
-            echo "Se esperaba una sola propuesta de $FLOW para $period:" >&2
+            echo "Se esperaba una sola propuesta de $FLOW:" >&2
             printf '%s\n' "$proposal" >&2
             exit 1
           fi
