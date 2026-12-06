@@ -246,7 +246,7 @@ function archive(root, agent, period = '', kind = 'agent', reason = '', { notApp
   // miró, y ese archivo es lo que alguien lee dentro de seis meses.
   const discarded = why ? `Descartada: ${why}` : 'Se archivó sin decidir: el documento quedó con el molde.'
   const verdict = notApplied ? detail : discarded
-  appendHistory(target, file, responsible, verdict, notApplied ? 'no aplicada' : 'archivada')
+  appendHistory(target, file, responsible, verdict, notApplied ? 'no aplicada' : 'archivada', why ? 'Motivo' : '')
   // `blank` sale acá y no lo recalcula quien imprime: son la misma pregunta, y dos lecturas de la misma
   // sección se separan sin que nada falle.
   return { file, already: false, blank, reason: notApplied ? detail : why, notApplied }
@@ -260,14 +260,24 @@ function archive(root, agent, period = '', kind = 'agent', reason = '', { notApp
 // descartada era indistinguible de una que nadie miró — y eso lo pagaban los informes siguientes, que
 // gastaban su recomendación explicando el estado en vez de su profesión.
 const HISTORY_HEADER = '| Fecha | Propuesta | Decisión | Aprobó | Cambio aplicado |\n|---|---|---|---|---|\n'
+const HISTORY_CELL = 160
 
-function appendHistory(target, file, responsible, change, decision = 'aplicada') {
+// La celda corta en el último espacio antes del tope y marca el corte: cortada en un carácter cualquiera, la
+// fila terminaba en «y el» y se leía como entera (caso 646). `rest` nombra la sección del documento donde sigue.
+function historyCell(line, rest) {
+  if (line.length <= HISTORY_CELL) return line
+  const space = line.lastIndexOf(' ', HISTORY_CELL)
+  const kept = line.slice(0, space > 0 ? space : HISTORY_CELL).replace(/[\s,;:]+$/, '')
+  return `${kept} …${rest ? ` (sigue en «${rest}»)` : ''}`
+}
+
+function appendHistory(target, file, responsible, change, decision = 'aplicada', rest = '') {
   const history = path.join(target, 'learning', 'HISTORY.md')
   if (!fs.existsSync(history)) return
   const previous = fs.readFileSync(history, 'utf8')
   const line = change.split('\n').map((one) => one.trim()).filter(Boolean)[0] || ''
   const row = `| ${isoDate(new Date())} | \`${path.basename(file)}\` | ${decision} | ${responsible} `
-    + `| ${line.slice(0, 160)} |\n`
+    + `| ${historyCell(line, rest)} |\n`
   // Dieciséis de los cincuenta y tres cargos tienen el archivo sin la tabla, sólo con su párrafo de
   // encabezado, y la fila quedaba pegada ahí: en markdown eso no es una tabla sino texto con barras, y
   // nadie lo veía porque el archivo se lee dos veces al año. Se agrega la cabecera antes de la primera
