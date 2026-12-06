@@ -381,7 +381,7 @@ test('el PR de una propuesta lleva también el sello de lo que consumió', () =>
     const sealed = path.join(caseName.dir, caseName.consumido)
     fs.writeFileSync(path.join(repo, sealed), '---\nstatus: consolidated\n---\n')
 
-    bash(`${caseName.env}; period=2099-01\n${staging(source, caseName.variable)}`)
+    bash(`${caseName.env}\n${staging(source, caseName.variable)}`)
     const staged = bash('git diff --cached --name-only').split('\n').filter(Boolean).sort()
     assert.deepEqual(staged, [proposal, sealed].sort(),
       `${caseName.env}: la propuesta y el sello van juntos, y nada ajeno se cuela`)

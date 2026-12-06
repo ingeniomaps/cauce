@@ -88,7 +88,9 @@ test('un título renombrado no pasa por una recomendación ausente', { skip: pro
   fs.writeFileSync(path.join(repo, 'README.md'), 'base\n')
   bash('git init -q . && git add README.md && git -c user.email=t@t -c user.name=t commit -qm base')
 
-  const stamp = new Date().toISOString().slice(0, 10)
+  // Una fecha cualquiera: el paso recibe la ruta y no mira el reloj (caso 647).
+  const stamp = '2099-01-07'
+  const REPORT = `agents/roles/system/probe/learning/reports/${stamp}.md`
   // El frontmatter va completo porque el mismo paso valida `status` y `propone`; romperlos es lo que
   // mide el test de al lado, que es donde se lee qué se está midiendo.
   const report = (recommendation) => ['---', 'agent: probe', 'status: draft', 'propone: si', '---', '',
@@ -99,7 +101,7 @@ test('un título renombrado no pasa por una recomendación ausente', { skip: pro
     fs.writeFileSync(path.join(dir, `${stamp}.md`), text)
     const output = path.join(repo, 'github-output')
     fs.writeFileSync(output, '')
-    const result = bash(step, { GITHUB_OUTPUT: output })
+    const result = bash(step, { GITHUB_OUTPUT: output, REPORT })
     return { ...result, written: fs.readFileSync(output, 'utf8') }
   }
 
@@ -147,14 +149,14 @@ test('el workflow de aprendizaje ve los archivos que el ciclo crea', { skip: pro
   // Y los dos comandos que después buscan el archivo por su ruta.
   const found = (name, vars) => bash(`${vars}\n${workflowCommand(source, name)}\nprintf '%s' "$${name}"`)
   assert.equal(
-    found('report', 'AGENT=probe; stamp=2099-01-07'),
+    found('report', 'REPORT=agents/roles/system/probe/learning/reports/2099-01-07.md'),
     'agents/roles/system/probe/learning/reports/2099-01-07.md',
     'el informe de la semana',
   )
   // La propuesta ya no se busca con su propio pathspec: sale de filtrar lo que cambió, que es lo que
   // hace que el sello viaje al PR junto con ella. Por eso el caso monta las dos líneas.
   assert.equal(
-    found('proposal', `AGENT=probe; period=2099-01\n${workflowCommand(source, 'changed')}`),
+    found('proposal', `AGENT=probe\n${workflowCommand(source, 'changed')}`),
     'agents/roles/system/probe/learning/proposals/2099-01-r2.md',
     'y la revisión, que no se llama como el período',
   )
@@ -205,7 +207,8 @@ test('el frontmatter que vuelve se comprueba, no se supone', { skip: process.pla
   fs.writeFileSync(path.join(repo, 'README.md'), 'base\n')
   bash('git init -q . && git add README.md && git -c user.email=t@t -c user.name=t commit -qm base')
 
-  const stamp = new Date().toISOString().slice(0, 10)
+  const stamp = '2099-01-07'
+  const REPORT = `agents/roles/system/probe/learning/reports/${stamp}.md`
   const execute = (front) => {
     fs.writeFileSync(path.join(dir, `${stamp}.md`), ['---', 'agent: probe', ...front, '---', '',
       '## Fuentes consultadas', '', '1. Una fuente.', '',
@@ -213,7 +216,7 @@ test('el frontmatter que vuelve se comprueba, no se supone', { skip: process.pla
       '## Recomendación', '', 'Nada que tocar.', '', '## Preguntas abiertas', '', 'Ninguna.'].join('\n'))
     const output = path.join(repo, 'github-output')
     fs.writeFileSync(output, '')
-    return bash(step, { GITHUB_OUTPUT: output })
+    return bash(step, { GITHUB_OUTPUT: output, REPORT })
   }
 
   for (const proposes of ['si', 'no']) {
