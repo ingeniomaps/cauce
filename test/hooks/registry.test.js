@@ -44,7 +44,7 @@ test('executeAll corre el grupo entero, no sólo su primer guard', () => {
   )
   assert.doesNotThrow(() => executeAll(['pre-shell'], { tool_input: { command: 'git status --short' } }))
   assert.doesNotThrow(() => executeAll(['pre-files'], {
-    tool_input: { file_path: 'docs/README.md', content: '# hola' },
+    tool_input: { file_path: 'notes/README.md', content: '# hola' },
   }))
   assert.throws(() => executeAll(['grupo-inexistente'], {}), /Hook desconocido/)
   assert.throws(() => executeAll([], {}), /guard o de un grupo/)
