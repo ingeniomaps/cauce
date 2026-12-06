@@ -265,13 +265,14 @@ Cada colección adaptable separa lo que actualiza el toolkit de lo que escribe e
 | Directorio | `system/` | Junto a `system/` |
 |---|---|---|
 | `planning/business-rules/` | `BR-OPS-NNN` | las reglas de la empresa |
-| `planning/adr/` | `OPS-NNN` | las decisiones de la empresa |
+| `planning/adr/` | `OPS-NNN` | las decisiones de la empresa, que no reemplazan a las de `system/` |
 | `planning/rules/` | proceso, forma del cambio, commits, conducta | las convenciones propias |
 | `flows/` | composiciones que vienen con Cauce | los recorridos propios |
 | `agents/<tipo>/` | *(en el paquete, no se copia)* | los cargos propios |
 
 Un archivo propio con el mismo nombre o ID que uno de `system/` lo reemplaza: el del proyecto manda y
-`check` lo reporta como override explícito. Así una mejora del proceso no obliga a forkear el archivo,
+`check` lo reporta como override explícito. Las ADR no: una del sistema no se pisa, y apartarse de ella es escribir
+una propia que documente la excepción. Así una mejora del proceso no obliga a forkear el archivo,
 y actualizar no exige resolver conflictos.
 
 `upgrade` reemplaza además los documentos que escribe el toolkit y que no llevan una línea de la

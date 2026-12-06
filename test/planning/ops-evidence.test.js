@@ -1,6 +1,6 @@
 'use strict'
 
-// `ops evidence` —qué contrasta y por qué no es una puerta, en `engine/cli/planning.js`—. Lo que se mide acá es la
+// `ops evidence` —qué contrasta y por qué no es una puerta, en `engine/cli/evidence.js`—. Lo que se mide acá es la
 // salida del comando —qué veredicto da y qué declara no poder ver—; la decisión por rastro vive en
 // `engine/core/evidence.js` y la ejercita `test/hooks/verify.test.js`. Vecino de `evidence.test.js`, que mide el
 // contrato escrito de esa misma entrada: allá qué tiene que decir DONE, acá contra qué se puede cruzar lo que dijo.

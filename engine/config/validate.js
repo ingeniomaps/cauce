@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { PATH_SHAPE, EXTENSION_SHAPE } = require('../core/migrations')
 const { LOCAL_CONFIG } = require('./paths')
+const { SHAPE } = require('./machine')
 const LT = require('../core/line-trees')
 
 const MODES = ['embedded', 'sidecar', 'toolkit']
@@ -59,7 +60,7 @@ const exemptsAll = (pattern) => {
 // salió la instancia. `test/hooks/ops-config-keys.test.js` exige que cada una diga si afloja un guard (caso 498).
 const CONFIG_KEYS = ['$schema', 'cauceVersion', 'project', 'mode', 'workspaceRoots', 'writableOutsideRoots', 'runner',
   'migrations', 'inbox', 'deployCommands', 'boundedCommands', 'comments', 'timeZone', 'lines', 'guards', 'reviewExempt',
-  'mcpSandbox', 'mcpReads']
+  'mcpSandbox', 'mcpReads', 'tasks']
 const RUNNER_BOOLEANS = ['humanCheckpointBetweenMilestones', 'commitPerTask', 'allowPush']
 const RUNNER_KEYS = ['maxTaskHours', 'pushToLiveBranches', 'liveBranches', 'gateTimeoutMinutes', 'gateMinFreeMb',
   'commitToLiveBranch', 'allowAiSignature', ...RUNNER_BOOLEANS]
@@ -78,6 +79,7 @@ function validateOpsConfig(config) {
     errors.push('ops.config.json: project debe ser un string no vacío')
   }
   if (!MODES.includes(config.mode)) errors.push('ops.config.json: mode inválido')
+  if (config.tasks !== undefined) validateTasks(config.tasks, errors)
   validateWorkspaces(config.workspaceRoots, errors)
   validateWritable(config.writableOutsideRoots, errors)
   // Un comando vacío no frenaría nada y uno que no es texto no se puede comparar: los dos dejarían un deploy
@@ -119,6 +121,13 @@ function validateOpsConfig(config) {
   validateInbox(config.inbox, errors)
   validateComments(config.comments, errors)
   validateLines(config.lines, errors)
+  // En modo de tareas una línea es de una persona y se declara en el árbol (caso 633, decisión 1).
+  if (LT.tasksMode(config) && config.lines && typeof config.lines === 'object' && Object.keys(config.lines).length) {
+    const how = Object.entries(config.lines).map(([name, repos]) => `ops line <ops-root> ${name}${Array.isArray(repos)
+      ? repos.map((one) => ` ${one}`).join('') : ''}`).join('; ')
+    errors.push('ops.config.json: en modo de tareas las líneas son por persona y lines no declara ninguna. Pasá cada '
+      + `una a tu carpeta del árbol (${how}) y sacala de acá.`)
+  }
   validateGuards(config.guards, errors)
   return errors
 }
@@ -366,6 +375,27 @@ function validateRunner(runner, errors) {
   }
 }
 
+// El árbol de tareas compartido (el plan de equipos grandes): a qué repositorio y rama publica su sincronización, y
+// la hora de cierre del día. La ruta del árbol en cada máquina no va acá, sino en el archivo local.
+const CLOSING = /^([01]\d|2[0-3]):[0-5]\d$/
+function validateTasks(tasks, errors) {
+  if (!tasks || typeof tasks !== 'object' || Array.isArray(tasks)) {
+    errors.push('ops.config.json: tasks debe ser un objeto con repo y branch')
+    return
+  }
+  for (const key of Object.keys(tasks)) {
+    if (!['repo', 'branch', 'closing'].includes(key)) errors.push(`ops.config.json: tasks.${key} no está permitido`)
+  }
+  for (const key of ['repo', 'branch']) {
+    if (typeof tasks[key] !== 'string' || !tasks[key].trim()) {
+      errors.push(`ops.config.json: tasks.${key} debe ser un string no vacío`)
+    }
+  }
+  if (tasks.closing !== undefined && !(typeof tasks.closing === 'string' && CLOSING.test(tasks.closing))) {
+    errors.push('ops.config.json: tasks.closing debe ser una hora HH:MM')
+  }
+}
+
 // El archivo de una persona (caso 209). Se avisa y no falla: el guard ya lo lee de la forma segura —lo que no
 // entiende no exenta nada—, así que no hay riesgo que frenar, sólo una ruta que alguien cree declarada y no
 // lo está, o una llave que cree que rige.
@@ -381,10 +411,18 @@ function localConfigWarnings(dir) {
   }
   const shape = []
   validateWritable(local.writableOutsideRoots, shape)
-  const other = Object.keys(local).filter((key) => key !== 'writableOutsideRoots')
+  // `tasksPath` no autoriza nada: dice dónde está montado el árbol de tareas en esta máquina.
+  if (local.tasksPath !== undefined && !(typeof local.tasksPath === 'string' && local.tasksPath.trim())) {
+    shape.push(`${LOCAL_CONFIG}: tasksPath debe ser una ruta`)
+  }
+  // `machine` tampoco: dice qué máquina es ésta, y lo escribe `ops claim` la primera vez (caso 602).
+  if (local.machine !== undefined && !(typeof local.machine === 'string' && SHAPE.test(local.machine))) {
+    shape.push(`${LOCAL_CONFIG}: machine debe ser un id de minúsculas, dígitos y guiones`)
+  }
+  const other = Object.keys(local).filter((key) => !['writableOutsideRoots', 'tasksPath', 'machine'].includes(key))
   return [
     ...shape.map((one) => one.replace('ops.config.json', LOCAL_CONFIG)),
-    ...(other.length ? [`${LOCAL_CONFIG}: de este archivo sólo se lee writableOutsideRoots; `
+    ...(other.length ? [`${LOCAL_CONFIG}: de este archivo sólo se leen writableOutsideRoots, tasksPath y machine; `
       + `${other.join(', ')} no rige acá`] : []),
   ]
 }

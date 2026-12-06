@@ -329,12 +329,30 @@ const DEVICES = /^\/dev\/(?:null|stdout|stderr|tty|fd\/)/
 // devuelve nada—, así que lo que faltaba era leer el comando. Frena la forma habitual, como el resto de
 // `destructive`; quien quiera pasar, pasa (`shell-writes.js` dice por qué no puede ser completo).
 function shellBoundary(input) {
-  const allowed = writableRoots(input)
+  // Sin el cuerpo de los heredocs, también con un delimitador como `END-1` (`asRead`).
+  const written = writes(rawCommandOf(input), cwdOf(input))
+  // Borrar afuera es cambiar lo de afuera, y crear una carpeta o un archivo vacío también (caso 365). Lo que
+  // no se puede resolver —una variable, un `cd` a un destino desconocido— no se juzga: `cd "$DIR" && rm -rf
+  // node_modules` es la limpieza de cualquier script, y frenarla enseña a apagar el guard. Lo catastrófico de
+  // esa forma lo cuida `destructive`.
+  const command = commandOf(input)
+  const assigned = assignedValues(asRead(command)) || ((text) => text)
+  const ran = steps(rawCommandOf(input), cwdOf(input))
+  const changes = [
+    ...removals(ran).map((one) => ({ ...one, verb: 'borra', lands: removed })),
+    ...creations(ran).map((one) => ({ ...one, verb: 'escribe', lands: landing })),
+  ].map((one) => ({ ...one,
+    // `${F##*/}` no es la variable: es un pedazo de su valor. Reemplazarla ahí juzgaba la ruta entera.
+    named: /\$\{\w+[^\w}]/.test(one.raw) ? one.raw : home(assigned(one.raw)) }))
+    .filter(({ named, base }) => !/[$`\u0000]/.test(named) && (base !== null || path.isAbsolute(named)))
+  // Las mismas rutas que se juzgan abajo, para que `workspace-boundary` y éste lean lo mismo (N5 del caso 625).
+  const resolved = (raw, base) => path.resolve(base || '/', raw)
+  const allowed = writableRoots(input, [...written.filter(({ raw, base }) => base !== null || path.isAbsolute(raw))
+    .map(({ raw, base }) => resolved(raw, base)), ...changes.map(({ named, base }) => resolved(named, base))])
   const found = []
   const strayed = []
   const inner = []
-  // Sin el cuerpo de los heredocs, también con un delimitador como `END-1` (`asRead`).
-  for (const { raw, base } of writes(rawCommandOf(input), cwdOf(input))) {
+  for (const { raw, base } of written) {
     // Una ruta absoluta no depende del `cd`, así que un destino que no se sabe no la vuelve injuzgable.
     // Al revés sí: sin saber desde dónde se resuelve, una relativa no se puede verificar, y un guard que
     // no puede verificar no autoriza —el criterio que fijó el 031 para el índice—.
@@ -357,26 +375,12 @@ function shellBoundary(input) {
     const off = !out && LS.strayed(input, file, lands)
     if (off) strayed.push(off)
   }
-  // Borrar afuera es cambiar lo de afuera, y crear una carpeta o un archivo vacío también (caso 365). Lo que
-  // no se puede resolver —una variable, un `cd` a un destino desconocido— no se juzga: `cd "$DIR" && rm -rf
-  // node_modules` es la limpieza de cualquier script, y frenarla enseña a apagar el guard. Lo catastrófico de
-  // esa forma lo cuida `destructive`.
-  const command = commandOf(input)
-  const assigned = assignedValues(asRead(command)) || ((text) => text)
-  const ran = steps(rawCommandOf(input), cwdOf(input))
-  const changes = [
-    ...removals(ran).map((one) => ({ ...one, verb: 'borra', lands: removed })),
-    ...creations(ran).map((one) => ({ ...one, verb: 'escribe', lands: landing })),
-  ]
-  for (const { raw, base, verb, lands } of changes) {
-    // `${F##*/}` no es la variable: es un pedazo de su valor. Reemplazarla ahí juzgaba la ruta entera.
-    const named = /\$\{\w+[^\w}]/.test(raw) ? raw : home(assigned(raw))
-    if (/[$`\u0000]/.test(named) || (base === null && !path.isAbsolute(named))) continue
+  for (const { base, verb, lands, named } of changes) {
     const at = lands(base || '/', named)
     if (inTemp(at)) continue
     if (GI.internal(at)) inner.push(`${verb} ${at}`)
     if (!allowed) continue
-    const out = beyond(input, base || '/', named, allowed, at)
+    const out = beyond(input, base || '/', named, allowed, at, verb === 'borra')
     if (out) found.push({ verb, out })
     const off = !out && LS.strayed(input, path.resolve(base || '/', named), at)
     if (off) strayed.push(off)
@@ -395,13 +399,16 @@ function shellBoundary(input) {
   if (hooked) block(hooked)
 }
 
+// Lo cambian sólo las pruebas, que no pueden escribir 256 MB para ver el corte; nada más lo toca.
+const limits = { bufferBytes: 256 * 1024 * 1024 }
+
 function run(program, args, cwd, extra = {}, { timeoutMs } = {}) {
   const env = { ...process.env, ...extra }
   delete env.NODE_TEST_CONTEXT
   const started = Date.now()
   const bounded = timeoutMs ? { timeout: timeoutMs, detached: true } : {}
   // Con el búfer de siempre, 1 MB, Node mataba con SIGTERM a una suite que pasaba y hablaba de más.
-  const result = spawnSync(program, args, { cwd, encoding: 'utf8', stdio: 'pipe', env, maxBuffer: 256 * 1024 * 1024,
+  const result = spawnSync(program, args, { cwd, encoding: 'utf8', stdio: 'pipe', env, maxBuffer: limits.bufferBytes,
     ...bounded })
   const timedOut = Boolean(result.error && result.error.code === 'ETIMEDOUT')
   // Al cortar, `spawnSync` mata al proceso que lanzó y no a sus hijos: `npm run test` muere y el jest que
@@ -432,4 +439,4 @@ function takenWhole(root, line) {
   return rules.some(([pattern, , open, by]) => open && !by && pattern.test(command))
 }
 
-module.exports = { destructive, gitAdd, shellBoundary, run, takenWhole, unplaced }
+module.exports = { destructive, gitAdd, shellBoundary, limits, run, takenWhole, unplaced }

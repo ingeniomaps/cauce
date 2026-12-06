@@ -77,7 +77,10 @@
       "description": "Activa la pasada de comentarios de R11: antes de un commit, el guard comments lista los comentarios que agrega y lo frena una vez; entra repitiéndolo con CAUCE_COMMENTS_REVIEWED=<token>. `{}` activa sólo el listado. Sin esta clave el guard no corre.",
       "properties": {
         "language": {
-          "enum": ["es", "en"],
+          "enum": [
+            "es",
+            "en"
+          ],
           "description": "El idioma de los comentarios. Un comentario agregado en el otro frena el commit."
         },
         "inlineMax": {
@@ -296,6 +299,29 @@
         }
       },
       "additionalProperties": false
+    },
+    "tasks": {
+      "type": "object",
+      "description": "El árbol de tareas compartido: el repositorio y la rama a los que publica su sincronización, y la hora de cierre del día (HH:MM, hora local de cada máquina; por defecto 17:00). La ruta del árbol en cada máquina va en `ops.config.local.json` (`tasksPath`). Sin esta clave la instancia trabaja como siempre.",
+      "required": [
+        "repo",
+        "branch"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repo": {
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "closing": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        }
+      }
     }
   },
   "additionalProperties": false

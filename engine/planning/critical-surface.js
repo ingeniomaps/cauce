@@ -51,8 +51,8 @@ const inside = (prefix, file) => {
   if (!prefix) return file
   return file.startsWith(`${prefix}/`) ? file.slice(prefix.length + 1) : null
 }
-// Con el vocabulario de `scope` y no con `path.matchesGlob`, cuyo `**` salta lo que empieza con punto: `.github/**` no
-// veía nada.
+// Con el vocabulario de `scope` y no con `path.matchesGlob`, cuyo `**` no entra en carpetas que empiezan con punto:
+// `**/workflows/**` no veía `.github/workflows/`.
 const hits = (files, globs) => files.filter((file) => globs.some((one) => one.test.test(file)))
 
 // Se juzga lo cerrado en los últimos 30 días: `check` corre en cada cierre de sesión, y sin ventana el costo crecía con

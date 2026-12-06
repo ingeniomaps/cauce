@@ -86,8 +86,9 @@ guards lo leen:
 - lo que la persona **pidió nombrándolo** pasa: «leé el `.env`» autoriza leer el `.env`; «no toques el
   `.env`» no, y tampoco una pregunta o un comentario que sólo lo nombra —«¿qué tiene el `.env`?»—;
 - lo que se frenó sin que lo nombrara queda anotado, y su confirmación en el mensaje siguiente —con las
-  palabras que sea— aprueba exactamente eso. Si ese mensaje niega, frena o pregunta, no aprueba nada; y lo
-  que se frenó mientras ella decía que no, no queda esperando;
+  palabras que sea— aprueba exactamente eso. Si ese mensaje niega, frena o pregunta, no aprueba nada, aunque el «no»
+  o la pregunta hablen de otra cosa, y el reintento lo dice nombrando qué leyó; y lo que se frenó mientras ella
+  decía que no, no queda esperando;
 - lo que un guard dejó pasar porque ella lo pidió sigue valiendo mientras dure la sesión, **salvo en los
   gates de un commit** —`governance`, `verify` y `dependencies`—, que preguntan cada vez: ahí vale lo que
   pidió el mensaje en curso o su confirmación al bloqueo, igual que para publicar;
@@ -121,13 +122,17 @@ o engine/hooks/run.js (repositorio del toolkit)
 Los `guard-*.sh` son wrappers pequeños a propósito: ofrecen una entrada ejecutable estable para cada
 runner, mientras la lógica se prueba y mantiene una sola vez en `engine/hooks/run.js`.
 
+`tasks-sync.sh` no es un guard: en el fin de sesión y en el de turno lanza `ops tasks sync --background`
+despegado y vuelve, siempre con 0, y sin la clave `tasks` no hace nada (caso 615). La lógica vive en
+`engine/hooks/sync-launch.js`, que Antigravity llama desde su puente, en `Stop`.
+
 ## Grupos por evento
 
 `hookGroups` en `engine/hooks/run.js` es la única definición de qué guards corren en cada evento:
 
 | Grupo | Guards | Wrapper |
 |---|---|---|
-| `pre-shell` | destructive, git-add, dependencies, governance, live-commit, ai-signature, comments, verify, shell-boundary, secrets-shell, test-evidence-shell, ops-config-shell, runtime-shell, line-command, test-workers | `guard-shell.sh` |
+| `pre-shell` | tree-publish, destructive, git-add, dependencies, governance, live-commit, ai-signature, comments, verify, shell-boundary, secrets-shell, test-evidence-shell, ops-config-shell, runtime-shell, line-command, test-workers | `guard-shell.sh` |
 | `pre-files` | secrets, generated, workspace-boundary, engine, migrations, integration-snapshot, test-evidence, plan-first, ops-config, runtime | `guard-files.sh` |
 | `pre-read` | secrets-read | `guard-secrets-read.sh` |
 | `pre-mcp` | jira-adf, mcp-writes | `guard-mcp.sh` |

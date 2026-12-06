@@ -114,15 +114,55 @@ function repoOf(opsRoot, service) {
 // último commit a secas devuelve el del tronco y **toda rama parece haber avanzado el día que se creó** —
 // que es justo lo contrario de lo que esta función existe para medir. El tronco es la rama en la que está
 // el árbol principal: los worktrees se crean desde ahí y ahí se queda.
+//
+// `--end-of-options` es la segunda defensa de `taskBranch` (`planning/claims.js`): una rama `--output=<ruta>` no se lee
+// como opción ni vacía un archivo desde el guard que corre `check` (caso 609).
 function lastCommit(repo, branch) {
   if (!repo) return ''
   const head = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD')
   const trunk = head.status === 0 ? head.stdout.trim() : ''
   const args = trunk && trunk !== branch
-    ? ['log', '-1', '--format=%cs', branch, '--not', trunk, '--']
-    : ['log', '-1', '--format=%cs', branch, '--']
+    ? ['log', '-1', '--format=%cs', '--end-of-options', branch, `^${trunk}`, '--']
+    : ['log', '-1', '--format=%cs', '--end-of-options', branch, '--']
   const shown = git(repo, ...args)
   return shown.status === 0 ? shown.stdout.trim() : ''
+}
+
+// La fecha del último commit de cada tarea tomada, por slug; la que no tiene ninguno no entra. Se busca por su trailer
+// `Task:` en todos los refs, con el mismo filtro que commit-found de `autobuild` —texto fijo y valor exacto—: la rama
+// de la tarea no tiene un nombre fijo (caso 609). Sin `--not`: el trailer ya es propio de la tarea, y el tronco de HEAD
+// es a menudo la rama de la tarea. La rama por nombre se mira igual y gana la fecha mayor: un arreglo a mano sin
+// trailer encima de un commit viejo con trailer también es avance, y la mayor no depende del orden de `git log`.
+//
+// Una sola pasada por repositorio y no una por reserva: `--all` recorre la historia entera, unos 300 ms sobre 100.000
+// commits, y por reserva eso eran seis segundos más en cada `check` con veinte tomadas.
+//
+// `since` (AAAA-MM-DD) corta la búsqueda por trailer en ese día a las 00:00 UTC, con la hora explícita: una fecha sola,
+// git la lee con la hora de ahora y deja afuera la mañana de ese día. Quien lo pasa pone el margen de zonas horarias.
+// La rama no se corta: `log -1` ya para en el primer commit, y cortarla no se midió más barato.
+function taskActivity(opsRoot, claims, branchOf, since = '') {
+  const cut = since ? [`--since=${since}T00:00:00Z`] : []
+  const byRepo = new Map()
+  for (const claim of claims) {
+    const repo = repoOf(opsRoot, claim.service)
+    if (repo) byRepo.set(repo, [...(byRepo.get(repo) || []), { slug: claim.slug, branch: branchOf(claim) }])
+  }
+  const activity = new Map()
+  for (const [repo, tasks] of byRepo) {
+    const wanted = new Set(tasks.map(({ slug }) => slug))
+    const shown = git(repo, 'log', '--all', ...cut, '-F', ...tasks.map(({ slug }) => `--grep=Task: ${slug}`),
+      '--format=%cs %(trailers:key=Task,valueonly,separator=%x2C)')
+    const found = (shown.status === 0 ? shown.stdout.split('\n') : []).flatMap((line) => {
+      const [day, values = ''] = line.split(/ (.*)/)
+      return values.split(',').map((value) => value.trim()).filter((value) => wanted.has(value))
+        .map((slug) => [slug, day])
+    })
+    const named = tasks.map(({ slug, branch }) => [slug, lastCommit(repo, branch)])
+    for (const [slug, day] of [...found, ...named]) {
+      if (day > (activity.get(slug) || '')) activity.set(slug, day)
+    }
+  }
+  return activity
 }
 
 // Cuánto del trabajo que entró al repositorio quedó registrado. Devuelve, por raíz, los commits que
@@ -443,6 +483,7 @@ function commitSources(opsRoot, items, skip = [], stats = {}) {
 
 module.exports = {
   declaredRoots,
-  serviceDirs, reposFor, repoOf, lastCommit, coverageWarnings, unrecordedHumanActions, commitFiles, commitStatus,
+  serviceDirs, reposFor, repoOf, lastCommit, taskActivity, coverageWarnings, unrecordedHumanActions, commitFiles,
+  commitStatus,
   nestedRootWarnings, commitSources,
 }

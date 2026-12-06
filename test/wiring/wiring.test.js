@@ -111,9 +111,9 @@ test('automation check exige los guards del motor y respeta los de la empresa', 
   const A = require('../../engine/automation')
   const { guards, hookGroups } = require('../../engine/hooks/run')
   const groups = Object.values(hookGroups).filter((names) => names.length > 1).length
-  assert.equal(A.GUARD_NAMES.length + groups + 1, fs.readdirSync(
+  assert.equal(A.GUARD_NAMES.length + groups + 2, fs.readdirSync(
     path.resolve(__dirname, '..', '..', 'automatization', 'hooks'),
-  ).filter((name) => name.endsWith('.sh')).length, 'guards + wrappers de grupo + run-hook.sh')
+  ).filter((name) => name.endsWith('.sh')).length, 'guards + wrappers de grupo + run-hook.sh + tasks-sync.sh')
   assert.equal(A.GUARD_NAMES.length, Object.keys(guards).length)
 })
 

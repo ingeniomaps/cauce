@@ -219,6 +219,31 @@ test('una cola reclamada por otro runner se dice, en vez de cerrar como si estuv
   assert.match(result.detail, /2/, 'y dice cuántas hay, que es lo que separa esto de una cola vacía')
 })
 
+// Caso 592: lo tomado por el hito de otra persona no se suelta desde esta corrida ni con `ops release`.
+test('una cola tomada por el hito de otra persona no manda a soltarla', async () => {
+  const held = { ...baseScript()[KEY.context], hasTask: false, queued: 2,
+    taken: [{ slug: 'cobrar', owner: 'ana', milestone: 'ana.cobros' }, { slug: 'reembolsar', owner: 'ana',
+      milestone: 'ana.cobros' }] }
+  const { result } = await runFlow({}, { contexts: [held] })
+  assert.equal(result.reason, 'queue-unavailable')
+  assert.match(result.detail, /cobrar y reembolsar son del hito ana\.cobros, que tiene ana: lo suelta quien lo reclamó/)
+  assert.doesNotMatch(result.detail, /se suelta con/)
+  const one = { ...held, queued: 1, taken: [held.taken[0]] }
+  const single = await runFlow({}, { contexts: [one] })
+  assert.match(single.result.detail, /cobrar es del hito ana\.cobros, que tiene ana/, 'una sola, en singular')
+})
+
+// Caso 602: lo de un hito mío reclamado desde otra máquina lo pasa una persona con `--here`, no esta corrida.
+test('una cola tomada por un hito propio desde otra máquina manda a --here y no a quien lo reclamó', async () => {
+  const away = { ...baseScript()[KEY.context], hasTask: false, queued: 1,
+    taken: [{ slug: 'cobrar', owner: 'ana', milestone: 'ana.cobros', away: true, machine: '6d3e0f1d1a60' }] }
+  const { result } = await runFlow({}, { contexts: [away] })
+  assert.equal(result.reason, 'queue-unavailable')
+  assert.match(result.detail, /cobrar es del hito ana\.cobros, que tenés reclamado desde la máquina 6d3e0f1d1a60: si /)
+  assert.match(result.detail, /lo pasa una persona con "ops claim <planning> ana\.cobros --here"; esta corrida no lo/)
+  assert.doesNotMatch(result.detail, /lo suelta quien lo reclamó|se suelta con/)
+})
+
 test('una cola vacía cierra en silencio, como antes', async () => {
   const empty = { ...baseScript()[KEY.context], hasTask: false, queued: 0 }
   const { result } = await runFlow({}, { contexts: [empty] })
@@ -432,7 +457,8 @@ test('todo paso que commitea avisa que stagear y commitear van en comandos separ
   assert.match(done, /Cada traza de tests empieza con «A →» o «C<n> →»/)
   // Caso 538: la mecánica del cierre la hace `ops done`, y el prompt ya no la dicta en prosa.
   // El archivo de campos lleva el nombre de la sesión, el del WIP: el temporal es de todas.
-  assert.match(done, /corré "cd \S+ && node tools\/ops\.js done \S+ T-1 --fields <ruta de done-w-uno-T-1\.md>"/)
+  assert.match(done,
+    /corré "cd \S+ && node tools\/ops\.js done \S+ T-1 --fields <ruta de done-w-uno-T-1\.md>(?: --runner-\S+ \S+)?"/)
   assert.match(done, /es de otra sesión, lo corriste desde otra carpeta: volvé a correrlo desde \S+, que no reescribe/)
   assert.match(done, /Si dice «No se escribió nada», corregí el campo que nombra, sin cambiar los hechos/)
   assert.match(done, /si escribió y el check del final queda en rojo, no toques la entrada/)

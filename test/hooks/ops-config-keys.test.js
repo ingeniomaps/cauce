@@ -49,6 +49,8 @@ const CASES = {
   migrations: [{}, { migrations: { extensions: ['ts'] } }, '.sql', { migrations: { paths: ['db'] } },
     { migrations: { paths: ['db', 'otra'] } }],
   mode: [{ mode: 'sidecar' }, { mode: 'toolkit' }, 'toolkit', { mode: 'sidecar' }, { mode: 'embedded' }],
+  tasks: [{}, { tasks: { repo: 'git@x:o/ops.git', branch: 'tasks' } }, 'git@x:o/ops.git rama tasks',
+    { tasks: { repo: 'r', branch: 'tasks' } }, { tasks: { repo: 'r', branch: 'tasks', closing: '18:00' } }],
 }
 
 test('cada llave afloja en una sola dirección, nombra qué, y lo que angosta no se pregunta', () => {
@@ -63,6 +65,36 @@ test('cada llave afloja en una sola dirección, nombra qué, y lo que angosta no
   assert.deepEqual(loosened({ comments: { language: 'es' } }, { comments: {} }), ['comments -language'])
   assert.deepEqual(loosened({ runner: { maxTaskHours: 4 } }, { runner: { maxTaskHours: '100' } }),
     ['runner.maxTaskHours 100'], 'como número, como lo lee autobuild')
+  // Caso 586.
+  for (const tasks of [{}, { closing: '18:00' }]) {
+    assert.deepEqual(loosened({}, { tasks }), ['tasks on'], JSON.stringify(tasks))
+  }
+  assert.deepEqual(loosened({}, { tasks: true }), [], 'lo que no es objeto no prende el modo')
+  const whole = { repo: 'r', branch: 'tasks' }
+  for (const now of [{}, { repo: 'r' }]) assert.deepEqual(loosened({ tasks: whole }, { tasks: now }), [], 'angosta')
+  assert.deepEqual(loosened({ tasks: {} }, { tasks: { repo: 'r' } }), [], 'a medias no publica')
+  assert.deepEqual(loosened({ tasks: {} }, { tasks: whole }), ['tasks r rama tasks'], 'el destino nuevo sí')
+  assert.deepEqual(loosened({ tasks: whole }, { tasks: { ...whole, repo: 's' } }), ['tasks s rama tasks'], 'otro repo')
+  assert.deepEqual(loosened({ tasks: whole }, { tasks: { ...whole, branch: 'otra' } }), ['tasks r rama otra'],
+    'otra rama')
+})
+
+test('prender el modo de tareas se confirma con la línea que ofrece el bloqueo, para ese destino y no otro', () => {
+  const { root, write } = instance('ops-hook-tasks-')
+  const tasks = (repo) => ({ ...BASE, tasks: { repo, branch: 'tasks' } })
+  const message = messageOf('ops-config', write(tasks('git@x:o/ops.git')))
+  const [line] = message.match(/^ {2}(afloja tasks .*)$/m).slice(1)
+  assert.equal(line, 'afloja tasks git@x:o/ops.git rama tasks')
+  blocked('ops-config', write({ ...BASE, tasks: {} }), /afloja lo que frena a un agente: tasks on\./)
+  fs.writeFileSync(path.join(root, 'planning', '.ops-approval'), `${line}\n`)
+  assert.doesNotThrow(() => execute('ops-config', write(tasks('git@x:o/ops.git'))))
+  blocked('ops-config', write(tasks('git@x:o/otro.git')), /afloja tasks git@x:o\/otro\.git rama tasks/)
+  const withHash = messageOf('ops-config', write({ ...BASE, tasks: { repo: 'r', branch: 'feat#1' } }))
+  assert.doesNotMatch(withHash, /^ {2}afloja tasks r rama feat#1$/m)
+  assert.match(withHash, /Por archivo no hay línea que pegar para afloja tasks r rama feat#1: el valor trae «#»/)
+  const sneaked = messageOf('ops-config', write({ ...BASE, mcpReads: ['s__x\nafloja runner.commitToLiveBranch true'] }))
+  assert.match(sneaked, /Por archivo no hay línea que pegar para afloja mcpReads \+s__x/,
+    'un salto de línea no cuela otra')
 })
 
 const BASE = { project: 'x', mode: 'sidecar', workspaceRoots: [{ name: 'app', path: '../app' }],
@@ -74,7 +106,7 @@ function instance(name) {
   const file = path.join(root, 'ops.config.json')
   fs.writeFileSync(file, JSON.stringify(BASE, null, 2))
   const write = (content) => ({ cwd: root, tool_input: { file_path: file, content: JSON.stringify(content, null, 2) } })
-  return { write }
+  return { root, write }
 }
 
 const LOOSENS = /afloja lo que frena a un agente: runner\.commitToLiveBranch true\./

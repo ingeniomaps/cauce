@@ -297,5 +297,8 @@ test('lo que el guard de rutas se saltea en los recorridos sigue siendo inofensi
   //
   // 74 desde el 2026-11-23: un comentario de `agent-promote` dejó de repetir lo que `agent-eval` ya explica sobre
   // `tools/ops.js` (R11). Era prosa, no una ruta que el guard juzgue: una menos.
-  assert.equal(hits, 74, 'cambió lo que el guard se saltea: clasificá las coincidencias nuevas')
+  //
+  // 75 desde el 2026-11-28: quien revisa la tarea de otra persona la toma con `tools/ops.js review-take` desde
+  // `${ROOT}` (caso 605). Misma familia y misma raíz que el `claim` de la fase Claim.
+  assert.equal(hits, 75, 'cambió lo que el guard se saltea: clasificá las coincidencias nuevas')
 })

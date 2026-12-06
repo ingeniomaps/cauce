@@ -17,7 +17,8 @@ const { frontmatter } = require('../core/frontmatter')
 // Qué sobra fuera de esta instalación. No se borra desde acá: es configuración del usuario, fuera del proyecto. Y
 // se mira que sea un puente de Cauce: un plugin ajeno que se llame igual no es asunto de este doctor.
 function registrationProblems(paths, runner) {
-  return [...strayProblems(paths, runner), ...trustProblems(paths, runner), ...frontmatterProblems(paths, runner)]
+  return [...strayProblems(paths, runner), ...projectTrustProblems(paths, runner), ...trustProblems(paths, runner),
+    ...frontmatterProblems(paths, runner)]
 }
 
 // Un artefacto que el runner sólo carga con cierto campo en su frontmatter, y sin él lo ignora sin avisar: la regla
@@ -70,6 +71,65 @@ function trustProblems(paths, runner) {
   if (!untrusted.length) return []
   return [`${untrusted.length} hook(s) de ${paths.configTarget} sin confiar en ${path.join(home, trust.config)}: `
     + `${runner.command} no los corre, y sin ellos no corre ningún guard de Cauce. ${trust.trust}`]
+}
+
+// El proyecto que el runner no carga hasta confiarlo (caso 583). Con `codex-cli` 0.169.0, `codex exec` saltea la
+// capa `.codex/` de una carpeta sin confiar, con sus hooks, también con `--dangerously-bypass-hook-trust`; según las
+// notas de esa versión, también la config del proyecto. Medido con un `CODEX_HOME` propio: la capa carga si
+// `config.toml` confía, con `[projects."<ruta>"]` y `trust_level = "trusted"`, la carpeta o la raíz git que la contiene
+// —en un worktree, también el repo principal, que es lo que escribe `codex exec --trust`—, siempre por su ruta real.
+// Una de más arriba no cuenta, ni la ruta de un enlace; y basta una de ellas confiada.
+function projectTrustProblems(paths, runner) {
+  const trust = runner.hookTrust
+  if (!trust || !trust.project || !fs.existsSync(paths.configTarget || '')) return []
+  const config = path.join(process.env[trust.home] || trust.fallback.replace(/^~(?=\/|$)/, os.homedir()), trust.config)
+  let text = ''
+  try { text = fs.readFileSync(config, 'utf8') } catch (error) {
+    if (error.code !== 'ENOENT') {
+      return [`no se pudo leer ${config} (${error.code}) para saber si ${runner.command} confía en el proyecto: sin `
+        + `confiar, saltea su .codex/ y no corre ningún guard de Cauce. ${trust.project}`]
+    }
+  }
+  const dir = real(path.dirname(path.dirname(paths.configTarget)))
+  const root = gitRootOf(dir)
+  const places = [dir, root, root && mainRootOf(root)].filter(Boolean)
+  if (places.some((where) => trustedIn(text, where))) return []
+  return [`${dir} no es un proyecto confiado en ${config}: ${runner.command} saltea su .codex/, así que en `
+    + `${runner.command} exec no corre ningún guard de Cauce. ${trust.project}`]
+}
+
+const real = (where) => fs.realpathSync(where)
+
+function gitRootOf(dir) {
+  let at = dir
+  while (!fs.existsSync(path.join(at, '.git'))) {
+    if (path.dirname(at) === at) return ''
+    at = path.dirname(at)
+  }
+  return at
+}
+
+// El repo principal de un worktree, cuyo `.git` es un archivo que apunta a `<principal>/.git/worktrees/<nombre>`, con
+// un `commondir` que lleva al `.git` compartido. Un `.git` directorio, uno sin `gitdir:`, sin `commondir` o con un
+// principal que ya no está no tienen principal: cada uno tira adentro del `try`.
+function mainRootOf(root) {
+  try {
+    const pointer = /^gitdir:[ \t]*(.+)$/m.exec(fs.readFileSync(path.join(root, '.git'), 'utf8'))
+    const gitdir = path.resolve(root, pointer[1].trim())
+    const common = path.resolve(gitdir, fs.readFileSync(path.join(gitdir, 'commondir'), 'utf8').trim())
+    return real(path.dirname(common))
+  } catch { return '' }
+}
+
+// La tabla `[projects."<ruta>"]` hasta la siguiente, con `trust_level = "trusted"` adentro. Otra forma de escribirla
+// no se reconoce y da el error, que es la dirección segura.
+function trustedIn(text, where) {
+  const header = `[projects.${JSON.stringify(where)}]`
+  const at = text.split('\n').findIndex((line) => line.trim() === header)
+  if (at < 0) return false
+  const rest = text.split('\n').slice(at + 1)
+  const end = rest.findIndex((line) => /^\s*\[/.test(line))
+  return (end < 0 ? rest : rest.slice(0, end)).some((line) => /^\s*trust_level\s*=\s*"trusted"\s*$/.test(line))
 }
 
 module.exports = { registrationProblems }

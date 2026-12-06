@@ -10,7 +10,8 @@
     "config": "config.toml",
     "home": "CODEX_HOME",
     "fallback": "~/.codex",
-    "trust": "abrí codex en esa carpeta y confialos con /hooks"
+    "trust": "abrí codex en esa carpeta y confialos con /hooks",
+    "project": "corré ahí una vez codex exec --trust, que guarda la confianza en ese config.toml"
   },
   "sandbox": {
     "target": ".codex/config.toml"

@@ -6,6 +6,8 @@ mal. Este archivo, el protocolo y `planning/rules/system/` los mantiene Cauce y 
 proyecto; las reglas propias viven junto a `system/`, y donde una de ellas sobrescribe, contradice o
 restringe una del sistema, rige la del proyecto. Lo que este proyecto tiene de propio
 —su mapa, sus integraciones, hasta dónde llega la autonomía acá— vive en `organization/workspace.md`.
+Cómo se acota cada mecanismo en vez de apagarlo, y lo que Cauce decidió no cubrir, está en `planning/OPERATING.md`: no se
+carga en cada sesión, se abre cuando hace falta.
 
 ## Contenido
 
@@ -92,7 +94,9 @@ Para cambiar algo del sistema hay dos operaciones, las dos junto a `system/`, nu
 - **Reemplazar**: un archivo con el mismo nombre o ID que uno de `system/`. El del proyecto manda y
   `check` lo reporta como override explícito en vez de fallar.
 
-Aplica a `planning/business-rules/`, `planning/adr/`, `planning/rules/`, `flows/` y `agents/`.
+Aplica a `planning/business-rules/`, `planning/rules/`, `flows/` y `agents/`. Una ADR de `system/` no se reemplaza:
+pisarla borraría el registro de que se decidió. Para apartarte de una, escribí una ADR propia que documente la
+excepción (`planning/adr/README.md`).
 
 Del resto de `planning/`, lo que lleva tu contenido es tuyo y no se toca al actualizar: roadmap, backlog,
 WIP, done, inbox, acciones humanas, informes y `delivery/project.md`. Lo que es guía del toolkit se
@@ -107,7 +111,9 @@ siquiera están acá — los lee el motor desde el paquete.
   `ops.config.json`, en su evento (`pre-shell`, `pre-files`, `pre-read`, `pre-mcp` o `stop`). El motor lo corre en
   todos los runners; registrado en la configuración de uno solo, corre sólo en ése, y en Antigravity no hay dónde.
   Sobrevive a cada actualización, porque el toolkit no lo conoce. Sale en 2 para frenar, y en 0 con algo en stderr para
-  avisar sin frenar.
+  avisar sin frenar. Para no frenar lo que pediste vos, puede preguntarle al motor si la llamada salió de tu mensaje:
+  `said()` de `engine/hooks/chat.js`, que es API para estos guards junto con lo que nombra el encabezado de
+  `engine/hooks/project-guards.js`, donde también está cómo cargarlo.
 - **Desactivar un guard**: quitalo de esa configuración, que es del proyecto. El archivo sigue ahí.
 - **Cambiar un comportamiento**: agregá el tuyo, no edites el del toolkit.
 
@@ -250,7 +256,9 @@ entra en la autonomía del runner. Lo que no entra es tocar el reclamo de otro �
 y `context` directamente no ofrece una tarea reclamada.
 
 El reclamo hay que **commitearlo y empujarlo**: sin eso el otro runner lee lo que hay en su copia y la
-reserva no existe para nadie más.
+reserva no existe para nadie más. Con el árbol de tareas es distinto: se reclama el hito —el de tu carpeta no se reclama—, la reserva de la tarea queda en
+tu carpeta del árbol y nada de eso se commitea ni se empuja a mano, porque lo publica `ops`
+(`planning/delivery/tasks.md`, «Tomar trabajo»).
 
 ## Con qué runner arrancás
 
@@ -297,7 +305,8 @@ Publicar es lo único de todo eso que este proyecto puede habilitar, y `runner.a
 `ops.config.json` es la autorización que R10 pide para las ramas de trabajo. La rama viva —`main`,
 `master`, la rama por defecto del remoto o las que el proyecto declara en `runner.liveBranches`, como
 `develop` o `production` con GitFlow— no la alcanza si el proyecto no la nombra en
-`runner.pushToLiveBranches`, y un subagente no publica con ningún permiso. Sin la llave, pasa el push
+`runner.pushToLiveBranches`, y un subagente no publica con ningún permiso —salvo `ops claim`, `ops done` y
+`ops review` en el árbol de tareas, que publican por el canal de la clave `tasks` (R10)—. Sin la llave, pasa el push
 que la persona pide en el chat nombrando el remoto y la rama, o el que ella confirma cuando se frena.
 Reescribir historia publicada no entra en el trato: un `push --force` se frena con la llave prendida o
 apagada.
@@ -319,7 +328,9 @@ nombrando la rama —«commiteá en main»—; «commiteá» a secas termina en 
 El estado de planning —la cola, los reclamos, `done/`, el INBOX, las acciones humanas— sigue la misma idea
 con una diferencia: no va a una rama por tarea sino a **una sola rama de trabajo** que se acumula, con un
 PR abierto. Se trabaja en la carpeta de la instancia; una línea de trabajo (`ops line`) es para cuando otra
-sesión toma, a la vez, trabajo que la principal no toma.
+sesión toma, a la vez, trabajo que la principal no toma. Con el árbol de tareas, la cola, los reclamos, `done/`, el
+inbox y las acciones humanas viven en el árbol y los publica `ops`; a la rama de trabajo va `roadmap/`, y lo
+consolidado llega a ops por su propia rama y su PR, con `ops tasks consolidate`.
 
 Eso rige sin que nadie escriba nada. Lo que este proyecto amplíe o restrinja va en
 `organization/workspace.md`, con su razón; ninguna de esas prohibiciones se amplía ahí, y la
@@ -330,7 +341,9 @@ publicación tampoco se decide ahí: la deciden `allowPush` y `pushToLiveBranche
 1. La aceptación se observa y queda cubierta por pruebas cuando existe superficie testeable.
 2. Tests, lint, tipos y build aplicables terminan con exit code real.
 3. QA valida el comportamiento por el camino real, no por un atajo interno.
-4. La deuda residual va a `planning/inbox/deuda/`, un archivo por entrada.
+4. La deuda residual va a `planning/inbox/deuda/`, un archivo por entrada; con el árbol de tareas, a
+   `people/<vos>/inbox/deuda/` del árbol.
 5. El cambio se commitea en el repo del servicio —uno por naturaleza del diff, y una tarea suele
-   tener una sola— y el hash real queda en la evidencia de la tarea, `planning/done/<slug>.md`.
+   tener una sola— y el hash real queda en la evidencia de la tarea, `planning/done/<slug>.md`; con el árbol de
+   tareas, en el `done/` del árbol.
 6. `node tools/ops.js check planning` queda verde.

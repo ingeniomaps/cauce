@@ -56,9 +56,14 @@ Push, PR, merge, tags, deploy y rollback requieren la autorización configurada 
 
 El motor comprueba el push contra `runner.allowPush` —que no llega a la rama viva
 sin `runner.pushToLiveBranches`, ni a un subagente— o contra la orden que la persona da en el chat
-nombrando el remoto y la rama. Reescribir historia publicada
-no entra en esa autorización y se frena siempre — también cuando la reescritura es un `--amend`, que el
-guard distingue mirando si algún remoto alcanza al commit.
+nombrando el remoto y la rama. En modo de tareas hay un tercer canal, sólo para los comandos de `ops` que publican
+el árbol de tareas: la clave `tasks` los autoriza a empujarlo a su repositorio y su rama, y a nada más. Ese push
+corre dentro del motor, donde ningún guard lo ve, así que cada commit que sale se comprueba ahí adentro. Y en el árbol es
+el único canal: un commit —o un `pull` o un `merge`, que lo dejan— o un push a mano ahí, escritos en el comando, se
+frenan siempre, sin que los destrabe `allowPush` ni una orden en el chat, y la salida es `ops tasks sync --now`; desde
+un subagente lo publican sólo `claim`, `done` y `review`. Reescribir historia publicada no entra en esa autorización y
+se frena siempre — también cuando la reescritura es un `--amend`, que el guard distingue mirando si algún remoto
+alcanza al commit.
 
 Los otros cinco los comprueba donde tienen una forma reconocible en un comando, y en ningún otro lado. Se
 frenan hasta que una persona los apruebe: actuar sobre un PR con `gh` —mergear, aprobar, cerrar,
@@ -88,7 +93,8 @@ otro equipo: lo ven, les llega la notificación, y cerrarlo no deshace nada de e
 
 **Y si un guard cuida el paso, se intenta antes de preguntar.** Preguntar «¿empujo?» antes de correr el comando hace
 que el sí llegue cuando todavía no hay nada frenado: no aprueba nada, el guard frena igual y pide el mismo sí otra vez.
-Se anuncia el paso, se corre, y si frena se pregunta nombrando lo frenado; ese sí es el que lo deja pasar. Vale sólo
+Se anuncia el paso, se corre, y si frena se pregunta nombrando lo frenado; lo destraba lo que el bloqueo diga —ese sí
+en el chat, el diálogo del runner o el permiso que nombre—. Vale sólo
 donde se sabe que un guard frena esa forma del comando en este repositorio: un guard reconoce formas, no intenciones.
 Donde no, o donde no se sabe —un deploy por un botón o por un script, probar en un ambiente compartido, un repositorio
 sin los guards de Cauce—, se pregunta antes, porque ahí intentarlo ya es hacerlo.

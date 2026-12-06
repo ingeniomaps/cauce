@@ -23,6 +23,7 @@ const {
   blockStart, mergeConfig, withoutDeliveredHooks, deliveredHookCommands, reportRemoved, includesConfig,
   unmergeConfig, isSharedFile, withoutBlock, mergeInstruction, blockUpToDate,
 } = require('./config')
+const HG = require('./hook-gap')
 
 // Qué le falta a la superficie de automatización, que no comparte ayudantes con los tres verbos que
 // escriben. Se reexporta para que sus consumidores sigan pidiéndoselo a este módulo.
@@ -137,6 +138,7 @@ function doctor(root, name, output = console, { afterInstall = false } = {}) {
   )
   if (executable.status !== 0) warnings.push(`${runner.command}: CLI no encontrado en PATH`)
   else if (runner.toolsMeasuredWith) warnings.push(...toolsDrift(runner))
+  if (!afterInstall) warnings.push(...HG.hookGapWarnings(root, paths, runner))
   for (const warning of warnings) output.warn(`⚠ ${name}: ${warning}`)
   for (const error of errors) output.error(`✗ ${name}: ${error}`)
   return { runner, errors, warnings }
@@ -418,7 +420,7 @@ function install(root, name, output = console, options = {}) {
     const escape = runner.addDir ? `; desde ahí abrila con ${runner.command} ${runner.addDir} ${paths.install}` : ''
     const loose = RX.coversSubfolders(root, paths, runner) ? '' : 'en una subcarpeta sin git ni '
     output.log(`  ${name}: los guards corren en una sesión abierta en ${paths.install}, no ${loose}en un repo de `
-      + `producto con git propio${escape}`)
+      + `producto con git propio${escape} (${HG.where(root, paths.install)})`)
   }
   installOwnWorkflows(root, name, runner, paths, output)
   RX.install(root, name, paths, runner, output)

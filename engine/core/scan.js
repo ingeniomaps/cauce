@@ -135,9 +135,13 @@ function expectedEnv(dir) {
 // Servicios candidatos bajo `root`, sin entrar en `skip` —típicamente la raíz ops, que no es un
 // servicio del proyecto—. El resultado es una lista, no un veredicto: decidir cuál es el producto y
 // cuál quedó muerto sigue siendo trabajo de una persona o de un cargo.
+// Rutas reales: una raíz declarada por un enlace y la misma vista desde la de arriba tienen que coincidir.
+const real = (dir) => { try { return fs.realpathSync(dir) } catch { return path.resolve(dir) } }
+
+// `skip` es una ruta o varias: la raíz ops y, desde `inventory`, las raíces declaradas que ésta contiene.
 function services(root, skip = '') {
   const found = []
-  const excluded = skip ? path.resolve(skip) : ''
+  const excluded = new Set([].concat(skip).filter(Boolean).map(real))
   const skippable = skipper(root)
   const walk = (dir, depth) => {
     const manifests = manifestsOf(dir)
@@ -156,7 +160,7 @@ function services(root, skip = '') {
     for (const entry of entries) {
       if (!entry.isDirectory() || skippable(entry.name)) continue
       const child = path.join(dir, entry.name)
-      if (excluded && path.resolve(child) === excluded) continue
+      if (excluded.size && excluded.has(real(child))) continue
       walk(child, depth + 1)
     }
   }
@@ -216,10 +220,19 @@ function candidates(workspace, skip = '') {
 //
 // El prefijo es el `name` declarado y no la carpeta, que es lo que dejaba a `initech/keycloak` y
 // `umbrella/keycloak` llamándose las dos `keycloak` (caso 113). Que no se repita lo exige el validador.
+//
+// Una raíz que contiene a otra declarada —la del workspace y cada repo— saltea el subárbol de esa otra: si no, cada
+// servicio salía dos veces, como `main/bff` y como `bff`, y el aviso de credenciales contaba el doble (caso 574).
 function inventory(root) {
   const roots = declaredRoots(root)
   if (roots.length === 1) return candidates(roots[0].dir, root)
-  return roots.flatMap(({ name, dir }) => candidates(dir, root).map((service) => ({
+  // La propia raíz también cae adentro, y no importa: `services` compara sólo carpetas hijas.
+  const inside = (outer, inner) => {
+    const relative = path.relative(real(outer), real(inner))
+    return !relative.startsWith('..') && !path.isAbsolute(relative)
+  }
+  return roots.flatMap(({ name, dir }) => candidates(dir, [root, ...roots.map((one) => one.dir)
+    .filter((other) => inside(dir, other))]).map((service) => ({
     ...service,
     path: service.path === '.' ? name : `${name}/${service.path}`,
   })))

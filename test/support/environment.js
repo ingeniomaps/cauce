@@ -16,6 +16,8 @@ const { spawnSync } = require('node:child_process')
 // que cualquier prueba se registre, y el resto del entorno llega intacto.
 delete process.env.OPS_ROOT
 delete process.env.CLAUDE_PROJECT_DIR
+// Y la carpeta de Claude Code: puesta, manda sobre el `HOME` con que estas pruebas aíslan lo de Claude (caso 572).
+delete process.env.CLAUDE_CONFIG_DIR
 
 // Todo lo temporal de la suite cuelga de un solo directorio por corrida, por dos razones distintas.
 //
@@ -272,8 +274,17 @@ function sourceFiles() {
   return ['engine', 'automatization', 'test', 'template'].flatMap((dir) => below(path.join(root, dir)))
 }
 
+// Un árbol de tareas montado como lo pide el modo embebido; qué cuenta como árbol, en `notTheTree` de `view.js`.
+function mountTaskTree(dir, repo, branch = 'tasks') {
+  fs.mkdirSync(dir, { recursive: true })
+  for (const args of [['init', '-q', '-b', branch], ['remote', 'add', 'origin', repo]]) {
+    const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+  }
+}
+
 module.exports = {
-  TEST_RUNNER,
+  TEST_RUNNER, mountTaskTree,
   wipPath,
   writeWip,
   MIN_ROLES, opsConfig, filesBelow, tempRoot, outsideTempRoot, undeletable, discard, CLI, run,
