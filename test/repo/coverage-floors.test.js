@@ -281,6 +281,8 @@ const withSuite = (repo, output, reader = 'test/repo/repo.test.js') => {
     '#!/usr/bin/env bash',
     'for a in "$@"; do [ "$a" = "--test" ] && suite=1; done',
     `if [ -z "\${suite:-}" ]; then exec ${JSON.stringify(process.execPath)} "$@"; fi`,
+    // Con qué se lanzó la suite, para quien quiera mirarlo: los argumentos y lo que viajó por el entorno.
+    'printf \'%s\\n%s\\n\' "$*" "${NODE_OPTIONS:-}" > "$(dirname "$0")/seen"',
     'dest=""; prev=""',
     'for a in "$@"; do',
     '  case "$prev" in --test-reporter-destination) dest="$a";; esac',
@@ -350,12 +352,21 @@ test('una prueba en rojo frena la puerta, y al registrar un piso no', { skip: pr
 
   // Una prueba de otra carpeta que lee los casos frena, salvo en la corrida que declara que no rastrea.
   const stray = (env) => spawnSync('bash', ['test/tools/coverage.sh'], {
-    cwd: repo, encoding: 'utf8', env: { ...process.env, ...env, PATH: withSuite(repo, 0, 'test/hooks/a.test.js') },
+    cwd: repo,
+    encoding: 'utf8',
+    // Sin el `NODE_OPTIONS` de la corrida que lanza esta prueba, que ya trae su propio rastreo.
+    env: { ...process.env, NODE_OPTIONS: '', ...env, PATH: withSuite(repo, 0, 'test/hooks/a.test.js') },
   })
   const caught = stray({ CAUCE_SKIP_READ_TRACE: '' })
   assert.notEqual(caught.status, 0, 'con el rastreo prendido, la lectura ajena frena')
   assert.match(output(caught), /test\/hooks\/a\.test\.js/)
+  // Lo que ahorra el apagado es no cargar el rastreo en cada proceso, y lo que baja la suite es cuántos archivos van
+  // a la vez: las dos cosas se miran en cómo llegó lanzada la suite.
+  const launched = () => fs.readFileSync(path.join(repo, 'bin', 'seen'), 'utf8').split('\n')
+  assert.match(launched()[1], /--require ".*test\/support\/read-trace\.js"/)
+  assert.ok(Number(/--test-concurrency=(\d+)/.exec(launched()[0])?.[1]) >= 8, launched()[0])
   const unseen = stray({ CAUCE_SKIP_READ_TRACE: '1' })
+  assert.doesNotMatch(launched()[1], /read-trace/)
   assert.equal(unseen.status, 0, `apagado, no la juzga: ${output(unseen)}`)
   assert.match(output(unseen), /rastreo de lecturas apagado por CAUCE_SKIP_READ_TRACE/)
   assert.doesNotMatch(output(green), /rastreo de lecturas apagado/)
