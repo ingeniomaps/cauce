@@ -62,6 +62,9 @@ node tools/ops.js claim planning dashboard-filtros
 node tools/ops.js release planning dashboard-filtros
 ```
 
+Con el árbol de tareas se reclama el hito, no la tarea, y la reserva de la tarea queda en tu carpeta: `tasks.md`,
+«Tomar trabajo». Lo que sigue es la mecánica sin el árbol.
+
 `ops context` no ofrece una tarea con reclamo ajeno y nombra quién la tiene, así que dos runners
 preguntando a la vez ya no reciben la misma. Y devuelve antes lo que vos reclamaste que lo que está
 libre: es lo que dijiste que ibas a hacer. El contrato completo está en `../claims/README.md`.
@@ -130,7 +133,16 @@ node tools/ops.js line . pagos backend-pagos
 
 Declara la línea en `ops.config.json` —`"lines": { "pagos": ["backend-pagos"] }`, que se commitea— y arma,
 dentro de la carpeta de sesión, un worktree de cada repositorio en `lines/pagos/<repo>/`, en la rama
-`line/pagos`. La rama sale de la rama viva del repositorio, no de donde esté parado su checkout. En disco la línea
+`line/pagos`. La rama sale de la rama viva del repositorio, no de donde esté parado su checkout.
+
+Con el árbol de tareas —la clave `tasks`— una línea es de una persona: se declara en tu carpeta del árbol,
+`people/<vos>/lines/pagos.json`, que sale con el cierre del día, y la rama es `line/<vos>-pagos`, así que dos
+personas que eligen el mismo nombre no empujan a la misma rama. `ops line` se niega si esa rama ya es de otra
+declaración del árbol o ya existe en el remoto de un repositorio que la línea suma —sin `origin` o sin red, sólo lo
+avisa—, y `check` da error si `ops.config.json` trae `lines`: ahí no
+declaran nada, y cada una se pasa con `ops line`. Lo demás es igual.
+
+En disco la línea
 aparece como un árbol por repositorio porque eso es lo que la aísla: la principal sigue en `backend-pagos/` y la
 línea trabaja en `lines/pagos/backend-pagos/`, cada una en su rama. Que el frente viva en un repositorio que la
 principal también trabaja es lo normal, no un caso aparte. La sesión de la línea escribe sólo en sus árboles y en
@@ -257,6 +269,13 @@ uno declara su propio id con `CAUCE_RUNNER` y lleva su propia tarea. Para revisa
 el id del programador —`ops runners` lo lista—, porque `--role review` toma sólo el WIP de su propio id: con otro id,
 para con `review-not-ready`.
 
+**Con el árbol de tareas, quien revisa puede estar en otra máquina.** Quien construyó empuja la rama, abre el PR y la
+pasa a Review con `ops review <planning> <tarea> --pr <url>`; quien revisa corre `/autobuild --role review --task
+<tarea>`, que con `ops review-take <planning> <tarea>` trae esa rama de `origin` y arma un árbol suelto en el commit
+de esa rama, y cierra con `ops done --reviewer`. Sin `--task` no toma ninguna reserva ajena. Si quien revisa tiene su
+propia tarea esperando revisión, revisa con otro `CAUCE_RUNNER`. El detalle está en `tasks.md`, «Revisar la tarea de
+otra persona».
+
 **Un rol que lanza otro agente se lanza con `CAUCE_DELEGATED=1`.** Cauce no frena lo que la persona pide en el chat, y el
 pedido con que un coordinador lanza a un programador —`claude -p "…"`, `codex exec "…"`, `gemini -p "…"`— le llega al runner
 como si fuera de ella. Sin la variable, esa sesión entera queda sin `plan-first` ni la gobernanza. Con ella, ningún mensaje de
@@ -288,20 +307,31 @@ alcanza para que un guard deje de correr sin que nada lo diga. Por eso, para Ant
 
 ## Cuando el equipo crece o se achica
 
-**No se escala por archivo: se escala por instancia.** Los umbrales no son leyes; son el momento de mirar.
+**Una instancia para todos, y desde unas veinte personas, con el árbol de tareas.** Los umbrales no son leyes; son el
+momento de mirar.
 
 | Tamaño | Qué alcanza | Qué se rompe primero |
 |---|---|---|
 | 1 | todo tal cual | nada |
 | 2 a 8 | un `planning/`, un árbol por persona, reparto por hito | sacar la tarea de `BACKLOG.md` al cerrarla, que es lo único que dos personas se disputan |
 | 8 a 20 | lo mismo, con la cola acotada por hito (`--hito`) | el `BACKLOG` se vuelve **ilegible** antes que contencioso: nadie lee sesenta tareas para elegir la suya, y acotar por hito ayuda sólo si los hitos están bien cortados |
-| 20+ | una instancia por equipo o por dominio | la coordinación pasa a ser entre instancias, que es `multi-repo.md` |
+| 20+ | la misma instancia, con el árbol de tareas (`tasks.md`): la cola, los reclamos, lo hecho, el inbox y las acciones humanas en alcances global, de equipo y personal | los commits de todos en una sola rama; por eso cada persona publica un commit al día, más sus reclamos y lo que otra espera |
+
+**Esto da vuelta lo que esta guía decía antes:** «no se escala por archivo: se escala por instancia», y para más de
+veinte personas, una instancia por equipo o por dominio. Esa recomendación tenía dos costos que no se van: la capa de la
+empresa —reglas, cargos, guards, glosario, la versión de Cauce— se mantiene una vez por instancia, y la que se atrasa no
+falla, sólo diverge; y quien está en dos equipos trabaja en dos instancias, con dos colas y ninguna vista común. La
+alternativa que la conservaba era que la cola y `(depende:)` leyeran entre instancias, y eso resolvía las dependencias,
+no esos dos costos. Una instancia que ya está partida por equipo puede quedarse así: lo que cambia es la recomendación,
+no lo que funciona.
 
 Achicarse parece más fácil y tiene una trampa: **lo que tomó quien se fue no se libera solo.** `ops check`
 avisa a los tres días sin que la rama de la tarea se mueva —una tarea larga que avanza no se apura—, pero
 soltarlo es borrar el archivo de `claims/` a mano — `ops release` se niega a
 hacerlo por vos—. Al bajar de tamaño se recorren esos reclamos igual que las filas de `HUMAN_ACTIONS.md`
-que esperaban a esa persona.
+que esperaban a esa persona. Con el árbol de tareas es distinto: un reclamo de hito envejece pasados 5 días laborales
+sin que su dueño publique nada de sus tareas, quien lidera lo suelta con `ops release`, y la baja de una persona es `ops offboard`
+(`tasks.md`, «El paso del tiempo: reclamos viejos, archivo y bajas»).
 
 ## Dónde va cada cosa que el equipo se dice
 

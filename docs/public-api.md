@@ -49,6 +49,10 @@ checkpoints y acciones humanas, con sus campos y su sintaxis.
 
 - **`require.resolve('@ingeniomaps/cauce/engine/cli/ops.js')`**: es como `tools/ops.js` de cada instancia encuentra el
   motor. Por eso `package.json` no tiene `exports`; agregarlo, o mover ese archivo, rompe toda instancia instalada.
+- **Lo que un guard del proyecto le pide al motor**: `said()`, `wordsOf()` y `unauthorizedNow()` de
+  `engine/hooks/chat.js`, `HOW` de `engine/hooks/approval.js` y `native()` de `engine/hooks/confirm.js`, cargados por el mismo
+  subpath que el de arriba. Lo decidió el caso 556 y lo escribió el 575; qué devuelve cada uno y cómo se cargan, en el
+  encabezado de `engine/hooks/project-guards.js`, que viaja en el paquete.
 
 ## Lo que no es API
 

@@ -54,18 +54,33 @@ Auditoría del 2026-11-24 sobre lo que una instancia real construyó por su cuen
 - **Fix, `critical` por raíz y el aviso en `check`**: se hizo (`engine/planning/critical-surface.js`, esquema, validación
   de la clave y OPS-006).
 - **El glob que no coincide con nada avisa**: se hizo; con el vocabulario de `scope`, que ve las rutas que empiezan con
-  punto (`path.matchesGlob` saltaba `.github/**`).
+  punto: el `**` de `path.matchesGlob` no entra en carpetas que empiezan con punto, así que `**/workflows/**` no veía
+  `.github/workflows/`. Comprobado en Node v24.18.0: `.github/**` da `true` y `**/workflows/**` da `false`. El
+  comentario de `engine/planning/critical-surface.js:54-55` decía lo mismo mal y se corrigió el 2026-11-27.
 - **Lo que la revisión agregó**: un commit de merge se lee contra su primer padre; una raíz por un enlace, por su ruta
   real; la salida de git con búfer grande; `sin clasificar` y lo adoptado no se juzgan; «nadie revisó el diff» sólo en
   `express` y `manual`; una raíz que no es repositorio lo dice y una que no está en esta máquina se saltea; y se
   juzgan sólo los últimos 30 días, porque `check` corre en cada cierre de sesión.
 - **Anotado sin caso**: un sha que no está en ninguna raíz no avisa acá; lo marca `unknownCommitWarnings` en el mismo
-  `check`. El costo sigue siendo dos procesos de git por sha dentro de la ventana.
+  `check`. El costo sigue siendo dos procesos de git por sha dentro de la ventana. Y tres mutaciones del contraste
+  sobreviven: quitar `SINCE`, que no se observa porque la entrada vieja de la prueba también cae fuera de la ventana (y
+  `SINCE` queda como código muerto desde el 2026-12-24); el recorte a tres archivos del aviso, que ninguna prueba mira; y
+  la caché por sha, que es sólo rendimiento.
 
 Lo que se corrió: `check` real sobre una instancia sidecar y un repositorio con una migración commiteada, en las
 formas directa, por merge y por enlace (`test/planning/critical-surface.test.js`); las pruebas dan rojo contra la primera
-versión del módulo. Trece mutaciones en una copia, las trece rojas; la que sobrevivió una vez (el filtro de lo que no es
-texto) se contestó quitándolo, y volvió con su prueba cuando `[null]` mostró que sí rompía.
+versión del módulo. Trece mutaciones en una copia, las trece rojas según la sesión que lo cerró; cuáles fueron no quedó guardado. La
+que sobrevivió una vez (el filtro de lo que no es texto) se contestó quitándolo, y volvió con su prueba cuando `[null]`
+mostró que sí rompía.
+
+El contraste del 2026-11-27 rehízo 15 en una copia de `ops copy`, de las que quedó registro de 14. Diez salen rojas: sin merge, sin realpath, juzgar
+`sin clasificar`, sin adoptado, ventana ampliada, «nadie revisó» siempre, sin aviso de no-repo, sin `existsSync`, sin el
+filtro de lo que no es texto y sin el aviso de glob muerto. Cambiar `inside()` para que devuelva `file`, que ignora el
+prefijo de una raíz en una subcarpeta del repositorio, dejaba la suite en verde. Ese día se sumó a
+`critical-surface.test.js` «en un monorepo, la superficie se mide en la raíz que el commit tocó y no en la vecina»: dos
+raíces, `api` y `web`, en subcarpetas de un mismo repositorio, las dos con `critical: ['db/**']`; un commit que toca
+`api/db/002.sql` avisa para `api` y no para `web`. Con esa mutación sale roja. Las otras que sobreviven están anotadas
+arriba.
 
 **Sin probar:** un repositorio de más de 256 MB de listado, y una instancia real con meses de historia.
 
@@ -74,16 +89,16 @@ texto) se contestó quitándolo, y volvió con su prueba cuando `[null]` mostró
 1. hecho: `check` no decía nada sobre una `express` que tocaba una migración, con el motor anterior.
 2. hecho: rama `fix/cases-from-an-instance-audit-2`.
 3. hecho: las pruebas nuevas en rojo antes y en verde después.
-4. hecho: trece mutaciones en una copia, las trece rojas; la que sobrevivió se contestó.
+4. hecho: trece mutaciones en una copia al cerrar; el contraste rehízo 15, de las que quedó registro de 14: diez rojas, la de `inside()` sobrevivía y la prueba del monorepo la pone roja, y las de `SINCE`, el recorte a tres archivos y la caché por sha sobreviven y quedan anotadas.
 5. no aplica: agrega un aviso opcional; sin `critical` no cambia nada.
 6. hecho: `check` real con repositorios git reales, sin dobles.
 7. no aplica: no depende de un modelo, un runner ni un sistema externo.
 8. hecho: las pruebas corrieron con el módulo final.
-9. hecho: tres formas de raíz (directa, merge, enlace) y dos carriles por lado.
+9. hecho: tres formas de raíz (directa, merge, enlace), y dos raíces en un mismo repositorio en la prueba del monorepo: sólo avisa la raíz tocada.
 10. hecho: dependían el esquema, la validación de `workspaceRoots`, `scope.js` (que exporta `toRegExp`) y OPS-006.
 11. hecho: cinco pasadas de `/code-review` sobre el diff de la tanda y una sexta acotada a los últimos cambios; cada hallazgo de lo que esta tanda empeoraba se arregló, y lo previo o menor quedó anotado en el cierre que le toca.
 12. hecho: pasada de comentarios sobre el diff; la puerta de comentarios (repetidos y doce palabras) pasa.
-13. hecho: `npm run ci` con los archivos nuevos stageados, 1999 de 1999, exit 0.
+13. hecho: `npm run ci` con los archivos nuevos stageados, 1999 de 1999 al cerrar, antes de la prueba del monorepo; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre el Fix propuesto, los Tradeoffs y lo que la revisión agregó.
 15. hecho: nombra lo corrido con su salida, lo que el enunciado no preveía, y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de 0.125.0.

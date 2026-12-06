@@ -26,6 +26,9 @@ const { steps, home } = require('./shell-changes')
 const { GIT_VALUED } = require('./git-globals')
 const AP = require('./approval')
 const CHAT = require('./chat')
+const P = require('../planning/parser')
+const CL = require('../planning/claims')
+const RV = require('../planning/reviews')
 
 // El temporal, como el registro del chat: una sesión dura lo que dura, y su línea con ella.
 const DIR = path.join(os.tmpdir(), 'cauce-line')
@@ -60,6 +63,8 @@ const FLOW = /^\s*[/$](?:cauce:)?autobuild(?![\w-])(.*)$/s
 const ASKED_LINE = new RegExp(String.raw`(?:^|\s)--line(?:=|\s+)${NAMED}(?=\s|$)`)
 const ASKED_MAX = /(?:^|\s)--max(?:=|\s+)(\d+)(?=\s|$)/
 const ASKED_ROLE = /(?:^|\s)--role(?:=|\s+)(\S+)(?=\s|$)/
+// La tarea ajena que revisa (caso 605): sin quitarla, `/autobuild pagos --role review --task t` no llevaba la línea.
+const ASKED_TASK = /(?:^|\s)--task(?:=|\s+)(\S+)(?=\s|$)/
 
 // La línea que dice un pedido, '' si dice que es la principal, o null si no dice nada. Un `--line` que no está
 // declarado no cambia nada, porque `ops` y `/autobuild` lo rechazan; el nombre suelto que no es una línea es un pedido
@@ -77,7 +82,8 @@ function told(input, root) {
   const flag = flow ? (flow[1].match(ASKED_LINE) || [])[1] : ran.map(flagOf).find(Boolean)
   if (flag) return lines[flag] ? { line: flag, flow } : null
   if (!flow) return null
-  const word = flow[1].replace(ASKED_MAX, ' ').replace(ASKED_LINE, ' ').replace(ASKED_ROLE, ' ').trim()
+  const word = flow[1].replace(ASKED_MAX, ' ').replace(ASKED_LINE, ' ').replace(ASKED_ROLE, ' ')
+    .replace(ASKED_TASK, ' ').trim()
   return { line: lines[word] ? word : '', flow }
 }
 
@@ -132,6 +138,24 @@ function scopeOf(input) {
 const SHARED = new Set(['switch', 'checkout', 'stash', 'reset', 'rebase', 'merge', 'pull', 'restore', 'clean',
   'cherry-pick', 'revert', 'am', 'bisect'])
 
+// Si `off` cae en el árbol de una revisión del runner de la línea (caso 634): el que arma `ops review-take --line`,
+// al lado del checkout (`<repo>-<tarea>`), con su WIP en Review. El árbol se deduce de la tarea y tiene que estar en
+// el commit del WIP, como en `taskTrees`: el `tree:` del WIP lo escribe la sesión, y creerle abría cualquier
+// `<repo>-<algo>`. `task-trees` se pide adentro porque lee la vista, y casi ninguna escritura llega hasta acá.
+function reviewedBy(scope, off) {
+  const TT = require('../core/task-trees')
+  const tops = scope.mine.map(({ source }) => source)
+  if (!TT.besideRepo([off], tops.map((top) => ({ top })))) return false
+  try {
+    const wip = `wip/${P.wipName(CL.runner(scope.line, scope.root))}.md`
+    return RV.reviewing(path.join(scope.root, 'planning')).some((one) => one.wipFile === wip && one.commit
+      && tops.some((top) => {
+        const tree = TT.treeOf(top, one.slug)
+        return [tree, real(tree)].some((base) => inside(base, off)) && TT.headOf(tree) === one.commit
+      }))
+  } catch { return false }
+}
+
 // Si escribir `file`, que cae en `lands`, saca a la sesión de su línea: con qué decirlo, o null. `sub` es el
 // subcomando de git, cuando lo que cambia `file` es un `git` que corre ahí.
 function strayed(input, file, lands = file, sub = '') {
@@ -143,8 +167,9 @@ function strayed(input, file, lands = file, sub = '') {
   const shared = sub && SHARED.has(sub) && spots.find((one) => [root, real(root)].some((base) => inside(base, one))
     && !ours(one))
   if (shared) return { file, line, shared: sub, root }
+  // El árbol de la revisión perdona sólo lo que cae en él: un enlace adentro que lleva al checkout principal, no.
   const off = spots.find((one) => [session, real(session)].some((base) => inside(base, one))
-    && ![root, real(root)].some((base) => inside(base, one)) && !ours(one))
+    && ![root, real(root)].some((base) => inside(base, one)) && !ours(one) && !reviewedBy(scope, one))
   if (!off) return null
   const twin = mine.find((one) => [one.source, real(one.source)].some((base) => inside(base, off)))
   const mirror = twin && path.join(twin.tree, path.relative(real(twin.source), real(off)))

@@ -1,7 +1,7 @@
 'use strict'
 
-// Los comandos que leen un planning y contestan sobre él: qué hay, qué toca ahora, qué vence y con qué
-// se cerró una tarea. Todos trabajan sobre el mismo estado, que `planning/state.js` compone una vez.
+// Los comandos que leen un planning y contestan sobre él: qué hay, qué toca ahora y qué vence. Todos trabajan
+// sobre el mismo estado, que `planning/state.js` compone una vez; con qué se cerró una tarea está en `evidence.js`.
 //
 // La puerta no está acá: vive en `validate.js` porque decide en vez de informar, y con ella se fueron
 // quince de los veintiún módulos que este archivo importaba.
@@ -19,85 +19,15 @@ const BK = require('../planning/backlog')
 const RN = require('../planning/renumber')
 const LN = require('../planning/lines')
 const CK = require('../planning/checkpoints')
-const HA = require('../planning/human-actions')
 const O = require('../core/ownership')
-const EV = require('../core/evidence')
-const R = require('../core/repos')
-const { citedCommits } = require('../planning/done-commits')
+const V = require('../planning/view')
+const DP = require('../planning/dependents')
+const RV = require('../planning/reviews')
+const K = require('./tasks-kept')
+const PACE = require('./tasks-pace')
+const F = require('./tasks-fresh')
+const TS = require('./tasks-state')
 const { fail, planningRoot, REFUSED, TODAY, USAGE } = require('./io')
-
-// Qué dimensiones enumera el molde de `organization/` y cuáles dejaron de estar. Un agente que reescribe
-// esos archivos tiende a quedarse con el contenido y perder la estructura: el resultado se lee entero y
-// completo, y nadie va a pedir después la dimensión que falta porque nada indica que faltaba.
-//
-// Va como advertencia y no como error: la empresa es dueña de esos archivos y puede reestructurarlos a
-// propósito. Lo que no puede pasar es que una dimensión desaparezca sin que se vea.
-// El contraste de la evidencia de una entrada de DONE contra lo que no lo escribió su autor. No es una
-// puerta y por eso no vive en `check`: `check` juzga todo DONE, y el registro de gates es rodante —una
-// entrada de hace tres meses no tiene con qué cruzarse—. Acá se pregunta por una entrada, que es como
-// se cierra una tarea: se escribe la evidencia y se la mira contra el árbol y contra lo que corrió.
-// Qué se buscó en el archivo y qué de lo citado no apareció: sin eso un `encontrado` esconde que la traza
-// nombraba dos cosas y estaba una, o que sólo se comprobó el archivo.
-function found(trace) {
-  const seen = [...trace.names, ...trace.cited, ...trace.code].filter((one) => !trace.absent.includes(one))
-  return (seen.length ? `en el archivo: ${seen.join(', ')}` : 'se comprobó sólo el archivo')
-    + (trace.absent.length ? `; cita y no aparece: ${trace.absent.join(', ')}` : '')
-}
-
-function evidence(dir, cli) {
-  const root = planningRoot(dir)
-  const opsDir = path.join(root, '..')
-  const entries = P.readDone(root).entries
-  const slug = cli.value('--task')
-  // Sin `--task`, la más reciente, y la decide `fecha:` — por qué ese campo existe lo dice el contrato.
-  const latest = [...entries].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).pop()
-  const entry = slug ? entries.find((one) => one.slug === slug) : latest
-  if (!entry && slug) return fail(`DONE no tiene la entrada ${slug}`, USAGE)
-  if (!entry) return fail('DONE no tiene ninguna entrada', REFUSED)
-
-  let config = {}
-  try { config = JSON.parse(fs.readFileSync(path.join(opsDir, 'ops.config.json'), 'utf8')) } catch { /* sin raíces */ }
-  const roots = (Array.isArray(config.workspaceRoots) ? config.workspaceRoots : [])
-    .filter((workspace) => workspace && workspace.path)
-    .map((workspace) => path.resolve(opsDir, workspace.path))
-    .filter((one) => fs.existsSync(one))
-  const stats = {}
-  const traces = EV.contrastCommits(entry.tests, EV.contrast(entry.tests, roots, [path.resolve(root)], stats),
-    R.commitSources(opsDir, citedCommits(entry.commit), [fs.realpathSync(path.resolve(root))], stats))
-  const runs = EV.runs(opsDir)
-  const report = { task: entry.slug, epic: entry.epic, traces, runs, skipped: stats.skipped }
-  if (cli.has('--json')) return console.log(JSON.stringify(report))
-
-  console.log(`TAREA  ${entry.slug}${entry.epic ? ` (epic: ${entry.epic})` : ''}`)
-  if (!traces.length) console.log('TESTS  (la entrada no rastrea ningún criterio)')
-  for (const trace of traces) {
-    const note = trace.verdict === 'inbuscable'
-      ? (roots.length ? 'describe la prueba en vez de nombrarla' : 'el proyecto no declara raíces de código')
-      : trace.verdict === 'parcial' ? `el archivo existe; no aparece en él: ${trace.missing.join(', ')}`
-        : trace.verdict === 'encontrado' && trace.files?.length ? found(trace) : ''
-    // De dónde salió, en todo veredicto que no vio el disco: sin eso, «el archivo existe» se lee como en disco.
-    const origin = trace.commit ? ` (en el commit ${trace.commit}, no en disco)` : ''
-    console.log(`  ${trace.criterion} → ${trace.artifact}  [${trace.verdict}]${note ? ` — ${note}` : ''}${origin}`)
-  }
-  if (!runs.length) console.log('GATES  (sin corridas registradas; `verify` todavía no corrió acá)')
-  else console.log(`GATES  ${runs.length === 1 ? 'la última corrida' : `las últimas ${runs.length} corridas`} `
-    + 'de `verify` en esta instancia:')
-  for (const run of runs) console.log(`GATES  ${run.at}  ${run.gate} (exit ${run.status})`)
-  const last = EV.lastBefore(runs, entry.fecha)
-  if (last) {
-    console.log(`GATES  todas son anteriores al cierre de esta tarea: la más reciente es del ${last} y la `
-      + `tarea se cerró el ${entry.fecha}. Si la puerta de su commit no fue \`verify\`, acá no figura.`)
-  }
-  const { binary, large } = stats.skipped
-  if (binary + large) {
-    console.log(`LEÍDO  ${binary + large} archivo(s) no se leyeron: ${binary} binario(s) y ${large} de más de 5 MB. `
-      + 'Lo que una traza cite sólo ahí no se encuentra.')
-  }
-  // Un contraste que no dice qué no puede ver se lee como si lo hubiera visto todo.
-  console.log('Este contraste dice si el artefacto existe y qué corrió `verify` en esta instancia: el registro '
-    + 'no dice de qué tarea ni de qué repositorio fue cada corrida. No dice que la prueba nombrada haya '
-    + 'corrido: eso depende del runner, y varios no la nombran al pasar.')
-}
 
 // Estado observable de planning sin mutar nada; base común de `tree` y de sus salidas.
 function treeJson({ epics, milestones, done, wips, inbox, queued, claims }) {
@@ -167,10 +97,25 @@ function tree(dir, cli) {
   console.log(`${paint('1', 'DONE')}   ${done.entries.length} tareas\n`)
 }
 
+// Si la cerró otra persona revisándola (caso 601), la reserva propia que quedó: es la tarea que esta máquina construyó
+// y nadie le avisó que se cerró. '' si no.
+function leftClaim(state, slug) {
+  const claim = PC.reviewerOf(state.done.entries.find((one) => one.slug === slug))
+    && state.claims.find((one) => one.slug === slug && one.scope && one.scope !== 'ops')
+  return claim ? ` Tu reserva ${claim.scope}/${claim.at} no reserva nada: soltala con ops release.` : ''
+}
+
 // Contexto mínimo suficiente para ejecutar una tarea, en lugar de releer roadmap, BACKLOG y WIP enteros.
 function context(dir, cli) {
   const root = planningRoot(dir)
+  const every = F.interval(cli.value('--sync-every'))
+  if (every === null) {
+    return fail(`--sync-every ${cli.value('--sync-every')}: va en segundos o minutos (45s, 10m), hasta 10m`, USAGE)
+  }
+  // Lo que se lista es el árbol de ahora y no el de la última vez que algo integró (caso 622).
+  const fresh = F.freshen(path.resolve(root, '..'), { every })
   const state = ST.snapshot(root)
+  const everyMilestone = state.milestones
   // Acotar la cola a un hito es como un equipo se reparte trabajo sin coordinarse: dos personas en hitos
   // distintos casi nunca dependen entre sí ni tocan los mismos archivos. Lo que se acota es qué se
   // ofrece, no qué se sabe: `done` sigue siendo global, así que una dependencia que vive en otro hito se
@@ -208,7 +153,27 @@ function context(dir, cli) {
   const [held] = holding
   const humanActions = ST.pendingHumanActions(root)
   const me = CL.owner(root)
-  const { task, skipped, claimed, taken, waiting, manual, manualHeld } = ST.currentTask(state, humanActions, from)
+  // En modo de tareas lo propio del árbol lleva la clave de la persona y lo de ops el email: las dos son «vos».
+  const view = V.of(root)
+  const self = view.tree
+  const selves = [me, self && self.me ? self.me.key : ''].filter(Boolean)
+  const { task: picked, skipped, claimed, taken, waiting: waits, manual, manualHeld, stranded } = ST.currentTask(state,
+    humanActions, from)
+  // Mi WIP sobre una tarea ajena en Review es una revisión (caso 605): la tarea sale del árbol, con su aceptación, y no
+  // de lo que `currentTask` arma en blanco desde el WIP.
+  const reviewed = myWip && self && self.me
+    ? RV.reviewing(root).find((one) => one.slug === myWip.task && one.wipFile === `wip/${myWip.runner}.md`) : null
+  const task = reviewed ? { ...reviewed.task, criteria: reviewed.task.criteria || [], hito: reviewed.milestone,
+    file: `backlog/${reviewed.milestone}.md`, base: path.join(self.dir, reviewed.scope) } : picked
+  // Sin reserva que lo diga, a quién preguntar es el dueño del hito de la dependencia (caso 593): la reserva de otra
+  // persona vive en su carpeta, que esta vista no lee. El árbol entero se lee sólo si hace falta.
+  const everyTask = self && self.me && waits.some((one) => !one.owner) ? DP.treeTasks(view) : []
+  const waiting = waits.map((one) => {
+    const owner = one.owner ? '' : DP.ownerOf(everyTask, one.dep)
+    return owner && owner !== self.me.key ? { ...one, owner } : one
+  })
+  // Su hito sale de la cola entera: `state.milestones` ya quedó acotada a la línea y al hito pedido.
+  const where = task && everyMilestone.find((milestone) => milestone.tasks.some((one) => one.slug === task.slug))
   const epic = task ? state.epics.find((candidate) => candidate.num === task.epic) : null
   const criteria = epic ? epic.criteria.filter((criterion) => task.criteria.includes(criterion.id)) : []
   const report = {
@@ -225,6 +190,13 @@ function context(dir, cli) {
       slug: task.slug, hito: task.hito, tier: task.tier, cast: task.cast, service: task.service,
       // En qué archivo de la cola vive, que es donde se clasifica, se parte y se cierra (caso 212).
       file: task.file,
+      // De un hito propio del árbol, `file` es relativo a su carpeta y la entrada va a la raíz del árbol (caso 569).
+      // También antes de reclamar el hito: `file` es relativo a su carpeta, y sin `base` Classify lo buscaba en ops.
+      ...(V.fromTree(where)
+        ? { base: task.base, doneFile: path.join(V.doneHome(where, root), 'done', `${task.slug}.md`) } : {}),
+      ...(reviewed ? { base: task.base, doneFile: path.join(self.dir, 'done', `${task.slug}.md`) } : {}),
+      // Tomarla reclama su hito compartido entero (caso 592): `claim` lo dice, y `context` lo anuncia.
+      ...(V.shared(where) && !where.held ? { claimsMilestone: V.idOf(where) } : {}),
       // Una tarea puede heredar su aceptación del criterio citado; el runner necesita el texto, no la cita.
       acceptance: task.acceptance || criteria.map((criterion) => criterion.text).join(' '),
       // Las decisiones que la línea ya tomó. Viaja con la tarea y no aparte porque es de ella: quien la
@@ -237,12 +209,21 @@ function context(dir, cli) {
     // un criterio de cumplir su letra. Viaja acá porque el ejecutor tiene prohibido ir a buscarlo:
     // `autobuild` le dice que lea cuatro archivos una sola vez y nada más, y el roadmap no es ninguno.
     epic: epic ? { num: epic.num, title: epic.title, status: epic.status, context: epic.context } : null,
+    ...(reviewed ? { review: { owner: reviewed.owner, branch: reviewed.branch, pr: reviewed.pr,
+      commit: reviewed.commit, tree: reviewed.tree } } : {}),
     // El WIP que este runner tiene, no el de la instancia: es lo único que le corresponde continuar.
-    wip: myWip ? { phase: myWip.phase, complete: myWip.complete, pending: myWip.pending } : null,
+    // Uno sobre un hito que se trabaja desde otra máquina no está activo acá y va aparte (caso 620): contado como
+    // activo, `autobuild` recibía un plan en vuelo sin tarea.
+    wip: myWip && !stranded ? { phase: myWip.phase, complete: myWip.complete, pending: myWip.pending } : null,
+    ...(stranded ? { strandedWip: { file: `wip/${P.wipName(from)}.md`, ...stranded } } : {}),
     // Dónde va su plan. Lo dice el motor porque el nombre sale del id del runner, y quien escribe el
     // plan —un workflow— no tiene por qué saber cómo se deriva.
-    wipFile: `wip/${P.wipName(from)}.md`, staleWip,
-    queued: state.milestones.reduce((total, milestone) => total + milestone.tasks.length, 0),
+    // Y con qué id contestó: `autobuild` lo dicta con `--runner-id` en cada comando (caso 606).
+    runner: from, wipFile: `wip/${P.wipName(from)}.md`, staleWip,
+    // Una tarea cerrada en el árbol sigue en su hito hasta que se archive (caso 568): contada, la cola parecía tener
+    // trabajo que nadie podía tomar, y `autobuild` paraba en `queue-unavailable` (caso 569, corrida real).
+    queued: state.milestones.reduce((total, milestone) => total + milestone.tasks
+      .filter((one) => !(V.fromTree(milestone) && state.done.set.has(one.slug))).length, 0),
     blockedTasks: skipped,
     humanActions,
     owner: me,
@@ -255,6 +236,8 @@ function context(dir, cli) {
     line,
     ...(asked.legacy ? { lineWarning: LN.LEGACY(line) } : {}),
     otherLines: lined.hidden.map((one) => one.slug),
+    // Dónde anota la persona su inbox y sus acciones humanas en modo de tareas: su carpeta del árbol (caso 569).
+    ...(self && self.me ? { writeTo: path.join(self.dir, 'people', self.me.key) } : {}),
     claimed,
     taken,
     waiting,
@@ -271,17 +254,48 @@ function context(dir, cli) {
     // mismo criterio. Por qué no la encola una máquina está en la fase Pick de `autobuild`.
     nextEpic: (!task && [...state.epics].filter((one) => one.status === 'open')
       .sort((a, b) => String(a.num).localeCompare(String(b.num)))[0]) || null,
-    // Sólo en el JSON: lo leen los recorridos que escriben en el INBOX, para no repetir un nombre.
-    inbox: P.inboxHeads(root),
+    // Sólo en el JSON: lo leen los recorridos que escriben en el INBOX, para no repetir un nombre, tampoco del árbol.
+    inbox: V.inboxSections(view).heads,
     // Las reglas que rigen, con los overrides resueltos. Van acá porque `autobuild` ya lee este comando y
     // tiene prohibido abrir otros archivos para completar su contrato (caso 105).
     rules: O.effectiveRules(path.resolve(root, '..')),
     // Las superficies críticas que declaró la empresa (caso 205). Viajan acá por lo mismo que `rules`.
     surfaces: SF.criticalSurfaces(path.resolve(root, '..')),
   }
+  // Lo que `ops tasks sync` retuvo en esta máquina (caso 621): antes lo nombraba sólo el sync que lo retuvo.
+  const retained = self && self.mounted ? K.pending(self.dir) : null
+  if (retained) {
+    report.kept = [...retained.kept, ...retained.staged.map((one) => ({ ...one, code: 'staged' })),
+      ...retained.leftovers.map((rel) => ({ path: rel, code: 'leftover' }))]
+    if (retained.error) report.keptError = retained.error
+  }
+  // Quien lidera ve quién de su alcance pasó de 3 commits en un día de la semana (caso 613, decisión 2), y todos, quién
+  // puso acciones humanas urgentes en la semana (caso 611).
+  if (self && self.mounted && self.me) Object.assign(report, PACE.context(path.resolve(root, '..'), self))
+  if (fresh.outcome !== 'off') {
+    report.treeSync = { outcome: fresh.outcome, at: fresh.at ? new Date(fresh.at).toISOString() : '',
+      failure: fresh.failure }
+  }
+  const missing = fresh.outcome === 'off' ? null : F.missing(path.resolve(root, '..'), view)
+  if (missing) report.opsMissing = missing
+  // Lo propio que lleva días sin salir, y el cierre del día que está esperando (caso 610).
+  if (self && self.mounted) report.local = TS.local(self.dir, new Date())
+  // Lo que envejece: el reclamo que quien lidera puede soltar, y lo propio que no se archiva solo (casos 618 y 624).
+  if (self && self.mounted && self.me) Object.assign(report, require('./tasks-age').context(view, TODAY(), state.done))
+  // Lo que dejó el último sync despegado (caso 615): sin esto, su error no lo ve nadie.
+  const background = self && self.mounted ? TS.backgroundLines(TS.backgroundOf(self.dir),
+    { paths: report.local.paths, published: TS.read(self.dir).published }) : []
+  if (background.length) report.backgroundSync = background
   if (cli.has('--json')) return console.log(JSON.stringify(report))
-  if (staleWip) console.log(`STALE  ${report.wipFile} apunta a ${staleWip}, que ya está en done/. ${PC.STALE_ADVICE}`)
+  if (staleWip) {
+    console.log(`STALE  ${report.wipFile} apunta a ${staleWip}, que ya está en done/. `
+      + `${PC.staleAdvice(state.done, staleWip)}${leftClaim(state, staleWip)}`)
+  }
   const rules = () => console.log(`RULES  ${report.rules.join(', ') || '(ninguna)'}`)
+  if (retained) for (const one of K.lines(retained)) console.log(one)
+  for (const one of [...PACE.lines(report.pace), ...PACE.urgentLines(report.urgent)]) console.log(one)
+  for (const one of [...F.lines(fresh), ...F.opsLines(missing), ...TS.lines(report.local || {}), ...background,
+    ...(self && self.me ? require('./tasks-age').lines(report, report.today) : [])]) console.log(one)
 
   if (report.blocked === 'awaiting-review') {
     const body = P.read(path.join(root, held.file)).replace(/^---\n[\s\S]*?\n---\n/, '')
@@ -299,14 +313,21 @@ function context(dir, cli) {
   // Tu propio nombre en una tarea «ajena» es la señal de que sos vos desde otro runner, y sin decirlo se
   // lee como que alguien te ganó la tarea.
   // El dueño vacío no cuenta como tuyo, por lo mismo que en `engine/cli/claims.js`.
-  const mine = (one) => Boolean(one.owner) && one.owner === report.owner
+  const mine = (one) => Boolean(one.owner) && selves.includes(one.owner)
   const ownerLabel = (one) => (mine(one) ? `${one.owner} — vos, desde otro runner` : one.owner)
+  // Lo de un hito mío reclamado desde otra máquina no es de otro runner: se toma pasándolo a ésta (caso 602).
+  // Y si la reservó este runner, la reserva quedó acá y es lo único que se puede hacer desde ésta (caso 620).
+  const awayLabel = (one) => `${one.owner} — vos, hito ${one.milestone} desde ${one.machine
+    ? `la máquina ${one.machine}` : 'una máquina que el reclamo no dice'}: ${one.reserved ? 'tu reserva quedó en esta '
+    + `máquina: soltala con ops release <planning> ${one.slug}, o pasá el hito con ` : ''}ops claim <planning> `
+    + `${one.milestone} --here`
   // Que el reclamo sea tuyo desde otro id ya se decía; que además haya un **plan escrito** bajo ese id, no.
   // Esa es la mitad que cuesta la sesión: los pasos ya hechos están en un archivo que nadie nombra, y el id
   // que lo recupera es justo el que esta sesión no supo deducir. Los dos datos están en el reclamo.
   const takenOnes = () => {
     for (const one of report.taken) {
-      console.log(`TAKEN  ${one.slug} (${ownerLabel(one)})`)
+      console.log(`TAKEN  ${one.slug} (${one.away ? awayLabel(one)
+        : `${ownerLabel(one)}${one.milestone ? `, hito ${one.milestone}` : ''}`})`)
       if (!mine(one) || !one.wip) continue
       const session = { line: report.line, legacy: asked.legacy, wipFile: report.wipFile,
         busy: Boolean(myWip) && myWip.task !== one.slug, moved: Boolean(myWip) && myWip.task === one.slug }
@@ -338,6 +359,10 @@ function context(dir, cli) {
   }
   if (!report.task) {
     console.log('TASK   (sin tarea disponible)')
+    const lost = report.strandedWip
+    if (lost) console.log(`WIP    ${lost.file} apunta a ${lost.task}, del hito ${lost.milestone}, que se trabaja desde `
+      + `${lost.machine ? `la máquina ${lost.machine}` : 'una máquina que el reclamo no dice'}: pasá el hito a ésta `
+      + `con ops claim <planning> ${lost.milestone} --here, o escribí status: IDLE en ese plan para tomar otra tarea`)
     lines()
     const { nextEpic: next } = report
     if (next) console.log(`EPIC   ${next.num}: ${next.title} — sin promover`)
@@ -346,7 +371,7 @@ function context(dir, cli) {
     takenOnes()
     wait()
     byHand()
-    for (const action of report.humanActions) console.log(`HUMAN  ${action.task}: ${action.action}`)
+    for (const action of report.humanActions) console.log(ST.humanLine(action, self && self.me))
     due()
     return rules()
   }
@@ -370,14 +395,16 @@ function context(dir, cli) {
   console.log(`WIP    ${wip}`)
   if (milestoneSkipped) console.log(`HITO   ${milestoneSkipped}`)
   lines()
-  console.log(report.claimed
+  console.log(reviewed ? `CLAIM  en Review de ${reviewed.owner}: cerrala con ops done <planning> ${task.slug} `
+    + '--fields <archivo> --reviewer' : report.claimed
     ? `CLAIM  tuya desde el reclamo (${report.owner})`
-    : `CLAIM  libre — tomala con \`ops claim <planning> ${report.task.slug}\``)
+    : `CLAIM  libre — tomala con \`ops claim <planning> ${report.task.slug}\``
+      + `${report.task.claimsMilestone ? `: reclama el hito ${report.task.claimsMilestone} entero` : ''}`)
   takenOnes()
   wait()
   byHand()
   if (report.blockedTasks.length) console.log(`SKIP   ${report.blockedTasks.join(', ')} (acción humana abierta)`)
-  for (const action of report.humanActions) console.log(`HUMAN  ${action.task}: ${action.action}`)
+  for (const action of report.humanActions) console.log(ST.humanLine(action, self && self.me))
   due()
   rules()
 }
@@ -428,33 +455,6 @@ function lessons(dir, cli) {
   }
 }
 
-// El INBOX entero, para quien promueve: desde el caso 216 vive en `INBOX.md` y en una carpeta por sección,
-// y leerlo a mano pierde la sección y el archivo que hay que borrar después.
-function inbox(dir, cli) {
-  const { entries, skipped } = P.inboxSections(planningRoot(dir))
-  if (cli.has('--json')) return console.log(JSON.stringify({ ...entries, skipped }))
-  const all = Object.values(entries).flat()
-  if (!all.length && !skipped) return console.log('= el INBOX está vacío')
-  for (const [section, found] of Object.entries(entries)) {
-    console.log(`${section[0].toUpperCase()}${section.slice(1)} (${found.length})`)
-    for (const one of found) console.log(`  - ${one.text}\n    ${one.file}`)
-  }
-  if (skipped) console.log(`\n${skipped} sin contar: falta el nombre en **negrita**`)
-}
-
-// La tabla entera, de sus dos fuentes y en un solo lugar. Las pendientes primero, que es lo que alguien viene
-// a buscar.
-function human(dir, cli) {
-  const rows = HA.read(planningRoot(dir))
-  const listed = [...rows.filter((row) => !row.resolved), ...rows.filter((row) => row.resolved)]
-    .map((row) => ({ task: row.task, state: row.state, origin: row.origin, action: row.action,
-      file: row.file || 'HUMAN_ACTIONS.md' }))
-  if (cli.has('--json')) return console.log(JSON.stringify(listed))
-  if (!listed.length) return console.log('= no hay acciones humanas registradas')
-  console.log('| Tarea | Estado | Origen | Acción concreta y condición de desbloqueo | Dónde |\n|---|---|---|---|---|')
-  for (const row of listed) console.log(`${HA.asRow({ ...row, raw: '' }).replace(/ \|$/, '')} | ${row.file} |`)
-}
-
 // Mueve una épica a otro número con las tareas que la citan (caso 217). Lo corre una persona al ver el
 // duplicado en `check`; el porqué de cada paso está en `engine/planning/renumber.js`.
 function renumberEpic(dir, epic, num) {
@@ -496,4 +496,4 @@ function splitBacklog(dir) {
   console.log(`${files.length} hito(s) pasaron a backlog/. Corré "ops check" y commiteá el cambio.`)
 }
 
-module.exports = { evidence, tree, context, recurring, lessons, inbox, human, renumberEpic, splitBacklog }
+module.exports = { tree, context, recurring, lessons, renumberEpic, splitBacklog }

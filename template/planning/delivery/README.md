@@ -13,6 +13,7 @@ declara en `project.md` qué partes existen, cuáles aplican y qué deuda separa
 | `flags.md` | Release toggles temporales. | Productos con activación gradual. |
 | `multi-repo.md` | Versionado y compatibilidad entre repos. | Solo workspaces multi-repo. |
 | `teamwork.md` | Qué comparte el equipo, qué no, y cómo crece. | Más de una persona o más de un agente. |
+| `tasks.md` | El árbol de tareas: alcances, publicación, revisión y consolidación. | Equipos de unas veinte personas o más, con la clave `tasks`. |
 | `project.md` | Estado real, decisiones adoptadas y evolución. | Obligatorio personalizar. |
 
 Un proyecto puede adoptar una parte sin fingir que adoptó las demás. Una desviación durable se documenta en

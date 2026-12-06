@@ -119,3 +119,33 @@ test('se juzga sólo lo cerrado en los últimos 30 días, y no lo adoptado', () 
   assert.doesNotMatch(said([one('2026-12-01')]), /alta: carril/, 'fuera de la ventana')
   assert.doesNotMatch(said([one('2027-01-15')], new Set(['alta'])), /alta: carril/, 'adoptada')
 })
+
+// Dos raíces en subcarpetas del mismo repositorio: los archivos del commit salen relativos al repositorio, y cada raíz
+// los mide sin su prefijo. Sin quitarlo, `db/**` no veía `api/db/…`.
+test('en un monorepo, la superficie se mide en la raíz que el commit tocó y no en la vecina', () => {
+  const base = tempRoot('cauce-critica-mono-')
+  const mono = path.join(base, 'mono')
+  for (const dir of ['api/db', 'web/db']) fs.mkdirSync(path.join(mono, dir), { recursive: true })
+  initRepo(mono)
+  fs.writeFileSync(path.join(mono, 'api', 'db', '001.sql'), 'create table x();\n')
+  fs.writeFileSync(path.join(mono, 'web', 'db', 'seed.sql'), 'insert;\n')
+  git(['add', '-A'], mono)
+  git(['commit', '-qm', 'inicio'], mono)
+  fs.writeFileSync(path.join(mono, 'api', 'db', '002.sql'), 'create table y();\n')
+  git(['add', '-A'], mono)
+  git(['commit', '-qm', 'migración'], mono)
+  const sha = spawnSync('git', ['-C', mono, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim()
+  const ops = path.join(base, 'ops')
+  assert.equal(run(['init', ops, '--name', 'Mono', '--mode', 'sidecar', '--no-install']).status, 0)
+  const file = path.join(ops, 'ops.config.json')
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'))
+  config.workspaceRoots = [{ name: 'api', path: '../mono/api', critical: ['db/**'] },
+    { name: 'web', path: '../mono/web', critical: ['db/**'] }]
+  fs.writeFileSync(file, JSON.stringify(config, null, 2))
+  const planning = path.join(ops, 'planning')
+  fs.mkdirSync(path.join(planning, 'done'), { recursive: true })
+  fs.writeFileSync(path.join(planning, 'done', 'tareas.md'), entry('alta', 'express', sha))
+  const said = warnings(planning)
+  assert.match(said, /alta: carril express y sus commits tocan db\/002\.sql, superficie crítica de api/)
+  assert.doesNotMatch(said, /superficie crítica de web/)
+})

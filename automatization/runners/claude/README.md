@@ -1,6 +1,6 @@
 # Claude Code
 
-Adaptador nativo mediante `PreToolUse`, `UserPromptSubmit` y `Stop`. Instalar con:
+Adaptador nativo mediante `PreToolUse`, `UserPromptSubmit`, `Stop` y `SessionEnd`. Instalar con:
 
 ```bash
 node tools/ops.js automation install . claude

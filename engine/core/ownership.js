@@ -15,6 +15,7 @@ const PACKAGE_ROOT = path.resolve(__dirname, '..', '..')
 // edita: agrega una regla propia junto a las de `system/`, que sí sobrevive al upgrade.
 const SYSTEM_FILES = [
   'planning/PROTOCOL.md',
+  'planning/OPERATING.md',
   'planning/FLOW.md',
   'planning/METHODOLOGY.md',
   'planning/README.md',
@@ -41,6 +42,7 @@ const SYSTEM_FILES = [
   'planning/delivery/flags.md',
   'planning/delivery/multi-repo.md',
   'planning/delivery/teamwork.md',
+  'planning/delivery/tasks.md',
   'organization/roles/README.md',
   'flows/000-template.md',
   'flows/README.md',
@@ -122,10 +124,11 @@ function sourceOf(relative) {
 //
 // Se lee acá y no se importa de `automation/runners`: ese módulo ya importa éste, y al revés se muerden.
 //
-// **Y esta cascada la repiten otros dos**, porque corren antes de poder cargar este módulo: el shim
-// `automatization/hooks/run-hook.sh`, que lanza cada guard, y el bridge
-// `automatization/runners/antigravity/hook.js`. Los tres se cambian juntos o el motor se encuentra desde
-// el CLI y no desde los guards, que es medio arreglo y del lado que no se nota.
+// **Y esta cascada la repiten otros tres**, porque corren antes de poder cargar este módulo: el shim
+// `automatization/hooks/run-hook.sh`, que lanza cada guard, el bridge
+// `automatization/runners/antigravity/hook.js` y `automatization/hooks/tasks-sync.sh`, que lanza el sync de fin de
+// sesión (caso 615). Los cuatro se cambian juntos o el motor se encuentra desde el CLI y no desde los hooks, que es
+// medio arreglo y del lado que no se nota.
 function declaredRoot(root) {
   try {
     const config = JSON.parse(fs.readFileSync(path.join(root, 'ops.config.json'), 'utf8'))
@@ -156,8 +159,8 @@ function mode(root) {
   }
 }
 
-// Dónde quedó el motor. El bridge de Antigravity y `run-hook.sh` repiten esta cascada a mano porque
-// corren antes de poder cargar este módulo: si cambia acá, cambia en los dos.
+// Dónde quedó el motor. El bridge de Antigravity, `run-hook.sh` y `tasks-sync.sh` repiten esta cascada a mano
+// porque corren antes de poder cargar este módulo: si cambia acá, cambia en los tres.
 function engineAt(root, relative = '') {
   return packagePath(root, relative ? path.join('engine', relative) : 'engine')
 }

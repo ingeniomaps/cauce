@@ -14,7 +14,7 @@ if [ -z "$hook_name" ]; then
   exit 2
 fi
 
-# Copia de `packagePath`; su porqué vive allá. Son tres los que la repiten y el motor los nombra.
+# Copia de `packagePath`; su porqué vive allá. Son cuatro los que la repiten y el motor los nombra.
 runner=""
 for candidate in \
   "$ops_root/node_modules/@ingeniomaps/cauce/engine/hooks/run.js" \

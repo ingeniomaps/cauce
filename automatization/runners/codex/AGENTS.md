@@ -12,7 +12,9 @@ Leé todo eso antes de trabajar, no cuando algo sale mal: acá sólo está lo es
 > ops **es** la raíz, este archivo no se instala: el `AGENTS.md` de la empresa ya está ahí y manda.
 
 Los hooks de `.codex/hooks.json` son obligatorios y bloquean por su cuenta, y **no corren hasta que
-los confíes con `/hooks`**: Codex saltea en silencio lo nuevo o lo modificado.
+los confíes con `/hooks`**: Codex saltea en silencio lo nuevo o lo modificado. Tampoco corren si la carpeta
+no es un proyecto confiado: con `codex-cli` 0.169.0, `codex exec` saltea los hooks de la `.codex/` de una
+carpeta sin confiar y, según las notas de esa versión, también su config. `codex exec --trust`, una vez, la confía; `automation doctor` dice si falta.
 
 Los cinco recorridos llegan como skills en `.agents/skills/` y se invocan con `$`: `$onboard`, `$flow`,
 `$autobuild`, `$integration-sync` e `$integration-promote`. Los workflows JS de Claude siguen sin correr

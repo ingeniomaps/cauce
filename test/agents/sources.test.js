@@ -173,6 +173,11 @@ test('una fuente declara su tipo dentro del vocabulario cerrado', () => {
   assert.match(bad[0], /primary-standard/, 'y dice cuál')
   assert.match(bad[0], new RegExp(learning.SOURCE_TIERS.join('|')), 'y cuáles sí valen')
 
+  // Caso 558: un `tier:` vacío no se lee con la palabra de la línea de abajo.
+  fs.writeFileSync(sources, 'version: 1\nsources:\n  - name: Alguna norma\n    tier:\n    url: https://example.org/x\n')
+  const blank = learning.evaluate(target, 'probe').errors.filter((one) => one.includes('tier'))
+  assert.deepEqual(blank, [], 'el tier vacío no es «url»')
+
   // Sin fuentes el ciclo semanal no tiene qué investigar, pero un cargo a medio escribir es legítimo:
   // avisa, no bloquea.
   fs.writeFileSync(sources, 'version: 1\n')

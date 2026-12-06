@@ -1,8 +1,9 @@
 'use strict'
 
 // Cerrar una tarea en una llamada: el paso 13 del PROTOCOL, que fuera de `/autobuild` era una lista en prosa
-// (caso 537). Valida antes de escribir nada y escribe en el orden de Done. No commitea: eso sigue siendo de quien
-// cierra, con sus reglas.
+// (caso 537). Valida antes de escribir nada y escribe en el orden de Done. En ops no commitea: eso sigue siendo de
+// quien cierra, con sus reglas. En el árbol de tareas publica el cierre que otra persona espera (caso 593); el de
+// quien revisa la tarea de otra persona, con `--reviewer`, vive en `done-review.js` (caso 601).
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -10,11 +11,18 @@ const P = require('../planning/parser')
 const BK = require('../planning/backlog')
 const CL = require('../planning/claims')
 const CS = require('../planning/close')
+const DP = require('../planning/dependents')
 const DE = require('../planning/done-entry')
+const DR = require('./done-review')
 const LN = require('../planning/lines')
 const ST = require('../planning/state')
+const V = require('../planning/view')
 const VA = require('./validate')
 const R = require('../core/repos')
+const F = require('./tasks-fresh')
+const S = require('./tasks-sync')
+const TP = require('./tasks-publish')
+const TS = require('./tasks-state')
 const { fail, planningRoot, TODAY, USAGE, REFUSED } = require('./io')
 
 // La aceptación como la recibe el runner: la propia o, si la tarea la hereda, el texto de los criterios que cita
@@ -58,9 +66,78 @@ function rewrite(file, edit) {
   return after !== before
 }
 
+// Lee `--fields`, juzga la entrada entera y la escribe en `<home>/done/`, con `extra` —lo que escribe sólo el motor— al
+// final. Devuelve la ruta escrita, o falla sin escribir nada. La usan el cierre de siempre y el de quien revisa.
+function writeEntry(root, task, { cli, home, lane, extra }) {
+  const file = cli.value('--fields')
+  if (!file) return fail('Falta --fields <archivo>: lo que juzgaste del cierre, una línea `campo: valor`.', USAGE)
+  let parsed
+  try { parsed = CS.parseFields(fs.readFileSync(path.resolve(file), 'utf8')) } catch (error) {
+    return fail(`No se pudo leer ${file}: ${error.message}`, USAGE)
+  }
+  const epics = P.readEpics(root)
+  const resolved = { ...task, acceptance: acceptanceOf(task, epics) }
+  const entry = { ...parsed.fields, source: `done/${task.slug}.md`, slug: task.slug, epic: task.epic,
+    acceptance: resolved.acceptance, fecha: TODAY(), lane }
+  const errors = entryErrors(entry, epics, parsed, R.commitFiles(path.join(root, '..')))
+  if (errors.length) return fail(`No se escribió nada:\n${errors.map((one) => `  ✗ ${one}`).join('\n')}`, REFUSED)
+  const target = path.join(home, 'done', `${task.slug}.md`)
+  // Un archivo con ese nombre y sin esa viñeta es la entrada de otra tarea: pisarla borraría evidencia ajena.
+  if (fs.existsSync(target)) {
+    return fail(`${path.relative(process.cwd(), target)} existe y no cierra ${task.slug}.`, REFUSED)
+  }
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.writeFileSync(target, CS.entryText({ task: resolved, fecha: entry.fecha, lane, fields: { ...parsed.fields,
+    ...extra } }))
+  return target
+}
+
+// Lo que nadie espera sale en el cierre del día de quien cierra (caso 610), o antes si publica otra cosa.
+function later(instance, treeDir) {
+  const when = TS.nextClosing(treeDir, S.settings(instance).tasks)
+  return `sale con tu cierre del día —${when}— o con lo próximo que publiques (ops tasks sync --now lo adelanta)`
+}
+
+// Un cierre que otra persona espera sale en el momento, con todo lo propio pendiente (plan, sección 8); el que nadie
+// espera queda en esta máquina. Lo que no sale no es un error: la entrada ya vale acá. El aviso depende de por qué no
+// salió: lo que pasa solo (sin red, el candado, la carrera) sale con la publicación siguiente; un rechazo, o una
+// entrada frenada por `check` o por un secreto, no sale hasta que se corrija.
+function publishClosed(root, slug, done, touched) {
+  const instance = path.resolve(root, '..')
+  // Quién espera se busca en el árbol de ahora (caso 614), que `done` integró al entrar: lo que otra persona publicó
+  // después de la última integración también cuenta.
+  const view = V.of(root)
+  const after = later(instance, view.tree.dir)
+  const waiters = DP.waitersOf(DP.treeTasks(view), slug, view.tree.me.key, done)
+  if (!waiters.length) {
+    if (touched) console.log(`Queda en el árbol de tareas de esta máquina: nadie la espera, y ${after}.`)
+    return
+  }
+  const who = `${waiters.map((one) => `${one.slug} (${one.owner})`).join(', ')} espera ${slug}`
+  const result = TP.publishOwn(instance, { reason: 'waits' })
+  const entry = (result.left || []).find((one) => one.path === `done/${slug}.md`)
+  const local = result.commit ? `el commit ${result.commit.slice(0, 8)} queda local` : ''
+  if (result.outcome === 'published') {
+    if (!entry) console.log(`✓ ${who}: se publicó en el momento`)
+    console.log(TP.report(result))
+  }
+  if (entry) {
+    const rest = result.outcome === 'published' || !local ? '' : `; ${local} con lo demás`
+    return console.warn(`⚠ ${who} y su entrada no salió: done/${slug}.md quedó afuera (${entry.why})${rest}`)
+  }
+  if (result.outcome === 'published') return undefined
+  if (result.outcome === 'offline' || result.outcome === 'busy' || result.race) {
+    return console.warn(`⚠ ${who} y no se publicó: ${result.outcome === 'offline' ? 'sin red, ' : ''}`
+      + `${result.reason}: ${local || 'queda en el árbol de tareas de esta máquina'} y ${after}`)
+  }
+  return console.warn(`⚠ ${who} y no se publicó: ${result.reason}${local ? `; ${local}` : ''}`)
+}
+
 function done(dir, slug, cli) {
   const root = planningRoot(dir)
   if (!slug) return fail('Falta la tarea. `ops done <planning-dir> <tarea> --fields <archivo>`', USAGE)
+  F.current(path.resolve(root, '..'))
+  if (cli.has('--reviewer')) return DR.closeReviewed(dir, slug, cli, { writeEntry, laneOf })
   const asked = LN.sessionLine(root, cli.value('--line'))
   if (asked.error) return fail(asked.error, USAGE)
   const state = ST.snapshot(root)
@@ -68,7 +145,21 @@ function done(dir, slug, cli) {
   const task = milestone && milestone.tasks.find((one) => one.slug === slug)
   const from = CL.runner(asked.id, path.join(root, '..'))
   const already = state.done.set.has(slug)
+  // La tarea de otra persona no se cierra sin decir que se la revisó (decisión 2 del caso 601): deducirlo escribiría
+  // una entrada de revisión que nadie pidió.
+  const theirs = !task && !already && DR.foreign(root, slug)
+  if (theirs) return fail(theirs, REFUSED)
   if (!task && !already) return fail(`${slug} no está en la cola ni en done/: no hay qué cerrar.`, USAGE)
+  // Una tarea de un hito compartido la cierra quien lo tiene reclamado (caso 592), o quien la revisa (caso 601).
+  if (V.heldByOther(milestone)) return fail(`${V.HELD(slug, milestone)} ${DR.ASK}`, REFUSED)
+  if (V.shared(milestone) && !milestone.mine) return fail(V.UNCLAIMED(slug, milestone), REFUSED)
+  // Mío desde otra máquina: la que lo trabaja es la otra, y una tarea cerrada desde ésta no la cierra quien la hace
+  // (caso 620). Lo de quien revisa salió arriba, por `--reviewer`.
+  if (V.elsewhere(milestone)) return fail(V.AWAY(slug, milestone), REFUSED)
+  // Un hito propio o reclamado del árbol: la entrada va a la raíz del árbol con su dueño, y el hito y la épica no se
+  // tocan (abajo).
+  const tree = V.workable(milestone)
+  const home = V.doneHome(milestone, root)
   // Lo mismo que `claim` (caso 239): la tarea de otra línea se cierra desde su sesión.
   if (task && LN.scope([milestone], asked.line).hidden.length) {
     return fail(`${slug} ${LN.whereToTake(milestone)}.`, REFUSED)
@@ -77,30 +168,14 @@ function done(dir, slug, cli) {
 
   if (already) console.log(`${slug} ya tiene su entrada en done/; no se reescribe`)
   else {
-    const file = cli.value('--fields')
-    if (!file) return fail('Falta --fields <archivo>: lo que juzgaste del cierre, una línea `campo: valor`.', USAGE)
-    let parsed
-    try { parsed = CS.parseFields(fs.readFileSync(path.resolve(file), 'utf8')) } catch (error) {
-      return fail(`No se pudo leer ${file}: ${error.message}`, USAGE)
-    }
-    const epics = P.readEpics(root)
-    const resolved = { ...task, acceptance: acceptanceOf(task, epics) }
     const lane = laneOf(task, P.readWips(root), P.wipName(from))
-    const entry = { ...parsed.fields, source: `done/${slug}.md`, slug, epic: task.epic,
-      acceptance: resolved.acceptance, fecha: TODAY(), lane }
-    const errors = entryErrors(entry, epics, parsed, R.commitFiles(path.join(root, '..')))
-    if (errors.length) return fail(`No se escribió nada:\n${errors.map((one) => `  ✗ ${one}`).join('\n')}`, REFUSED)
-    const target = path.join(root, 'done', `${slug}.md`)
-    // Un archivo con ese nombre y sin esa viñeta es la entrada de otra tarea: pisarla borraría evidencia ajena.
-    if (fs.existsSync(target)) {
-      return fail(`${path.relative(process.cwd(), target)} existe y no cierra ${slug}.`, REFUSED)
-    }
-    fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, CS.entryText({ task: resolved, fecha: entry.fecha, lane, fields: parsed.fields }))
-    touched.push(`done/${slug}.md`)
+    const target = writeEntry(root, task, { cli, home, lane, extra: tree ? { owner: V.ownerOf(milestone) } : {} })
+    touched.push(tree ? path.relative(process.cwd(), target) : `done/${slug}.md`)
   }
 
-  if (task) {
+  // En el árbol, cerrar no edita el hito (plan, secciones 7 y 11): lo edita sólo quien lo tiene en ese momento. La
+  // tarea deja de ofrecerse por estar en `done/`.
+  if (task && !tree) {
     const file = path.join(root, task.file)
     fs.writeFileSync(file, CS.withoutTask(fs.readFileSync(file, 'utf8'), slug))
     const left = BK.readBacklog(root).filter((one) => one.file === task.file).flatMap((one) => one.tasks)
@@ -115,8 +190,10 @@ function done(dir, slug, cli) {
     }
   }
 
+  // La épica se cierra en el PR que lleva su evidencia a ops (plan, sección 7): una tarea cerrada en el árbol no la
+  // cierra, tampoco con sus historias ya consolidadas (caso 600), y lo hecho que cuenta es sólo el de ops.
   const closed = P.readDone(root).set
-  const epic = P.readEpics(root).find((one) => one.stories.some((story) => story.slug === slug)
+  const epic = !tree && P.readEpics(root).find((one) => one.stories.some((story) => story.slug === slug)
     || (task && task.epic && one.num === task.epic))
   if (epic && ['open', 'active'].includes(epic.status) && epic.stories.length
     && epic.stories.every((story) => closed.has(story.slug))) {
@@ -135,13 +212,15 @@ function done(dir, slug, cli) {
       + 'la tuya, quién sos sale de la carpeta: corré ops done desde la de esa sesión')
   }
 
-  if (fs.existsSync(CL.file(root, slug))) {
-    fs.rmSync(CL.file(root, slug))
-    touched.push(`${CL.DIR}/${slug}.md (reclamo soltado)`)
+  const claim = CL.file(V.claimsHome(milestone, root), slug)
+  if (fs.existsSync(claim)) {
+    fs.rmSync(claim)
+    touched.push(`${tree ? path.relative(process.cwd(), claim) : `${CL.DIR}/${slug}.md`} (reclamo soltado)`)
   }
 
   for (const one of touched) console.log(`✓ ${one}`)
-  if (touched.length) console.log('Commitealo con el estado de planning, en su rama de trabajo.')
+  if (tree) publishClosed(root, slug, state.done.set, touched.length > 0)
+  else if (touched.length) console.log('Commitealo con el estado de planning, en su rama de trabajo.')
   VA.check(dir, { has: (flag) => flag === '--skip-roots' && cli.has('--skip-roots'),
     value: (flag) => (flag === '--closed' ? slug : '') })
 }

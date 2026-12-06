@@ -20,14 +20,22 @@ const PROJECT_ROOT = path.resolve(__dirname, '..', '..')
 // salida ajena lo manda a buscar una configuración que no existe.
 function adviceFor(changed) {
   const ruleFiles = changed.filter((file) => file.includes('/system/'))
+  // Una ADR del sistema no se reemplaza al lado como una regla: `check` rechaza la copia (caso 573).
+  const decisions = ruleFiles.filter((file) => file.startsWith('planning/adr/system/'))
   const runtime = changed.filter((file) => !file.includes('/system/')
     && O.RUNTIME_PATHS.some((base) => file.startsWith(`${base}/`)))
   const docs = changed.filter((file) => !ruleFiles.includes(file) && !runtime.includes(file))
   const advice = []
-  if (ruleFiles.length) {
+  if (ruleFiles.length > decisions.length) {
     advice.push(
-      'Las reglas y decisiones bajo system/ son del toolkit. Para cambiar una, escribí la tuya al\n'
+      'Las reglas bajo system/ son del toolkit. Para cambiar una, escribí la tuya al\n'
       + 'lado con el mismo ID: el proyecto manda y `check` lo reporta como override explícito.',
+    )
+  }
+  if (decisions.length) {
+    advice.push(
+      'Las decisiones de planning/adr/system/ son del toolkit, y no se reemplazan: para apartarte de\n'
+      + 'una, escribí una ADR propia en planning/adr/ que documente la excepción.',
     )
   }
   if (runtime.length) {
@@ -99,7 +107,8 @@ function reportUpgrade({
   else if (pinned) console.log(`  package.json: ${pinned} → ${to}, la versión exacta que acabás de aplicar`)
   printChangelog(from, to)
   console.log(`  ${system.length} ruta(s) del sistema y ${O.RUNTIME_PATHS.length} del runtime actualizadas`)
-  for (const override of overrides) {
+  // Una ADR copiada con el nombre de una del sistema no es override: `check` la rechaza y dice el camino (caso 573).
+  for (const override of overrides.filter((one) => one.collection !== 'planning/adr')) {
     console.log(`= conservado ${override.collection}/${override.project}: sobrescribe ${override.system}`)
   }
   // Sólo cuando es cierto, y ahora lo decide lo que pasó y no una condición: se dice justo cuando no

@@ -274,7 +274,7 @@ test('coverage.sh mide por el contenido del lcov, y sólo al registrar ignora el
 // La otra forma era un banco de juguete, y se descartó con números: `coverage.sh` abre con
 // `hooks-smoke.sh`, que baja por `run-hook.sh` a `engine/hooks/run.js` y sus seis módulos —unas 1.900
 // líneas del motor— sólo para que la línea 9 no reviente. Mediría peor y costaría más.
-const withSuite = (repo, output) => {
+const withSuite = (repo, output, reader = 'test/repo/repo.test.js') => {
   const bin = path.join(repo, 'bin')
   fs.mkdirSync(bin, { recursive: true })
   fakeCommand(bin, 'node', [
@@ -293,6 +293,8 @@ const withSuite = (repo, output) => {
     `[ -n "$dest" ] && cat > "$dest" <<'LCOV'`,
     lcovOf(floors()).trimEnd(),
     'LCOV',
+    // La puerta exige además que el rastreo de lecturas haya anotado algo: sin esta línea frena por eso.
+    `printf '${reader}\\tdocs\\n' >> "$CAUCE_READ_TRACE"`,
     `exit ${output}`,
     '',
   ].join('\n'))
@@ -328,8 +330,9 @@ test('una prueba en rojo frena la puerta, y al registrar un piso no', { skip: pr
     + `| (cd ${JSON.stringify(repo)} && tar xf -)`],
   { encoding: 'utf8' })
   assert.equal(copied.status, 0, `no se pudo copiar el árbol trackeado: ${copied.stderr}`)
+  // El job que no rastrea trae la variable puesta: se limpia para que cada corrida de acá declare la suya.
   const run = (output, ...args) => spawnSync('bash', ['test/tools/coverage.sh', ...args], {
-    cwd: repo, encoding: 'utf8', env: { ...process.env, PATH: withSuite(repo, output) },
+    cwd: repo, encoding: 'utf8', env: { ...process.env, CAUCE_SKIP_READ_TRACE: '', PATH: withSuite(repo, output) },
   })
   const output = (done) => `${done.stdout || ''}${done.stderr || ''}`
 
@@ -344,6 +347,18 @@ test('una prueba en rojo frena la puerta, y al registrar un piso no', { skip: pr
   assert.doesNotMatch(output(green), /pruebas en rojo/, 'una suite verde no dispara el corte')
   assert.match(output(green), /cobertura por archivo/, 'y el veredicto vuelve a ser el de los pisos')
   assert.equal(green.status, 0, `con la suite verde y los pisos en su lugar, la puerta pasa: ${output(green)}`)
+
+  // Una prueba de otra carpeta que lee los casos frena, salvo en la corrida que declara que no rastrea.
+  const stray = (env) => spawnSync('bash', ['test/tools/coverage.sh'], {
+    cwd: repo, encoding: 'utf8', env: { ...process.env, ...env, PATH: withSuite(repo, 0, 'test/hooks/a.test.js') },
+  })
+  const caught = stray({ CAUCE_SKIP_READ_TRACE: '' })
+  assert.notEqual(caught.status, 0, 'con el rastreo prendido, la lectura ajena frena')
+  assert.match(output(caught), /test\/hooks\/a\.test\.js/)
+  const unseen = stray({ CAUCE_SKIP_READ_TRACE: '1' })
+  assert.equal(unseen.status, 0, `apagado, no la juzga: ${output(unseen)}`)
+  assert.match(output(unseen), /rastreo de lecturas apagado por CAUCE_SKIP_READ_TRACE/)
+  assert.doesNotMatch(output(green), /rastreo de lecturas apagado/)
 
   // La mitad que el 144 ganó y que este arreglo no puede perder: registrar sigue siendo posible con la
   // suite en rojo. Por qué, en `test/tools/coverage.sh`.

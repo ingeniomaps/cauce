@@ -4,6 +4,9 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
+// El prefijo con que el puente de Antigravity marca el aviso de un guard de `stop`; lo escribe su `hook.js`.
+const STOP_NOTICE = 'Cauce, aviso de un guard del proyecto: '
+
 // Ejecuta el puente del runner tal como él lo invoca, y desde otra carpeta. Instalado no es lo mismo que
 // operativo: un bridge que el runner no puede lanzar —porque su ruta es relativa y el cwd es otro, o
 // porque falta node— falla cerrado y niega cada llamada a herramienta. `doctor` veía los archivos en su
@@ -41,10 +44,12 @@ function probeBridge(paths, runner) {
       // Cada evento tiene su respuesta sana: `stop` cierra la sesión —eso es funcionar— y el resto deja
       // pasar. El puente falla cerrado, así que `deny` en una llamada inocua es que algo se rompió antes
       // de poder juzgarla, y `continue` es el camino de error del propio `stop`.
-      // Y sin `reason`: el puente sólo la manda cuando algo falló, así que un `stop` que la trae es
-      // una falla de infraestructura que se dejó cerrar la sesión, no un arranque sano.
+      // Y sin `reason`: un `stop` que la trae es una falla del puente que se dejó cerrar la sesión. Salvo el aviso
+      // de un guard del proyecto, que el puente marca con su prefijo (`STOP_NOTICE` de su `hook.js`, caso 559): la
+      // sonda corre de verdad los guards de `stop`, y uno que avisa no es un puente roto.
       const healthy = event === 'stop' ? 'stop' : 'allow'
-      if (response.decision === healthy && !response.reason) continue
+      const notice = event === 'stop' && String(response.reason || '').startsWith(STOP_NOTICE)
+      if (response.decision === healthy && (!response.reason || notice)) continue
       const output = (result.stderr || 'sin respuesta').trim().split('\n')[0]
       const reason = response.reason
         || (response.decision ? `respondió ${response.decision}` : output)

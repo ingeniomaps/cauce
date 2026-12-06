@@ -254,8 +254,9 @@ function doneFiles(dir) {
 }
 
 // `fecha` entra al vocabulario porque un campo que no esté acá no corta al anterior: sin nombrarlo, el
-// `done:` de la entrada se lo tragaría entero como parte de su propio texto.
-const DONE_FIELDS = 'acept|fecha|done|qa|tests|decisions|commit|lane|review|critique'
+// `done:` de la entrada se lo tragaría entero como parte de su propio texto. `status` es la marca que el dueño
+// escribe debajo de `owner:` cuando ops ya tiene la entrada (caso 617).
+const DONE_FIELDS = 'acept|fecha|done|qa|tests|decisions|commit|lane|review|critique|owner|reviewer|status'
 
 // Un campo vale hasta el próximo campo, una línea en blanco o el fin de la entrada. Mismo corte que ya
 // se arregló para los criterios y las historias, con el mismo síntoma: el valor es prosa y se envuelve a
@@ -289,7 +290,7 @@ function readDone(dir) {
         acceptance: field('acept'), fecha: field('fecha'),
         done: field('done'), qa: field('qa'), tests: field('tests'),
         decisions: field('decisions'), commit: field('commit'), lane: field('lane'),
-        review: field('review'), critique: field('critique'),
+        review: field('review'), critique: field('critique'), owner: field('owner'),
         source: path.relative(dir, file), raw: match[0].trimEnd(),
       })
     }
@@ -450,6 +451,14 @@ function inboxFiles(dir, section) {
   } catch { return [] }
 }
 
+// Las secciones que nombra el título de un `## …` de `INBOX.md`: ninguna, una o, con dos nombres en el título, las dos,
+// y sus entradas cuentan en cada una.
+function sectionsNamed(title) {
+  const shapes = [['deuda', /Deuda/i], ['ideas', /Ideas|Visi[oó]n/i], ['propuestas', /Propuestas/i],
+    ['lecciones', /Lecciones/i]]
+  return shapes.filter(([, shape]) => shape.test(title)).map(([key]) => key)
+}
+
 function inboxSections(dir) {
   const entries = { deuda: [], ideas: [], propuestas: [], lecciones: [] }
   let skipped = 0
@@ -457,11 +466,9 @@ function inboxSections(dir) {
     const title = part.split('\n')[0]
     const bullets = (part.match(/^[-*][ \t]+(?:\[[ xX]\]\s+)?/gm) || []).length
     const found = inboxEntries(part, 'INBOX.md')
-    if (/Deuda|Ideas|Visi[oó]n|Propuestas|Lecciones/i.test(title)) skipped += bullets - found.length
-    if (/Deuda/i.test(title)) entries.deuda = found
-    if (/Ideas|Visi[oó]n/i.test(title)) entries.ideas = found
-    if (/Propuestas/i.test(title)) entries.propuestas = found
-    if (/Lecciones/i.test(title)) entries.lecciones = found
+    const keys = sectionsNamed(title)
+    if (keys.length) skipped += bullets - found.length
+    for (const key of keys) entries[key] = found
   }
   // A lo de `INBOX.md` se suman los archivos de `inbox/<sección>/`, donde va cada entrada nueva; por qué, junto a
   // `inboxWhere` en `automatization/shared/inbox.js`.
@@ -479,8 +486,8 @@ function inboxSections(dir) {
 module.exports = {
   EPIC_STATES, HUMAN_ACTION_STATES, LANES, MILESTONE_HEADING,
   TASK_LINE, TASK_LINE_ANY_LANE,
-  read, section, withoutComments, frontmatter, epicFiles, readEpics, readDone, readWip, readWips, wipName,
+  read, section, withoutComments, frontmatter, epicFiles, readEpics, readDone, doneField, readWip, readWips, wipName,
   noSplitReason,
   acceptanceConditions, tableRows, taskFromLine,
-  readInbox, inboxHeads, inboxFiles, inboxSections, entryNames, readHumanActions,
+  readInbox, inboxHeads, inboxFiles, inboxSections, sectionsNamed, entryNames, readHumanActions,
 }

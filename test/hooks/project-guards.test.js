@@ -279,6 +279,27 @@ test('en Antigravity el guard del proyecto frena por el puente', () => {
     }, 'antigravity')
 })
 
+// Caso 559: el puente descartaba el aviso en `stop` y respondía `{ decision: 'stop' }` a secas.
+test('en Antigravity, un guard de cierre roto deja cerrar y dice por qué', () => {
+  withGuards('cauce-guards-agy-stop-', { 'falla.sh': 'echo roto >&2; exit 1', 'bien.sh': 'exit 0' },
+    { stop: ['guards/falla.sh'] }, ({ workspace, env, target, runCli }) => {
+      const answer = () => JSON.parse(spawnSync(process.execPath,
+        [path.join(workspace, '.agents', 'plugins', 'cauce', 'hook.js'), 'stop'],
+        { cwd: workspace, encoding: 'utf8', env, input: JSON.stringify({ workspacePaths: [workspace] }) })
+        .stdout.trim())
+      const broken = answer()
+      assert.equal(broken.decision, 'stop')
+      assert.match(broken.reason, /falla\.sh.*salió con 1: roto/)
+      const config = path.join(target, 'ops.config.json')
+      const declared = JSON.parse(fs.readFileSync(config, 'utf8'))
+      fs.writeFileSync(config, JSON.stringify({ ...declared, guards: { stop: ['guards/bien.sh'] } }))
+      assert.deepEqual(answer(), { decision: 'stop' })
+      // `doctor` corre de verdad los guards de `stop` al sondear el puente: uno que avisa no es un puente roto.
+      fs.writeFileSync(config, JSON.stringify({ ...declared, guards: { stop: ['guards/falla.sh'] } }))
+      assert.doesNotMatch(runCli(['automation', 'doctor', target, 'antigravity']).stderr, /hook\.js stop desde/)
+    }, 'antigravity')
+})
+
 test('doctor avisa el guard que no está y el que el runner también registra', () => {
   withGuards('cauce-guards-doctor-', { 'no-npx.sh': NO_NPX },
     { 'pre-shell': ['guards/no-npx.sh'], 'pre-files': ['guards/no-esta.sh'] }, ({ workspace, target, runCli }) => {

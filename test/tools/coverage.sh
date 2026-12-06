@@ -15,10 +15,21 @@ recording=''
 [ "${1:-}" = "--update" ] && { runs=3; recording=1; }
 
 lcovs=()
-cleanup() { rm -f "${lcovs[@]}"; }
+# Qué pruebas abren lo que el CI deja pasar con un alcance menor que la suite: se anota acá y se juzga al final.
+reads=$(mktemp)
+export CAUCE_READ_TRACE="$reads"
+# El rastreo va prendido salvo donde el CI lo apaga: con la versión más nueva de Node suma unos cuatro minutos a la
+# suite, y para saber qué carpeta lee cada zona alcanza con rastrear en una versión.
+preload="--require \"$PWD/test/support/read-trace.js\""
+[ "${CAUCE_SKIP_READ_TRACE:-}" = 1 ] && preload=''
+cleanup() { rm -f "${lcovs[@]}" "$reads"; }
 # Sólo en la salida sana. Al abortar, esto se llevaba los lcov ya medidos, que son el único material con
 # el que se podría reintentar desde donde murió: quien quedaba a mitad tenía que regenerarlos enteros.
 trap cleanup 0
+
+# Las pruebas esperan a `git` y al CLI más de lo que calculan, así que entran más archivos a la vez que núcleos
+# hay: en cuatro núcleos, ocho a la vez bajaron la suite de 457 a 357 s. Con más núcleos manda el default de Node.
+parallel=$(node -e 'console.log(Math.max(8, require("node:os").availableParallelism() - 1))')
 
 for _ in $(seq "$runs"); do
   lcov=$(mktemp)
@@ -36,7 +47,8 @@ for _ in $(seq "$runs"); do
   # no arrancó —un error de sintaxis— con un lcov vacío detrás, y un lcov vacío no se distingue de uno
   # sano mirando el código de salida: hay que mirar si trajo algo.
   status=0
-  node --test \
+  NODE_OPTIONS="${NODE_OPTIONS:-} $preload" node --test \
+    --test-concurrency="$parallel" \
     --experimental-test-coverage \
     --test-coverage-include='engine/**/*.js' \
     --test-coverage-include='automatization/**/*.js' \
@@ -56,6 +68,12 @@ for _ in $(seq "$runs"); do
     exit "$status"
   fi
 done
+
+if [ -n "$preload" ]; then
+  node test/tools/read-scope.js "$reads"
+else
+  echo "rastreo de lecturas apagado por CAUCE_SKIP_READ_TRACE: esta corrida no mira qué prueba lee cada zona"
+fi
 
 # El total de arriba no ve el reparto: un módulo al 100% tapa a uno flojo. Éste pide que ninguno baje.
 node test/tools/coverage-files.js "${lcovs[@]}" ${1:+"$1"}

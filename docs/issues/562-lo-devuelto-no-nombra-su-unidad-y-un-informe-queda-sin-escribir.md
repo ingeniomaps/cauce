@@ -54,7 +54,7 @@ Auditoría del 2026-11-24 sobre lo que una instancia real construyó por su cuen
 Lo que se corrió: `test/wiring/rules.test.js`, que se puso rojo por el peso nuevo (48,0 contra 46,x) y verde al
 declararlo. No hay código que mutar.
 
-**Sin probar:** que un cargo coordinador escriba los informes al volver; lo mediría un caso de eval, que no se escribió.
+**Sin probar:** que un cargo coordinador escriba los informes al volver; lo mediría un caso de eval, a unos 0,24M tokens, y la persona decidió el 2026-11-27 cerrar sin él.
 
 ### Lista de cierre
 
@@ -63,14 +63,14 @@ declararlo. No hay código que mutar.
 3. hecho: la prueba del peso, roja con el texto nuevo y verde al declararlo.
 4. no aplica: es texto de regla; no hay código que mutar.
 5. no aplica: agrega dos frases, no quita nada.
-6. no aplica: una regla no se ejerce en un banco; lo haría un eval de cargo, anotado en Sin probar.
-7. no aplica: no se corrió un eval de cargo; anotado en Sin probar.
-8. no aplica: no hay prueba real.
+6. no aplica: no hay prueba real que ejercer; la persona decidió el 2026-11-27 cerrar sin el caso de eval (punto 7); anotado en Sin probar.
+7. hecho: decisión de la persona del 2026-11-27; lo que depende de un modelo es que un cargo coordinador cumpla R15 y R16, y se cierra sin el caso de eval que lo mediría (unos 0,24M tokens); anotado en Sin probar.
+8. no aplica: no hubo prueba real, por la decisión del punto 7.
 9. no aplica: no coordina nada entre runners, raíces ni ramas.
 10. hecho: dependía la prueba del peso de las reglas, actualizada.
 11. hecho: cinco pasadas de `/code-review` sobre el diff de la tanda y una sexta acotada a los últimos cambios; cada hallazgo de lo que esta tanda empeoraba se arregló, y lo previo o menor quedó anotado en el cierre que le toca.
 12. hecho: pasada de comentarios sobre el diff; la puerta de comentarios (repetidos y doce palabras) pasa.
-13. hecho: `npm run ci` con los archivos nuevos stageados, 1999 de 1999, exit 0.
+13. hecho: `npm run ci` con los archivos nuevos stageados, 1999 de 1999 al cerrar; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre el Fix propuesto, los Tradeoffs y lo que la revisión agregó.
 15. hecho: nombra lo corrido con su salida, lo que el enunciado no preveía, y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de 0.125.0.

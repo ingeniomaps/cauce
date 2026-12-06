@@ -178,8 +178,14 @@ function HOW(variable, lines, input, pasteable = lines,
   const unasked = chat ? CHAT.namedUnasked(input, lines.filter((one) => !dropped.includes(one)), { command }) : []
   const named = unasked.length ? `La persona nombró ${unasked.map(CHAT.spokenOf).join(', ')} en su mensaje, pero el `
     + 'guard no leyó un pedido en la frase que lo nombra —en «leé a, b y c» sólo se pide a—; tampoco es un no. ' : ''
+  const by = chat ? CHAT.misread(input, lines) : ''
+  const again = by ? `La persona ya contestó este bloqueo, pero el guard no tomó su respuesta como un sí: leyó ${by}, `
+    + 'y frena la respuesta que niega o pregunta aunque hable de otra cosa. '
+    // Lo que el agente corrige solo no espera un sí: la instrucción de preguntar contradiría la de corregirlo.
+    + (fixable ? '' : input.agent_id ? 'Pasáselo así a quien te lanzó, para que se lo explique a ella. '
+      : 'Si era un sí, decíselo y que lo confirme de nuevo; si dudaba o se negaba, no reintentes. ') : ''
   const ask = native ? CF.LEAD : chat
-    ? named + lead + 'Esa confirmación cubre lo que se frenó y nada más —algo nuevo vuelve a frenar— y '
+    ? again + named + lead + 'Esa confirmación cubre lo que se frenó y nada más —algo nuevo vuelve a frenar— y '
       + (turn ? 'vale para este turno: en el mensaje siguiente vuelve a preguntarse. '
         : 'sigue valiendo en los mensajes siguientes hasta que ella lo niegue. ')
     : (fixable ? fix : '')

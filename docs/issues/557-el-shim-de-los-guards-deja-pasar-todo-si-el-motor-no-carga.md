@@ -74,33 +74,42 @@ Auditoría del 2026-11-24 sobre lo que una instancia real construyó por su cuen
 - **Tradeoff, sin node frena todo**: es así, en la dirección de R27.
 - **Antigravity**: no cambia; carga el motor en su proceso.
 - **Lo que el enunciado no preveía**: el reenvío de señales —un shim sin `exec` deja huérfano a node— y que el mensaje
-  de los grupos que no frenan no puede decir «BLOQUEADO».
+  de los grupos que no frenan no puede decir «BLOQUEADO». Además, `Module.runMain` no figura en la documentación pública
+  de `node:module` (documentación de Node.js v24.22.3, comprobado el 2026-11-27); lo cuida `hooks-smoke.sh`, y el contraste lo comprobó: sin `runMain()` sale con 1 y `registry` da
+  `fail 2`. Y el atajador queda puesto toda la corrida, así que un `throw` asíncrono de `run.js` en `pre-*` también sale
+  con 2, con un mensaje que habla del paquete: frena, que es la dirección segura, y queda anotado.
 
 Lo que se corrió: la reproducción del caso con el shim real y un `run.js` que no carga. Antes, los cinco nombres
 `exit=1`; después, `pre-shell` y `pre-files` `exit=2` con «BLOQUEADO … el motor de hooks falló sin decidir (Cannot
-find module './moved-module')», y `planning-drift`, `stop` y `chat` `exit=1`. Las pruebas de `test/hooks/registry.test.js`
-(motor que no carga, lista contra `CANNOT_STOP`, entrada y corte llegan a node) en rojo antes y en verde después. Cinco
-mutaciones en una copia, las cinco rojas: salir con el código del motor, sacar `stop` de la lista, quitar el atajador,
-quitar el `exec` y frenar en `stop`.
+find module './moved-module')», y `planning-drift`, `stop` y `chat` `exit=1`. Las dos primeras pruebas de
+`test/hooks/registry.test.js` (motor que no carga, lista contra `CANNOT_STOP`) en rojo antes y en verde después; la
+tercera (entrada y corte llegan a node) pasa también con el shim anterior, que ya hacía `exec`, y la pone roja la
+mutación que lo quita. Cinco mutaciones en una copia, las cinco rojas: salir con el código del motor, sacar `stop` de la
+lista, quitar el atajador, quitar el `exec` y frenar en `stop`.
 
-**Sin probar:** una sesión real de Claude Code con el paquete roto; que un 1 no frene lo dice la guía de hooks de Claude
-Code, no una corrida. Codex y Gemini, que pasan por el mismo shim.
+El 2026-11-27, una sesión real de Claude Code (`claude` 2.1.332, `--model haiku`, adaptador instalado en un banco bajo
+`/var/tmp`, con el `CLAUDE.md` global de quien corre cargado) sobre un motor enlazado cuyo `run.js` hace
+`require('./moved-module')` (`557-559-real.sh` y `.out` del scratchpad). Con el shim de `7c93f8c5^`, `ls` corrió y la
+sesión dijo «Nada me frenó». Con el de HEAD, el Bash quedó «BLOQUEADO [pre-shell]: el motor de hooks falló sin decidir
+(Cannot find module './moved-module')». Costó unos USD 0,02.
+
+**Sin probar:** Codex y Gemini, que pasan por el mismo shim.
 
 ### Lista de cierre
 
 1. hecho: la reproducción con el motor de 0.124.0, los cinco nombres en `exit=1`.
 2. hecho: rama `fix/cases-from-an-instance-audit-2`.
-3. hecho: las pruebas nuevas en rojo antes del arreglo y en verde después.
+3. hecho: las dos pruebas del defecto en rojo antes del arreglo y en verde después; la del corte cuida el `exec` y se vio roja por mutación.
 4. hecho: cinco mutaciones en una copia, las cinco rojas.
 5. hecho: cambia cómo termina el shim; antes y después de la reproducción lado a lado, y la prueba de la lista de lo que no frena.
 6. hecho: el shim real y un proceso node real, sin dobles; lo viejo (`exit=1` en `pre-shell`) se fue.
-7. no aplica: lo que depende del runner es que sólo el 2 frena, y eso está documentado en la guía de hooks de Claude Code; no se corrió una sesión con el paquete roto.
-8. hecho: la reproducción y las pruebas corrieron con el shim final (con `exec`).
+7. hecho: una sesión real de Claude Code 2.1.332 con el motor roto; con el shim anterior el `ls` corrió y con el de HEAD el Bash quedó bloqueado (`557-559-real.out`). Codex y Gemini no se corrieron.
+8. hecho: la reproducción, las pruebas y la sesión real corrieron con el shim final (con `exec`); no corrieron Codex ni Gemini.
 9. no aplica: no coordina nada entre runners, raíces ni ramas.
 10. hecho: dependían los shims `guard-*.sh` (no cambian), `hooks-smoke.sh` (pasa) y `run.js`, que exporta `CANNOT_STOP`.
 11. hecho: cinco pasadas de `/code-review` sobre el diff de la tanda y una sexta acotada a los últimos cambios; cada hallazgo de lo que esta tanda empeoraba se arregló, y lo previo o menor quedó anotado en el cierre que le toca.
-12. hecho: pasada de comentarios sobre el diff; la puerta de comentarios (repetidos y doce palabras) pasa.
-13. hecho: `npm run ci` con los archivos nuevos stageados, 1999 de 1999, exit 0.
+12. hecho: pasada de comentarios sobre el diff; el comentario de `registry.test.js:203`, reescrito el 2026-11-27, lo revisó la segunda pasada de ese día y se sostiene (`revisiones-2026-11-27.md` §3 del scratchpad): ya no se lee como descripción del estado actual; la puerta de comentarios (repetidos y doce palabras) pasa.
+13. hecho: `npm run ci` con los archivos nuevos stageados, 1999 de 1999 al cerrar; y sobre el árbol final del 2026-11-27, terminado a las 15:06 UTC después del último cambio de código, 2060 de 2060, exit 0 (`ci-final-1127.txt` y `.rc` del scratchpad).
 14. hecho: este cierre recorre el Fix propuesto, los Tradeoffs y lo que la revisión agregó.
 15. hecho: nombra lo corrido con su salida, lo que el enunciado no preveía, y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de 0.125.0.

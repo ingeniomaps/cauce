@@ -30,6 +30,7 @@ const { liveCommit } = require('./live-commit')
 const { aiSignature } = require('./ai-signature')
 const { testEvidenceShell } = require('./test-evidence-shell')
 const { governance } = require('./governance')
+const { treePublish } = require('./tree-publish')
 const LS = require('./line-scope')
 const PG = require('./project-guards')
 
@@ -88,6 +89,7 @@ const guards = {
   runtime: runtimeWrites,
   'runtime-shell': runtimeShell,
   'line-command': lineCommand,
+  'tree-publish': treePublish,
   migrations,
   'integration-snapshot': files.integrationSnapshot,
   'test-evidence': files.testEvidence,
@@ -106,8 +108,9 @@ const guards = {
 
 // Grupos por evento: un runner corre el grupo entero en un solo proceso en lugar de un guard por hook.
 const hookGroups = {
-  'pre-shell': ['destructive', 'git-add', 'dependencies', 'governance', 'live-commit', 'ai-signature', 'comments',
-    'verify',
+  // `tree-publish` primero: su negativa no tiene salida por el chat, y la de `destructive` al mismo push la ofrecía.
+  'pre-shell': ['tree-publish', 'destructive', 'git-add', 'dependencies', 'governance', 'live-commit', 'ai-signature',
+    'comments', 'verify',
     'shell-boundary', 'secrets-shell', 'test-evidence-shell', 'ops-config-shell', 'runtime-shell', 'line-command',
     'test-workers'],
   'pre-files': ['secrets', 'generated', 'workspace-boundary', 'engine', 'migrations',
@@ -162,6 +165,12 @@ const hookMetadata = [
     event: 'PreToolUse · shell',
     purpose: 'Frena el destino evidente de un comando que escribe o borra fuera de las raíces declaradas, o en la '
       + 'aprobación de la persona; en la sesión de una línea, también fuera de sus árboles.',
+  },
+  {
+    name: 'tree-publish',
+    event: 'PreToolUse · shell',
+    purpose: 'Con la clave tasks, frena el commit y el push a mano en el árbol de tareas, y que un subagente lo '
+      + 'publique con tasks sync, tasks consolidate, release u offboard; el camino es ops tasks sync --now.',
   },
   {
     name: 'secrets',

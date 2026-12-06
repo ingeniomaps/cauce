@@ -200,7 +200,8 @@ test('lo que el shim deja pasar con el motor roto es exactamente lo que run.js n
   assert.deepEqual(listed.split(',').map((one) => one.trim().replace(/"/g, '')).sort(), [...CANNOT_STOP].sort())
 })
 
-// Sin `exec` el shim queda como padre de node: la entrada tiene que llegar, y el corte del runner tiene que alcanzarlo.
+// Si el shim perdiera el `exec`, quedaría como padre de node: la entrada tiene que llegar, y el corte del runner tiene
+// que alcanzarlo.
 test('run-hook.sh le pasa la llamada a node y le reenvía el corte', async () => {
   const root = tempRoot('cauce-shim-senal-')
   const hooks = path.join(root, 'automatization', 'hooks')

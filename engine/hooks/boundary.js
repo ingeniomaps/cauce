@@ -11,13 +11,23 @@
 // Una ruta escrita adentro que por un enlace simbólico cae afuera, también frena (caso 317). Y lo que se
 // alcanza por un enlace y sigue siendo del proyecto no frena: la raíz declarada como enlace, un enlace entre
 // carpetas de una raíz, y las carpetas que una línea de trabajo enlaza desde la instancia de la que salió.
+//
+// Dentro del árbol de tareas decide la tabla de §7, por la ruta (`byHand`, caso 625), y no las raíces: una `..` que lo
+// contiene no lo abre entero (596), y en embebido no hace falta declararlo. Lo que juzga cada guard es lo que ve: la
+// variante de shell lee redirecciones y los comandos que escriben, crean o borran. Un intérprete (`node -e`,
+// `python3 -c`), el origen de un `mv` y los subcomandos de git que sobrescriben el árbol (`checkout --`, `restore`,
+// `reset --hard`, `stash pop`) pasan sin que los lea (decisión 2 del caso 625; por qué no se amplía, los casos 464 y
+// 473-479). Lo cerrado por defecto es `publishable` en `sync`, que no publica lo ajeno escriba quien lo escriba.
 
+const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { landing } = require('../core/files')
-const { outsideRoots, opsRoot, configOf, DECLARE_IT } = require('./input')
+const { outsideRoots, opsRoot, configOf, treeZone, DECLARE_IT } = require('./input')
 const AP = require('./approval')
+const { byHand, ownerOfPath, milestoneRefused } = require('../planning/publishable')
+const { readMilestones } = require('../planning/claims')
 
 const real = (file) => landing(path.sep, file)
 
@@ -51,12 +61,64 @@ function sourceRoots(input) {
 const removed = (base, raw) => (raw.endsWith('/') ? landing(base, raw)
   : path.join(landing(base, path.dirname(raw)), path.basename(raw)))
 
-// Por qué una escritura a `raw` desde `base` queda afuera, o null si no queda. `lands` es dónde cae.
-function beyond(input, base, raw, allowed, lands = landing(base, raw)) {
+// Sólo un archivo común: un FIFO colgaba al guard y un enlace a `/dev/zero` lo abortaba, y en los dos casos el grupo
+// dejaba pasar lo demás del mismo comando (revisión del caso 625).
+const read = (file) => {
+  try { return fs.statSync(file).isFile() ? fs.readFileSync(file, 'utf8') : null } catch { return null }
+}
+const under = (dir, at) => at === dir || at.startsWith(`${dir}${path.sep}`)
+
+// La ruta de `at` dentro del árbol, por la ruta declarada o por la real; null si no cuelga de él.
+function treeRel(zone, at) {
+  const from = [zone.named, zone.dir].find((dir) => under(dir, at))
+  return from === undefined ? null : path.relative(from, at).split(path.sep).join('/')
+}
+
+// Por qué una escritura a `raw` desde `base` queda afuera, o null si no queda. `lands` es dónde cae, y `removing` si
+// borra: en el árbol, borrar lo ajeno no es lo mismo que editarlo.
+function beyond(input, base, raw, allowed, lands = landing(base, raw), removing = false) {
   const file = path.resolve(base, raw)
-  if (outsideRoots(file, allowed)) return { file, lands: file }
+  const zone = treeZone(input)
+  if (zone && under(zone.dir, lands)) {
+    const rel = treeRel(zone, lands)
+    const why = inTree(zone, rel, read(lands), removing)
+    if (why) return { file, lands, tree: true, rel, why }
+    // Lo escrito afuera de las raíces frena aunque caiga en el árbol, como cualquier otra escritura.
+    return treeRel(zone, file) !== null || !outsideRoots(file, allowed) ? null : { file, lands: file }
+  }
+  // Lo escrito en el árbol donde la tabla abre cuenta como escrito adentro, y se juzga dónde cae: un enlace de la
+  // carpeta propia hacia la instancia no esquiva a plan-first, y uno hacia afuera frena acá (casos 570 y 626).
+  const written = zone ? treeRel(zone, file) : null
+  const opened = Boolean(written) && !inTree(zone, written, read(lands), removing)
+  if (!opened && outsideRoots(file, allowed)) return { file, lands: file }
   if (lands === file || !outsideRoots(lands, allowed.map(real))) return null
   return outsideRoots(lands, sourceRoots(input)) ? { file, lands } : null
+}
+
+// Lo que los comandos escriben por dentro del motor, sin pasar por este guard (caso 625, decisión 1).
+const BY_COMMAND = {
+  'command:claim': 'los reclamos los escriben ops claim y ops release, que comprueban la máquina y el reclamo viejo',
+  'command:done': 'la entrada de done/ la crea ops done, que comprueba su formato y quién espera',
+  'command:archive': 'archive/ lo escriben ops tasks sync (cierre y consolidación) y ops offboard',
+}
+
+// Por qué la tabla no deja escribir `rel` a mano, o '' si deja.
+function inTree(zone, rel, before, removing) {
+  const { me } = zone
+  if (!me) return 'no se sabe quién sos en organization/people.json, así que nada del árbol se abre'
+  const claims = new Map(readMilestones(zone.dir).map((one) => [one.milestone, one.owner]))
+  const verdict = byHand(rel, { me, before, removing, tree: { claims } })
+  if (!['foreign', ...Object.keys(BY_COMMAND)].includes(verdict)) return ''
+  if (BY_COMMAND[verdict]) return BY_COMMAND[verdict]
+  const id = (rel.match(/^(?:teams\/[^/]+|global)\/backlog\/([^/]+)\.md$/) || [])[1]
+  const holder = id && claims.get(id)
+  if (holder && holder !== me.key) return `el hito ${id} lo tiene reclamado ${holder}`
+  const owner = ownerOfPath(rel, before, null)
+  if (removing && owner && owner !== me.key) {
+    return `lo de ${owner} lo borra su dueño, u ops offboard en una baja; quien lidera lo borra sin agente`
+  }
+  if (owner && owner !== me.key) return `es de ${owner}`
+  return milestoneRefused(rel, { me, before }) || 'ninguna fila de la tabla del árbol (plan, §7) la abre'
 }
 
 // El mismo aviso en los dos guards: dónde cae, y por dónde se llegó si no es donde está escrito.
@@ -87,8 +149,12 @@ const unconfirmed = (input, found) => confirmedOnly(input, [...new Set(found.map
 function refusal(input, found, where) {
   const held = unconfirmed(input, found)
   if (!held.length) return ''
-  return `${where(found)}, fuera de las raíces declaradas en ops.config.json. ${DECLARE_IT}\n`
-    + AP.HOW(null, held, input, held, { turn: true })
+  // Declarar una raíz no abre el árbol, así que ahí mandar a declararla sería mandar a nada.
+  const why = found.every((one) => one.out.tree) ? `${where(found)} dentro del árbol de tareas, donde se escribe sólo `
+    + `lo propio: ${found.map(({ out }) => (found.length > 1 ? `${out.rel}: ${out.why}` : out.why)).join('; ')}. `
+    + 'Para sumar algo a un hito ajeno se anota en el inbox de su alcance.'
+    : `${where(found)}, fuera de las raíces declaradas en ops.config.json. ${DECLARE_IT}`
+  return `${why}\n${AP.HOW(null, held, input, held, { turn: true })}`
 }
 
 module.exports = { beyond, reached, real, removed, refusal, confirmedOnly, inTemp }
