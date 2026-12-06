@@ -43,6 +43,44 @@ const REBUILDABLE = new RegExp('(^|/)(?:dist|build|out|coverage|__pycache__'
 //
 // No se usa `git stash --keep-index`, que sería más corto: toca el árbol de quien está trabajando, y un
 // gate que muere a la mitad le deja el stash puesto.
+// Lo que git esconde de `status`: un archivo marcado `assume-unchanged` o `skip-worktree` puede diferir
+// del índice sin que ninguna línea lo diga, y el gate corría sobre esa versión del árbol (caso 648). Se
+// devuelve con la forma de una línea de `status` para que el resto lo trate como cualquier otro delta.
+// `hash-object` aplica los mismos filtros que `add`, así que un fin de línea convertido no cuenta.
+//
+// Un `skip-worktree` que no está en disco no cuenta: es un checkout parcial, donde faltar es lo que la
+// persona eligió, y contarlo materializaría el repositorio entero en cada commit. Tampoco un enlace ni un
+// submódulo: `hash-object` sigue el enlace y no hashea un gitlink, así que darían siempre distinto. Y un
+// cambio que es sólo de modo no se ve: se compara el contenido.
+function hiddenDelta(dir) {
+  const listed = run('git', ['-C', dir, 'ls-files', '-v', '-z'], dir)
+  if (!listed.ok) return []
+  const hidden = listed.output.split('\0').filter((entry) => entry && !/^[HMRCK?] /.test(entry))
+  if (!hidden.length) return []
+  const index = run('git', ['-C', dir, 'ls-files', '-s', '-z'], dir)
+  const staged = new Map(index.output.split('\0').filter(Boolean).map((entry) => {
+    const [meta, file] = entry.split('\t')
+    return [file, /^100/.test(meta) ? meta.split(' ')[1] : '']
+  }))
+  const present = []
+  const differs = []
+  for (const entry of hidden) {
+    const file = entry.slice(2)
+    if (!staged.get(file)) continue
+    const stat = fs.lstatSync(path.join(dir, file), { throwIfNoEntry: false })
+    if (stat && stat.isFile()) present.push(file)
+    else if (stat) differs.push(file)
+    else if (/^[a-z]/.test(entry) && entry[0] !== 's') differs.push(file)
+  }
+  for (let from = 0; from < present.length; from += 200) {
+    const batch = present.slice(from, from + 200)
+    const hashed = run('git', ['-C', dir, 'hash-object', '--', ...batch], dir)
+    const hashes = hashed.ok ? hashed.output.split('\n') : []
+    batch.forEach((file, at) => { if (hashes[at] !== staged.get(file)) differs.push(file) })
+  }
+  return differs.map((file) => ` M ${file}`)
+}
+
 function commitTree(dir, input) {
   const status = run('git', ['-C', dir, 'status', '--porcelain', '--ignored'], dir)
   if (!status.ok) {
@@ -50,6 +88,8 @@ function commitTree(dir, input) {
   }
   const lines = status.output.split('\n').filter(Boolean)
   const delta = lines.filter((line) => !line.startsWith('!!') && line[1] !== ' ')
+  const hidden = hiddenDelta(dir)
+  delta.push(...hidden)
   if (!delta.length) {
     return { root: dir, temp: null, env: {} }
   }
@@ -66,7 +106,12 @@ function commitTree(dir, input) {
   }
 
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ops-verify-'))
-  const written = run('git', ['-C', dir, 'checkout-index', '-a', `--prefix=${temp}${path.sep}`], dir)
+  // Sin la bandera, `checkout-index` saltea lo marcado `skip-worktree` y la copia sale sin el archivo que
+  // había que juzgar. Va sólo cuando uno de ésos difiere: en un checkout parcial escribiría el índice entero.
+  // Un git anterior a 2.36 no la conoce y tampoco la necesita: ahí los escribía siempre.
+  const checkout = ['-C', dir, 'checkout-index', '-a', `--prefix=${temp}${path.sep}`]
+  let written = run('git', hidden.length ? [...checkout, '--ignore-skip-worktree-bits'] : checkout, dir)
+  if (!written.ok && /ignore-skip-worktree-bits/.test(written.output)) written = run('git', checkout, dir)
   if (!written.ok) {
     fs.rmSync(temp, { recursive: true, force: true })
     block(`no se pudo materializar el índice de ${dir} para correr los gates: ${written.output}`)
@@ -145,7 +190,7 @@ function commitTree(dir, input) {
   //
   // La regla que queda: no se desarma la confirmación de una herramienta, se le quita el motivo de
   // preguntar. Una confirmación que estorba casi siempre está cuidando algo.
-  return { root: temp, temp, env: { pnpm_config_verify_deps_before_run: 'false' } }
+  return { root: temp, temp, env: { pnpm_config_verify_deps_before_run: 'false' }, hidden }
 }
 
 // Dónde viven la consulta de sqlc y su generado lo declara cada proyecto en su config (`queries:` y
@@ -232,7 +277,7 @@ function verify(input) {
   // Desde el toplevel y no desde el cwd del comando: `checkout-index` escribe sólo lo que cuelga de donde se
   // lo invoca, y desde adentro de una raíz el espejo de las otras no existía (revisión del 333).
   const repo = toplevel(dir)
-  const { root, temp, env } = commitTree(repo, input)
+  const { root, temp, env, hidden = [] } = commitTree(repo, input)
   const timeoutMs = gateTimeout(input)
   // Quien lo tiene puede correr hasta cuatro gates, cada uno con su tope: esperar uno solo se rendía con
   // una corrida sana a la mitad.
@@ -243,7 +288,7 @@ function verify(input) {
     const short = memoryShort(ops ? Number((configOf(ops).runner || {}).gateMinFreeMb) : NaN)
     if (short) block(`Verify no arrancó: ${short}\n${AP.HOW('OPS_SKIP_VERIFY', unapproved, input, unapproved)}`)
     for (const place of gatePlaces(input, repo, staged, root, temp)) {
-      verifyGates(place.run, place.dir, unapproved, env, input, timeoutMs, tree)
+      verifyGates(place.run, place.dir, unapproved, env, input, timeoutMs, tree, hidden)
     }
   } finally {
     release()
@@ -375,7 +420,7 @@ function rootOf(input, dir) {
 // Cada gate deja su rastro en `ops`; para qué sirve ese registro lo dice `core/evidence.js`. Lo que se
 // decide acá es que el rojo se anota igual que el verde: un gate que falló y se commiteó con
 // aprobación es exactamente lo que alguien va a querer ver después.
-function verifyGates(root, dir, unapproved, env, input, timeoutMs, tree) {
+function verifyGates(root, dir, unapproved, env, input, timeoutMs, tree, hidden = []) {
   const ops = opsRoot(input)
   const failures = []
   // El rojo que la instancia declaró se anota igual y no frena (caso 241); qué se declara, en `core/known-red.js`.
@@ -429,6 +474,9 @@ function verifyGates(root, dir, unapproved, env, input, timeoutMs, tree) {
   // comando a mano se lee como que el guard miente, y lo que pasó es que midió lo que se va a grabar.
   const where = root === dir ? '' : '\nCorrió sobre el índice, que es lo que el commit graba: si en tu '
     + 'directorio pasa, es que en disco tenés algo que no está staged.'
+    // Sin nombrarlos, quien mira `git status` no ve nada y lee el bloqueo como un error del guard.
+    + (hidden.length ? `\nY git no te lo muestra en \`status\`: ${hidden.map((line) => line.slice(3)).join(', ')} `
+      + 'está marcado `assume-unchanged` o `skip-worktree` y difiere de lo que el commit lleva.' : '')
   block(`Verify falló en ${path.basename(dir)}: ${howItReads(failures)}\nNo se commitea en rojo.${where}\n`
     + AP.HOW('OPS_SKIP_VERIFY', unapproved, input, unapproved, { fixable: true }))
 }

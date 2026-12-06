@@ -178,6 +178,67 @@ test('un gate que falla dice cuánto tardó y qué dijo la herramienta', () => {
   assert.equal(typeof EV.runs(root).slice(-1)[0].ms, 'number', 'la duración queda en el registro')
 })
 
+// Un archivo marcado `assume-unchanged` o `skip-worktree` no aparece en `git status`, así que el árbol
+// parecía igual al índice y el gate corría sobre una versión que el commit no lleva (caso 648).
+test('verify juzga el índice aunque git esconda la diferencia con el árbol', async (t) => {
+  for (const flag of ['--assume-unchanged', '--skip-worktree']) {
+    await t.test(flag, () => {
+      const root = tempRoot('ops-hook-hidden-')
+      initRepo(root)
+      fs.mkdirSync(path.join(root, 'planning'), { recursive: true })
+      fs.writeFileSync(path.join(root, 'ops.config.json'), JSON.stringify({ project: 'x', mode: 'embedded' }))
+      fs.writeFileSync(path.join(root, 'gate.js'),
+        'if (require("./app.js") !== 1) { console.error("ROTO_EN_EL_INDICE"); process.exit(1) }\n')
+      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: 'node gate.js' } }))
+      fs.writeFileSync(path.join(root, 'app.js'), 'module.exports = 2\n')
+      fs.writeFileSync(path.join(root, 'planning', '.keep'), '')
+      // Como en una instancia: sin esto el registro de la corrida queda sin trackear y dispara la copia solo.
+      fs.writeFileSync(path.join(root, '.gitignore'), 'planning/.verify-log\n')
+      git(['add', '.gitignore', 'gate.js', 'package.json', 'app.js', 'ops.config.json', 'planning/.keep'], root)
+      git(['update-index', flag, 'app.js'], root)
+      const commit = { cwd: root, tool_input: { command: 'git commit -m x' } }
+
+      // Mientras el árbol coincide con el índice la marca sola no cambia nada: el gate ve el 2 y frena.
+      blocked('verify', commit, /ROTO_EN_EL_INDICE/)
+      // El arreglo queda sólo en el árbol, donde git no lo muestra: el commit sigue llevando el 2.
+      fs.writeFileSync(path.join(root, 'app.js'), 'module.exports = 1\n')
+      const listed = spawnSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf8' }).stdout
+      assert.deepEqual(listed.split('\n').filter((line) => line && line[1] !== ' '), [],
+        'git no lista la diferencia')
+      blocked('verify', commit, /ROTO_EN_EL_INDICE/)
+      blocked('verify', commit, /git no te lo muestra en `status`: app\.js /)
+    })
+  }
+})
+
+// La otra mitad del 648: la marca sola no es una diferencia. Un archivo escondido que coincide con el
+// índice, o un `skip-worktree` que no está en disco —un checkout parcial—, deja el gate en el árbol.
+test('una marca que no esconde ninguna diferencia no dispara la copia', () => {
+  const root = tempRoot('ops-hook-hidden-same-')
+  initRepo(root)
+  fs.mkdirSync(path.join(root, 'planning'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'ops.config.json'), JSON.stringify({ project: 'x', mode: 'embedded' }))
+  const seen = path.join(tempRoot('ops-hook-hidden-seen-'), 'where.txt')
+  fs.writeFileSync(path.join(root, 'gate.js'),
+    `require('node:fs').writeFileSync(${JSON.stringify(seen)}, process.cwd())\n`)
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: 'node gate.js' } }))
+  fs.writeFileSync(path.join(root, 'same.js'), 'module.exports = 1\n')
+  fs.writeFileSync(path.join(root, 'absent.js'), 'module.exports = 1\n')
+  fs.writeFileSync(path.join(root, 'planning', '.keep'), '')
+  fs.writeFileSync(path.join(root, '.gitignore'), 'planning/.verify-log\n')
+  // Un enlace marcado tampoco: `hash-object` lo seguiría y daría siempre distinto.
+  fs.symlinkSync('same.js', path.join(root, 'link.js'))
+  git(['add', '.gitignore', 'gate.js', 'package.json', 'same.js', 'absent.js', 'link.js', 'ops.config.json',
+    'planning/.keep'], root)
+  git(['update-index', '--assume-unchanged', 'same.js', 'link.js'], root)
+  git(['update-index', '--skip-worktree', 'absent.js'], root)
+  fs.rmSync(path.join(root, 'absent.js'))
+  const commit = { cwd: root, tool_input: { command: 'git commit -m x' } }
+
+  assert.doesNotThrow(() => execute('verify', commit))
+  assert.equal(fs.realpathSync(fs.readFileSync(seen, 'utf8')), fs.realpathSync(root), 'el gate corrió en el árbol')
+})
+
 // Qué cita el bloqueo cuando el reporte trae pruebas verdes y rojas, en cada formato comprobado (caso 094).
 test('el bloqueo de verify cita la prueba que falló, no una verde que dice error', () => {
   const root = tempRoot('ops-hook-cita-')

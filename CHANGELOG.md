@@ -268,6 +268,10 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **`verify` juzga el índice aunque git esconda la diferencia** (caso 648). Un archivo marcado `assume-unchanged` o
+  `skip-worktree` no aparece en `git status`, así que el gate corría sobre la versión de disco y el commit grababa la
+  del índice, con el registro en verde. Ahora lo que difiere cuenta como cualquier otro cambio sin stagear, la copia
+  trae el archivo, y el bloqueo lo nombra. Un `skip-worktree` que no está en disco —un checkout parcial— no cuenta.
 - **Los comandos que deciden sobre un reclamo integran el árbol antes** (caso 641). Después de pasar un hito a otra
   máquina con `--here`, la máquina de antes seguía reservando y cerrando sus tareas mientras no corriera `sync`, y la
   publicación siguiente llevaba esa reserva al remoto. `ops claim`, `release`, `done`, `worktree` y `review-take` traen
