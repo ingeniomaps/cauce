@@ -48,6 +48,10 @@ diseño — eso vive en el commit y en el código.
 - **En `stop`, un guard del proyecto que falla o se pasa de tiempo avisa y deja cerrar** (caso 559). Frenaba el
   cierre aunque el planning estuviera sano. El que frena con 2 sigue frenando.
 
+- **La investigación mensual ya no pierde el informe cuando la corrida cruza la medianoche UTC** (caso 647). La fecha se
+  calculaba de nuevo después de investigar y en el job que abre el PR, y el 2026-11-24 —un cron que salió diez horas
+  tarde— se perdieron 28 de 52 informes. Ahora la fecha es la del archivo que crea `learn`, y viaja con él.
+
 - **El bloqueo de `verify` dice cuándo un gate murió por una señal** (caso 564). Salía como «exit null», y un 137 como
   un código más; ahora lo nombra, y para `SIGKILL` y 137 sugiere falta de memoria. Y una suite que pasa e imprime más
   de 1 MB ya no falla en Verify: Node la cortaba por el búfer.
