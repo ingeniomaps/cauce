@@ -91,16 +91,22 @@ function learn(agent, cli) {
     // aplicada editando frontmatter a mano es justo el paso que un agente hace mal en silencio.
     // Un recorrido aprende de sus corridas y un cargo de su profesión: mismo ciclo, distinto insumo.
     const kind = cli.has('--flow') ? 'flow' : 'agent'
+    // Las dos banderas del 632 sólo valen juntas y dentro de archivar: sueltas, el comando hacía otra cosa sin decirlo.
+    if ((cli.has('--not-applied') || cli.has('--case')) && !(cli.has('--archived') && cli.has('--not-applied'))) {
+      return fail('--not-applied y --case van juntas y con --archived: '
+        + `ops learn ${agent} --archived --not-applied --case <id> --reason "<qué mostró>"`, REFUSED)
+    }
     // El tercer destino: se miró y no cambia nada. Sin esto sólo había aplicarla o dejarla esperando,
     // y lo que se hacía era mergear el PR sin firmar — que deja el documento diciendo «sin aplicar»
     // para siempre, indistinguible de una que espera trabajo.
     if (cli.has('--archived')) {
-      const result = L.archive(opsRoot(), agent, cli.value('--period'), kind, cli.value('--reason') || '')
+      const result = L.archive(opsRoot(), agent, cli.value('--period'), kind, cli.value('--reason') || '',
+        { notApplied: cli.has('--not-applied'), caseId: cli.value('--case') || '' })
       const relative = path.relative(opsRoot(), result.file)
       // Los dos archivados no son lo mismo y el mensaje lo dice: uno es una decisión, con su motivo, y
       // el otro es tirar un andamio que nadie llegó a llenar. Afirmar el primero sobre el segundo le
       // cuenta a quien archiva que hubo una revisión que no hubo.
-      const why = result.reason
+      const why = result.notApplied ? `no aplicada — ${result.reason}` : result.reason
         ? `descartada — ${result.reason}`
         : 'nadie decidió el cambio y el documento quedó con el molde'
       return console.log(result.already

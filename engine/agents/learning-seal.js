@@ -13,7 +13,7 @@ const { spawnSync } = require('node:child_process')
 const { atomicWrite } = require('../core/files')
 const {
   isoDate, proposalFiles, proposalState, assertWritable, lastOfPeriod, undecided, SIGNED, fingerprint, approval,
-  inApproval,
+  inApproval, NOT_APPLIED,
 } = require('./learning-files')
 const { section } = require('../planning/parser')
 const ownership = require('../core/ownership')
@@ -138,24 +138,70 @@ function proposalFile(root, agent, period = '', kind = 'agent') {
   return path.join(dir, name)
 }
 
-function archive(root, agent, period = '', kind = 'agent', reason = '') {
+// La evidencia de una «no aplicada»: un caso del cargo que la «Evaluación» firmada nombra. Sin eso, cualquier caso
+// existente alcanzaba y la salida volvía a ser la vía para tirar una firmada que `archive` cierra.
+function checkCondition(root, target, text, id) {
+  if (!id) throw new Error('--not-applied pide --case <id>: el caso que se re-corrió y no pasó.')
+  if (!fs.existsSync(path.join(target, 'evaluations', 'cases', `${id}.md`))) {
+    throw new Error(`--case ${id}: no hay evaluations/cases/${id}.md en ${path.relative(root, target)}.`)
+  }
+  if (!printOf(text).ok) throw new Error('«Evaluación» cambió después de la firma: la condición no es la que se firmó.')
+  if (!evaluation(text).includes(id)) {
+    throw new Error(`--case ${id}: «Evaluación» no lo nombra, así que no era la condición que se firmó.`)
+  }
+}
+
+// «Evaluación» como la lee `fingerprint`: la primera, sin cortarla en un título dentro de un bloque de código (caso
+// 505) y nunca más allá de «Aprobación humana». Otra sección con ese título no está firmada y no cuenta.
+function evaluation(text) {
+  const out = []
+  let fenced = false
+  let inside = false
+  for (const line of String(text).split('\n')) {
+    if (/^## Aprobación humana/.test(line)) break
+    if (/^```/.test(line)) fenced = !fenced
+    else if (!fenced && /^## /.test(line)) {
+      if (inside) break
+      inside = /^## Evaluación/.test(line)
+    }
+    if (inside) out.push(line)
+  }
+  return out.join('\n')
+}
+
+function archive(root, agent, period = '', kind = 'agent', reason = '', { notApplied = false, caseId = '' } = {}) {
   const file = proposalFile(root, agent, period, kind)
   const text = fs.readFileSync(file, 'utf8')
   const state = proposalState(text)
   if (state === 'archived') return { file, already: true }
-  if (state === 'applied') throw new Error(`${path.basename(file)} ya está aplicada: archivarla la borraría del ciclo.`)
+  if (state === 'applied') {
+    throw new Error(`${path.basename(file)} ya está aplicada: archivarla la borraría del ciclo. Si su condición `
+      + 'falló, revertí lo que escribió aplicarla —el cambio, la fila, el sello y su entrada en el CHANGELOG— y '
+      + 'cerrala con --not-applied.')
+  }
   // Una firmada se aplica, no se archiva: la decisión ya se tomó y archivarla la tiraría. Salvo que no
   // haya ninguna decisión que tirar. Siete propuestas del 2026-09 llegaron firmadas con el molde intacto
   // y quedaron sin salida —no se podían aplicar porque no deciden nada, ni archivar porque estaban
   // firmadas— y de paso bloqueaban la siguiente de su cargo (caso 142). Archivar es lo que corresponde:
   // no hubo nada que aprobar, y la firma se gastó sobre un documento vacío.
   const change = section(text, /Cambio propuesto/i).split('\n').slice(1).join('\n').trim()
-  if (SIGNED.test(approval(text)) && !undecided(change)) {
+  const binding = SIGNED.test(approval(text)) && !undecided(change)
+  // La otra salida de una firmada: se aplicó, se re-corrió el caso que su «Evaluación» ponía como condición, y no la
+  // cumplió. No aplicarla es cumplir lo firmado, no tirarlo, y por eso pide el caso que lo midió (caso 632).
+  if (notApplied && !binding) {
+    throw new Error(`${path.basename(file)} no está firmada con un cambio decidido: --not-applied es para una firmada `
+      + 'cuya condición falló. Lo que no se firmó se descarta con --archived --reason.')
+  }
+  if (binding && !notApplied) {
     throw new Error(
       `${path.basename(file)} está firmada: lo que sigue es aplicarla con agent-promote, no archivarla. `
-      + 'Archivar es para lo que se miró y no cambia nada.',
+      + 'Archivar es para lo que se miró y no cambia nada. Si se aplicó y el caso que «Evaluación» ponía como '
+      + 'condición no la cumplió: --archived --not-applied --case <id> --reason "<qué mostró>".',
     )
   }
+  const target = path.dirname(path.dirname(path.dirname(file)))
+  const id = caseId.replace(/\.md$/, '')
+  if (notApplied) checkCondition(root, target, text, id)
   // Quién archivó, que es la mitad que faltaba. Sellar saca el responsable del documento —lo escribió la
   // firma— y archivar no pasa por firma, así que sale de la identidad de quien corre el comando: la misma
   // que `claim` usa para decir de quién es una tarea. Sin esto la propuesta quedaba en «por definir» y no
@@ -166,7 +212,10 @@ function archive(root, agent, period = '', kind = 'agent', reason = '') {
   // «se miró y no va» de «nadie lo miró», y el cargo no tenía cómo saber que ya estaba contestado. Una
   // propuesta con el molde intacto no lo exige: ahí no hubo decisión que explicar, y lo que traía sigue
   // vivo para la próxima — a menos que quien archiva sí haya mirado los hallazgos y lo diga.
-  const why = reason.replace(/\s+/g, ' ').trim()
+  const given = reason.replace(/\s+/g, ' ').trim()
+  if (notApplied && !given) throw new Error('--not-applied pide --reason "<qué mostró la re-corrida>".')
+  const detail = `\`${id}\` no cumplió la condición de «Evaluación»: ${given}`
+  const why = notApplied ? `${NOT_APPLIED}${detail}` : given
   const blank = undecided(change)
   if (!blank && !why) {
     throw new Error(
@@ -195,11 +244,12 @@ function archive(root, agent, period = '', kind = 'agent', reason = '') {
   // que nadie decidió es tirar el andamio — la firma se gastó sobre el molde intacto y no hubo nada que
   // aprobar. Escribir el primero sobre el segundo pondría en el historial que se miró algo que nadie
   // miró, y ese archivo es lo que alguien lee dentro de seis meses.
-  const verdict = why ? `Descartada: ${why}` : 'Se archivó sin decidir: el documento quedó con el molde.'
-  appendHistory(path.dirname(path.dirname(path.dirname(file))), file, responsible, verdict, 'archivada')
+  const discarded = why ? `Descartada: ${why}` : 'Se archivó sin decidir: el documento quedó con el molde.'
+  const verdict = notApplied ? detail : discarded
+  appendHistory(target, file, responsible, verdict, notApplied ? 'no aplicada' : 'archivada')
   // `blank` sale acá y no lo recalcula quien imprime: son la misma pregunta, y dos lecturas de la misma
   // sección se separan sin que nada falle.
-  return { file, already: false, blank, reason: why }
+  return { file, already: false, blank, reason: notApplied ? detail : why, notApplied }
 }
 
 // Una fila por propuesta cerrada, cualquiera sea el destino. El cambio va en una línea: el documento

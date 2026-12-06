@@ -189,13 +189,16 @@ function proposalState(text) {
 // Lee el documento y no el historial: la fila de `HISTORY.md` recorta la celda a 160 caracteres, y un
 // motivo cortado a la mitad es justo el que se malinterpreta.
 const REASON_LINE = /^-[ \t]*Motivo:[ \t]*(.+)$/m
+// Cómo empieza el motivo de una firmada cuya condición falló (caso 632). La escribe `archive` y la lee el informe
+// siguiente, que no la trata como descarte: el hallazgo que quería resolver sigue abierto.
+const NOT_APPLIED = 'No aplicada: '
 
 function discardedProposals(dir) {
   return proposalFiles(dir).map((name) => {
     const text = fs.readFileSync(path.join(dir, name), 'utf8')
     const reason = (approval(text).match(REASON_LINE) || [])[1]
     if (proposalState(text) !== 'archived' || !reason) return null
-    return { name, reason: reason.trim() }
+    return { name, reason: reason.trim(), notApplied: reason.trim().startsWith(NOT_APPLIED) }
   }).filter(Boolean)
 }
 
@@ -221,5 +224,5 @@ module.exports = {
   approval, inApproval,
   assertWritableTeam, assertWritable, isoDate, month,
   proposalOrder, proposalFiles, frontmatterState, proposalState, reportFiles, lastOfPeriod,
-  discardedProposals,
+  discardedProposals, NOT_APPLIED,
 }

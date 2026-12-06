@@ -8,7 +8,7 @@
 const VALUED_FLAGS = new Set([
   '--name', '--mode', '--fixture', '--payload', '--period', '--record', '--runner', '--integration',
   '--task', '--promote', '--hito', '--reason', '--service', '--line', '--hash', '--closed', '--fields', '--max-mb',
-  '--files', '--label', '--session', '--pr', '--branch', '--runner-id', '--runner-root', '--resolve',
+  '--files', '--label', '--session', '--case', '--pr', '--branch', '--runner-id', '--runner-root', '--resolve',
   '--sync-every', '--to',
 ])
 
@@ -60,7 +60,7 @@ const FLAGS = {
   secrets: [],
   automation: ['--force'],
   learn: ['--flow', '--proposal', '--applied', '--unchanged', '--archived', '--period', '--reason',
-    '--check-signature'],
+    '--check-signature', '--not-applied', '--case'],
   evaluate: ['--cases', '--json', '--bench', '--force', '--record', '--flow'],
   flow: ['--json', '--hash'],
 }
