@@ -334,6 +334,10 @@ diseño — eso vive en el commit y en el código.
   main está roto» la nombra igual que «commiteá en main»: la persona lo confirma con un clic en Claude Code, o con su
   respuesta al bloqueo donde no hay diálogo. En `claude -p` con `default` o `acceptEdits` el diálogo cuenta como
   rechazo, así que ahí commitear en la rama viva pide `runner.commitToLiveBranch`.
+- **Cerrar la entrada de un rol lanzado ya no frena como lectura de una credencial** (caso 667). `secrets-shell` leía
+  como ruta cada palabra de un comando con `<`, también el pedido entre comillas: `codex exec "revisá el .env" <
+  /dev/null`, la forma que `teamwork.md` pide para lanzar un rol, frenaba. Ahora un `<` lee su destino y el resto del
+  comando se juzga como cualquier otro. `done < <(cat .env)` sigue frenando, y `wc -l < .e"n"v`, que pasaba, frena.
 - **Un rol lanzado le devuelve el bloqueo a quien lo lanzó, en vez de mandar a la persona a pegar líneas** (caso 660).
   Con `CAUCE_DELEGATED=1` lo único que ofrecía un bloqueo era que la persona editara `.ops-approval` a mano. Ahora le
   dice al rol que se lo devuelva a quien lo lanzó, con la ruta entera del archivo y las líneas. Quien lo lanzó las

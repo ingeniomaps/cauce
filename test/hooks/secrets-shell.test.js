@@ -336,3 +336,26 @@ test('una identidad declarada se reconoce también después de un cd', () => {
   }
 })
 
+
+// Caso 667. Un `<` lee su destino, no el resto del comando: cerrar la entrada de un rol lanzado (`< /dev/null`, como
+// pide `teamwork.md`) frenaba cada vez que el pedido entre comillas nombraba una credencial.
+test('una redirección de entrada lee su destino, no el pedido entre comillas', () => {
+  const root = planFirstRoot('ops-hook-entrada-', WIP_WITH_PLAN)
+  const runs = (command) => ({ cwd: root, tool_input: { command } })
+  for (const command of ['echo "leé .npmrc" < /dev/null', 'codex exec "revisá el .env" < /dev/null',
+    'claude -p "revisá .npmrc" 0</dev/null', 'echo "a < .env"', 'echo "x <.npmrc y"',
+    "echo 'b' <<< \"dato de .env\"", 'wc <<< .env', 'echo \\< .env', 'echo "a \\" < .env b"']) {
+    assert.doesNotThrow(() => execute('secrets-shell', runs(command)), command)
+  }
+  for (const command of ['wc -l <.env', 'wc -l < ".env"', "wc -l < '.npmrc'", 'cat 0<.npmrc', '0< .env cat',
+    'while read l; do echo "$l"; done < .env', 'sort <> .npmrc', 'codex exec "x" < .env',
+    // Lo que el tramo lee por sí mismo sigue frenando con la entrada cerrada.
+    `node -e "console.log(require('node:fs').readFileSync('.env','utf8'))" < /dev/null`,
+    'sh -c "cat .env" < /dev/null',
+    // La sustitución de proceso corre su comando, y el destino se lee como lo lee bash: sin escapes ni comillas.
+    'while read l; do echo "$l"; done < <(cat .env)', 'mapfile -t a < <(grep KEY .env)', 'tee >(cat .env) < x',
+    'diff <(no-such-program) .env', "grep '<(' .env", 'grep -F ">(" .env', "grep '$(' .env",
+    'wc -l <\\.env', 'wc -l \\" < .env \\"', 'wc -l < .e"n"v']) {
+    blocked('secrets-shell', runs(command), /lee .*credencial/)
+  }
+})

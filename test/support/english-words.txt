@@ -486,6 +486,7 @@ defines
 definition
 definitions
 delay
+delegated
 delete
 deleted
 deletes
@@ -954,6 +955,7 @@ initial
 inline
 inner
 input
+inputs
 insert
 inside
 inspected
@@ -1387,6 +1389,7 @@ pick
 picking
 pid
 piece
+pieces
 pilot
 pin
 pinned

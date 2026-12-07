@@ -1,14 +1,15 @@
 ---
 caso: 667
 titulo: una redirección de entrada hace leer como ruta cada palabra del comando, también el pedido entre comillas
-estado: abierto
+estado: resuelto
+resuelto-en: 0.125.0
 prioridad: media
 version-detectada: 0.125.0
 ---
 
 # 667 — Una redirección de entrada lee como ruta todo el comando
 
-**🔴 abierto** · detectado en 0.125.0 · prioridad **media**: frena el lanzamiento de un rol que `teamwork.md` manda
+**🟢 resuelto en 0.125.0** · detectado en 0.125.0 · prioridad **media**: frena el lanzamiento de un rol que `teamwork.md` manda
 escribir así —`codex exec "…" < /dev/null`— cada vez que el pedido nombra una credencial. Es un falso freno, no deja
 pasar nada.
 
@@ -88,3 +89,67 @@ pedirle a la persona que confirmara una lectura que el comando no hacía. Sin `<
 - 402 — la redirección de escritura leída como lectura: el mismo tramo, del lado de `>`.
 - 405 — la escritura por shell.
 - 660 — el rol lanzado que devuelve el bloqueo.
+
+## Cierre
+
+**Fix propuesto.** Se hizo: un `<` o un `<>` leen su destino (`INPUT` e `inputsOf` en `engine/hooks/secrets-shell.js`)
+y el resto del tramo se juzga con `readingOf`, como cualquier otro comando. El destino se arma como lo lee bash, sin
+escapes ni comillas: `<\.env` y `< .e"n"v` son `.env`. Lo escapado y lo entrecomillado del tramo no redirigen.
+
+**Mutación declarada.** Corrida en una copia: devolver `'all'` con cualquier `<` pone roja la prueba nueva.
+
+**Tradeoffs.** El primero se comprobó: `node tools/ops.js governed … x < .env.production` sigue frenando por el destino.
+Lo que leía el resto del tramo no se ensanchó: un comando que pasaba sin `<` en HEAD pasa igual con él. El segundo se
+hizo: el destino pegado, con espacio y entre comillas está en la prueba, y también escapado.
+
+**Lo que el enunciado no preveía.** El `'all'` tapaba por accidente la sustitución de proceso. Sin él, `done <
+<(cat .env)` y `mapfile -t a < <(cat .env)` dejaban de frenar; la primera revisión lo halló. Ahora `pieces` lee `<(…)`
+y `>(…)` como lee `$(…)`. La segunda revisión halló que eso partía `grep '<(' .env`: un `<(` sin `)` era texto y se
+llevaba la credencial a un tramo sin verbo. Ahora lo que no cierra vuelve entero al tramo de afuera, y eso cierra
+también `grep '$(' .env`, que pasaba en HEAD. Cinco formas que HEAD dejaba pasar ahora frenan: `wc -l <(cat .env)`,
+`wc -l < .e"n"v`, `wc -l < ".e"nv`, `wc -l < .\env` y `grep '$(' .env`. La sexta, `cat "a$(b" .env`, lleva una comilla
+sin cerrar que bash no corre.
+
+Anotado sin caso: `tr $'\'' x < .env #'` frenaba en HEAD y ahora pasa, porque `INPUT` no conoce `$'…'`. Es un comando
+armado para esconder la redirección, no uno que alguien escriba trabajando.
+
+**Qué se corrió.**
+
+- La reproducción del caso. Con HEAD, los tres comandos con `< /dev/null` frenan. Con el arreglo pasan, y `wc -l <
+  app/.npmrc` sigue frenando.
+- Por el shim instalado en el banco de la prueba real del 660, el lanzamiento que había frenado: `exit 2` con HEAD y
+  `exit 0` con el arreglo. `wc -l < app/.npmrc`, `exit 2` con los dos.
+- Un barrido de 192 comandos distintos con `execute('secrets-shell')`, HEAD contra el arreglo: 150 frenan en los dos y
+  19 pasan en los dos. 6 frenan ahora y no antes. 17 frenaban antes y ahora pasan. A esas 17, todas las revisiones las
+  clasificaron igual: los lanzamientos con `< /dev/null`, `wc <<< .env` (texto), comandos que sin el `<` ya pasaban en
+  HEAD, una comilla sin cerrar que bash no corre, `.env\ x` (otro archivo), `echo \< .env` (no redirige), `ops
+  governed` (no abre la ruta) y el `$'…'` de arriba.
+- La prueba nueva, roja antes del arreglo y verde después.
+- Diez mutaciones en una copia, todas rojas: volver a `'all'`, `inputsOf` vacío, no saltear comillas, no saltear lo
+  escapado fuera de comillas, no saltear la comilla escapada dentro de ellas, dejar escapes y comillas en el destino, no saltear `<<`, no partir por `<(`, no devolverle al de
+  afuera lo que sigue al `)`, y no devolverle lo que no cierra.
+- Dos revisiones independientes; la segunda revisó lo que cambió la primera, y lo que halló se arregló con prueba y
+  mutación. El contraste del cierre halló vivas las dos mutaciones de escapes, y se contestaron con `echo \< .env` y
+  `echo "a \" < .env b"`.
+
+**Sin probar:** una sesión real con modelo; la decisión es del guard y no depende de él, y por el shim corrió la misma
+entrada que mandó la sesión del 660.
+
+### Lista de cierre
+
+1. hecho: la reproducción del caso y el comando de la sesión real, con el motor de HEAD.
+2. hecho: rama `fix/approve-by-click`, con el resto de la tanda que lo encontró.
+3. hecho: la prueba «una redirección de entrada lee su destino…», roja con el primer comando y verde con el arreglo.
+4. hecho: diez mutaciones en una copia, todas rojas; cuatro que sobrevivían se contestaron sumando un caso.
+5. hecho: lo que se quita es leer todo el tramo con un `<`; HEAD y arreglo lado a lado en la reproducción, por el shim y en el barrido de 192 comandos.
+6. hecho: por el shim instalado en un banco, con la entrada de la sesión real, sin dobles; lo viejo —el freno del lanzamiento— se midió ido.
+7. no aplica: no depende de un modelo ni de un runner; el guard decide sobre el texto del comando.
+8. hecho: corrieron la reproducción, el shim y el barrido; no corrió una sesión con modelo. Todo después del último cambio al código.
+9. no aplica: no coordina runners, raíces ni ramas.
+10. hecho: `pieces` y `readTokens` sólo los usa este archivo; `secrets-granted.js` consume `credentialsRead` y hereda el cambio; las pruebas que dependían del `'all'` (`< .env.production`, `cat < .npmrc > copia`) siguen en verde.
+11. hecho: dos revisiones independientes, la segunda sobre lo que cambió la primera; su hallazgo se arregló con prueba y mutación, y lo que queda es preexistente o armado a propósito, anotado arriba.
+12. hecho: pasada de comentarios sobre el diff: el de `INPUT`, el agregado al encabezado de `pieces` y el de `<(` adentro dicen el porqué, y la historia quedó en este caso.
+13. hecho: `npm run ci` con el arreglo final y los archivos stageados: 2650 pruebas, 0 fallas, exit 0.
+14. hecho: recorre el fix, la mutación y los dos tradeoffs.
+15. hecho: nombra lo corrido con su salida, lo que no preveía y lleva `**Sin probar:**`.
+16. hecho: `resuelto` en el frontmatter y el encabezado, `resuelto-en: 0.125.0`, entrada en «Corregido» de 0.125.0.

@@ -106,6 +106,16 @@ function readingOf(words, verb, base) {
   return installed(verb, base) ? 'words' : null
 }
 
+// Lo que un tramo lee por su entrada: el destino de cada `<` o `<>`, y nada más del tramo, así que el pedido entre
+// comillas de `codex exec "…" < /dev/null` no es una ruta (caso 667). Lo escapado y lo entrecomillado se saltean
+// enteros: `echo "a < .env"` no redirige. `<<`, `<<<` y `<&` no nombran un archivo, y `<(` lo lee `pieces`.
+const INPUT = new RegExp(String.raw`\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'|(?<![<>])<>?(?![<(&])\s*`
+  + String.raw`((?:\\[\s\S]|"[^"]*"|'[^']*'|[^\s;|&<>()\\])+)`, 'g')
+function inputsOf(piece) {
+  return [...piece.matchAll(INPUT)].filter((match) => match[1])
+    .map((match) => match[1].replace(/\\([\s\S])|"([^"]*)"|'([^']*)'/g, '$1$2$3'))
+}
+
 // Los argumentos enteros de un tramo, sin comillas, y el valor de un `--opción=valor` o de una asignación —el programa
 // recibe ese archivo: `DOTENV_CONFIG_PATH=.env node …`—. Un `@` o un `<` delante es la forma de curl de mandar el
 // archivo: `-d @.env`, `-F f=@.env`. Una frase con espacios es texto, y lo que sigue a una comilla que el tramo no
@@ -278,14 +288,17 @@ const wordsOf = (piece) => piece.trim().replace(/^(?:(?:then|else|elif|if|do|whi
 
 // Los comandos de un tramo: el de afuera y el de cada sustitución, que se lee hasta el final del tramo porque su `)`
 // puede estar entre comillas. Lo que sigue al primer `)` se le pasa además al de afuera, con la sustitución como un
-// valor sin resolver: en `cat "$(pwd)/.env"` la ruta la lee `cat`, no `pwd`.
+// valor sin resolver: en `cat "$(pwd)/.env"` la ruta la lee `cat`, no `pwd`. Sin `)` no era una sustitución sino
+// texto —`grep '<(' .env`—, y vuelve entero al de afuera.
 function pieces(segment) {
-  const parts = segment.split(/(\$\(|`)/)
+  // `<(…)` y `>(…)` corren su comando como `$(…)`: `done < <(cat .env)` lee la credencial ahí adentro.
+  const parts = segment.split(/(\$\(|[<>]\(|`)/)
   const found = [parts[0]]
   for (let at = 2; at < parts.length; at += 2) {
     found.push(parts[at])
-    const close = parts[at - 1] === '$(' ? parts[at].indexOf(')') : -1
+    const close = parts[at - 1] !== '`' ? parts[at].indexOf(')') : -1
     if (close >= 0) found[0] += `$_${parts[at].slice(close + 1)}`
+    else if (parts[at - 1] !== '`') found[0] += parts[at - 1] + parts[at]
   }
   return found
 }
@@ -337,8 +350,9 @@ function readTokens(command, cwd, depth = 0) {
       if (/^\s*(?:else|elif)\b/.test(piece) && base !== cwd) base = null
       const verb = verbOf(words)
       if (verb === 'cd') pending = scoped ? null : moved(base, words[words.indexOf(verb) + 1])
-      const asks = onlyAsks(words, verb) && !/<|>\(/.test(piece)
-      const reading = asks ? null : /<(?![<(])/.test(piece) ? 'all' : readingOf(words, verb, base)
+      const asks = onlyAsks(words, verb) && !/</.test(piece)
+      const reading = asks ? null : readingOf(words, verb, base)
+      for (const token of inputsOf(piece)) found.set(`${base}\0${token}`, { token, base })
       // Lo que va después de `>` es el destino, no lo que se lee: `cat > .npmrc` escribe, y eso lo juzga
       // `writtenCredentials` como escritura (caso 402).
       const read = withoutPattern(piece, verb).replace(REDIRECT, ' ')
