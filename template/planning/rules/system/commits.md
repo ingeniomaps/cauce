@@ -56,7 +56,8 @@ Push, PR, merge, tags, deploy y rollback requieren la autorización configurada 
 
 El motor comprueba el push contra `runner.allowPush` —que no llega a la rama viva
 sin `runner.pushToLiveBranches`, ni a un subagente— o contra la orden que la persona da en el chat
-nombrando el remoto y la rama. En modo de tareas hay un tercer canal, sólo para los comandos de `ops` que publican
+nombrando el remoto y la rama. A la rama viva no la publica ninguna orden sola: la persona la confirma cada vez, con el clic o
+con su respuesta al bloqueo. En modo de tareas hay un tercer canal, sólo para los comandos de `ops` que publican
 el árbol de tareas: la clave `tasks` los autoriza a empujarlo a su repositorio y su rama, y a nada más. Ese push
 corre dentro del motor, donde ningún guard lo ve, así que cada commit que sale se comprueba ahí adentro. Y en el árbol es
 el único canal: un commit —o un `pull` o un `merge`, que lo dejan— o un push a mano ahí, escritos en el comando, se
