@@ -345,9 +345,9 @@ function failure(gate, result, timeoutMs) {
   // La línea que empieza con `>` es el eco del script que npm y pnpm imprimen antes de correrlo, así
   // que lleva el comando entero y no dice nada de qué falló. Descartarla es lo que hace que la primera
   // coincidencia sea el error y no el comando — con el eco adentro, un script que **menciona** una
-  // palabra de error gana siempre.
+  // palabra de error gana siempre. npm 12 lo escribe `npm notice run …`, y sus otros avisos tampoco son el error.
   const lines = (result.output || '').split('\n').map((one) => one.trim())
-    .filter((one) => one && !one.startsWith('>'))
+    .filter((one) => one && !one.startsWith('>') && !one.startsWith('npm notice'))
   const line = lines.find((one) => FAILED_TEST.test(one))
     || lines.find((one) => !PASSED_TEST.test(one) && ERROR_LINE.test(one)) || lines[0] || ''
   // Muerto por una señal no tiene código, y antes salía «exit null»; un 137 es el SIGKILL que npm reporta como

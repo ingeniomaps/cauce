@@ -344,6 +344,9 @@ diseño — eso vive en el commit y en el código.
   main está roto» la nombra igual que «commiteá en main»: la persona lo confirma con un clic en Claude Code, o con su
   respuesta al bloqueo donde no hay diálogo. En `claude -p` con `default` o `acceptEdits` el diálogo cuenta como
   rechazo, así que ahí commitear en la rama viva pide `runner.commitToLiveBranch`.
+- **Con npm 12, un gate que falla vuelve a decir qué falló.** npm 12 escribe el eco del script como `npm notice run
+  …`, y cuando la salida no traía la palabra «error», `verify` resumía el fallo con esa línea. Ahora la salta, como
+  ya saltaba el eco `> …` de las versiones anteriores.
 - **Cerrar la entrada de un rol lanzado ya no frena como lectura de una credencial** (caso 667). `secrets-shell` leía
   como ruta cada palabra de un comando con `<`, también el pedido entre comillas: `codex exec "revisá el .env" <
   /dev/null`, la forma que `teamwork.md` pide para lanzar un rol, frenaba. Ahora un `<` lee su destino y el resto del
