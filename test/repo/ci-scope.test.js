@@ -21,6 +21,11 @@ const DATA = [REPORT, 'agents/roles/system/qa-engineer/learning/proposals/2026-1
 
 test('sólo casos corre las puertas de documentos, y sólo datos de cargos las de catálogo', () => {
   assert.equal(scopeOf({ files: [CASE, 'docs/issues/README.md'] }), 'docs')
+  for (const read of ['README.md', 'CONTRIBUTING.md', 'AGENTS.md', 'LICENSE', 'docs/plans/large-teams.md',
+    'docs/public-api.md', 'docs/issues/645-un-caso/contrato.md', 'test/README.md', '.github/CODEOWNERS',
+    '.github/ISSUE_TEMPLATE/built-with-cauce.yml']) {
+    assert.equal(scopeOf({ files: [read] }), 'docs', read)
+  }
   assert.equal(scopeOf({ files: DATA }), 'data')
 })
 
@@ -31,7 +36,9 @@ test('casos y datos juntos corren el alcance más amplio de los dos', () => {
 })
 
 test('una sola ruta fuera de las clases corre la suite entera', () => {
-  for (const other of ['engine/cli/ops.js', 'CHANGELOG.md', 'docs/plans/large-teams.md', 'docs/issues/fixture/a.js',
+  for (const other of ['engine/cli/ops.js', 'CHANGELOG.md', 'docs/plans/large-teams.txt', 'docs/issues/fixture/a.js',
+    'template/README.md', 'automatization/README.md', 'integrations/README.md', 'README.md.js', 'docs.md',
+    '.github/ISSUE_TEMPLATE/a.js', '.github/ISSUE_TEMPLATE/a/b.yml', '.github/dependabot.yml.sh', 'test/a/README.md',
     'template/docs/issues/645-un-caso.md', '.github/workflows/ci.yml', 'docs/issues/645-un-caso.md.js', 'package.json',
     'agents/roles/system/qa-engineer/SKILL.md', 'agents/roles/system/qa-engineer/learning/sources.yaml',
     'agents/roles/system/qa-engineer/evaluations/cases/01-caso.md', 'learning/reports/2026-12-01.md',
@@ -39,6 +46,20 @@ test('una sola ruta fuera de las clases corre la suite entera', () => {
     assert.equal(scopeOf({ files: [CASE, other] }), 'full', other)
     assert.equal(scopeOf({ files: [REPORT, other] }), 'full', other)
   }
+})
+
+// El markdown que corre la suite entera es el que viaja como producto. Uno nuevo en otro lugar falla acá hasta que
+// se decide: entra a una clase de `ci-scope.js`, o su carpeta se suma a esta lista.
+const PRODUCT = ['template/', 'automatization/', 'agents/', 'flows/', 'integrations/', 'CHANGELOG.md']
+
+test('todo markdown del repositorio tiene decidido qué corre', () => {
+  const listed = spawnSync('git', ['ls-files', '--', '*.md'], { cwd: ROOT, encoding: 'utf8' })
+  assert.equal(listed.status, 0, listed.stderr)
+  const files = listed.stdout.split('\n').filter(Boolean)
+  assert.ok(files.includes('README.md'))
+  const open = files.filter((file) => scopeOf({ files: [file] }) === 'full'
+    && !PRODUCT.some((prefix) => file.startsWith(prefix)))
+  assert.deepEqual(open, [])
 })
 
 test('sin archivos cambiados, o sin poder leer el cambio, corre la suite entera', () => {

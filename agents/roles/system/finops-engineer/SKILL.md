@@ -47,7 +47,7 @@ Leer [references/operating-model.md](references/operating-model.md) para método
 
 - Para una revisión periódica, leer `learning/sources.yaml`, `learning/AUTOMATION.md` y
   `evaluations/expected-behaviors.yaml`.
-- Guardar investigación semanal en `learning/reports/` y propuestas mensuales en `learning/proposals/`.
+- Guardar la investigación en `learning/reports/` y propuestas mensuales en `learning/proposals/`.
 - Tratar la documentación de precios de un proveedor como fuente primaria de su tarifa, y su
   calculadora de ahorro como material comercial.
 - Aplicar un cambio sólo tras evaluarlo, obtener aprobación humana y registrarlo en `learning/HISTORY.md`.

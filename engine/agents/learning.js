@@ -104,18 +104,34 @@ propuesta consolidada. -->
 //
 // Va en un comentario, fuera de toda sección, por lo mismo que las convenciones de abajo: dentro de
 // «Recomendación» viajaría a la propuesta mensual.
-function decided(discarded) {
-  if (!discarded.length) return ''
-  const lines = discarded.map(({ name, reason }) => `  · learning/proposals/${name}: ${reason}`)
-  return `
+function decided(all) {
+  const line = ({ name, reason }) => `  · learning/proposals/${name}: ${reason}`
+  const discarded = all.filter((one) => !one.notApplied).map(line)
+  const failed = all.filter((one) => one.notApplied).map(line)
+  const parts = []
+  if (discarded.length) {
+    parts.push(`
 <!-- Ya se decidió no aplicar estas propuestas. Lo que proponían está en cada archivo, en «Cambio
 propuesto» y «Hallazgos»; el motivo, acá:
 
-${lines.join('\n')}
+${discarded.join('\n')}
 
 No vuelvas a recomendar lo descartado. Si encontrás un hecho que el motivo no contemplaba —una versión,
 una fecha, una norma nueva—, recomendalo nombrando la propuesta y qué cambió desde entonces. -->
-`
+`)
+  }
+  // Una firmada que no pasó su condición no es un descarte (caso 632): se quiso el cambio y la forma no alcanzó.
+  if (failed.length) {
+    parts.push(`
+<!-- Estas propuestas se firmaron y no se aplicaron: el caso que ponían como condición no pasó al re-correrlo.
+El hallazgo que querían resolver sigue abierto:
+
+${failed.join('\n')}
+
+Si lo recomendás de nuevo, nombrá la propuesta y proponé otra forma de cerrarlo: la que traía ya se midió. -->
+`)
+  }
+  return parts.join('')
 }
 
 // Abre la revisión siguiente. No vuelve a consolidar los informes de investigación: ya se consolidaron

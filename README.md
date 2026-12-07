@@ -216,6 +216,7 @@ Lee [template/planning/PROTOCOL.md](template/planning/PROTOCOL.md) para el contr
 | `ops learn <agent>` | Prepara el informe de aprendizaje del período. |
 | `ops learn <agent> --proposal` | Consolida los informes en una propuesta, sin aplicar cambios. |
 | `ops learn <agent> --archived --reason "<motivo>"` | Descarta la propuesta sin aplicarla. El motivo lo lee el informe siguiente, para no volver a recomendarla. |
+| `ops learn <agent> --archived --not-applied --case <id> --reason "<motivo>"` | Cierra una propuesta firmada cuyo caso de condición no pasó al re-correrlo: queda «no aplicada», con el caso y el motivo. |
 | `ops evaluate <agent>` | Valida controles, casos y propuestas del cargo. |
 | `ops evaluate <agent> --bench [caso]` | Arma el banco desechable donde un cargo trabaja ese caso. |
 | `ops flow list` | Lista equipos disponibles. |
@@ -382,6 +383,22 @@ proyecto recibe como `organization/`. De igual forma, `planning/` pertenece a la
 conserva su intención, estado y evidencia, mientras el motor reusable permanece en la dependencia.
 
 Para trabajar sobre este repositorio, lee [AGENTS.md](AGENTS.md).
+
+## Hecho con Cauce
+
+Proyectos que se construyeron usando Cauce. El trabajo es de quienes los hicieron; Cauce les dio un
+orden.
+
+_Todavía no hay ninguno en la lista. El primero puede ser el tuyo._
+
+¿Construiste algo con Cauce?
+[Contanos](https://github.com/ingeniomaps/cauce/issues/new?template=built-with-cauce.yml): revisamos
+cada pedido y, si lo aprobamos, tu proyecto queda acá con su enlace. Y si querés mencionarlo en tu
+README, alcanza con una línea, que es opcional:
+
+```markdown
+Organizado con [Cauce](https://github.com/ingeniomaps/cauce).
+```
 
 ## Licencia
 

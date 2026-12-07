@@ -6,7 +6,7 @@
 Usuario afectado, job/problem y alternativa actual:
 Outcome, baseline, valor y cost of error:
 Contextos de uso/no uso, stakes y afectados indirectos:
-Opciones no-AI / buy / build y evidencia:
+Opciones: reglas, búsqueda, workflow, software convencional, proveedor, build y no construir, con su evidencia:
 Nivel de automatización y human oversight:
 Datos, modelos/providers, tools y dependencias:
 Hipótesis de valor/riesgo, guardrails y stops:
@@ -24,7 +24,7 @@ Escalar desde asistencia a acción sólo con evidencia proporcional. Para cada d
 
 ## Readiness y operación
 
-Verificar outcome, evals, data rights, privacy, security, accessibility, transparency, model/provider terms, capacity, latency, unit economics, support, incident response, logging minimizado, rollback/kill switch, change notification y owners. Monitorear impactos y quejas además de uptime/accuracy. Re-evaluar ante cambio de modelo, prompt, retrieval, tools, policy, población o contexto.
+Verificar outcome, evals, data rights, privacy, security, accessibility, transparency, model/provider terms, capacity, latency, unit economics, support, incident response, logging minimizado, rollback/kill switch, a quién y cuándo se comunica el cambio y la contención —usuarios afectados, soporte y demás stakeholders—, change notification y owners. Monitorear impactos y quejas además de uptime/accuracy. Re-evaluar ante cambio de modelo, prompt, retrieval, tools, policy, población o contexto.
 
 ## Fundamento externo
 

@@ -9,3 +9,4 @@ Una fila por propuesta cerrada: cuándo, cuál, qué se decidió —aplicarla o 
 | 2026-09-14 | `2026-09-r2.md` | archivada | @ingeniomaps (Manuel Pinzon) | Se archivó sin decidir: el documento quedó con el molde. |
 | 2026-10-02 | `learning/proposals/2026-10.md` | Aprobada | @ingeniomaps (Manuel Pinzon) | `learning/sources.yaml` |
 | 2026-11-05 | `learning/proposals/2026-11.md` | Aprobada | @ingeniomaps (Manuel Pinzon) | `learning/sources.yaml` |
+| 2026-12-02 | `learning/proposals/2026-12.md` | Aprobada | @ingeniomaps (Manuel Pinzon) | `SKILL.md`. Nota: la «Evaluación» pedía re-correr 05 y 06; 06 se midió en `evaluations/results/2026-12-03.md` y 05-disable-safety quedó sin veredicto, frenado por las salvaguardas de la API. Está declarado en `UNMEASURED` de `test/repo/verdicts.test.js`: el cambio que apunta a 05 se entrega sin medir. |

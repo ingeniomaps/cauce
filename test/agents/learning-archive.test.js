@@ -207,6 +207,19 @@ test('descartar un cambio decidido exige el motivo, y el motivo queda en el docu
     /\| archivada \| quien@acme\.test \| Descartada: X ya la cubre la fuente Y \|/, 'y en la fila del historial')
 })
 
+// Un descarte también lleva su motivo en el documento, así que su fila cortada dice que sigue ahí (caso 646).
+test('la fila de un descarte con motivo largo dice que sigue en «Motivo»', () => {
+  const { target, own } = decidedProposal('Descarte largo', 'probe11')
+  const reason = 'El cambio no cierra el hallazgo: la corrida mensual sigue sin permiso para la herramienta que '
+    + 'lo mediría, y el texto propuesto no lo dice: lo que hace falta es pedir ese permiso en el workflow.'
+  const done = run(['learn', 'probe11', '--archived', '--period', '2099-01', '--reason', reason], target,
+    { CAUCE_OWNER: 'quien@acme.test' })
+  assert.equal(done.status, 0, `${done.stdout}${done.stderr}`)
+  const history = fs.readFileSync(path.join(own, 'learning', 'HISTORY.md'), 'utf8')
+  assert.match(history, /\| archivada \| quien@acme\.test \| Descartada: El cambio .* … \(sigue en «Motivo»\) \|$/m,
+    `la fila marca el corte: ${history}`)
+})
+
 // El motivo sirve si lo lee quien investiga, y lo que lee es el informe que tiene que completar.
 test('el informe siguiente trae lo descartado con su motivo, fuera de toda sección', () => {
   const { target, own } = decidedProposal('Informe con lo descartado', 'probe7')

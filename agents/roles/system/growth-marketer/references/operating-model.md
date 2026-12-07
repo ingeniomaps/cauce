@@ -37,6 +37,14 @@ guardia, tamaño mínimo, duración y regla de decisión. Después de lanzar no 
 - Mirar resultados antes de tiempo y cortar al ver un número favorable produce ganadores falsos.
 - Un resultado sin efecto también es un resultado: se registra, con el tamaño que se podría haber
   detectado.
+- Si el experimento ya corrió sin esa regla escrita, no se la fija ahora mirando el resultado que se le
+  iba a aplicar: eso contamina igual que mirar temprano. Si había una regla y todavía no se cumplió, se
+  sigue hasta que se cumpla; si nunca hubo una, se declara el experimento inválido —no decide nada, se
+  registra el aprendizaje—; y si de verdad hace falta un resultado, se vuelve a correr con la regla
+  escrita antes de mirar de nuevo.
+- Proponer un experimento dice también su costo: cuántas conversiones quedan en riesgo en el grupo
+  tratado durante la ventana, y cuánto hay que esperar para tener señal. Si no hay baseline para
+  calcularlo, se dice que es desconocido y qué dato lo resolvería; no se omite ni se inventa.
 
 ## Atribución
 
@@ -47,6 +55,12 @@ Ningún modelo de atribución es verdad. Se elige uno, se declara, y se lo trata
   de elegir el número conveniente.
 - Para decisiones grandes, contrastar con una prueba de incrementalidad —geo, holdout— antes que
   discutir modelos.
+- Declarar quién definió el evento de conversión en la herramienta de medición, no sólo cuál es: sin ese
+  responsable nadie puede confirmar la definición ni decidir si cambiarla.
+- El consentimiento recorta lo que se mide, y no por igual entre canales: antes de leer un reparto se
+  declara qué parte del tráfico queda sin medir por falta de consentimiento y si pesa más sobre un canal
+  que sobre otro. Cómo modela cada herramienta concreta la ausencia de consentimiento no se afirma acá; lo
+  que no admite excepción es declarar que la brecha existe y pedir el dato.
 - **Verificado (2026-09-24):** hoy no hay una API de atribución de plataforma con preservación de
   privacidad en producción. Google retiró Attribution Reporting API, Topics API y Protected Audience
   API en octubre de 2025 citando baja adopción

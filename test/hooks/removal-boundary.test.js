@@ -332,7 +332,9 @@ test('un comando largo con funciones y llaves se lee en un tiempo que crece con 
   // Una corrida larga de espacios o de saltos de línea tampoco.
   passes(`echo${' '.repeat(40000)}x; rm -rf service/src`)
   passes(`echo "${'\n'.repeat(20000)}"; rm -rf service/src`)
-  assert.ok(Date.now() - started < 3000, `tardó ${Date.now() - started} ms`)
+  // Sana tarda unos 0,6 s en local y llegó a 3,3 s en el job de Node 24 con ocho archivos a la vez. Una lectura
+  // cuadrática por líneas tarda unos 20 s, así que 10 s la sigue frenando.
+  assert.ok(Date.now() - started < 10000, `tardó ${Date.now() - started} ms`)
   // Lo de arriba comparte el tope con lo que el guard ya tardaba antes de este caso, así que la lectura nueva
   // se mide sola: corridas de saltos de línea, de espacios y de paréntesis, que es donde una expresión que
   // vuelve atrás se hace cuadrática.

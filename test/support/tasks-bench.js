@@ -13,7 +13,16 @@ const { spawnSync } = require('node:child_process')
 const WHO = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@e', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@e' }
 const git = (dir, ...args) => spawnSync('git', ['-C', dir, ...args],
   { encoding: 'utf8', env: { ...process.env, ...WHO } })
-const ok = (dir, ...args) => assert.equal(git(dir, ...args).status, 0, args.join(' '))
+// Un paso del banco que falla dice qué imprimió: con el código de salida solo, una caída que no se repite no se lee.
+const said = (done) => `${done.stdout || ''}${done.stderr || ''}${done.error || ''}`.trim()
+const ok = (dir, ...args) => {
+  const done = git(dir, ...args)
+  assert.equal(done.status, 0, `git ${args.join(' ')}: ${said(done)}`)
+}
+const cli = (args, cwd, extra) => {
+  const done = run(args, cwd, extra)
+  assert.equal(done.status, 0, `ops ${args.join(' ')}: ${said(done)}`)
+}
 const rev = (dir, ref) => git(dir, 'rev-parse', ref).stdout.trim()
 const status = (dir) => git(dir, 'status', '--porcelain').stdout.split('\n').filter(Boolean)
 const write = (dir, rel, text) => {
@@ -34,7 +43,7 @@ function machines(label, mode = 'sidecar', { people = null } = {}) {
   if (mode !== 'sidecar') ok(root, 'init', '-q', '--bare', '-b', 'tasks', remote)
   const one = path.join(root, 'm1', 'acme-ops')
   fs.mkdirSync(path.dirname(one))
-  assert.equal(run(['init', one, '--name', 'acme', '--mode', mode, '--no-install']).status, 0)
+  cli(['init', one, '--name', 'acme', '--mode', mode, '--no-install'])
   const file = path.join(one, 'ops.config.json')
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')),
     tasks: { repo: remote, branch: 'tasks', closing: '23:59' } }, null, 2))
@@ -43,7 +52,7 @@ function machines(label, mode = 'sidecar', { people = null } = {}) {
   commitAll(one, 'inicio')
   ok(one, 'remote', 'add', 'origin', path.join(root, 'ops.git'))
   ok(one, 'push', '-q', 'origin', 'main')
-  assert.equal(run(['tasks', 'init', one], one, WHO).status, 0)
+  cli(['tasks', 'init', one], one, WHO)
   const a = path.join(root, 'm1', 'acme-ops-tasks')
   for (const rel of ['people/ana/a1', 'people/ana/a2', 'people/beto/b1', 'people/beto/b2']) write(a, rel, 'base\n')
   commitAll(a, 'seed')
@@ -51,7 +60,7 @@ function machines(label, mode = 'sidecar', { people = null } = {}) {
   const two = path.join(root, 'm2', 'acme-ops')
   fs.mkdirSync(path.dirname(two))
   ok(root, 'clone', '-q', path.join(root, 'ops.git'), two)
-  assert.equal(run(['tasks', 'init', two], two, WHO).status, 0)
+  cli(['tasks', 'init', two], two, WHO)
   return { root, remote, one, a, two, b: path.join(root, 'm2', 'acme-ops-tasks') }
 }
 // Lo que publica la otra máquina: una ruta cambiada, una nueva y una borrada.

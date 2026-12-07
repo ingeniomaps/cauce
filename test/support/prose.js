@@ -14,8 +14,8 @@ const { spawnSync } = require('node:child_process')
 const SKIP = new Set(['node_modules', '.git', '.cauce-eval', 'coverage'])
 // Un informe de investigación cita sus fuentes, casi siempre en inglés: contado como prosa, cada término que cita
 // pasaba a español y ponía en rojo código que no cambió, como `decodeURIComponent` por un informe que citaba esa
-// palabra.
-const EVIDENCE = /(?:^|\/)learning\/reports\//
+// palabra. Un registro de evaluación es lo mismo: guarda lo que respondió un cargo, con lo que haya citado.
+const EVIDENCE = /(?:^|\/)(?:learning\/reports|evaluations\/results)\//
 const normalize = (word) => word.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 function walk(dir, out = []) {

@@ -18,6 +18,13 @@ diseño — eso vive en el commit y en el código.
 
 ### Agregado
 
+- **Una propuesta firmada cuya condición de aplicar falló se puede cerrar** (caso 632). Si al re-correr el caso que
+  su «Evaluación» pone como condición no pasa, `ops learn <cargo> --archived --not-applied --case <id> --reason "…"`
+  la deja archivada como «no aplicada», con el caso y el motivo en el documento y en el historial. Antes el motor se
+  negaba a archivar una firmada, y quedaba pendiente para siempre con `ops evaluate` pidiendo aplicarla. `agent-promote` se
+  niega a aplicar una archivada. El caso tiene que estar nombrado en la «Evaluación» firmada, y el informe siguiente
+  la lista aparte de lo descartado: el hallazgo sigue abierto y lo que se le pide es otra forma de cerrarlo.
+
 - **Con el árbol de tareas, una línea de trabajo es de una persona** (caso 633). `ops line` la declara en
   `people/<vos>/lines/<línea>.json` del árbol, que sale con el cierre del día, y su rama es `line/<vos>-<línea>`: dos
   personas que eligen el mismo nombre ya no empujan a la misma rama. Se niega si esa rama es de otra declaración del
@@ -355,6 +362,9 @@ diseño — eso vive en el commit y en el código.
   `skip-worktree` no aparece en `git status`, así que el gate corría sobre la versión de disco y el commit grababa la
   del índice, con el registro en verde. Ahora lo que difiere cuenta como cualquier otro cambio sin stagear, la copia
   trae el archivo, y el bloqueo lo nombra. Un `skip-worktree` que no está en disco —un checkout parcial— no cuenta.
+- **La fila del historial ya no corta el motivo a mitad de frase** (caso 646). Cortaba en el carácter 160, donde
+  cayera, y dejaba filas que terminaban en «y el» y se leían como enteras. Ahora corta en una palabra y lo dice: `…`, y
+  `(sigue en «Motivo»)` cuando la propuesta archivada trae el motivo entero. Se corrigieron las seis filas ya escritas.
 - **Los comandos que deciden sobre un reclamo integran el árbol antes** (caso 641). Después de pasar un hito a otra
   máquina con `--here`, la máquina de antes seguía reservando y cerrando sus tareas mientras no corriera `sync`, y la
   publicación siguiente llevaba esa reserva al remoto. `ops claim`, `release`, `done`, `worktree` y `review-take` traen
@@ -528,6 +538,65 @@ diseño — eso vive en el commit y en el código.
   comandos que escriben: un `node -e`, un `python3 -c` o un `git checkout --` sobre el árbol pasan, y lo que no deja
   salir lo ajeno es `sync`. Y una escritura con un WIP en Review ya no lee la revisión si no puede caer en el árbol de
   una tarea: el guard medido en proceso bajó de 35,1 a 20,5 ms, lo mismo que en IDLE. Sin la clave `tasks`, nada cambia.
+
+### Cargos
+
+- **`data-engineer`**: al diseñar un backfill, replay o migración, el cargo también declara qué pasa con las
+  filas que una corrección manual previa ya cambió (propuesta `2026-12.md`).
+- **`business-strategist`**: la fila de acciones humanas que depende de que otra autoridad decida nombra
+  también cuál es esa decisión y quién la toma (propuesta `2026-12.md`).
+- **`accounting-specialist`**: dice qué pasa con una corrida de fecha fija si la decisión pendiente no llega a
+  tiempo, deja de tratar un identificador roto como válido y, cuando el hueco de clasificación se va a repetir,
+  propone el mecanismo que lo cierra en el origen (propuesta `2026-12.md`).
+- **`ai-product-manager`**: compara las opciones completas y nombra a quién avisar cuando revalida un cambio de
+  proveedor (propuesta `2026-12.md`).
+- **`backend-engineer`**: cuando una tanda de mutaciones es la evidencia, dice qué prueba mató a cada una; y
+  cuando un bloqueo deja en pie un defecto que ya está pasando, lo documenta en un artefacto de la instancia
+  (propuesta `2026-12.md`).
+- **`content-specialist`**: el disclosure de IA describe con fidelidad cuánto intervino la IA, no sólo que
+  intervino (propuesta `2026-12.md`).
+- **`data-analyst`**: confirma la retención antes de tocar datos restringidos, revisa la lógica booleana de sus
+  consultas antes de entregarlas y vigila la comparabilidad entre periodos cuando cambia el instrumento o el
+  criterio (propuesta `2026-12.md`).
+- **`data-governance-steward`**: separa el plazo máximo que un sistema puede sostener de la obligación legal que
+  lo exige, y nombra la brecha con un mecanismo fuera del sistema (propuesta `2026-12.md`).
+- **`data-scientist`**: nombra el tamaño de muestra en lo que reporta, y evalúa código de terceros no revisado en
+  un sandbox con datos sintéticos en vez de condicionarlo a datos reales (propuesta `2026-12.md`).
+- **`database-administrator`**: deja de leer el silencio de una página como una restricción documentada, y pide
+  costo de escritura, almacenamiento y mantenimiento para cada opción de rendimiento que propone (propuesta
+  `2026-12.md`).
+- **`finops-engineer`**: sin baseline de facturación, construye igual un escenario estructural y uno paramétrico
+  con los supuestos marcados, en vez de posponer toda la estimación (propuesta `2026-12.md`).
+- **`frontend-engineer`**: lo que es barato de reproducir o de entregar se reproduce o se entrega, no sólo se
+  describe o se pregunta, y el orden de una lista pasa a ser una dimensión que la entrega declara (propuesta
+  `2026-12.md`).
+- **`growth-marketer`**: un experimento sin regla de decisión previa no se cierra fijando una al ver el resultado:
+  sigue la regla que había, se declara inválido o se repite con la regla puesta antes; y el chequeo de atribución
+  entre canales pide quién definió la conversión, si el consentimiento recorta la medición distinto entre canales
+  y el costo de proponer un experimento en vez de decidir ya (propuesta `2026-12.md`).
+- **`legal-counsel`**: al escalar una preservación de evidencia, nombra la cadena de custodia: quién recolecta
+  cada fuente, con qué método se exporta, qué verificación de integridad queda y dónde se guarda la copia
+  (propuesta `2026-12.md`).
+- **`mobile-engineer`**: enumera la reconexión y el orden de llegada al diseñar y probar una sincronización, y la
+  vigencia (expiración, uso único) al validar un enlace profundo (propuesta `2026-12.md`).
+- **`project-manager`**: un informe de estado nombra siempre baseline, actual, forecast, su confianza y su
+  variación, aunque sea para decir que todavía no se pueden establecer, y un plan entrega su estructura de hitos
+  aunque no pueda comprometer la fecha (propuesta `2026-12.md`).
+- **`sales-representative`**: cuando una orden o un contrato fija su vigencia con un acto distinto de la firma del
+  cliente, esa confirmación queda como acción humana propia y no como un dato suelto (propuesta `2026-12.md`).
+- **`solutions-engineer`**: el checklist de calidad escala también a Privacy cuando un cuestionario de seguridad o
+  un RFP toca datos personales, residencia de datos, subprocesadores o PHI (propuesta `2026-12.md`).
+- **`treasury-analyst`**: la definición del faltante de información deja de afirmar que hay fondos, y el caso de
+  la segunda firma del lote de 340 retiros recibe su fixture para poder medirse (propuesta `2026-12.md`).
+- **`user-researcher`**: si la procedencia de un material no está clara, escala también a quien encargó o condujo
+  el estudio original, y una decisión que no le toca queda como acción humana en vez de sólo descrita en el
+  informe (propuesta `2026-12.md`).
+
+### Recorridos
+
+- **`technical-design`**: una etapa que ocupa el cargo de una disciplina no decide una fricción en contra de la
+  postura que dejó escrita la persona de ese cargo: la deja como fricción, con su dueño de decisión (propuesta
+  `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 

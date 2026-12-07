@@ -51,6 +51,9 @@ Teardown, borrado y handoff:
 - ¿La integración contempla los patrones que el contrato ya declara —streaming, métodos HTTP no
   estándar, flujo OAuth2 de dispositivo— y no sólo request/response clásico?
 - ¿RFP evita certificaciones o garantías no demostradas?
+- ¿El cuestionario de seguridad o RFP escala también a Privacy —no sólo a Security y Legal— cuando el
+  ítem toca datos personales, residencia de datos, subprocesadores o información de salud protegida
+  (PHI)?
 - ¿Promesas y excepciones tienen owner y autoridad?
 - ¿Handoff conserva decisiones, evidencia y riesgos abiertos?
 
