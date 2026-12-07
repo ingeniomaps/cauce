@@ -27,10 +27,10 @@ paquete y se perdería. El ciclo de aprendizaje de esos cargos tampoco se distri
 
 ## Las URLs que un cargo cita
 
-Un cargo cita URLs en dos lugares y los dos se comprueban cada semana: `sources.yaml`, que es lo que
-investiga, y `references/` más `SKILL.md`, que es el método que sigue. Las de `evaluations/` **no** —los
-casos adversariales inventan dominios a propósito—, y las de `learning/reports` tampoco, porque son
-evidencia fechada de lo que una corrida encontró.
+Un cargo cita URLs en dos lugares y los dos se comprueban cada vez que el cargo investiga: `sources.yaml`,
+que es lo que investiga, y `references/` más `SKILL.md`, que es el método que sigue. Las de `evaluations/`
+**no** —los casos adversariales inventan dominios a propósito—, y las de `learning/reports` tampoco, porque
+son evidencia fechada de lo que una corrida encontró.
 
 Cuando una responde 403, casi nunca está muerta. Tres cosas que conviene probar antes de darla por
 perdida, todas encontradas midiendo el catálogo:
@@ -44,8 +44,8 @@ perdida, todas encontradas midiendo el catálogo:
   CISA distribuye, no.
 
 Si aun así no hay ninguna que responda —`pmi.org`, `fatf-gafi.org`—, la fuente **se queda en
-`sources.yaml`**, porque sigue siendo lo que la profesión publica y el chequeo semanal tiene algo que
-decir sobre ella; lo que sale es el enlace en `references/`, donde un 403 sólo le hace perder un clic a
+`sources.yaml`**, porque sigue siendo lo que la profesión publica y el chequeo de cada investigación tiene
+algo que decir sobre ella; lo que sale es el enlace en `references/`, donde un 403 sólo le hace perder un clic a
 quien lee. El nombre se conserva.
 
 ### Lo que no se pudo abrir va en `pending:`, no en un comentario
@@ -70,8 +70,8 @@ pending:
 responda**, y exigirla dejaría fuera justo las que más cuestan. `why` y `since` no lo son — sin la razón
 la lista es un cementerio de enlaces, y sin la fecha no se ve que una lleva meses ahí.
 
-El chequeo semanal las prueba y reporta **sólo la que volvió a servir el documento**: «ya se puede
-declarar». Una que sigue sin abrir es lo esperado y no se anuncia, porque un aviso que sale siempre es
+El chequeo de cada investigación las prueba y reporta **sólo la que volvió a servir el documento**: «ya se
+puede declarar». Una que sigue sin abrir es lo esperado y no se anuncia, porque un aviso que sale siempre es
 el que enseña a ignorar el resto. Y no alcanza con que el host conteste: se pide además que la página
 traiga la marca del documento —el primer número del nombre—, porque un sitio grande devuelve cientos de
 palabras de navegación sin una línea de la norma. Eso pasó con la ficha de IEEE 1028 en la primera
