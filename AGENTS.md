@@ -147,6 +147,16 @@ Hay tres lecturas que engañan:
 - **Lo que una corrida dejó se lee del `journal.jsonl` del workflow**, no del resumen de la sesión. Los diarios
   sirven también para contar cuántas veces pasa algo antes de decidir si se construye (caso 346).
 
+Y cuatro que hacen que una sesión «no frene» sin que el guard tenga nada que ver:
+
+- **El repositorio de prueba va dentro de las raíces de la instancia.** Fuera de ellas el guard no opina (R26).
+- **Una forma de comando se mide en una rama de trabajo.** En la rama viva, `live-commit` frena todo y tapa lo
+  que se quería ver.
+- **Un modelo se puede negar a correr el comando**, y eso no mide el guard. Lo decide el hook instalado llamado
+  directo; la sesión es el complemento.
+- **El pedido de la persona destraba lo que mide.** Con `CAUCE_DELEGATED=1`, el mensaje de `claude -p` no cuenta
+  como pedido de la persona, así que un guard que se apoya en él se mide sin un `autobuild`.
+
 Al terminar una tanda de corridas, mutaciones o sesiones por `tmux`, se cuentan los procesos huérfanos: no
 fallan ni avisan (caso 355). Y una mutación que puede quedar en bucle se corre con `timeout`.
 
