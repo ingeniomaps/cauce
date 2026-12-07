@@ -10,6 +10,7 @@ const path = require('node:path')
 const O = require('../core/ownership')
 const M = require('../core/manifest')
 const CL = require('../core/changelog')
+const V = require('../planning/view')
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..')
 
@@ -186,4 +187,20 @@ function previewUpgrade({ from, to, changed }) {
   return 1
 }
 
-module.exports = { adviceFor, previewUpgrade, reportUpgrade }
+// Las tareas reclamadas al actualizar (caso 665): sus corridas empezaron con unas reglas y unos guards y terminan con
+// otros. Avisa y no frena, porque con equipo siempre hay algo en vuelo. Una tarea ya en DONE no cuenta aunque su
+// reclamo siga.
+function inFlight(root, applied) {
+  const view = V.of(path.join(root, 'planning'))
+  const done = V.done(view).set
+  const held = V.claims(view).filter((one) => !done.has(one.slug))
+  if (!held.length) return ''
+  const named = held.map((one) => one.slug).join(', ')
+  return applied
+    ? `⚠ Se actualizó con ${held.length} tarea(s) reclamada(s): ${named}. Sus corridas siguen con las reglas y los\n`
+      + '  guards nuevos.'
+    : `⚠ ${held.length} tarea(s) reclamada(s): ${named}. Actualizar les cambia las reglas y los guards a mitad de\n`
+      + '  camino; si podés, esperá a que terminen.'
+}
+
+module.exports = { adviceFor, previewUpgrade, reportUpgrade, inFlight }
