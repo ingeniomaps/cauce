@@ -124,6 +124,10 @@ No es una hipótesis: de los cuatro casos cerrados el 2026-09-07, los tres ítem
 cerrados sin estarlo en el 045, y los dos del 044, vivían todos fuera de «Fix propuesto». Los dos casos
 que se recorrieron por las cuatro secciones desde el principio salieron completos a la primera.
 
+Y al revés, buscar huecos con un grep sobre los cierres —«no está medido», «sin probar»— propone y no
+decide. Un cierre honesto cita cada tradeoff antes de contestarlo, así que cuanto mejor está escrito, más
+coincidencias da que ya están saldadas. Cada una se lee en su contexto.
+
 ## Uno por archivo
 
 Aunque dos bugs compartan área o causa raíz, van separados: se arreglan, se prueban y se cierran por
