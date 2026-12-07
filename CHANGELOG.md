@@ -256,6 +256,10 @@ diseño — eso vive en el commit y en el código.
   deshace con un respaldo y no con `git checkout`. R24: en un documento que vive el ancla es `archivo` → `símbolo`.
   R18: el doble de un sistema externo sale de una respuesta real guardada. Y `QA.md`: una verificación no se pasa
   fabricando la credencial. Bajan a las instancias en su próximo `upgrade`.
+- **Tres arreglos chicos de la instancia** (caso 663). `init` siembra un `dependabot.yml` junto al CI, para que las
+  acciones fijadas por SHA reciban actualizaciones. El `Makefile` incluye `Makefile.local` si existe, que `upgrade`
+  no toca, y el aviso de `upgrade` sobre un `Makefile` editado manda los atajos ahí en vez de decir que no tienen
+  adónde ir. Y `check` deja de exigir `HUMAN_ACTIONS.md` cuando existe `human/`.
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su

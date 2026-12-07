@@ -109,3 +109,6 @@ doctor-gemini: ## Diagnostica la instalación de Gemini
 
 doctor-antigravity: ## Diagnostica la instalación de Antigravity CLI
 	@node tools/ops.js automation doctor . antigravity
+
+# Los atajos del proyecto van en `Makefile.local`, que se versiona: editar este archivo lo congela en `upgrade`.
+-include Makefile.local

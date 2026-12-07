@@ -87,7 +87,10 @@ function check(dir, cli) {
   const warnings = []
   // El plan no está: `wip/` es local y gitignoreado, así que un clon nuevo no lo trae y eso no es un
   // error. Ausente se lee como IDLE, que es lo que significa.
-  const required = ['BACKLOG.md', 'INBOX.md', 'HUMAN_ACTIONS.md', 'PROTOCOL.md']
+  const required = ['BACKLOG.md', 'INBOX.md', 'PROTOCOL.md']
+  // La tabla de acciones humanas es la fuente vieja: con `human/` ya no hace falta que esté (caso 663).
+  const humanDir = fs.statSync(path.join(root, 'human'), { throwIfNoEntry: false })
+  if (!humanDir?.isDirectory()) required.splice(2, 0, 'HUMAN_ACTIONS.md')
   // `DONE.md` se retiró: la evidencia vive en un archivo por tarea. Un `DONE.md` que quede en disco
   // ya no lo lee nadie, y eso no se nota — las épicas dejan de poder cerrar y sus historias figuran
   // sin evidencia, que es lo mismo que se vería si nunca se hubieran hecho.

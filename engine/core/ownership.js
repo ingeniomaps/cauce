@@ -264,6 +264,8 @@ function effectiveRules(root) {
 const TEMPLATE_OWN = {
   // 0.100.0. Lo siembra `init` y es de la instancia, que le suma sus pasos (caso 231).
   '.github/workflows/ci.yml': 'init',
+  // 0.125.0. Acompaña a ese CI, que fija sus acciones por SHA (caso 663).
+  '.github/dependabot.yml': 'init',
   // 0.70.0. Le dice a git que los dos archivos que sólo crecen se concatenan en vez de
   // conflictuar, así que hace falta en la instancia que ya existe y no sólo en la nueva.
   '.gitattributes': 'upgrade',
