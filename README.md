@@ -389,7 +389,14 @@ Para trabajar sobre este repositorio, lee [AGENTS.md](AGENTS.md).
 Proyectos que se construyeron usando Cauce. El trabajo es de quienes los hicieron; Cauce les dio un
 orden.
 
-_Todavía no hay ninguno en la lista. El primero puede ser el tuyo._
+- [nictalope](https://github.com/Santiago1916/nictalope): Terminal en Rust para macOS, Linux y Windows: la torre de
+  control de tus agentes de IA, con permisos desde el sidebar y el estado de cada sesión.
+- [El Cartel Running Club](https://elcartelrunningclub.com): Web del club de running El Cartel (Cali, Colombia): landing,
+  inscripciones a eventos y una plataforma de miembros con planes de entrenamiento personalizados.
+- [Map Running Routes 3D](https://map-running-routes-3d.vercel.app): Arma una ruta de running en Cali y Jamundí y
+  recórrela en 3D, con instrucciones en español.
+- [Corre y Libérate 2026](https://corre-y-liberate-2026.vercel.app): Landing e inscripción propia de la carrera atlética
+  Corre y Libérate (Jamundí), con pago por QR y revisión del comprobante.
 
 ¿Construiste algo con Cauce?
 [Contanos](https://github.com/ingeniomaps/cauce/issues/new?template=built-with-cauce.yml): revisamos
