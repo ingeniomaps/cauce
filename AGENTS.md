@@ -585,8 +585,9 @@ Después, ya con el cierre escrito: commits por naturaleza, sin nombres reales n
   Pasó dos veces. La confirmación exigía empezar con una de once formas y frenaba «confirmo» (caso 184); y
   la orden de mergear de 0.102.0 traía diez verbos y frenaba nueve de doce maneras de pedir el mismo merge.
   La segunda se escribió después de que el dueño lo hubiera pedido, así que esta línea existe para que no
-  haya una tercera. Las listas que quedan en `engine/hooks/chat.js` —`ASKS` y `PUSHES`— son anteriores y
-  son deuda: no se copian ni se amplían como salida.
+  haya una tercera. Desde el caso 658 no queda ninguna que habilite: `ASKS` salió, y `PUSHES` sólo niega.
+  `test/repo/chat-lists.test.js` falla con cualquier lista nueva en los módulos que leen el mensaje que no esté
+  declarada ahí, con su dirección.
 
 - Las pruebas corren con `node --test`. La puerta real es `npm run ci`: `check`, automatización,
   integraciones y cobertura, y `prepublishOnly` la exige antes de publicar.

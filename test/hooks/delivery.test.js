@@ -202,9 +202,10 @@ test('nombrar el último tramo de una ruta no ordena el comando que la trae (cas
     ['revisá el deploy de la api', 'gh workflow run deploy.yml --repo acme/api', 'frena'],
     ['revisá prod.yaml', 'kubectl apply -f k8s/prod.yaml', 'frena'],
     ['corré gh pr close 69 --repo acme/api', 'gh pr close 69 --repo acme/api', 'pasa'],
-    // Un comando de una sola palabra tampoco: su basename no es un archivo que se pide, es el deploy.
+    // Un comando de una sola palabra tampoco: su basename no es un archivo que se pide, es el deploy. Y un deploy no
+    // pasa ni nombrándolo entero: se confirma (caso 658).
     ['revisá release.sh', './scripts/release.sh', 'frena'],
-    ['corré ./scripts/release.sh', './scripts/release.sh', 'pasa'],
+    ['corré ./scripts/release.sh', './scripts/release.sh', 'frena'],
   ]) {
     const chat = chatSession()
     try { assert.equal(merges(root, chat, prompt, NO_DIALOG)(command), expected, `${prompt} → ${command}`) } finally {
@@ -297,16 +298,20 @@ test('publicar no se hereda al mensaje siguiente, y frenar revoca lo concedido',
   assert.equal(turns('m:mergeá el #69', `c:${merge}`, `c:${merge}`, 'm:¿cómo va el CI?', `c:${merge}`),
     'pasa pasa frena')
   assert.equal(turns('m:mergeá el #69', `c:${merge}`, 'm:no mergees el #69', `c:${merge}`), 'pasa frena')
-  assert.equal(turns(`m:corré ${apply}`, `c:${apply}`, `c:${apply}`, 'm:pará', `c:${apply}`), 'pasa pasa frena')
-  assert.equal(turns(`m:corré ${apply}`, `c:${apply}`, 'm:no despliegues nada', `c:${apply}`), 'pasa frena')
-  assert.equal(turns(`m:corré ${workflow}`, `c:${workflow}`, 'm:gracias', `c:${workflow}`), 'pasa frena')
-  assert.equal(turns(`m:corré ${release}`, `c:${release}`, 'm:no publiques nada', `c:${release}`), 'pasa frena')
+  // Lo que publica por un comando no pasa por pedirlo: lo aprueba el «dale» a su bloqueo, para ese turno (caso 658).
+  const asked = (command) => [`m:corré ${command}`, `c:${command}`, 'm:dale', `c:${command}`]
+  assert.equal(turns(...asked(apply), `c:${apply}`, 'm:pará', `c:${apply}`), 'frena pasa pasa frena')
+  assert.equal(turns(...asked(apply), 'm:no despliegues nada', `c:${apply}`), 'frena pasa frena')
+  assert.equal(turns(...asked(workflow), 'm:gracias', `c:${workflow}`), 'frena pasa frena')
+  assert.equal(turns(...asked(release), 'm:no publiques nada', `c:${release}`), 'frena pasa frena')
   assert.equal(turns('m:hola', `c:${apply}`, 'm:dale', `c:${apply}`, `c:${apply}`, 'm:gracias', `c:${apply}`),
     'frena pasa pasa frena')
-  // Lo que no publica se sigue heredando, salvo que un mensaje arranque frenando.
-  assert.equal(turns(`m:corré ${down}`, `c:${down}`, 'm:gracias', `c:${down}`), 'pasa pasa')
-  assert.equal(turns(`m:corré ${down}`, `c:${down}`, 'm:pará', `c:${down}`), 'pasa frena')
-  assert.equal(turns(`m:corré ${down}`, `c:${down}`, 'm:esperá, eso no', `c:${down}`), 'pasa frena')
+  // Un destructivo se confirma respondiendo al bloqueo, no pidiéndolo (caso 658). Lo confirmado se sigue heredando,
+  // salvo que un mensaje arranque frenando.
+  const confirmed = [`m:corré ${down}`, `c:${down}`, 'm:dale', `c:${down}`]
+  assert.equal(turns(...confirmed, 'm:gracias', `c:${down}`), 'frena pasa pasa')
+  assert.equal(turns(...confirmed, 'm:pará', `c:${down}`), 'frena pasa frena')
+  assert.equal(turns(...confirmed, 'm:esperá, eso no', `c:${down}`), 'frena pasa frena')
 })
 
 // Lo que dice el bloqueo de cuánto dura un «dale», y el rastro de quién autorizó: sin conceder, `grant` ya no lo anota.
@@ -318,10 +323,11 @@ test('el bloqueo de publicar dice que el «dale» vale para su turno, y lo autor
     const message = messageOf('destructive', chat.says('hola')(run(root, apply, { permission_mode: NO_DIALOG })))
     assert.match(message, /vale para este turno/)
     assert.doesNotMatch(message, /sigue valiendo en los mensajes siguientes/)
+    // El mensaje que sigue al bloqueo es la respuesta, y ésta no niega: aprueba (caso 658).
     assert.equal(merges(root, chat, `corré ${apply}`, NO_DIALOG)(apply), 'pasa')
     const log = path.join(root, 'planning', '.grant-log')
     const lines = fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
-    assert.deepEqual(lines.map((one) => [one.item.split(' @ ')[0], one.via]), [[apply, 'orden']])
+    assert.deepEqual(lines.map((one) => [one.item.split(' @ ')[0], one.via]), [[apply, 'dale']])
   } finally { chat.close() }
 })
 

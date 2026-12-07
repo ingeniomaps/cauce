@@ -24,6 +24,7 @@ const { runtimeWrites, runtimeShell } = require('./runtime')
 const { lineCommand } = require('./line-command')
 const { jiraAdf } = require('./jira')
 const { mcpWrites, mcpGranted } = require('./mcp-writes')
+const { secretsGranted } = require('./secrets-granted')
 const { testWorkers } = require('./workers')
 const { waitLoop } = require('./wait-loop')
 const { comments } = require('./comments')
@@ -100,6 +101,7 @@ const guards = {
   'jira-adf': jiraAdf,
   'mcp-writes': mcpWrites,
   'mcp-granted': mcpGranted,
+  'secrets-granted': secretsGranted,
   'test-workers': testWorkers,
   'wait-loop': waitLoop,
   comments,
@@ -120,6 +122,7 @@ const hookGroups = {
   'pre-read': ['secrets-read'],
   'pre-mcp': ['jira-adf', 'mcp-writes'],
   'post-mcp': ['mcp-granted'],
+  'post-read': ['secrets-granted'],
   prompt: ['chat'],
   // Aparte de `prompt`: lo que `chat` imprime se descarta, y lo de éste es justo lo que tiene que llegar.
   'prompt-notice': ['rules-notice'],
@@ -218,10 +221,16 @@ const hookMetadata = [
       + 'alguien la aprobó; no frena nada.',
   },
   {
+    name: 'secrets-granted',
+    event: 'PostToolUse · read, shell',
+    purpose: 'Deja concedida el resto de la sesión la credencial que secrets-read o secrets-shell frenan y que igual '
+      + 'se leyó, porque alguien la aprobó; no frena nada.',
+  },
+  {
     name: 'secrets-shell',
     event: 'PreToolUse · shell',
-    purpose: 'Bloquea leer o escribir por shell una credencial conocida o declarada; lo que la persona pidió en '
-      + 'el chat pasa.',
+    purpose: 'Bloquea leer o escribir por shell una credencial conocida o declarada; lo que la persona confirma '
+      + 'pasa.',
   },
   {
     name: 'ops-config',
@@ -299,8 +308,8 @@ const hookMetadata = [
   {
     name: 'chat',
     event: 'UserPromptSubmit / BeforeAgent',
-    purpose: 'Registra el mensaje de la persona: lo que nombró o aprobó en el chat pasa sin archivo. Nunca '
-      + 'bloquea.',
+    purpose: 'Registra el mensaje de la persona: lo que nombró o confirmó en el chat pasa sin archivo, y lo que no se '
+      + 'deshace sólo confirmado. Nunca bloquea.',
   },
   {
     name: 'rules-notice',

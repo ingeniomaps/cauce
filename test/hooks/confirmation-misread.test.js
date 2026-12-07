@@ -132,3 +132,16 @@ test('la lectura de la negativa no se afloja: lo que niega o duda sigue sin apro
   assert.ok(!refuses('dale'))
   assert.ok(!refuses('listo, borralo'))
 })
+
+// Caso 658. Una lectura de credencial queda esperando como lectura, y el aviso tiene que reconocerla igual.
+test('el aviso sale también en una lectura de credencial frenada', () => {
+  const root = path.join(tempRoot('ops-631-lectura-'), 'repo')
+  fs.mkdirSync(path.join(root, 'planning'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'ops.config.json'), JSON.stringify({ workspaceRoots: [{ name: 'r', path: '.' }] }))
+  const read = { cwd: root, tool_input: { file_path: path.join(root, '.npmrc') } }
+  const chat = chatSession()
+  try {
+    messageOf('secrets-read', chat.says('revisá el registro')(read))
+    assert.match(messageOf('secrets-read', chat.says('¿para qué lo necesitás?')(read)), MISREAD)
+  } finally { chat.close() }
+})

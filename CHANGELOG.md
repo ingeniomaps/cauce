@@ -283,6 +283,28 @@ diseño — eso vive en el commit y en el código.
 
 ### Cambiado
 
+- **Un pedido en el chat ya no tiene que traer un verbo de una lista, y lo irreversible se confirma** (caso 658). Los
+  guards leían un pedido sólo si la frase traía una de unas 150 formas, así que «dale con terraform apply» o «necesito
+  notas.md corregido» no pedían y «mirá git clean -fd y decime qué hace» sí. Ahora nombrar el ítem entero, en una frase
+  que no lo niega ni pregunta, es pedirlo: la intención la lee el agente. Lo que no se deshace ya no pasa por nombrarlo
+  —leer o escribir una credencial, borrar o apagar una prueba, una migración destructiva, un destructivo del shell como
+  `git clean -fd` o `docker compose down`, un deploy, un workflow, una release, un PR a otro repositorio, un push o un
+  commit a la rama viva, cualquier línea que el agente agregue a `.ops-approval`—: en Claude Code lo confirma la persona
+  con un clic, y en los demás runners y modos con su respuesta al bloqueo, que para lo que publica vale ese turno y
+  para lo demás la sesión. Mergear un PR por su número sigue pasando por orden. Leer una credencial confirmada queda
+  concedido el resto de la sesión —el clic, por un `PostToolUse` nuevo, `secrets-granted`—, y escribirla no: antes, el
+  «dale» a leerla abría también escribirla. La línea que el agente ofrece dejar en `.ops-approval` para no volver a
+  preguntarla es `read <ruta>`, que aprueba leer y no escribir; la ruta sola sigue aprobando las dos cosas. Una línea de `.ops-approval` se confirma viéndola porque vale hasta que
+  alguien la borre, y por eso ya no hace falta distinguir cuál de las que se llaman igual se pidió. Una orden de push a
+  una rama de trabajo ya no exige un verbo de publicar: nombrar el remoto y la rama alcanza. Bajo un `cd` que no se
+  resuelve, una credencial ya no pasa por el chat: hace falta la ruta absoluta. `test/repo/chat-lists.test.js` frena
+  una lista de palabras nueva que lea el mensaje y no esté declarada como negación.
+- **Una concesión ya no se acota a una tarea** (caso 661). «Leé el .env mientras dure la tarea t-014» valía hasta que
+  el WIP cambiara de tarea, y sólo con seis formas de decirlo. En 290 concesiones de cinco instancias no hubo ninguna
+  acotada. Ahora vale la sesión, como cualquier otra, y el rastro `.grant-log` ya no trae el campo `scope`.
+- **La respuesta a un bloqueo se sigue leyendo entera** (caso 659). Se decidió no aprobar por la primera cláusula:
+  aprobaba «sí, pero no ahora» y «dale, mejor no». Un sí que trae un «no» o una pregunta no aprueba, y el bloqueo
+  siguiente lo dice (caso 631). Lo que cambió es qué se confirma: los casos 657 y 658.
 - **En el árbol de tareas, un commit o un push a mano se frenan siempre** (caso 629). El árbol lo publica `ops tasks
   sync --now`, que antes comprueba que lo que sale sea tuyo, pase `check` y no traiga un secreto; un `git commit` o un
   `git push` a mano no pasaban por nada de eso, y con `runner.allowPush` o una orden en el chat publicaban lo ajeno. Un
@@ -305,6 +327,19 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **«Jamás en main» ya no autoriza commitear en `main`** (caso 657). El guard de la rama viva y el de la firma de IA
+  leían la negación con una lista propia que no traía «jamás» ni las contracciones del inglés, así que «jamás en main»
+  o «this doesn't go to main» dejaban commitear ahí. Ahora usan la misma negación que el resto del chat, que además
+  suma «tampoco» y lee la contracción con apóstrofo tipográfico. Y nombrar la rama viva ya no alcanza, porque «el ci de
+  main está roto» la nombra igual que «commiteá en main»: la persona lo confirma con un clic en Claude Code, o con su
+  respuesta al bloqueo donde no hay diálogo. En `claude -p` con `default` o `acceptEdits` el diálogo cuenta como
+  rechazo, así que ahí commitear en la rama viva pide `runner.commitToLiveBranch`.
+- **Un rol lanzado le devuelve el bloqueo a quien lo lanzó, en vez de mandar a la persona a pegar líneas** (caso 660).
+  Con `CAUCE_DELEGATED=1` lo único que ofrecía un bloqueo era que la persona editara `.ops-approval` a mano. Ahora le
+  dice al rol que se lo devuelva a quien lo lanzó, con la ruta entera del archivo y las líneas. Quien lo lanzó las
+  agrega con su herramienta de edición, y con la persona delante el runner se lo pregunta con un clic. Lo que el
+  agente corrige solo ya no se contradice —«no hace falta preguntarle a nadie» y enseguida «que pegue ella»—: la
+  línea queda para cuando no haya otra forma. `teamwork.md` dice qué hace el coordinador con ese bloqueo.
 - **`ops review-read --service <servicio>`** (caso 656). El recorrido le pedía a un agente que resolviera la raíz del
   repositorio y a la vez le prohibía correr otra cosa, así que el paso que comprueba qué abrió quien revisa no corría
   cuando el servicio se declara por nombre. Ahora la raíz la resuelve el comando, y el recorrido pasa el servicio o el
