@@ -131,3 +131,48 @@ test('una transcripción ilegible lo dice sin citar lo que no pudo leer', () => 
   assert.deepEqual(JSON.parse(out.stdout), { found: false, why: 'la transcripción no tiene la forma conocida' })
   assert.doesNotMatch(out.stdout + out.stderr, /AKIACLAVE/)
 })
+
+// Caso 656. El recorrido pasa el nombre del servicio y la raíz la resuelve el comando desde la instancia.
+test('con --service la raíz sale de donde la instancia declara el servicio', () => {
+  const base = fs.realpathSync(tempRoot('cauce-review-read-sidecar-'))
+  const [ops, app] = ['ops', 'app'].map((one) => path.join(base, one))
+  for (const dir of [ops, app]) { fs.mkdirSync(dir); initRepo(dir) }
+  fs.mkdirSync(path.join(app, 'src'))
+  fs.writeFileSync(path.join(ops, 'ops.config.json'),
+    JSON.stringify({ mode: 'sidecar', workspaceRoots: [{ name: 'app', path: '../app' }] }))
+  fs.mkdirSync(path.join(ops, 'planning'))
+  const home = tempRoot('cauce-review-read-home-')
+  const projects = path.join(home, '.claude', 'projects')
+  fs.mkdirSync(projects, { recursive: true })
+  fs.cpSync(project('s6', 'wf_6', [['f1', 'review', [
+    { call: use('Read', { file_path: path.join(app, 'src', 'sum.js') }) }]]]), projects, { recursive: true })
+  const ask = (service) => run(['review-read', '--service', service, '--files', 'src/sum.js,README.md',
+    '--session', 's6'], ops, { HOME: home })
+  for (const service of ['app', path.join(app, 'src')]) {
+    const out = ask(service)
+    assert.equal(out.status, 0, out.stderr)
+    assert.deepEqual(JSON.parse(out.stdout), { found: true, read: { 'src/sum.js': 'read' }, unread: ['README.md'] })
+  }
+  // Desde una carpeta de la instancia vale igual; fuera de ella lo dice en vez de culpar a workspaceRoots.
+  const inner = run(['review-read', '--service', 'app', '--files', 'src/sum.js', '--session', 's6'],
+    path.join(ops, 'planning'), { HOME: home })
+  assert.deepEqual(JSON.parse(inner.stdout).unread, [])
+  const outside = run(['review-read', '--service', 'app', '--files', 'src/sum.js', '--session', 's6'], app,
+    { HOME: home })
+  assert.match(JSON.parse(outside.stdout).why, /hay que correrlo dentro de la instancia/)
+  // La raíz dada se usa tal cual, relativa a donde se corre.
+  const given = run(['review-read', '.', '--files', 'src/sum.js', '--session', 's6'], app, { HOME: home })
+  assert.deepEqual(JSON.parse(given.stdout).unread, [])
+  const absent = ask('web')
+  assert.equal(absent.status, 1)
+  assert.match(JSON.parse(absent.stdout).why, /no encontré el repositorio de web en workspaceRoots/)
+  assert.equal(run(['review-read', '--service', 'app'], ops, { HOME: home }).status, 2)
+  // El mismo nombre en dos raíces no elige ninguna.
+  for (const twin of ['uno', 'dos']) {
+    fs.mkdirSync(path.join(base, twin, 'web'), { recursive: true })
+    initRepo(path.join(base, twin))
+  }
+  fs.writeFileSync(path.join(ops, 'ops.config.json'), JSON.stringify({ mode: 'sidecar',
+    workspaceRoots: [{ name: 'uno', path: '../uno' }, { name: 'dos', path: '../dos' }] }))
+  assert.match(JSON.parse(ask('web').stdout).why, /web existe en más de un repositorio/)
+})

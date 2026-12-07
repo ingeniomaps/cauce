@@ -292,6 +292,10 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **`ops review-read --service <servicio>`** (caso 656). El recorrido le pedía a un agente que resolviera la raíz del
+  repositorio y a la vez le prohibía correr otra cosa, así que el paso que comprueba qué abrió quien revisa no corría
+  cuando el servicio se declara por nombre. Ahora la raíz la resuelve el comando, y el recorrido pasa el servicio o el
+  árbol de la tarea.
 - **`verify` juzga el índice aunque git esconda la diferencia** (caso 648). Un archivo marcado `assume-unchanged` o
   `skip-worktree` no aparece en `git status`, así que el gate corría sobre la versión de disco y el commit grababa la
   del índice, con el registro en verde. Ahora lo que difiere cuenta como cualquier otro cambio sin stagear, la copia

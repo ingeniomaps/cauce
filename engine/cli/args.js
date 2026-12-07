@@ -48,7 +48,7 @@ const FLAGS = {
   done: ['--fields', '--line', '--skip-roots', '--reviewer'],
   review: ['--pr', '--branch'],
   'review-take': ['--json', '--line'],
-  'review-read': ['--files', '--label', '--session'],
+  'review-read': ['--files', '--label', '--session', '--service'],
   governed: ['--json', '--service'],
   evidence: ['--json', '--task'],
   upgrade: ['--check', '--force'],

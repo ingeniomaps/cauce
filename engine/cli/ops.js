@@ -199,7 +199,7 @@ function usage() {
   ops review <planning-dir> <tarea> --pr <url> [--branch <rama>]
   ops review-take <planning-dir> <tarea> [--json]
   ops governed <planning-dir> <archivo>... [--service <dir>] [--json]
-  ops review-read <raíz-del-repositorio> --files <a,b> [--label review] [--session <id>]
+  ops review-read <raíz-del-repositorio>|--service <servicio> --files <a,b> [--label review] [--session <id>]
   ops worktree <planning-dir> <tarea> [--line <nombre>] [--json]
   ops evidence <planning-dir> [--task <slug>] [--json]
   ops upgrade <ops-root> [--check] [--force]

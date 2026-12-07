@@ -2483,8 +2483,10 @@ while (rounds++ < MAX_TASKS) {
     // cerrar ya no existe (caso 277).
     const seated = (one) => [tree && tree.work, tree && tree.path]
       .reduce((out, from) => (from ? out.split(from).join(declared) : out), one)
-    const contrasted = required.length ? await clerk(`Corré "node tools/ops.js review-read <raíz del repositorio git `
-      + `dueño de ${task.service}> --files ${required.join(',')}${runnerFlag()}" `
+    // La raíz va resuelta: el árbol de la tarea si lo hay, y si no la saca el comando del servicio (caso 656).
+    const repoArg = tree && tree.path ? shellArg(tree.path) : `--service ${shellArg(declared || '.')}`
+    const contrasted = required.length ? await clerk(`Corré "node tools/ops.js review-read ${repoArg} `
+      + `--files ${required.join(',')}${runnerFlag()}" `
       + `desde ${ROOT} y copiá found, why y unread de lo que `
       + 'imprima, también si sale con 1. No abras ningún archivo ni corras otra cosa.' + WHERE,
     { schema: REVIEW_READ, label: 'review-read' }) : null
