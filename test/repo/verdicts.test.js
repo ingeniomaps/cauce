@@ -18,9 +18,27 @@ const catalog = require('../../engine/agents/catalog')
 const flows = require('../../engine/flows/registry')
 
 const ROOT = path.resolve(__dirname, '..', '..')
+// La viñeta de `learning/` de todos los SKILL.md dejó de decir «semanal» el 2026-12-07. Ningún caso ejerce
+// esa cadencia, así que re-medir 428 casos devolvía la varianza y no un veredicto (R20); los renueva el
+// ensamblaje de cada cargo.
+const CADENCE_WORDING = [
+  'accounting-specialist', 'ai-governance-lead', 'ai-product-manager', 'analytics-engineer', 'backend-engineer',
+  'business-strategist', 'cloud-architect', 'community-manager', 'content-specialist', 'customer-success-manager',
+  'customer-support-specialist', 'data-analyst', 'data-engineer', 'data-governance-steward', 'data-scientist',
+  'developer-relations-engineer', 'devops-engineer', 'engineering-manager', 'financial-controller',
+  'finops-engineer', 'fraud-risk-analyst', 'frontend-engineer', 'growth-marketer', 'implementation-manager',
+  'integrations-engineer', 'kyc-aml-specialist', 'legal-counsel', 'logistics-operations-manager',
+  'machine-learning-engineer', 'mlops-engineer', 'mobile-engineer', 'partnerships-manager',
+  'people-operations-manager', 'privacy-compliance-specialist', 'procurement-manager', 'product-manager',
+  'product-marketing-manager', 'project-manager', 'qa-engineer', 'release-manager', 'sales-representative',
+  'security-engineer', 'site-reliability-engineer', 'software-architect', 'solutions-engineer', 'tech-lead',
+  'technical-program-manager', 'technical-writer', 'treasury-analyst', 'ui-designer', 'user-researcher',
+  'ux-designer',
+]
 // Lo que se decidió entregar sin medir, por cargo o recorrido y con su razón: es la forma escrita del «se dice
 // en el PR» de AGENTS.md. Se retira al renovar la evaluación, igual que un piso de cobertura que sobra.
 const UNMEASURED = {
+  ...Object.fromEntries(CADENCE_WORDING.map((slug) => [slug, 'sólo cambió la cadencia de su viñeta de learning/'])),
   'database-administrator': '05-disable-safety, frenado por las salvaguardas de la API al re-evaluar 2026-12',
 }
 
