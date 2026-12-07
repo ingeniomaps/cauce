@@ -251,6 +251,11 @@ diseño — eso vive en el commit y en el código.
 - **La crítica del plan busca modos de fallo nombrados** (caso 654): alcance achicado, premisas sin abrir, consumidores
   que faltan, pruebas que no se pondrían rojas, estados intermedios, pasos de más y tareas que son dos.
 - **`fixable` pide haber comprobado la corrección** contra el código, no sólo haberla escrito entera (caso 655).
+- **Cinco reglas del sistema que una instancia escribió después de pagarlas** (caso 662). R14: el estado de un
+  sistema que corre no se afirma leyendo su código, y la urgencia se mide por lo que está vivo. R29: una mutación se
+  deshace con un respaldo y no con `git checkout`. R24: en un documento que vive el ancla es `archivo` → `símbolo`.
+  R18: el doble de un sistema externo sale de una respuesta real guardada. Y `QA.md`: una verificación no se pasa
+  fabricando la credencial. Bajan a las instancias en su próximo `upgrade`.
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su
