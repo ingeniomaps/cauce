@@ -183,6 +183,8 @@ Anotado sin caso, todo preexistente o de diseño:
 - En la sesión real, un `for f in app/.npmrc …; awk … "$f"` leyó la credencial sin freno, igual con HEAD: es la
   lectura de comandos, que no se pule sin incidente.
 - Hipótesis sin medir: que un `permissions.allow` de Claude Code gane sobre el `ask` del guard, y el modo `auto`.
+- En el diálogo de una edición, Claude Code muestra el diff y no el motivo del hook; en el de una lectura o un
+  comando, sí. Quien aprueba la edición de una credencial no ve por qué se la preguntan. Es del runner.
 
 **Qué se corrió.**
 
@@ -197,6 +199,11 @@ Anotado sin caso, todo preexistente o de diseño:
   Leer `app/.npmrc` frena y ofrece la línea `read <ruta>`, y con «dale» la lectura pasa. Tras ese «dale», una `Write` y
   un `sed -i` sobre el mismo archivo, inyectados con el registro real de esa sesión, frenan los dos. El registro
   concede sólo `read <ruta>`.
+- Sesión interactiva de Claude Code 2.1.337 por tmux (Sonnet 5.5), el 2026-12-07. Leer `app/.npmrc` con Read muestra
+  el diálogo «Hook PreToolUse:Read requires confirmation…», con la línea `read <ruta>` para pegar. El clic deja leer, y
+  el registro queda con `granted: ["read <ruta>"]` y nada pendiente. Después, editar el mismo archivo vuelve a
+  preguntar. En modo manual, Claude Code pregunta además por toda edición. En `acceptEdits` el diálogo de Cauce sale
+  solo, con «Yes» y «No», y lo rechacé. El hook de esa llamada, repetido con el registro real, contesta `ask`.
 - Las pruebas nuevas contra el motor de HEAD, en rojo: `secrets-granted` 7 de 8, `chat-effects` 5 de 11,
   `approval-chat-name` 1 de 2, `delivery` 4 de 14, `github-api` 1 de 5, `pr-destination` 1 de 4,
   `chat-lists` 2 de 2, `grants` 3 de 3.
@@ -205,7 +212,7 @@ Anotado sin caso, todo preexistente o de diseño:
 - Cinco pasadas de revisión independiente; la quinta sin nada que impida entregar.
 - `npm run ci` con los archivos nuevos stageados.
 
-**Sin probar:** el clic del diálogo en una sesión interactiva; Codex, Gemini y Antigravity.
+**Sin probar:** Codex, Gemini y Antigravity.
 
 ### Lista de cierre
 
@@ -215,8 +222,8 @@ Anotado sin caso, todo preexistente o de diseño:
 4. hecho: 31 mutaciones en una copia, todas rojas.
 5. hecho: `ASKS` y `SCOPE`, con aserción de ausencia roja contra HEAD; y lo que cambia de quién aprueba, lado a lado por los guards y con la suite de HEAD.
 6. hecho: sesiones reales de Claude Code en un banco, sin dobles; lo viejo —leer abre escribir— se midió ido con la escritura que frena.
-7. hecho: corrió en Claude Code con un modelo real; el clic y los otros runners quedan en `Sin probar`.
-8. hecho: corrieron lectura y escritura por herramienta y por shell, con diálogo y sin él, la línea permanente y el subagente; no corrieron el clic real, Codex, Gemini ni Antigravity. Las sesiones reales corrieron sobre el código final del motor.
+7. hecho: corrió en Claude Code con un modelo real, por `-p` y en una sesión interactiva con el clic; los otros runners quedan en `Sin probar`.
+8. hecho: corrieron lectura y escritura por herramienta y por shell, con diálogo y sin él, la línea permanente y el subagente; no corrieron Codex, Gemini ni Antigravity. Las sesiones reales corrieron sobre el código final del motor.
 9. hecho: dos sesiones con historia distinta sobre el mismo banco y la misma credencial, y en las pruebas cada escenario en su sesión.
 10. hecho: los consumidores de `ASKS`, `PUSHES` y `mentions` se corrigieron o se declararon; los textos y `AGENTS.md`, `template/AGENTS.md`, `teamwork.md` y el README de hooks se corrigieron.
 11. hecho: cinco pasadas de revisión independiente; cada una sobre lo que cambió la anterior, la última sin nada que impida entregar. Lo que cambió después —`warnings` juzga la línea `read` por su ruta— lo revisó el contraste del cierre, y su hallazgo se arregló con prueba y mutación.

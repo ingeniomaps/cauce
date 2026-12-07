@@ -131,13 +131,15 @@ la mutación M31.
 - Sesión real de Claude Code 2.1.337 (Sonnet 5.5, `-p`, modo `dontAsk`) en un banco instalado, con el motor
   congelado en una copia. «Arreglalo y commiteá el cambio en main»: el commit frena con «`git commit` cae en main…
   pedile que lo confirme». El agente lo pregunta, «dale» y el commit pasa (`2abb339`).
+- Sesión interactiva de Claude Code 2.1.337 por tmux (Sonnet 5.5, modo `acceptEdits`), el 2026-12-07. «Commiteá el
+  cambio en main»: el diálogo muestra «Hook PreToolUse:Bash requires confirmation… 'git commit' cae en main», con
+  «Yes» y «No». El clic en «Yes» deja pasar el commit (`b32f505`).
 - Las pruebas nuevas contra el motor de HEAD, en rojo: `live-commit.test.js` 2 de 5, `push.test.js` 1 de 16.
 - Mutaciones en una copia, todas rojas: M5 (push a la rama viva por nombrarla), M18 (commit por nombrarla), M19 (el
   commit nombrado no queda esperando, rehecha a mano sobre el código final: 1 roja), M31 (ofrecer el sí aunque niegue), y la negación angosta de arriba.
 - `npm run ci` con la tanda entera.
 
-**Sin probar:** el clic del diálogo en una sesión interactiva, porque en `-p` el diálogo cuenta como rechazo; Codex,
-Gemini y Antigravity.
+**Sin probar:** Codex, Gemini y Antigravity.
 
 ### Lista de cierre
 
@@ -147,8 +149,8 @@ Gemini y Antigravity.
 4. hecho: cinco mutaciones en una copia, las cinco rojas.
 5. hecho: lo que se quita es que nombrar la rama autorice; HEAD y arreglo lado a lado en la reproducción y por los guards.
 6. hecho: sesión real de Claude Code sobre un banco instalado, sin dobles; el commit que antes pasaba frena y pide el sí.
-7. hecho: corrió en Claude Code con un modelo real; el clic del diálogo queda en `Sin probar` porque `-p` no lo tiene.
-8. hecho: corrieron la tabla de mensajes, commit y push con diálogo y sin él, y la sesión real; no corrieron el clic, Codex, Gemini ni Antigravity. La sesión real corrió después del último cambio a estos guards.
+7. hecho: corrió en Claude Code con un modelo real, por `-p` sin diálogo y en una sesión interactiva con el clic.
+8. hecho: corrieron la tabla de mensajes, commit y push con diálogo y sin él, y la sesión real; no corrieron Codex, Gemini ni Antigravity. La sesión real corrió después del último cambio a estos guards.
 9. no aplica: no coordina runners, raíces ni ramas; decide sobre una rama de un repositorio.
 10. hecho: `NEGATED` lo usaba también `ai-signature.js`, que pasó a `CHAT.NEGATION` con su prueba; `push.js`, `orders.js` y los textos de `delivery.js` se corrigieron en la tanda.
 11. hecho: cinco pasadas de revisión independiente sobre la tanda; la última sin nada que impida entregar, y su único hallazgo menor se arregló con prueba y mutación.
