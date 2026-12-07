@@ -21,6 +21,9 @@ vencimiento se calcula cuando alguien corre el CLI. Promover sigue siendo un act
 - **Tarea y aceptación** — lo que se va a promover, con su aceptación observable escrita una sola vez y
   con calma. Improvisada en cada vuelta, la misma recurrencia termina significando cosas distintas sin
   que nadie lo decida.
+- **Quién** — opcional: el rol que la mira cuando vence, no una persona. Sale al lado de la fila en
+  `ops recurring` y del aviso cuando vence; una vencida que no dice quién la mira es de todos, que es lo
+  mismo que de nadie.
 
 ## Cuándo vence
 
@@ -46,13 +49,13 @@ slug son un error de `check`, y ese error llega un mes tarde.
 
 ## Recurrencias
 
-| Qué | Cada | Desde | Tarea y aceptación observable |
-|---|---|---|---|
-| inbox | trimestral | {{INBOX_SINCE}} | Recorrer el INBOX entero. _Aceptación: ninguna viñeta queda sin decisión de promover, dejar o borrar._ (service: planning) |
+| Qué | Cada | Desde | Tarea y aceptación observable | Quién |
+|---|---|---|---|---|
+| inbox | trimestral | {{INBOX_SINCE}} | Recorrer el INBOX entero. _Aceptación: ninguna viñeta queda sin decisión de promover, dejar o borrar._ (service: planning) | |
 
 <!--
 | deps | mensual | 2026-09-01 | Actualizar dependencias. _Aceptación: `npm outdated` no deja una versión mayor sin decisión escrita y la puerta queda verde._ (service: .) |
-| accesos | trimestral | 2026-07-01 | Revisar quién tiene acceso a producción. _Aceptación: cada cuenta activa figura en `organization/`, y las demás están dadas de baja._ (service: organization) |
+| accesos | trimestral | 2026-07-01 | Revisar quién tiene acceso a producción. _Aceptación: cada cuenta activa figura en `organization/`, y las demás están dadas de baja._ (service: organization) | quien administra la infraestructura |
 | costos | mensual | 2026-09-01 | Revisar el gasto de infraestructura del mes. _Aceptación: cada línea que subió más de 20% tiene una razón escrita._ (service: .) |
 -->
 

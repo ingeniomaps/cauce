@@ -260,6 +260,10 @@ diseño — eso vive en el commit y en el código.
   acciones fijadas por SHA reciban actualizaciones. El `Makefile` incluye `Makefile.local` si existe, que `upgrade`
   no toca, y el aviso de `upgrade` sobre un `Makefile` editado manda los atajos ahí en vez de decir que no tienen
   adónde ir. Y `check` deja de exigir `HUMAN_ACTIONS.md` cuando existe `human/`.
+- **Quién mira una recurrencia** (caso 664). `RECURRING.md` admite una quinta columna opcional, «Quién», con el
+  rol que la mira. Lo nombran cada fila de `ops recurring` y el aviso de una vencida en `check` y `context`, y el
+  `--json` de `ops recurring` y de `context` lo trae como `owner`. Una instancia que ya existe la agrega a mano a su
+  tabla: `upgrade` no reescribe ese archivo.
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su
