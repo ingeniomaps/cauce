@@ -79,6 +79,8 @@ test('cada cron investiga su cadencia, y el del ensamblaje no investiga', () => 
   // a mano tampoco se puede pedir.
   assert.equal(crons.some((one) => one.split(' ')[4] !== '*'), false, 'ningún cron corre por día de semana')
   assert.equal(/options: \[[^\]]*semanal/.test(source), false, 'y el dispatch no ofrece la cadencia semanal')
+  // El título del PR y el commit decían «weekly» meses después del 182, y así se leía la corrida del 24.
+  assert.equal(/weekly/i.test(source), false, 'ni un PR, commit o paso se presenta como semanal')
 
   // Ninguno comparte minuto con otro: antes el ensamblaje y la investigación del lunes disparaban a la
   // misma hora, con el orden librado a la cola.
@@ -162,7 +164,7 @@ test('no se pide una firma por una propuesta que no decide nada', () => {
     return body.join('\n')
   }
 
-  const composes = bodyText('Build monthly proposal from weekly reports')
+  const composes = bodyText('Build monthly proposal from research reports')
   assert.match(composes, /decided=false' >> "\$GITHUB_OUTPUT"/, 'el veredicto sale del paso que compone')
   assert.match(composes, /decided=true' >> "\$GITHUB_OUTPUT"/)
   assert.match(source, /id: proposal/, 'y el paso se nombra para que el siguiente lo lea')
