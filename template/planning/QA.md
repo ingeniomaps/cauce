@@ -6,7 +6,9 @@ cómo, paso por paso. El método general —riesgos, oráculos, niveles de prueb
 
 1. **Leer los criterios de la tarea**, uno por uno. El veredicto se da por criterio, no por la tarea entera.
 2. **Elegir el ambiente por donde entra el usuario** del criterio: la API pública, la pantalla, el job. Un
-   atajo interno —llamar a la función, escribir la fila a mano— no prueba lo que el usuario vive.
+   atajo interno —llamar a la función, escribir la fila a mano— no prueba lo que el usuario vive. Si entrar pide
+   una credencial que no se tiene, se pide o queda como acción humana: fabricarla —firmar un token, sembrar un
+   usuario con más permisos— prueba un camino que ningún usuario tiene y deja credenciales sueltas.
 3. **Comprobar que el cambio está ahí.** Antes de probar, que el commit de la entrega esté en lo que corre ese
    ambiente (`git merge-base --is-ancestor <commit> <lo-desplegado>`, o la versión que reporta el servicio).
    Probar una versión vieja da un verde que no dice nada.

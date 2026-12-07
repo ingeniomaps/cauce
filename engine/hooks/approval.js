@@ -31,6 +31,8 @@ const CHAT = require('./chat')
 const CF = require('./confirm')
 
 const APPROVAL = '.ops-approval'
+// Con lo que abre el bloqueo que quien trabaja resuelve solo. `ops governed` lo busca para saber si espera a alguien.
+const SELF_FIX = 'Esto lo corregís vos, con lo que dice arriba: no hace falta preguntarle a nadie. '
 
 // Una ruta se aprueba absoluta, que es la única forma que nombra un checkout. Relativa, `package.json` era el
 // manifiesto de todos los repositorios de un sidecar y de todos los árboles de sus líneas de trabajo, así que
@@ -79,6 +81,21 @@ function pending(root, files, input, asked) {
   return CHAT.unauthorized(input, left(root, files), asked)
 }
 
+// Lo mismo para leer una credencial, que se concede como lectura (`CHAT.readOf`). Lo concedido antes para la ruta —una
+// escritura confirmada— la sigue abriendo.
+function readPending(root, files, input) {
+  const filed = new Set(root ? read(root) : [])
+  const unfiled = left(root, files).filter((file) => !filed.has(CHAT.readOf(file)))
+  const confirmed = (items, inherit) => CHAT.authorized(input, items, { asked: CHAT.confirmedOnly, inherit })
+    .map((one) => one.item)
+  const asRead = (items, inherit) => items.filter((file) => confirmed([CHAT.readOf(file)], inherit).length)
+  const now = [...new Set([...asRead(unfiled, false), ...confirmed(unfiled, false)])]
+  if (now.length) CHAT.grantRan(input, now.map(CHAT.readOf), 'dale')
+  const rest = unfiled.filter((file) => !now.includes(file))
+  const before = new Set([...asRead(rest, true), ...confirmed(rest, true)])
+  return rest.filter((file) => !before.has(file))
+}
+
 // Lo mismo sin heredar lo que la sesión venía concediendo: pregunta cada vez y no concede nada. Lo usan los gates
 // de commit —`governance`, `verify`, `comments` y `dependencies`— y los guards que tampoco heredan: los límites,
 // la línea y la configuración.
@@ -105,14 +122,14 @@ function where(input) {
 }
 
 // Lo que el último mensaje de la persona negaba no quedó esperando su confirmación, así que un «dale» no
-// lo aprobaría: ofrecerlo sería mandarla a contestar para volver a frenar (caso 188). Lo que sí lo pasa es
-// pedirlo nombrándolo, que es una orden y no una confirmación.
+// lo aprobaría: ofrecerlo sería mandarla a contestar para volver a frenar (caso 188). Pedirlo de nuevo lo vuelve a
+// frenar, y ahí sí queda esperando su sí.
 function REFUSED(items, input = {}) {
   return `Lo último que dijo la persona niega o frena ${items.join(', ')}, así que no quedó esperando su `
     + 'confirmación y un sí no lo aprobaría: no reintentes. '
     + (input.agent_id
       ? 'Devolvele el bloqueo a quien te lanzó. '
-      : 'Si lo quiere, que lo pida en el chat nombrándolo. ')
+      : 'Si lo quiere, que lo pida en el chat. ')
 }
 
 // Cómo se toma la salida angosta, dicho una vez porque lo dicen todos los bloqueos que la tienen. Lleva
@@ -133,7 +150,7 @@ function REFUSED(items, input = {}) {
 // persona que su confirmación «sigue valiendo en los mensajes siguientes» cuando vale el turno era una afirmación
 // falsa en el bloqueo, vista en una sesión real de Gemini (caso 370).
 function HOW(variable, lines, input, pasteable = lines,
-  { durable = false, fixable = false, turn = false, unpasteable = '', command = false } = {}) {
+  { durable = false, fixable = false, turn = false, unpasteable = '', command = false, reading = false } = {}) {
   // Con diálogo no se anota nada para el chat: lo que se aprobaría con el mensaje siguiente lo aprueba el
   // diálogo, y un pendiente que sobreviviera lo podría aprobar un mensaje sobre otra cosa (caso 221).
   // Sin nada que aprobar no hay diálogo: `plan-first` con un plan a la vista pide escribir el plan, no un sí.
@@ -144,10 +161,13 @@ function HOW(variable, lines, input, pasteable = lines,
   // conserva, para el caso en que la otra forma no exista y la persona quiera dejarlo pasar igual.
   const native = !fixable && lines.length > 0 && CF.native(input)
   if (native) CF.askPerson(input)
-  const held = native ? false : CHAT.hold(input, lines)
-  const dropped = held ? held.dropped : []
+  const asHeld = reading ? lines.map(CHAT.readOf) : lines
+  const held = native ? false : CHAT.hold(input, asHeld)
+  const dropped = held ? held.dropped.map((one) => lines[asHeld.indexOf(one)]) : []
   const chat = held && dropped.length < lines.length
   const stuck = lines.filter((one) => !pasteable.includes(one))
+  // Y por archivo también: la línea de la ruta abriría además escribirla, para siempre.
+  const shown = reading ? pasteable.map(CHAT.readOf) : pasteable
   // El alcance del «dale» va con la oferta y no después. La rama del pegado ya decía el suyo —«valen para
   // ese conjunto»— y la del chat no decía ninguno, siendo la que se ofrece primero. Las dos mitades que
   // faltaban no son la misma: que **cubre lo frenado y nada más** explica por qué un archivo nuevo vuelve a
@@ -158,7 +178,7 @@ function HOW(variable, lines, input, pasteable = lines,
   // Un subagente no puede esperar la respuesta —su turno termina antes—, así que lo que le toca es
   // devolver el bloqueo: preguntar lo hace quien lo lanzó, y el reintento pasa aunque vuelva a ser delegado
   // (caso 186).
-  const fix = 'Esto lo corregís vos, con lo que dice arriba: no hace falta preguntarle a nadie. '
+  const fix = SELF_FIX
   const lead = fixable
     ? fix + (input.agent_id
       // Lo mismo que la rama del subagente de abajo: sin decir quién confirma, la frase siguiente —«esa confirmación
@@ -176,9 +196,9 @@ function HOW(variable, lines, input, pasteable = lines,
       + 'respuesta que niega, frena o pregunta. '
   // Sin esto, frenar lo que ella acababa de nombrar se leía como que el guard la había ignorado (caso 521).
   const unasked = chat ? CHAT.namedUnasked(input, lines.filter((one) => !dropped.includes(one)), { command }) : []
-  const named = unasked.length ? `La persona nombró ${unasked.map(CHAT.spokenOf).join(', ')} en su mensaje, pero el `
-    + 'guard no leyó un pedido en la frase que lo nombra —en «leé a, b y c» sólo se pide a—; tampoco es un no. ' : ''
-  const by = chat ? CHAT.misread(input, lines) : ''
+  const named = unasked.length ? `La persona nombró ${unasked.map(CHAT.spokenOf).join(', ')} en su mensaje, pero `
+    + 'en una pregunta, y el guard no la toma como pedido; tampoco es un no. ' : ''
+  const by = chat ? CHAT.misread(input, asHeld) : ''
   const again = by ? `La persona ya contestó este bloqueo, pero el guard no tomó su respuesta como un sí: leyó ${by}, `
     + 'y frena la respuesta que niega o pregunta aunque hable de otra cosa. '
     // Lo que el agente corrige solo no espera un sí: la instrucción de preguntar contradiría la de corregirlo.
@@ -190,20 +210,36 @@ function HOW(variable, lines, input, pasteable = lines,
         : 'sigue valiendo en los mensajes siguientes hasta que ella lo niegue. ')
     : (fixable ? fix : '')
   const refused = dropped.length ? REFUSED(dropped, input) : ''
-  const keep = chat && durable ? KEEP(input, pasteable.filter((one) => !dropped.includes(one))) : ''
+  const keep = chat && durable ? KEEP(input, shown.filter((one, at) => !dropped.includes(pasteable[at]))) : ''
   // Sin chat la salida es la misma, y también se dice como cosa de ella: el imperativo que el párrafo de
   // arriba sacó de la rama con chat seguía acá, y es lo único que ve quien no tiene a nadie en el chat
   // (caso 194). A quien corre el guard le toca otra cosa, y se le dice cuál. Vale también cuando hay persona
   // pero no se le ofrece contestar, porque su último mensaje negaba todo lo frenado.
-  const paste = pasteable.length
+  // Sin nadie que conteste en esta sesión pero con alguien que la lanzó —un subagente, o un rol lanzado con
+  // `CAUCE_DELEGATED`—, las líneas son para quien la lanzó: si las agrega con su herramienta de edición y tiene a la
+  // persona delante, `self-approval` se lo pregunta con un clic. Mandar a la persona a editar el archivo a mano era lo
+  // único que ofrecía el bloqueo de un rol, también para lo que el agente corregía solo (caso 660).
+  // Lo que la persona ya negó no se le ofrece a quien la lanzó: ahí queda `REFUSED`.
+  const handsBack = !chat && !native && !dropped.length && (CHAT.delegated() || Boolean(input.agent_id))
+  const root = opsRoot(input)
+  const listed = shown.map((line) => `  ${line}\n`).join('')
+  const back = fixable ? 'Si no hay forma de hacerlo así, devolvele'
+    : 'Esto lo aprueba una persona, y acá no hay quien conteste: devolvele'
+  const paste = handsBack
+    ? `${back} el bloqueo a quien te lanzó` + (pasteable.length
+      ? `, que agrega tal cual en ${root ? path.join(root, 'planning', APPROVAL) : where(input)} estas líneas:\n`
+        + listed + 'Que las agregue con su herramienta de edición: con la persona delante, su runner se lo pregunta '
+        + 'con un clic, o le pide que lo confirme; si no hay nadie, las pega ella. Cada línea vale hasta que alguien '
+        + 'la borre, y lo que no esté ahí vuelve a frenar. Vos no las escribas —un guard lo frena—: reintentá cuando '
+        + 'estén. '
+      : '. ')
+    : pasteable.length
     ? (chat || native ? 'Si prefiere aprobarlo a mano, que pegue ella'
-      : 'Esto lo aprueba una persona: que pegue ella')
-      + ' tal cual en'
-      + ` ${where(input)} estas líneas:\n`
-      + pasteable.map((line) => `  ${line}\n`).join('')
+      : fixable ? 'Si no hay forma de hacerlo así, lo aprueba una persona: que pegue ella'
+        : 'Esto lo aprueba una persona: que pegue ella')
+      + ` tal cual en ${where(input)} estas líneas:\n` + listed
       + 'Cada línea vale hasta que alguien la borre, y lo que no esté ahí vuelve a frenar. '
-      + (chat ? '' : 'Vos no lo escribas —un guard lo frena—: decí qué se frenó y dónde, y reintentá cuando '
-        + 'esté; si sos un subagente, devolvele el bloqueo a quien te lanzó. ')
+      + (chat ? '' : 'Vos no lo escribas —un guard lo frena—: decí qué se frenó y dónde, y reintentá cuando esté. ')
     : ''
   // Por qué no hay línea lo dice el guard cuando no es la expansión del shell, que es el caso de siempre.
   const unresolved = stuck.length
@@ -264,7 +300,10 @@ function warnings(root) {
   // vigente. Una línea de una palabra puede ser también el comando que `workers` aprueba —`vitest`, `./vitest`—, que
   // sigue valiendo: ésas las reconoce el propio guard.
   const { launches } = require('./workers')
-  const stale = approved.filter((line) => !/\s/.test(line) && !path.isAbsolute(line) && !launches(line))
+  // La línea de lectura de una credencial (`read <ruta>`) se juzga por su ruta.
+  const bare = (line) => line.replace(/^read /, '')
+  const relative = (one) => !/\s/.test(one) && !path.isAbsolute(one) && !launches(one)
+  const stale = approved.filter((line) => relative(bare(line)))
   // Lo mismo para un comando cuyo efecto depende de dónde corre y que se aprobó sin lugar (caso 446).
   const { unplaced } = require('./shell')
   const placeless = unplaced(root, approved.filter((line) => /\s/.test(line)))
@@ -273,7 +312,7 @@ function warnings(root) {
   const reshaped = approved
     .filter((line) => !placeless.includes(line) && rewrittenPull(line) && !takenWhole(root, line))
   const old = [...stale, ...placeless, ...reshaped]
-  const secret = approved.filter((line) => !old.includes(line) && credential({ cwd: root }, line))
+  const secret = approved.filter((line) => !old.includes(line) && credential({ cwd: root }, bare(line)))
   const rest = approved.filter((line) => !old.includes(line) && !secret.includes(line))
   if (stale.length) {
     out.push(`planning/${APPROVAL}: ${stale.length} línea(s) con una ruta relativa, que ya no aprueba nada: `
@@ -300,7 +339,7 @@ function warnings(root) {
   }
   const granted = CHAT.grantedIn(root)
   if (granted.length) {
-    out.push(`${granted.length} ruta(s) concedidas en el chat de esta sesión: ${granted.join(', ')}`)
+    out.push(`${granted.length} concedido(s) en el chat de esta sesión: ${granted.join(', ')}`)
   }
   return out
 }
@@ -308,5 +347,5 @@ function warnings(root) {
 module.exports = {
   APPROVAL, at, inRepo, locate, placed: CHAT.placed, spokenOf: CHAT.spokenOf, isPush: CHAT.isPush, lines, read,
   namedCommand: CHAT.namedCommand,
-  pending, pendingNow, where, HOW, REFUSED, warnings,
+  pending, pendingNow, readPending, where, HOW, REFUSED, SELF_FIX, warnings,
 }

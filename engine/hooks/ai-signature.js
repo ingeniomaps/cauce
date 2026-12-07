@@ -29,7 +29,6 @@ const fs = require('node:fs')
 const path = require('node:path')
 const CHAT = require('./chat')
 const { masked } = require('./quoting')
-const { NEGATED } = require('./live-commit')
 const { block, commandOf, rawCommandOf, cwdOf, isCommit, gitDirectory, owns, opsRoot, configOf } = require('./input')
 
 // Quién firma, por cómo firma la herramienta y no por un nombre suelto: «Claude» y «Devin» también son
@@ -124,7 +123,7 @@ function signatureIn(text) {
 function ordersSignature(text) {
   if (/[?¿]/.test(text)) return false
   return String(text).split(/[;\n]+|\.\s/).some((clause) => /co-authored-by|generated with/i.test(clause)
-    && !NEGATED.test(` ${clause.toLowerCase()} `))
+    && !CHAT.NEGATION.test(clause))
 }
 
 function aiSignature(input) {

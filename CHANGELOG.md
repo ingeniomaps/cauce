@@ -250,9 +250,71 @@ diseño — eso vive en el commit y en el código.
   cambios sin publicar en lo que toca, y no escribe nada. Lo que la persona dejó cerrado sin consolidar va a una rama
   `consolidate/<quien lidera>/offboard-<persona>` sobre el `main` de ops, que no se empuja sola, y después del merge
   lo marca el sync de quien lidera. Correrlo otra vez no mueve nada y rehace la rama. Sin la clave `tasks`, se niega.
+- **El recorrido censa quién usa lo que cambia** (caso 652). El plan declara en `impact` los llamadores de lo que
+  cambia, con `archivo:línea`; lo declarado viaja como condición a quien construye y a quien revisa, y quien revisa
+  declara en `callers` los que encontró buscando por su cuenta, que llegan a `done/`.
+- **Un hallazgo dice si ya estaba antes de la entrega** (caso 653). Un bloqueante de Review con `preExisting` no manda
+  a corregir: va al INBOX marcado `[ya estaba]`. Sobre una superficie crítica corrige igual.
+- **La crítica del plan busca modos de fallo nombrados** (caso 654): alcance achicado, premisas sin abrir, consumidores
+  que faltan, pruebas que no se pondrían rojas, estados intermedios, pasos de más y tareas que son dos.
+- **`fixable` pide haber comprobado la corrección** contra el código, no sólo haberla escrito entera (caso 655).
+- **Cinco reglas del sistema que una instancia escribió después de pagarlas** (caso 662). R14: el estado de un
+  sistema que corre no se afirma leyendo su código, y la urgencia se mide por lo que está vivo. R29: una mutación se
+  deshace con un respaldo y no con `git checkout`. R24: en un documento que vive el ancla es `archivo` → `símbolo`.
+  R18: el doble de un sistema externo sale de una respuesta real guardada. Y `QA.md`: una verificación no se pasa
+  fabricando la credencial. Bajan a las instancias en su próximo `upgrade`.
+- **Tres arreglos chicos de la instancia** (caso 663). `init` siembra un `dependabot.yml` junto al CI, para que las
+  acciones fijadas por SHA reciban actualizaciones. El `Makefile` incluye `Makefile.local` si existe, que `upgrade`
+  no toca, y el aviso de `upgrade` sobre un `Makefile` editado manda los atajos ahí en vez de decir que no tienen
+  adónde ir. Y `check` deja de exigir `HUMAN_ACTIONS.md` cuando existe `human/`.
+- **Quién mira una recurrencia** (caso 664). `RECURRING.md` admite una quinta columna opcional, «Quién», con el
+  rol que la mira. Lo nombran cada fila de `ops recurring` y el aviso de una vencida en `check` y `context`, y el
+  `--json` de `ops recurring` y de `context` lo trae como `owner`. Una instancia que ya existe la agrega a mano a su
+  tabla: `upgrade` no reescribe ese archivo.
+- **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
+  frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
+  sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su
+  motivo y si espera a una persona. `autobuild` para antes de construir con la parada nueva `plan-needs-approval`
+  cuando alguno espera a una persona; lo que quien construye resuelve solo le llega como condición. Los guards que leen
+  la sesión o el contenido siguen contestando en Build.
+  Con `--service`, ubica el servicio donde la instancia lo declara —en un sidecar vive al lado— y nombra cada
+  lectura que un guard frena. El guard que frena leer credenciales por shell deja pasar esa pregunta, que nombra
+  el archivo sin abrirlo: frenarla dejaba al recorrido sin respuesta.
+- **`ops copy --sweep` y `ops copy --commit <ref>`** (caso 651). El barrido lista las copias `cauce-copy-*` que
+  quedaron en el temporal y, con `--apply`, borra las que no tienen nada escrito hace `--older-than` horas —6 por
+  defecto— ni un proceso trabajando adentro. `--commit` copia lo que ese commit graba, sin tocar el índice ni el árbol.
+- **El guard `wait-loop` frena un bucle que espera con `pgrep -f`** (caso 649). El patrón está en la línea de comando
+  del shell que espera, así que `pgrep -f` se encuentra a sí mismo y el bucle no termina. Pasan `pgrep` sin `-f` y el
+  patrón que no coincide con su propio texto: con una clase entre corchetes, anclado, exacto con `-x` o en una
+  variable. El bloqueo dice las salidas.
 
 ### Cambiado
 
+- **Un pedido en el chat ya no tiene que traer un verbo de una lista, y lo irreversible se confirma** (caso 658). Los
+  guards leían un pedido sólo si la frase traía una de unas 150 formas, así que «dale con terraform apply» o «necesito
+  notas.md corregido» no pedían y «mirá git clean -fd y decime qué hace» sí. Ahora nombrar el ítem entero, en una frase
+  que no lo niega ni pregunta, es pedirlo: la intención la lee el agente. Lo que no se deshace ya no pasa por nombrarlo
+  —leer o escribir una credencial, borrar o apagar una prueba, una migración destructiva, un destructivo del shell como
+  `git clean -fd` o `docker compose down`, un deploy, un workflow, una release, un PR a otro repositorio, un push o un
+  commit a la rama viva, cualquier línea que el agente agregue a `.ops-approval`—: en Claude Code lo confirma la persona
+  con un clic, y en los demás runners y modos con su respuesta al bloqueo, que para lo que publica vale ese turno y
+  para lo demás la sesión. Mergear un PR por su número sigue pasando por orden. Leer una credencial confirmada queda
+  concedido el resto de la sesión —el clic, por un `PostToolUse` nuevo, `secrets-granted`—, y escribirla no: antes, el
+  «dale» a leerla abría también escribirla. La línea que el agente ofrece dejar en `.ops-approval` para no volver a
+  preguntarla es `read <ruta>`, que aprueba leer y no escribir; la ruta sola sigue aprobando las dos cosas. Una línea de `.ops-approval` se confirma viéndola porque vale hasta que
+  alguien la borre, y por eso ya no hace falta distinguir cuál de las que se llaman igual se pidió. Una orden de push a
+  una rama de trabajo ya no exige un verbo de publicar: nombrar el remoto y la rama alcanza. Bajo un `cd` que no se
+  resuelve, una credencial ya no pasa por el chat: hace falta la ruta absoluta. `test/repo/chat-lists.test.js` frena
+  una lista de palabras nueva que lea el mensaje y no esté declarada como negación.
+- **Una concesión ya no se acota a una tarea** (caso 661). «Leé el .env mientras dure la tarea t-014» valía hasta que
+  el WIP cambiara de tarea, y sólo con seis formas de decirlo. En 290 concesiones de cinco instancias no hubo ninguna
+  acotada. Ahora vale la sesión, como cualquier otra, y el rastro `.grant-log` ya no trae el campo `scope`.
+- **La respuesta a un bloqueo se sigue leyendo entera** (caso 659). Se decidió no aprobar por la primera cláusula:
+  aprobaba «sí, pero no ahora» y «dale, mejor no». Un sí que trae un «no» o una pregunta no aprueba, y el bloqueo
+  siguiente lo dice (caso 631). Lo que cambió es qué se confirma: los casos 657 y 658.
+- **En Antigravity, lo irreversible se sigue confirmando con la respuesta al bloqueo** (caso 666). Se decidió no pedir
+  el diálogo con `force_ask`: medido en `agy` 1.5.25, el modo `toolPermission: always-proceed` lo aprueba sin preguntar
+  y el hook no ve en qué modo corre, así que ahí dejaría pasar todo lo que hoy frena. `deny` frenó en los tres modos.
 - **En el árbol de tareas, un commit o un push a mano se frenan siempre** (caso 629). El árbol lo publica `ops tasks
   sync --now`, que antes comprueba que lo que sale sea tuyo, pase `check` y no traiga un secreto; un `git commit` o un
   `git push` a mano no pasaban por nada de eso, y con `runner.allowPush` o una orden en el chat publicaban lo ajeno. Un
@@ -275,10 +337,37 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **«Jamás en main» ya no autoriza commitear en `main`** (caso 657). El guard de la rama viva y el de la firma de IA
+  leían la negación con una lista propia que no traía «jamás» ni las contracciones del inglés, así que «jamás en main»
+  o «this doesn't go to main» dejaban commitear ahí. Ahora usan la misma negación que el resto del chat, que además
+  suma «tampoco» y lee la contracción con apóstrofo tipográfico. Y nombrar la rama viva ya no alcanza, porque «el ci de
+  main está roto» la nombra igual que «commiteá en main»: la persona lo confirma con un clic en Claude Code, o con su
+  respuesta al bloqueo donde no hay diálogo. En `claude -p` con `default` o `acceptEdits` el diálogo cuenta como
+  rechazo, así que ahí commitear en la rama viva pide `runner.commitToLiveBranch`.
+- **Con npm 12, un gate que falla vuelve a decir qué falló.** npm 12 escribe el eco del script como `npm notice run
+  …`, y cuando la salida no traía la palabra «error», `verify` resumía el fallo con esa línea. Ahora la salta, como
+  ya saltaba el eco `> …` de las versiones anteriores.
+- **Cerrar la entrada de un rol lanzado ya no frena como lectura de una credencial** (caso 667). `secrets-shell` leía
+  como ruta cada palabra de un comando con `<`, también el pedido entre comillas: `codex exec "revisá el .env" <
+  /dev/null`, la forma que `teamwork.md` pide para lanzar un rol, frenaba. Ahora un `<` lee su destino y el resto del
+  comando se juzga como cualquier otro. `done < <(cat .env)` sigue frenando, y `wc -l < .e"n"v`, que pasaba, frena.
+- **Un rol lanzado le devuelve el bloqueo a quien lo lanzó, en vez de mandar a la persona a pegar líneas** (caso 660).
+  Con `CAUCE_DELEGATED=1` lo único que ofrecía un bloqueo era que la persona editara `.ops-approval` a mano. Ahora le
+  dice al rol que se lo devuelva a quien lo lanzó, con la ruta entera del archivo y las líneas. Quien lo lanzó las
+  agrega con su herramienta de edición, y con la persona delante el runner se lo pregunta con un clic. Lo que el
+  agente corrige solo ya no se contradice —«no hace falta preguntarle a nadie» y enseguida «que pegue ella»—: la
+  línea queda para cuando no haya otra forma. `teamwork.md` dice qué hace el coordinador con ese bloqueo.
+- **`ops review-read --service <servicio>`** (caso 656). El recorrido le pedía a un agente que resolviera la raíz del
+  repositorio y a la vez le prohibía correr otra cosa, así que el paso que comprueba qué abrió quien revisa no corría
+  cuando el servicio se declara por nombre. Ahora la raíz la resuelve el comando, y el recorrido pasa el servicio o el
+  árbol de la tarea.
+- **`verify` juzga el índice aunque git esconda la diferencia** (caso 648). Un archivo marcado `assume-unchanged` o
+  `skip-worktree` no aparece en `git status`, así que el gate corría sobre la versión de disco y el commit grababa la
+  del índice, con el registro en verde. Ahora lo que difiere cuenta como cualquier otro cambio sin stagear, la copia
+  trae el archivo, y el bloqueo lo nombra. Un `skip-worktree` que no está en disco —un checkout parcial— no cuenta.
 - **La fila del historial ya no corta el motivo a mitad de frase** (caso 646). Cortaba en el carácter 160, donde
   cayera, y dejaba filas que terminaban en «y el» y se leían como enteras. Ahora corta en una palabra y lo dice: `…`, y
   `(sigue en «Motivo»)` cuando la propuesta archivada trae el motivo entero. Se corrigieron las seis filas ya escritas.
-
 - **Los comandos que deciden sobre un reclamo integran el árbol antes** (caso 641). Después de pasar un hito a otra
   máquina con `--here`, la máquina de antes seguía reservando y cerrando sus tareas mientras no corriera `sync`, y la
   publicación siguiente llevaba esa reserva al remoto. `ops claim`, `release`, `done`, `worktree` y `review-take` traen

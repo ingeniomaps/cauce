@@ -28,6 +28,12 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "Read|Grep|Bash",
+        "hooks": [
+          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-secrets-granted.sh" }
+        ]
+      },
+      {
         "matcher": "mcp__.*",
         "hooks": [
           { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-mcp-granted.sh" }

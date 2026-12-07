@@ -152,6 +152,12 @@ y aun así quien recibe la entrega paga con una sesión entera lo que costaba ab
 No se infiere el default de una herramienta desde otra del mismo paquete, ni una regla de una jurisdicción
 desde otra. Una negativa correcta sostenida en un mecanismo falso queda tan comprometida como el mecanismo.
 
+**Y el estado de un sistema que corre no se afirma leyendo su código.** El código dice qué haría si corriera; si
+está desplegado, con qué configuración y quién lo consume lo dice lo que corre. Mirarlo es conectarse a un sistema
+real: lo hace o lo autoriza una persona, y sin eso queda en hipótesis. Un default peligroso es un defecto de
+código, no un incidente. Y la urgencia se mide por lo que está vivo: una falla en lo que nadie consume no frena a
+nadie.
+
 Un registro se declara solo, así que hace falta poder contrastarlo. Quien recibe una entrega no distingue un
 «verificado» real de uno escrito de memoria sin rehacer el trabajo, que es justamente lo que delegarlo evitaba.
 Por eso lo consultado se enumera: el comando corrido con su código de salida, la ruta leída, la fuente con su
@@ -239,7 +245,9 @@ dónde vive un componente— se abre en el archivo, en la línea, antes de escri
 plan o un diagnóstico. No alcanza con recordarla ni con haberla leído la semana pasada.
 
 **Y el ancla se abre, no se copia.** Una referencia `archivo:línea` traída de otra tarea es una premisa más,
-no una comprobación: el archivo puede haberse movido.
+no una comprobación: el archivo puede haberse movido. En un documento que vive —una regla, un runbook, una
+decisión— el ancla es `archivo` → `símbolo`: un número de línea se corre con el primer cambio, y queda para lo
+que lleva fecha, como lo consultado en una corrida.
 
 Lo que esto evita es una clase entera de vuelta perdida, y se reconoce porque el trabajo frena en la puerta y
 no en el código: la aceptación pedía algo que el sistema no hace, así que ninguna implementación la cumple.

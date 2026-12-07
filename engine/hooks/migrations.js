@@ -9,6 +9,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { filesOf, contentOf, patchOf, cwdOf, block, configOf, opsRoot } = require('./input')
 const AP = require('./approval')
+const CHAT = require('./chat')
 const M = require('../core/migrations')
 
 // Si la migración ya viajó a otra copia, que es lo que el bloqueo de abajo quiere saber y `existsSync`
@@ -33,7 +34,7 @@ function alreadyShipped(file) {
     : ''
 }
 
-const approved = (input, file) => !AP.pending(opsRoot(input), [AP.at(input, file)], input).length
+const approved = (input, file) => !AP.pending(opsRoot(input), [AP.at(input, file)], input, CHAT.confirmedOnly).length
 
 // El `Edit` trae lo que reemplaza; el archivo en disco dice dónde cae (caso 185). Se lo lee sólo para
 // ubicar el fragmento: lo que ya estaba no se juzga.

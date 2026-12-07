@@ -151,7 +151,8 @@ test('el hecho de revisión dice lo que la transcripción no muestra leído, o q
   ranToEnd(unread.result)
   assert.match(doneFacts(unread), /review=[^;]*la transcripción no muestra leídos: api\/alta\.go/)
   const ask = (unread.prompts.find((one) => one.key === 'Review|review-read') || {}).prompt || ''
-  assert.match(ask, /review-read <raíz del repositorio git dueño de \S+> --files api\/alta\.go/)
+  assert.match(ask, /review-read --service \S+ --files api\/alta\.go/)
+  assert.doesNotMatch(ask, /[<>]/)
   const none = await runFlow({ ...DIFF, [KEY.review]: passes(approves('api/alta.go')),
     'Review|review-read': { found: false, why: 'sin CLAUDE_CODE_SESSION_ID', unread: [] } })
   ranToEnd(none.result)

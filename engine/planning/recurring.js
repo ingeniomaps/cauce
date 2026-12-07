@@ -50,7 +50,7 @@ function read(dir) {
     // El literal, por el mismo motivo que en `readHumanActions`, donde está escrito.
     .filter(({ cells }) => cells.length >= 4 && !/^qué$/i.test(cells[0]))
     .map(({ line, cells }) => ({
-      id: cells[0], cadence: cells[1], since: cells[2], task: cells[3], raw: line,
+      id: cells[0], cadence: cells[1], since: cells[2], task: cells[3], owner: cells[4] || '', raw: line,
     }))
   const postponements = P.section(text, /Postergaciones/).split('\n')
     .filter((line) => /^-\s/.test(line))
@@ -128,17 +128,20 @@ function status({ rows, postponements, done, today }) {
       const due = addMonths(base, months * postponed)
       const overdueDays = daysBetween(due, today)
       return {
-        id: row.id, cadence: row.cadence, task: row.task, last, due, postponed,
+        id: row.id, cadence: row.cadence, task: row.task, owner: row.owner, last, due, postponed,
         overdueDays, overdue: overdueDays >= 0,
       }
     })
 }
 
+// La línea que se promueve no lo lleva: quién construye cada vuelta lo decide quien la toma (caso 664).
+const watcher = (one) => (one.owner ? ` — la mira ${one.owner}` : '')
+
 function warnings(state) {
   const lines = []
   for (const one of state.filter((candidate) => candidate.overdue)) {
     const when = one.overdueDays === 0 ? 'vence hoy' : `vencida hace ${one.overdueDays} día(s)`
-    lines.push(`${FILE}: ${one.id} ${when} (${one.due})`)
+    lines.push(`${FILE}: ${one.id} ${when} (${one.due})${watcher(one)}`)
   }
   // Tres seguidas no son un atraso: son una fila que no se va a hacer con la cadencia que declara. El
   // contador es la alarma, y por eso se cuenta desde el último cierre y no desde siempre.
@@ -156,4 +159,4 @@ function sinceValues(today) {
   return { '{{INBOX_SINCE}}': addMonths(today, CADENCES.trimestral) }
 }
 
-module.exports = { FILE, read, validate, status, warnings, taskLine, sinceValues }
+module.exports = { FILE, read, validate, status, warnings, watcher, taskLine, sinceValues }

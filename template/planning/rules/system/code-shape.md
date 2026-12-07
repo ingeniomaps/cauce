@@ -68,7 +68,9 @@ se hace igual.
 
 Todo doble de prueba —mock, stub, fake, spy— declara en una línea por qué existe, y se busca en el lugar
 compartido antes de escribir uno nuevo. Los datos de ejemplo salen de una fábrica, nunca de un volcado de
-producción ni de una credencial real.
+producción ni de una credencial real. El doble de un sistema externo sale de una respuesta real guardada —de su
+sandbox, o saneada de datos y credenciales—, con su fecha y de dónde se tomó, y no de su documentación: escrito
+desde lo que el sistema dice hacer, deja la suite verde contra un sistema que no responde así.
 
 El enemigo no es el doble: es el test que afirma estructura en vez de conducta. Una suite entera puede
 quedar verde con el defecto adentro sin que sobre un solo doble — lo que faltaba era el caso que nadie

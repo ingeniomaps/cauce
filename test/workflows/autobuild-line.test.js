@@ -256,3 +256,18 @@ test('en una línea, con la instancia en su rama viva, el recorrido no cambia de
   ranToEnd(loose.result)
   assert.doesNotMatch(promptOf(loose.prompts, KEY.planningCommit), /lleva la línea/)
 })
+
+// Caso 656. Con árbol de la tarea, la raíz que recibe `review-read` es la del árbol, ya resuelta.
+test('en una línea, review-read recibe la raíz del árbol de la tarea', async () => {
+  const { prompts } = await runFlow(inLine({ 'Review|review-diff': { ran: true, files: ['src/a.js'] },
+    [KEY.review]: { ...baseScript()[KEY.review], opened: ['src/a.js'] } }))
+  assert.match(promptOf(prompts, 'Review|review-read'), /review-read \/linea\/api-T-1 --files src\/a\.js/)
+  const odd = await runFlow({ 'Review|review-diff': { ran: true, files: ['src/a.js'] },
+    [KEY.review]: { ...baseScript()[KEY.review], opened: ['src/a.js'] },
+    [KEY.context]: { ...baseScript()[KEY.context], service: "o'brien app" } })
+  assert.match(promptOf(odd.prompts, 'Review|review-read'), /--service 'o'\\''brien app' --files/)
+  const bare = await runFlow({ 'Review|review-diff': { ran: true, files: ['src/a.js'] },
+    [KEY.review]: { ...baseScript()[KEY.review], opened: ['src/a.js'] },
+    [KEY.context]: { ...baseScript()[KEY.context], service: '' } })
+  assert.match(promptOf(bare.prompts, 'Review|review-read'), /--service \. --files/)
+})

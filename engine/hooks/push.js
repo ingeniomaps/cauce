@@ -148,8 +148,8 @@ function workMessage(items, input, sure) {
   const how = (dropped.length ? AP.REFUSED(dropped, input) : '') + (native ? CF.LEAD : chat
     ? 'Decile a la persona qué se frenó y pedile que lo confirme con sus palabras: si lo que contesta es un '
       + 'sí, reintentá el mismo push y pasa; si duda, pregunta o dice que no, no reintentes. '
-      + 'También pasa si lo pide nombrando el remoto y la rama, como «subí feat/x a origin».'
-    : 'Lo destraba una persona pidiéndolo en el chat con el remoto y la rama.')
+      + 'A una rama de trabajo también pasa si lo pide nombrando el remoto y la rama, como «subí feat/x a origin».'
+    : 'Lo destraba una persona en el chat: a una rama de trabajo, pidiéndolo con el remoto y la rama.')
   const paste = lines.length
     ? `\nSi prefiere aprobarlo a mano, que pegue ella tal cual en ${AP.where(input)} estas líneas:\n`
       + lines.map((line) => `  ${line}\n`).join('')
@@ -207,10 +207,10 @@ function publish(input, command) {
   // Se pregunta sin conceder, a diferencia de lo que pasa por `AP.pending`: volver a leer lo que ya se
   // leyó no agrega consecuencia y volver a publicar sí, así que la autorización de un push vale para esa
   // operación y no para el mensaje siguiente (R10).
-  // Una rama viva habilitada sigue siendo la que otros usan: ahí la frase tiene que pedir publicar, porque sin verbo
-  // «main está detrás de origin» la alcanzaba (caso 522).
+  // Una rama viva habilitada sigue siendo la que otros usan, y «main está detrás de origin» la nombra igual que un
+  // pedido (caso 522): se confirma.
   const lives = new Set(left.filter((to) => live.has(to.branch)).map((to) => filedAs(to, topOf())))
-  const asked = (text, item) => ordersPush(text, item, { publish: lives.has(item) })
+  const asked = (text, item) => !lives.has(item) && ordersPush(text, item)
   const cleared = CHAT.authorized(input, items, { asked })
   const unordered = items.filter((item) => !cleared.some((one) => one.item === item))
   if (unordered.length) block(workMessage(unordered, input, sure))

@@ -3,7 +3,7 @@
 // Lo que una sesión concedió, visto desde `check`: `granted`, que trajo el 116, anota lo que un guard deja
 // pasar y se hereda mensaje a mensaje. Por qué tiene que verse, en `engine/hooks/approval.js` (caso 117).
 
-const { tempRoot, outsideTempRoot, run, writeWip } = require('../support/environment')
+const { tempRoot, run, writeWip } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -21,75 +21,22 @@ function withTask(prefix, task) {
   return { target, planning }
 }
 
-// Por qué el acote se guarda y de dónde sale lo explica `chat.js`, donde se decidió. Acá se fija lo que
-// sólo se ve corriendo: que la concesión **caduca** al cambiar el WIP. Una que se guardara bien y no
-// venciera se lee igual de correcta en el archivo, y la diferencia recién aparece en la sesión siguiente.
-test('una concesión con alcance caduca cuando la tarea que la limitaba deja de ser la del WIP', () => {
-  const { target, planning } = withTask('cauce-alcance-', 't-014')
-  const session = `prueba-alcance-${process.pid}`
-  const ci = process.env.CI
-  delete process.env.CI
-  const input = { session_id: session, prompt_id: 'm1', cwd: target }
-  try {
-    execute('chat', { ...input, prompt: 'escribí planning/rules/process.md mientras dure la tarea t-014' })
-    assert.deepEqual(CHAT.unauthorized(input, ['planning/rules/process.md']), [], 'la orden la concede')
-
-    // Se hereda mensaje a mensaje mientras la tarea siga siendo la misma, como cualquier concesión (116).
-    const two = { session_id: session, prompt_id: 'm2', cwd: target }
-    execute('chat', { ...two, prompt: 'gracias, seguí' })
-    assert.deepEqual(CHAT.unauthorized(two, ['planning/rules/process.md']), [], 'la tarea sigue abierta')
-
-    // Y deja de valer cuando esa tarea ya no es la del WIP: es lo que «mientras dure» quería decir.
-    writeWip(planning, 'status: IDLE\n')
-    const three = { session_id: session, prompt_id: 'm3', cwd: target }
-    execute('chat', { ...three, prompt: 'seguí' })
-    assert.deepEqual(CHAT.unauthorized(three, ['planning/rules/process.md']),
-      ['planning/rules/process.md'], 'cerrada la tarea, la concesión se terminó con ella')
-  } finally {
-    fs.rmSync(path.join(CHAT.DIR, `${session}.json`), { force: true })
-    if (ci !== undefined) process.env.CI = ci
-  }
-})
-
-// Sin alcance dicho, nada cambia: la concesión vale la sesión, que es lo que el 116 decidió. Sin esta
-// mitad, hacer caducar todo daría el mismo verde que hacer caducar sólo lo que la persona acotó.
-test('una concesión sin alcance no la toca el WIP', () => {
+// Una concesión vale la sesión, que es lo que el 116 decidió, y el WIP no la toca. Hasta el 661 se podía acotar a una
+// tarea; no lo usó nadie y salió.
+test('una concesión no la toca el WIP, ni dicha «mientras dure la tarea»', () => {
   const { target, planning } = withTask('cauce-alcance-sin-', 't-014')
   const session = `prueba-sin-alcance-${process.pid}`
   const ci = process.env.CI
   delete process.env.CI
   const input = { session_id: session, prompt_id: 'm1', cwd: target }
   try {
-    execute('chat', { ...input, prompt: 'escribí planning/rules/process.md' })
+    execute('chat', { ...input, prompt: 'escribí planning/rules/process.md mientras dure la tarea t-014' })
     assert.deepEqual(CHAT.unauthorized(input, ['planning/rules/process.md']), [])
     writeWip(planning, 'status: IDLE\n')
     const two = { session_id: session, prompt_id: 'm2', cwd: target }
     execute('chat', { ...two, prompt: 'seguí' })
     assert.deepEqual(CHAT.unauthorized(two, ['planning/rules/process.md']), [],
-      'nadie la acotó, así que cerrar la tarea no la caduca')
-  } finally {
-    fs.rmSync(path.join(CHAT.DIR, `${session}.json`), { force: true })
-    if (ci !== undefined) process.env.CI = ci
-  }
-})
-
-// Fuera de una instancia no hay WIP contra el cual comparar —`opsRoot` devuelve vacío—, y ahí el acote se respeta en
-// vez de vencer (por qué, en `engine/hooks/chat.js`). Es la otra mitad de la caducidad, y sin ella «vence cuando no hay
-// WIP» se llevaría puesto este caso sin que ninguna prueba lo note.
-test('un alcance fuera de toda instancia se respeta, porque no hay WIP contra el cual vencer', () => {
-  const outside = outsideTempRoot('cauce-alcance-sin-raiz-')
-  const session = `prueba-sin-raiz-${process.pid}`
-  const ci = process.env.CI
-  delete process.env.CI
-  try {
-    const input = { session_id: session, prompt_id: 'm1', cwd: outside }
-    execute('chat', { ...input, prompt: 'escribí notas.md mientras dure la tarea t-014' })
-    assert.deepEqual(CHAT.unauthorized(input, ['notas.md']), [], 'la orden la concede igual')
-
-    const two = { session_id: session, prompt_id: 'm2', cwd: outside }
-    execute('chat', { ...two, prompt: 'seguí' })
-    assert.deepEqual(CHAT.unauthorized(two, ['notas.md']), [],
-      'sin instancia no hay tarea que se cierre, así que el acote no vence solo')
+      'cerrar la tarea no la caduca')
   } finally {
     fs.rmSync(path.join(CHAT.DIR, `${session}.json`), { force: true })
     if (ci !== undefined) process.env.CI = ci
@@ -117,10 +64,9 @@ test('una concesión deja su línea en el rastro de la instancia, sin el texto d
     execute('chat', { ...input, prompt: 'escribí planning/rules/process.md mientras dure la tarea t-014' })
     CHAT.unauthorized(input, ['planning/rules/process.md'])
     const [first] = trail()
-    assert.deepEqual(Object.keys(first), ['grantedAt', 'item', 'scope', 'via', 'session'])
+    assert.deepEqual(Object.keys(first), ['grantedAt', 'item', 'via', 'session'], 'sin acote desde el 661')
     assert.match(first.grantedAt, /^\d{4}-\d{2}-\d{2}T/)
     assert.equal(first.item, 'planning/rules/process.md')
-    assert.equal(first.scope, 't-014', 'el alcance que la persona dijo queda en el rastro')
     assert.equal(first.via, 'orden')
     assert.ok(first.session, 'sin la sesión no se puede volver a la conversación que la autorizó')
 
@@ -157,7 +103,7 @@ test('check muestra lo que la sesión concedió, y no lo de otra instancia', () 
     assert.deepEqual(CHAT.unauthorized(input, ['planning/rules/process.md']), [], 'la orden lo autoriza')
 
     assert.deepEqual(warningList(target),
-      ['1 ruta(s) concedidas en el chat de esta sesión: planning/rules/process.md'])
+      ['1 concedido(s) en el chat de esta sesión: planning/rules/process.md'])
 
     // Y lo concedido trabajando en otra instancia no se le cuenta a ésta: el registro vive en el temporal,
     // que es uno solo por máquina, así que sin distinguir la raíz una instancia vería las exenciones de la
@@ -166,7 +112,7 @@ test('check muestra lo que la sesión concedió, y no lo de otra instancia', () 
     execute('chat', { ...foreign, prompt: 'escribí planning/rules/commits.md' })
     assert.deepEqual(CHAT.unauthorized(foreign, ['planning/rules/commits.md']), [])
     assert.deepEqual(warningList(target),
-      ['1 ruta(s) concedidas en el chat de esta sesión: planning/rules/process.md'],
+      ['1 concedido(s) en el chat de esta sesión: planning/rules/process.md'],
       'lo de la otra instancia no entra')
   } finally {
     for (const one of [session, neighbor]) fs.rmSync(path.join(CHAT.DIR, `${one}.json`), { force: true })

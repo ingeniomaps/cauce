@@ -32,7 +32,8 @@ const { instanceTreeOf, resolved } = require('./instance-tree')
 // Si la ruta que este guard está por bloquear está aprobada, no hay nada que decir. Es la salida
 // angosta: vale para esa ruta y para ninguna otra, a diferencia de la variable, que apaga el guard hasta
 // que cierre la sesión. Se coteja resuelta, y el bloqueo la ofrece igual, para que la línea sea una sola.
-const approved = (input, file) => !AP.pending(opsRoot(input), [AP.at(input, file)], input).length
+const approved = (input, file, asked) => !AP.pending(opsRoot(input), [AP.at(input, file)], input, asked).length
+const confirmed = (input, file) => approved(input, file, CHAT.confirmedOnly)
 
 // Qué archivo es una credencial, para los dos guards que la cuidan: `secrets`, que frena escribirla, y
 // `secrets-read`, que frena leerla. Devuelve el motivo, o vacío.
@@ -72,7 +73,7 @@ function credential(input, raw) {
 function secrets(input) {
   for (const file of filesOf(input)) {
     const reason = credential(input, file)
-    if (!reason || approved(input, file)) continue
+    if (!reason || confirmed(input, file)) continue
     block(`${file} ${reason}\n${AP.HOW(null, [AP.at(input, file)], input)}`)
   }
 }
@@ -88,14 +89,19 @@ const patternNames = (token) => (/[*?]/.test(token)
 
 function secretsRead(input) {
   if (process.env.OPS_SECRETS_READ_OVERRIDE === '1') return
-  const fields = input.tool_input || {}
-  const patterns = [fields.glob, fields.include_pattern].filter((one) => typeof one === 'string')
-  for (const file of [...filesOf(input), ...patterns]) {
-    if (!patternNames(file).some((name) => credential(input, name)) || approved(input, file)) continue
+  for (const file of credentialsOpened(input)) {
+    if (!AP.readPending(opsRoot(input), [AP.at(input, file)], input).length) continue
     block(`${file} es una credencial: leerla la deja en el contexto de la sesión. Si hace falta un valor, `
       + `pedíselo a una persona.\n${AP.HOW('OPS_SECRETS_READ_OVERRIDE', [AP.at(input, file)], input, undefined,
-        { durable: true })}`)
+        { durable: true, reading: true })}`)
   }
+}
+
+// Las rutas y los patrones de la herramienta de lectura que nombran una credencial.
+function credentialsOpened(input) {
+  const fields = input.tool_input || {}
+  const patterns = [fields.glob, fields.include_pattern].filter((one) => typeof one === 'string')
+  return [...filesOf(input), ...patterns].filter((file) => patternNames(file).some((name) => credential(input, name)))
 }
 
 function integrationSnapshot(input) {
@@ -160,28 +166,28 @@ function testEvidence(input) {
   const how = (file) => AP.HOW('OPS_TEST_EVIDENCE_OVERRIDE', [AP.at(input, file)], input)
   for (const match of patchOf(input).matchAll(/^\*\*\* Delete File:[ \t]*(.+)$/gm)) {
     const removed = match[1].trim()
-    if (isTestFile(removed) && !approved(input, removed)) block(`${removed} borra una prueba.\n${why}${how(removed)}`)
+    if (isTestFile(removed) && !confirmed(input, removed)) block(`${removed} borra una prueba.\n${why}${how(removed)}`)
   }
   // Renombrarla a un nombre que ya no es de prueba la saca de la suite igual que borrarla (caso 367). Qué es
   // una prueba lo decide `isTestFile`, como para el borrado, y nada más: afinar la regla sólo para el renombrado
   // —otras extensiones, nombres que no corren, lo que lo es sólo por su carpeta— frenó cosas legítimas o dejó
   // pasar otras en cada intento. Lo que `isTestFile` no conoce se arregla ahí, para los dos.
   for (const { from, to } of patchMoves(patchOf(input))) {
-    if (!isTestFile(from) || isTestFile(to) || approved(input, from)) continue
+    if (!isTestFile(from) || isTestFile(to) || confirmed(input, from)) continue
     block(`${from} borra una prueba: renombrada a ${to} deja de serlo.\n${why}${how(from)}`)
   }
   // Escribir una prueba vacía encima de la que había la borra igual que `rm`, y por el camino de escribir.
   if ((input.tool_input || {}).content === '') {
     for (const raw of filesOf(input)) {
       const file = path.resolve(cwdOf(input), raw)
-      if (!isTestFile(raw) || approved(input, raw) || !fs.existsSync(file) || !fs.statSync(file).size) continue
+      if (!isTestFile(raw) || confirmed(input, raw) || !fs.existsSync(file) || !fs.statSync(file).size) continue
       block(`${raw} borra una prueba: escribirla vacía la saca de la suite.\n${why}${how(raw)}`)
     }
   }
   const content = contentOf(input)
   if (!content) return
   for (const raw of filesOf(input)) {
-    if (!isTestFile(raw) || approved(input, raw)) continue
+    if (!isTestFile(raw) || confirmed(input, raw)) continue
     for (const [marker, label] of TEST_OFF) {
       if (marker.test(content)) block(`${raw} apaga una prueba con ${label}.\n${why}${how(raw)}`)
     }
@@ -404,7 +410,7 @@ function engineWrites(input) {
 }
 
 module.exports = {
-  credential, patternNames, isTestFile,
+  credential, credentialsOpened, patternNames, isTestFile,
   secrets, secretsRead, integrationSnapshot, generated, testEvidence, planFirst, workspaceBoundary,
   engineWrites,
 }

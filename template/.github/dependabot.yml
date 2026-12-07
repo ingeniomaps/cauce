@@ -1,0 +1,12 @@
+version: 2
+
+updates:
+  # El CI que sembró `init` fija sus acciones por SHA, que es reproducible pero nunca recibe un arreglo de
+  # seguridad: sin esto el pin se queda donde está. El PR entra por la misma puerta que el resto.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

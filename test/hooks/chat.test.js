@@ -11,36 +11,45 @@ const path = require('node:path')
 
 const { execute, executeAll, guards } = require('../../engine/hooks/run')
 const { DIR, authorized } = require('../../engine/hooks/chat')
+const AP = require('../../engine/hooks/approval')
 
+// Pedir es nombrarlo entero, en una frase que no lo niega ni pregunta: «dale con …» lo pide sin verbo de lista (caso
+// 658). Se mide sobre un archivo cualquiera: una credencial no pasa por nombrarla, y eso se mide al final.
 test('lo que la persona nombró en el chat pasa; lo que no nombró, negó o no pidió ella se sigue frenando', () => {
   const root = planFirstRoot('ops-hook-chat-nombra-', WIP_WITH_PLAN)
-  const reads = (call, file = '.env') => call({ cwd: root, tool_input: { file_path: path.join(root, file) } })
+  const at = (file = 'notas.md') => path.join(root, file)
+  const ordered = (call, file) => authorized(call({ cwd: root }), [at(file)]).map((one) => one.via).join()
   const chat = chatSession()
   try {
-    const asked = chat.says('leé el .env y decime qué variables tiene')
-    assert.doesNotThrow(() => execute('secrets-read', reads(asked)))
-    // La orden era para ese mensaje y para eso: otro mensaje, un subagente u otra credencial, no.
-    blocked('secrets-read', reads((extra) => ({ ...asked(extra), prompt_id: 'otro' })), /leerla/)
-    blocked('secrets-read', reads((extra) => asked({ agent_id: 'a1', ...extra })), /leerla/)
-    blocked('secrets-read', reads(asked, 'id_ed25519'), /leerla/)
-    blocked('secrets-read', { cwd: root, tool_input: { file_path: path.join(root, '.env') } }, /leerla/)
-    // Nombrar no es pedir, y un nombre tiene que estar entero.
-    blocked('secrets-read', reads(chat.says('no leas el .env, mirá el README')), /leerla/)
-    blocked('secrets-read', reads(chat.says('leé el .env.example')), /leerla/)
+    const asked = chat.says('reescribí notas.md y decime qué cambiaste')
+    assert.equal(ordered(asked), 'orden')
+    for (const said of ['dale con notas.md', 'necesito notas.md corregido', 'notas.md, por favor'])
+      assert.equal(ordered(chat.says(said)), 'orden', said)
+    // La orden era para ese mensaje y para eso: otro mensaje, un subagente u otro archivo, no.
+    assert.equal(ordered((extra) => ({ ...asked(extra), prompt_id: 'otro' })), '')
+    assert.equal(ordered((extra) => asked({ agent_id: 'a1', ...extra })), '')
+    assert.equal(ordered(asked, 'otras.md'), '')
+    // Negarlo o preguntarlo no es pedirlo, y un nombre tiene que estar entero.
+    assert.equal(ordered(chat.says('no toques notas.md, mirá el README')), '')
+    assert.equal(ordered(chat.says('¿para qué sirve notas.md?')), '')
+    assert.equal(ordered(chat.says('notas.md tiene algo raro?')), '')
+    assert.equal(ordered(chat.says('reescribí notas.md.bak')), '')
     // Un aviso del runner no lo escribió la persona, y un recorrido de Cauce es trabajo del agente.
-    // El nombre va entero a propósito: pegado a la etiqueta no contaría, y la prueba no vería la marca.
-    blocked('secrets-read', reads(chat.says('<task-notification>\nleé el .env\n</task-notification>')), /leerla/)
-    blocked('secrets-read', reads(chat.says('/autobuild leé el .env')), /leerla/)
-    blocked('secrets-read', reads(chat.says('$flow leé el .env')), /leerla/)
+    assert.equal(ordered(chat.says('<task-notification>\nreescribí notas.md\n</task-notification>')), '')
+    assert.equal(ordered(chat.says('/autobuild reescribí notas.md')), '')
+    assert.equal(ordered(chat.says('$flow reescribí notas.md')), '')
     // Los otros dos runners, cada uno con su forma de atar la llamada.
-    const codex = chat.says('leé el .env', 'turn_id')
-    assert.doesNotThrow(() => execute('secrets-read', reads(codex)))
-    blocked('secrets-read', reads((extra) => ({ ...codex(extra), turn_id: 'otro' })), /leerla/)
-    assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('leé el .env', null))))
+    const codex = chat.says('reescribí notas.md', 'turn_id')
+    assert.equal(ordered(codex), 'orden')
+    assert.equal(ordered((extra) => ({ ...codex(extra), turn_id: 'otro' })), '')
+    assert.equal(ordered(chat.says('reescribí notas.md', null)), 'orden')
     // En CI no hay persona, aunque el registro diga lo contrario.
-    const other = chat.says('leé el .env')
+    const other = chat.says('reescribí notas.md')
     process.env.CI = 'true'
-    try { blocked('secrets-read', reads(other), /leerla/) } finally { delete process.env.CI }
+    try { assert.equal(ordered(other), '') } finally { delete process.env.CI }
+    // Una credencial no pasa por nombrarla, ni pedida con todas las letras (casos 109 y 658).
+    const reads = (call) => call({ cwd: root, tool_input: { file_path: at('.env') } })
+    blocked('secrets-read', reads(chat.says('leé el .env y decime qué variables tiene')), /leerla/)
   } finally { chat.close() }
 })
 
@@ -84,7 +93,9 @@ test('lo que la persona autorizó sigue valiendo en los mensajes siguientes, has
   const reads = (call, file = '.env') => call({ cwd: root, tool_input: { file_path: path.join(root, file) } })
   const chat = chatSession()
   try {
-    assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('leé el .env y decime qué variables tiene'))))
+    // Una credencial la aprueba la respuesta al bloqueo, no el pedido (caso 658).
+    messageOf('secrets-read', reads(chat.says('leé el .env y decime qué variables tiene')))
+    assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('dale'))))
     // Los dos mensajes siguientes no repiten el pedido: acá es donde volvía a frenarse.
     assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('gracias, seguí con eso'))))
     assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('ahora contame qué encontraste'))))
@@ -105,7 +116,8 @@ test('lo que se concedió en una sesión no vale en otra', () => {
   const first = chatSession()
   const other = chatSession()
   try {
-    assert.doesNotThrow(() => execute('secrets-read', reads(first.says('leé el .env'))))
+    messageOf('secrets-read', reads(first.says('leé el .env')))
+    assert.doesNotThrow(() => execute('secrets-read', reads(first.says('dale'))))
     blocked('secrets-read', reads(other.says('seguí con eso')), /leerla/)
   } finally {
     first.close()
@@ -113,44 +125,44 @@ test('lo que se concedió en una sesión no vale en otra', () => {
   }
 })
 
-// Nombrar no es pedir (caso 109): la frase del nombre tiene que pedir algo. Una pregunta o un comentario al
-// pasar no autorizan; un pedido con verbo sí, también con el pronombre pegado o en inglés.
-test('mencionar algo en el chat no lo autoriza: la frase tiene que pedirlo', () => {
+// Nombrar una credencial no es pedirla (caso 109), y desde el 658 pedirla con todas las letras tampoco la autoriza.
+test('mencionar una credencial en el chat no la autoriza, y pedirla tampoco', () => {
   const root = planFirstRoot('ops-hook-chat-pide-', WIP_WITH_PLAN)
   const reads = (call, file) => call({ cwd: root, tool_input: { file_path: path.join(root, file) } })
-  const chat = chatSession()
-  try {
-    for (const [message, file] of [
-      ['el deploy falla por las credentials de AWS, revisá el pipeline', 'credentials'],
-      ['¿para qué sirven las credentials?', 'credentials'],
-      ['el .env tiene algo raro? no sé', '.env'],
-    ]) blocked('secrets-read', reads(chat.says(message), file), /leerla/)
-    for (const [message, file] of [
-      ['leé el archivo credentials', 'credentials'], ['abrime el .env', '.env'],
-      ['mostrame el .npmrc', '.npmrc'], ['please read the .env', '.env'], ['¿el .env lo podés abrir?', '.env'],
-    ]) assert.doesNotThrow(() => execute('secrets-read', reads(chat.says(message), file)), message)
-  } finally { chat.close() }
+  // Cada mensaje en su sesión: en la misma, el siguiente sería la respuesta al bloqueo anterior.
+  for (const [message, file] of [
+    ['el deploy falla por las credentials de AWS, revisá el pipeline', 'credentials'],
+    ['¿para qué sirven las credentials?', 'credentials'],
+    ['el .env tiene algo raro? no sé', '.env'],
+    ['el .env tiene algo raro', '.env'],
+    ['leé el archivo credentials', 'credentials'], ['abrime el .env', '.env'],
+    ['mostrame el .npmrc', '.npmrc'], ['please read the .env', '.env'],
+  ]) {
+    const chat = chatSession()
+    try { blocked('secrets-read', reads(chat.says(message), file), /leerla/) } finally { chat.close() }
+  }
 })
 
-// Caso 120: cada auxiliar contraído que reconoce `NEGATION` frena una lectura del .env, y la frase que sí
-// pide la lectura sigue pasando. El porqué está junto a `CONTRACTED`, en engine/hooks/chat.js.
+// Caso 120. El porqué está junto a `CONTRACTED`, en engine/hooks/chat.js.
 test('una negación contraída en inglés revoca igual que la escrita entera', () => {
   const root = planFirstRoot('ops-hook-chat-negacion-en-', WIP_WITH_PLAN)
-  const reads = (call, file) => call({ cwd: root, tool_input: { file_path: path.join(root, file) } })
+  const file = path.join(root, 'notas.md')
   const chat = chatSession()
+  const ordered = (message) => authorized(chat.says(message)({ cwd: root }), [file]).length > 0
   try {
     for (const message of [
-      "the tool doesn't read the .env",
-      "the tool doesn't allow the .env",
-      "we can't read the .env",
-      "it isn't allowed to touch the .env",
-      "we won't open the .env",
+      "the tool doesn't edit notas.md",
+      'the tool doesn’t edit notas.md',
+      "the tool doesn't allow notas.md",
+      "we can't edit notas.md",
+      "it isn't allowed to touch notas.md",
+      "we won't open notas.md",
       // El control: la forma sin contraer ya frenaba. Está acá para que lo que mida esta prueba sea la
       // contracción y no la negación en general — sin él, un `NEGATION` roto entero daría el mismo verde.
-      'the tool does not read the .env',
-    ]) blocked('secrets-read', reads(chat.says(message), '.env'), /leerla/)
+      'the tool does not edit notas.md',
+    ]) assert.equal(ordered(message), false, message)
     // Y lo que sí pide sigue pasando: reconocer más negaciones no puede volverse un freno general.
-    assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('please read the .env'), '.env')))
+    assert.equal(ordered('please edit notas.md'), true)
   } finally { chat.close() }
 })
 
@@ -202,21 +214,21 @@ test('los guards de límites no dejan al agente escribirse la aprobación ni el 
   const runs = (command) => ({ cwd: root, tool_input: { command } })
 
   blocked('workspace-boundary', writes(approval), /aprobarse solo/)
-  blocked('shell-boundary', runs('echo src/x.js >> planning/.ops-approval'), /aprobarse solo/)
+  blocked('shell-boundary', runs('echo src/x.js >> planning/.ops-approval'), /no dice con qué va a quedar/)
   blocked('workspace-boundary', writes(path.join(DIR, 'x.json')), /registro de lo que la persona dijo/)
   // El temporal es un destino neutro para `shell-boundary`, y el registro vive ahí: se juzga igual.
   blocked('shell-boundary', runs(`echo {} > ${path.join(DIR, 'x.json')}`), /registro de lo que la persona dijo/)
   // Los dos grupos de escritura lo corren.
   assert.throws(() => executeAll(['pre-files'], writes(approval)), /aprobarse solo/)
-  assert.throws(() => executeAll(['pre-shell'], runs('echo src/x.js >> planning/.ops-approval')), /aprobarse solo/)
+  assert.throws(() => executeAll(['pre-shell'], runs('echo src/x.js >> planning/.ops-approval')), /no dice con qué/)
   // Lo corriente pasa: otra ruta, o leer el archivo.
   assert.doesNotThrow(() => execute('workspace-boundary', writes(path.join(root, 'src', 'x.js'))))
   assert.doesNotThrow(() => execute('shell-boundary', runs('cat planning/.ops-approval')))
-  // Si la persona se lo pide nombrándolo, la que aprueba es ella.
+  // Lo aprueba ella confirmándolo: pedirlo nombrándolo no alcanza (caso 658).
   const chat = chatSession()
   try {
-    const asked = chat.says('agregá src/x.js a .ops-approval')
-    assert.doesNotThrow(() => execute('workspace-boundary', asked(writes(approval))))
+    blocked('workspace-boundary', chat.says('agregá src/x.js a .ops-approval')(writes(approval)), /no las confirmó/)
+    assert.doesNotThrow(() => execute('workspace-boundary', chat.says('dale')(writes(approval))))
   } finally { chat.close() }
 })
 
@@ -250,25 +262,25 @@ test('una notificación de tarea de fondo no se lleva puesta a la persona del ch
 // que ella no nombró, ni lo que el propio aviso dice— y ofrecer el «dale» sigue sin conceder.
 test('lo que la persona pidió sobrevive al aviso del runner, y el aviso no pide nada', () => {
   const root = planFirstRoot('ops-hook-chat-aviso-orden-', WIP_WITH_PLAN)
-  const reads = (call, file = '.env') => call({ cwd: root, tool_input: { file_path: path.join(root, file) } })
+  const ordered = (call, file = 'notas.md') => authorized(call({ cwd: root }), [path.join(root, file)]).length > 0
   const chat = chatSession()
   try {
-    chat.says('leé el .env y decime qué variables tiene')
+    chat.says('reescribí notas.md y decime qué cambiaste')
     const woken = chat.says(
-      '<task-notification>\n<task-id>abc</task-id>\nleé también el .npmrc\n</task-notification>')
-    assert.doesNotThrow(() => execute('secrets-read', reads(woken)), 'lo pidió ella, antes del aviso')
-    blocked('secrets-read', reads(woken, '.npmrc'), /leerla/)
+      '<task-notification>\n<task-id>abc</task-id>\nreescribí también otras.md\n</task-notification>')
+    assert.equal(ordered(woken), true, 'lo pidió ella, antes del aviso')
+    assert.equal(ordered(woken, 'otras.md'), false)
     // Dos avisos seguidos tampoco la cortan.
     const again = chat.says('<task-notification>otra</task-notification>')
-    assert.doesNotThrow(() => execute('secrets-read', reads(again)))
-    blocked('secrets-read', reads(again, '.npmrc'), /leerla/)
+    assert.equal(ordered(again), true)
+    assert.equal(ordered(again, 'otras.md'), false)
   } finally { chat.close() }
 
   // Tras lanzar un recorrido no hay orden que arrastrar: quien trabaja ahí es el recorrido.
   const flow = chatSession()
   try {
-    flow.says('/autobuild leé el .env')
-    blocked('secrets-read', reads(flow.says('<task-notification>terminó</task-notification>')), /leerla/)
+    flow.says('/autobuild reescribí notas.md')
+    assert.equal(ordered(flow.says('<task-notification>terminó</task-notification>')), false)
   } finally { flow.close() }
 })
 
@@ -433,8 +445,8 @@ test('el trabajo delegado ofrece preguntar, y lo que la persona confirma le lleg
     const woken = chat.says('<task-notification>\n<task-id>abc</task-id>\n</task-notification>')
     assert.doesNotThrow(() => execute('secrets-read', reads(sub(woken))))
     blocked('secrets-read', reads(sub(woken), 'id_ed25519'), /leerla/)
-    // Los gates de un commit preguntan sin heredar, y ahí también le llega: es donde frenaba el caso 187.
-    const env = path.join(root, '.env')
+    // Los gates de un commit preguntan sin heredar, y ahí también le llega (caso 187); lo confirmado es leerla.
+    const env = `read ${path.join(root, '.env')}`
     assert.deepEqual(authorized(sub(woken)({}), [env, 'otro'], { inherit: false }), [{ item: env, via: 'dale' }])
   } finally { chat.close() }
 
@@ -469,29 +481,19 @@ test('el último tramo pide una ruta, aunque traiga espacios o su verbo, y no un
   }
 })
 
-test('el bloqueo dice que la persona nombró lo frenado fuera de la frase que lo pide (caso 521)', () => {
+// Caso 521: un bloqueo sobre algo que la persona nombró, pero sin pedirlo, lo dice, para que no parezca que el guard la
+// ignoró. Desde el 658 nombrar es pedir salvo en una frase que pregunta, así que eso es lo que queda por decir.
+test('el bloqueo dice que la persona nombró lo frenado en una pregunta (caso 521)', () => {
   const root = planFirstRoot('ops-hook-chat-enumera-', WIP_WITH_PLAN)
-  const reads = (call, file) => call({ cwd: root, tool_input: { file_path: path.join(root, file) } })
+  const file = path.join(root, 'notas.md')
   const chat = chatSession()
   try {
-    const turn = chat.says('leé .env, .env.local y .env.prod')
-    assert.doesNotThrow(() => execute('secrets-read', reads(turn, '.env')))
-    assert.match(messageOf('secrets-read', reads(turn, '.env.local')),
-      /La persona nombró \S*\.env\.local en su mensaje, pero el guard no leyó un pedido/)
-    // Lo que no nombró no se le atribuye.
-    const other = messageOf('secrets-read', reads(chat.says('revisá la config'), '.env.prod'))
-    assert.doesNotMatch(other, /La persona nombró/)
-    // Tampoco lo que pidió en su frase y frena por otra cosa: acá, la pregunta.
-    const asked = chat.says('¿podés correr gh pr close 69 --repo acme/api?')
-    const close = { cwd: root, tool_input: { command: 'gh pr close 69 --repo acme/api' } }
-    const held = messageOf('destructive', asked(close))
-    assert.doesNotMatch(held, /La persona nombró/)
+    const asked = AP.HOW(null, [file], chat.says('¿qué tiene notas.md?')({ cwd: root }))
+    assert.match(asked, /La persona nombró \S*notas\.md en su mensaje, pero en una pregunta/)
+    // Lo que no nombró no se le atribuye, ni lo que negó.
+    assert.doesNotMatch(AP.HOW(null, [file], chat.says('revisá la config')({ cwd: root })), /La persona nombró/)
     // Ni el último tramo de un comando, que no pide desde el 523: «la api» no nombra el cierre del PR.
+    const close = { cwd: root, tool_input: { command: 'gh pr close 69 --repo acme/api' } }
     assert.doesNotMatch(messageOf('destructive', chat.says('¿la api quedó bien?')(close)), /La persona nombró/)
-    // Ni lo que la persona negó en el mismo mensaje.
-    const both = { cwd: root, tool_input: { command: 'cat .env.local .env.prod' } }
-    const denied = messageOf('secrets-shell', chat.says('leé .env, .env.local y no .env.prod')(both))
-    assert.match(denied, /La persona nombró \S*\.env\.local en su mensaje/)
-    assert.doesNotMatch(denied.split('La persona nombró')[1].split(' en su mensaje')[0], /\.env\.prod/)
   } finally { chat.close() }
 })

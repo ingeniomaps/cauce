@@ -139,6 +139,11 @@
     "branches": 83,
     "functions": 100
   },
+  "engine/cli/copy-sweep.js": {
+    "lines": 100,
+    "branches": 78,
+    "functions": 100
+  },
   "engine/cli/dependency.js": {
     "lines": 100,
     "branches": 100,
@@ -166,7 +171,7 @@
   },
   "engine/cli/governed.js": {
     "lines": 94,
-    "branches": 64,
+    "branches": 90,
     "functions": 100
   },
   "engine/cli/inbox-human.js": {
@@ -504,6 +509,11 @@
     "branches": 95,
     "functions": 100
   },
+  "engine/hooks/secrets-granted.js": {
+    "lines": 100,
+    "branches": 88,
+    "functions": 100
+  },
   "engine/hooks/secrets-shell.js": {
     "lines": 100,
     "branches": 87,
@@ -532,6 +542,11 @@
   "engine/hooks/verify.js": {
     "lines": 98,
     "branches": 91,
+    "functions": 100
+  },
+  "engine/hooks/wait-loop.js": {
+    "lines": 100,
+    "branches": 100,
     "functions": 100
   },
   "engine/hooks/workers.js": {

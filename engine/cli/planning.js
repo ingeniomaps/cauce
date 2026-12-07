@@ -348,7 +348,7 @@ function context(dir, cli) {
   const due = () => {
     for (const one of report.recurring) {
       const when = one.overdueDays === 0 ? 'vence hoy' : `vencida hace ${one.overdueDays} día(s)`
-      console.log(`DUE    ${one.id}: ${when}`)
+      console.log(`DUE    ${one.id}: ${when}${RC.watcher(one)}`)
     }
   }
   const lines = () => {
@@ -434,7 +434,7 @@ function recurring(dir, cli) {
       : `vence ${one.due}`
     const last = one.last ? `última ${one.last}` : 'nunca corrió'
     const held = one.postponed ? `, postergada ${one.postponed}` : ''
-    console.log(`${one.overdue ? 'DUE' : 'OK '}  ${one.id.padEnd(16)} ${when}  (${last}${held})`)
+    console.log(`${one.overdue ? 'DUE' : 'OK '}  ${one.id.padEnd(16)} ${when}  (${last}${held})${RC.watcher(one)}`)
   }
 }
 

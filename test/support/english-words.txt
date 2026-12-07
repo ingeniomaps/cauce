@@ -387,6 +387,7 @@ defined
 definition
 definitions
 delay
+delegated
 delete
 deleted
 deletes
@@ -723,6 +724,7 @@ ids
 ignore
 ignoring
 images
+impact
 implicit
 import
 imports
@@ -744,6 +746,7 @@ init
 initial
 inline
 input
+inputs
 insert
 inside
 install
@@ -1054,6 +1057,7 @@ parallel
 parameters
 parent
 parse
+parsed
 parsing
 part
 partial
@@ -1089,6 +1093,7 @@ physical
 pick
 picking
 pid
+pieces
 pilot
 pin
 pinned
@@ -1493,6 +1498,7 @@ support
 sure
 surface
 survey
+sweep
 switch
 symlink
 symlinks
@@ -1608,6 +1614,7 @@ typo
 unaffected
 unauthorized
 unclassified
+unchanged
 uncovered
 undefined
 under

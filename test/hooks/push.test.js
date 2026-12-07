@@ -263,17 +263,24 @@ test('allowPush no alcanza la rama viva sin su permiso, ni a un subagente con ni
   blocked('destructive', push('git push origin feat/x', { agent_id: 'sub' }), /desde un subagente/)
   fs.rmSync(path.join(root, 'planning', '.ops-approval'))
 
-  // La orden del chat sola tampoco la alcanza; con la rama nombrada, sí.
+  // La orden del chat sola tampoco la alcanza; con la rama habilitada, se confirma: nombrarla no alcanza (casos 522 y
+  // 658), porque «main está detrás de origin» la nombra igual que un pedido.
   const chat = chatSession()
   try {
     declare({ allowPush: false })
     blocked('destructive', chat.says('subí main a origin')(push('git push origin main')), LIVE)
     declare({ allowPush: false, pushToLiveBranches: ['main'] })
-    assert.doesNotThrow(() => execute('destructive', chat.says('subí main a origin')(push('git push origin main'))))
-    // Caso 522.
+    blocked('destructive', chat.says('subí main a origin')(push('git push origin main')), WORK)
+    assert.doesNotThrow(() => execute('destructive', chat.says('dale')(push('git push origin main'))))
     for (const message of ['main está detrás de origin', 'revisá main en origin']) {
       const alone = chatSession()
-      try { blocked('destructive', alone.says(message)(push('git push origin main')), WORK) } finally { alone.close() }
+      const dialog = { hook_event_name: 'PreToolUse', permission_mode: 'default' }
+      try {
+        // Primero con diálogo, que no deja nada pendiente: al revés, el segundo mensaje sería la respuesta al bloqueo.
+        assert.throws(() => executeAll(['destructive'], alone.says(message)(push('git push origin main', dialog))),
+          (error) => error.ask === true, message)
+        blocked('destructive', alone.says(message)(push('git push origin main')), WORK)
+      } finally { alone.close() }
     }
   } finally { chat.close() }
 })

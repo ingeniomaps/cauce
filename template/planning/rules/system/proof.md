@@ -26,6 +26,11 @@ Escribirla antes cambia además lo que se escribe. Una aceptación que tiene que
 poder pedir algo que ninguna mutación puede tocar: si no hay nada que romper, no había propiedad que
 cuidar, y eso se ve al redactarla en vez de al final de la vuelta.
 
+**Y la mutación se deshace con un respaldo, no con git.** La que apaga una defensa va en una copia (R23); la que
+se corre en el árbol copia antes el archivo, después restaura la copia y confirma con `diff` que quedó igual.
+`git checkout -- <archivo>` falla sobre un archivo nuevo sin trackear, que queda roto, y sobre uno editado se
+lleva lo que la tarea no había stageado.
+
 La precondición del caso también cuenta. Si el estado en que arranca no puede ocurrir por el camino de
 producción, lo que prueba tampoco: queda verde para siempre sobre algo que nadie va a vivir.
 

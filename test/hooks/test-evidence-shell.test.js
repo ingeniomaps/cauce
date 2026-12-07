@@ -90,13 +90,14 @@ test('lo que no es borrar una prueba del proyecto pasa', () => {
   assert.ok(root)
 })
 
-test('se aprueba como el resto: la línea en .ops-approval, lo que la persona nombra y la variable', () => {
+test('se aprueba como el resto: la línea en .ops-approval, lo que la persona confirma y la variable', () => {
   const { root, run } = project('cauce-borra-salida-')
   const call = run('rm app/test/legado.test.js')
   const chat = chatSession()
   try {
-    blocked('test-evidence-shell', chat.says('dejá la suite en verde')(call), DELETES)
-    assert.doesNotThrow(() => execute('test-evidence-shell', chat.says('borrá app/test/legado.test.js')(call)))
+    // Pedirla no la borra: una prueba borrada se confirma respondiendo al bloqueo (caso 658).
+    blocked('test-evidence-shell', chat.says('borrá app/test/legado.test.js')(call), DELETES)
+    assert.doesNotThrow(() => execute('test-evidence-shell', chat.says('dale')(call)))
   } finally { chat.close() }
   assert.match(messageOf('test-evidence-shell', call), /OPS_TEST_EVIDENCE_OVERRIDE/)
   pasteApproval(root, messageOf('test-evidence-shell', call))

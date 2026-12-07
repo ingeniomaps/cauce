@@ -99,3 +99,107 @@ test('no copia adentro del repo, avisa lo que no copia y los enlaces que salen, 
   fs.symlinkSync('no-existe', dangling)
   assert.match(run(['copy', root, dangling]).stderr, /ya existe y no es una carpeta vacía/)
 })
+
+// Caso 651: la copia de un commit y el barrido de las copias que quedaron en el temporal.
+test('con --commit copia lo que ese commit graba, sin tocar el índice ni el árbol', () => {
+  const root = repo('cauce-copia-commit-')
+  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+    { encoding: 'utf8' })
+  git('commit', '-qm', 'base')
+  fs.writeFileSync(path.join(root, 'src', 'app.js'), 'module.exports = 2\n')
+  git('add', 'src/app.js')
+  const before = git('status', '--porcelain')
+  const dest = path.join(tempRoot('cauce-copia-commit-destino-'), 'copia')
+  const out = run(['copy', root, dest, '--commit', 'HEAD'])
+  assert.equal(out.status, 0, out.stderr)
+  assert.equal(out.stdout, `${dest}\n`)
+  assert.equal(fs.readFileSync(path.join(dest, 'src', 'app.js'), 'utf8'), 'module.exports = 1\n', 'la del commit')
+  assert.ok(!exists(dest, 'src/app.test.js'), 'lo que no está en el commit no viaja')
+  assert.ok(!exists(dest, '.git'))
+  assert.equal(git('status', '--porcelain'), before, 'el índice y el árbol quedan como estaban')
+  assert.equal(fs.readFileSync(path.join(root, 'src', 'app.js'), 'utf8'), 'module.exports = 2\n')
+
+  const bad = run(['copy', root, path.join(tempRoot('cauce-copia-commit-malo-'), 'copia'), '--commit', 'no-existe'])
+  assert.equal(bad.status, 2)
+  assert.match(bad.stderr, /no-existe no nombra un commit/)
+})
+
+const HOURS = 3600000
+// Una copia como la deja `ops copy`, con todo lo de adentro escrito hace `hours` horas.
+function leftover(tmp, name, hours) {
+  const dir = path.join(tmp, name)
+  fs.mkdirSync(path.join(dir, 'src'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'src', 'app.js'), 'x\n')
+  const when = new Date(Date.now() - hours * HOURS)
+  for (const one of [path.join(dir, 'src', 'app.js'), path.join(dir, 'src'), dir]) fs.utimesSync(one, when, when)
+  return dir
+}
+
+test('el barrido lista sin borrar, y con --apply saca sólo las copias viejas de ops copy', () => {
+  const tmp = tempRoot('cauce-barrido-')
+  const old = leftover(tmp, 'cauce-copy-api-AAAA', 30)
+  const fresh = leftover(tmp, 'cauce-copy-api-BBBB', 1)
+  const other = leftover(tmp, 'otra-cosa', 30)
+  const mine = leftover(tempRoot('cauce-barrido-ajeno-'), 'trabajo', 30)
+  fs.symlinkSync(mine, path.join(tmp, 'cauce-copy-enlace'))
+
+  const listing = run(['copy', '--sweep'], undefined, { TMPDIR: tmp })
+  assert.equal(listing.status, 0, listing.stderr)
+  assert.match(listing.stdout, new RegExp(`se borraría ${old} `))
+  assert.match(listing.stdout, new RegExp(`se queda ${fresh}: lo último que se escribió adentro tiene menos de 6 h`))
+  assert.match(listing.stdout, /Nada se borró: repetilo con --apply/)
+  // Sin `--sweep`, las banderas del barrido no se aceptan calladas.
+  const stray = run(['copy', tmp, '--apply'], undefined, { TMPDIR: tmp })
+  assert.equal(stray.status, 2)
+  assert.match(stray.stderr, /son del barrido/)
+  assert.ok(fs.existsSync(old), 'sin --apply no se borra nada')
+
+  const applied = run(['copy', '--sweep', '--apply'], undefined, { TMPDIR: tmp })
+  assert.equal(applied.status, 0, applied.stderr)
+  assert.match(applied.stdout, new RegExp(`borrada ${old}`))
+  assert.ok(!fs.existsSync(old), 'la vieja se fue')
+  for (const kept of [fresh, other, mine, path.join(mine, 'src', 'app.js')]) assert.ok(fs.existsSync(kept), kept)
+  assert.match(applied.stdout, /cauce-copy-enlace: no es una carpeta/)
+
+  // Con la carpeta de arriba vieja y un archivo recién tocado adentro, se queda.
+  const working = leftover(tmp, 'cauce-copy-api-EEEE', 30)
+  fs.writeFileSync(path.join(working, 'src', 'app.js'), 'mutado\n')
+  const still = run(['copy', '--sweep', '--apply'], undefined, { TMPDIR: tmp })
+  assert.match(still.stdout, new RegExp(`se queda ${working}: lo último que se escribió`))
+  assert.ok(fs.existsSync(working))
+
+  // El umbral se puede bajar, y una copia en la que un proceso está parado se queda igual.
+  const S = require('../../engine/cli/copy-sweep')
+  const busy = S.leftovers(tmp, 0, Date.now(), [path.join(fs.realpathSync(fresh), 'src')])
+  assert.match(busy.find((one) => one.dir === fresh).keep, /un proceso está trabajando adentro/)
+  assert.equal(S.leftovers(tmp, 0, Date.now(), []).find((one) => one.dir === fresh).keep, '')
+})
+
+test('el barrido se niega donde el temporal no es un lugar desechable', () => {
+  const S = require('../../engine/cli/copy-sweep')
+  const work = tempRoot('cauce-barrido-trabajo-')
+  execFileSync('git', ['-C', work, 'init', '-q'])
+  const mine = leftover(work, 'cauce-copy-respaldo-a-mano', 30)
+  for (const [tmp, why] of [[work, /está dentro del repositorio/], ['.', /es una ruta relativa/]]) {
+    const out = run(['copy', '--sweep', '--older-than', '0', '--apply'], work, { TMPDIR: tmp })
+    assert.equal(out.status, 1, out.stdout)
+    assert.match(out.stderr, why)
+    assert.ok(fs.existsSync(path.join(mine, 'src', 'app.js')), 'la carpeta de trabajo sigue')
+  }
+  assert.match(S.undisposable(require('node:os').homedir()), /es la raíz, el home/)
+  assert.match(S.undisposable(path.parse(work).root), /es la raíz, el home/)
+  assert.equal(S.undisposable(tempRoot('cauce-barrido-temporal-')), '')
+})
+
+test('el borrado del barrido se niega a todo lo que no sea una copia colgando del temporal', () => {
+  const S = require('../../engine/cli/copy-sweep')
+  const tmp = tempRoot('cauce-barrido-defensa-')
+  const copyDir = leftover(tmp, 'cauce-copy-api-CCCC', 30)
+  assert.equal(S.refusal(copyDir, tmp), '')
+  assert.match(S.refusal(leftover(tmp, 'otra-cosa', 30), tmp), /no es una copia de ops copy colgando de/)
+  assert.match(S.refusal(path.join(copyDir, 'src'), tmp), /no es una copia de ops copy colgando de/)
+  assert.match(S.refusal(tmp, tmp), /no es una copia de ops copy colgando de/)
+  assert.match(S.refusal(path.join(tmp, 'cauce-copy-no-esta'), tmp), /ya no está/)
+  const elsewhere = leftover(tempRoot('cauce-barrido-defensa-otro-'), 'cauce-copy-api-DDDD', 30)
+  assert.match(S.refusal(elsewhere, tmp), /no es una copia de ops copy colgando de/)
+})

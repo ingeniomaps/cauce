@@ -53,16 +53,22 @@ function adviceFor(changed) {
       + 'es suyo —una ADR propia, una regla propia, o `planning/delivery/project.md` para la entrega—.',
     )
   }
-  // El consejo de arriba manda mudar lo propio a donde sí es del proyecto, y para estos cuatro no hay
+  // El consejo de arriba manda mudar lo propio a donde sí es del proyecto, y para estos tres no hay
   // adónde: no existe un PROTOCOL de la empresa que le gane al del toolkit como sí lo hay en `rules/`.
   // Sin decirlo, quien adoptó Cauce sobre su propio proceso lee un consejo que no puede seguir.
-  const NO_COUNTERPART = ['planning/PROTOCOL.md', 'planning/METHODOLOGY.md', 'planning/FLOW.md', 'Makefile']
+  const NO_COUNTERPART = ['planning/PROTOCOL.md', 'planning/METHODOLOGY.md', 'planning/FLOW.md']
   const ownDocs = docs.filter((file) => NO_COUNTERPART.includes(file))
   if (ownDocs.length) {
     advice.push(
       `${ownDocs.join(', ')} no tienen contraparte propia adónde mudarse: son del toolkit y no hay\n`
       + 'una versión del proyecto que le gane. Quedan congelados con tu versión y el resto se actualiza\n'
       + 'igual. Adoptar el del toolkit es trabajo propio —comparar los dos procesos y decidir—, no un flag.',
+    )
+  }
+  if (docs.includes('Makefile')) {
+    advice.push(
+      'En `Makefile` en particular: los atajos del proyecto van en `Makefile.local`, que se versiona, el\n'
+      + 'Makefile incluye y `upgrade` no toca. Movelos ahí antes de repetir con --force.',
     )
   }
   // `AGENTS.md` se lo gana aparte porque hasta ahora el README mandaba completarlo, así que el consejo

@@ -26,6 +26,7 @@ const { spawnSync } = require('node:child_process')
 const { landing } = require('../core/files')
 const { outsideRoots, opsRoot, configOf, treeZone, DECLARE_IT } = require('./input')
 const AP = require('./approval')
+const CHAT = require('./chat')
 const { byHand, ownerOfPath, milestoneRefused } = require('../planning/publishable')
 const { readMilestones } = require('../planning/claims')
 
@@ -139,8 +140,7 @@ const reached = ({ file, lands }) => (lands === file ? file : `${lands} (a donde
 //   después no es el que la persona miró.
 //
 // Lo que `destructive` cuida no se abre por acá: son dos guards y corren los dos.
-const ONLY_CONFIRMED = () => false
-const confirmedOnly = (input, items) => AP.pendingNow(opsRoot(input), items, input, ONLY_CONFIRMED)
+const confirmedOnly = (input, items) => AP.pendingNow(opsRoot(input), items, input, CHAT.confirmedOnly)
 const item = (verb, out) => `${verb} ${out.lands}`
 const unconfirmed = (input, found) => confirmedOnly(input, [...new Set(found.map(({ verb, out }) => item(verb, out)))])
 

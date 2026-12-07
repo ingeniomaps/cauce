@@ -39,6 +39,13 @@ test('el consejo de upgrade corresponde a quién posee cada archivo', () => {
   assert.doesNotMatch(doc, /configuración de tu runner/)
   assert.doesNotMatch(doc, /organization\/workspace\.md/, 'y no le habla de un archivo que no editó')
 
+  // Caso 663: el Makefile dejó de estar entre los que no tienen adónde mudarse.
+  const makefile = adviceFor(['Makefile'])
+  assert.match(makefile, /van en `Makefile\.local`/)
+  assert.match(makefile, /antes de repetir con --force/)
+  assert.doesNotMatch(makefile, /no tienen contraparte/)
+  assert.match(adviceFor(['planning/FLOW.md']), /no tienen contraparte/)
+
   // A quien completó AGENTS.md porque el README se lo mandaba, el consejo genérico le miente: le dice
   // que ese archivo no lleva una línea de la empresa. Lleva la suya, y hay que decirle a dónde va.
   const agents = adviceFor(['AGENTS.md'])

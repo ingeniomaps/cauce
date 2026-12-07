@@ -18,6 +18,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { fail, USAGE, REFUSED } = require('./io')
 const { claudeHome } = require('../core/claude-home')
+const { reposFor } = require('../core/repos')
+const { findOpsRoot, toplevel } = require('../hooks/input')
 
 const lines = (file) => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((one) => JSON.parse(one))
 
@@ -122,9 +124,26 @@ function contrast(transcripts, files, root) {
   return { found: true, read, unread: files.filter((file) => !read[file]) }
 }
 
-function reviewRead(root, cli) {
+// La raíz del repositorio del servicio la resuelve el motor: pedírsela a quien corre el comando dejaba el paso sin
+// correr (caso 656). La instancia es la que contiene la carpeta en que se invoca.
+function rootOf(service) {
+  if (path.isAbsolute(service)) return { root: toplevel(service) }
+  const ops = findOpsRoot(process.cwd())
+  if (!ops) return { why: `con --service hay que correrlo dentro de la instancia, y ${process.cwd()} no lo está` }
+  const repos = reposFor(ops, service)
+  if (repos.length === 1) return { root: repos[0] }
+  return { why: repos.length ? `${service} existe en más de un repositorio (${repos.join(', ')})`
+    : `no encontré el repositorio de ${service} en workspaceRoots` }
+}
+
+function reviewRead(given, cli) {
   const files = String(cli.value('--files') || '').split(',').map((one) => one.trim()).filter(Boolean)
-  if (!root || !files.length) fail('Uso: ops review-read <raíz-del-repositorio> --files <a,b> [--label review]', USAGE)
+  const service = cli.value('--service')
+  if ((!given && !service) || !files.length) {
+    fail('Uso: ops review-read <raíz-del-repositorio>|--service <servicio> --files <a,b> [--label review]', USAGE)
+  }
+  const { root, why } = given ? { root: given } : rootOf(service)
+  if (!root) { console.log(JSON.stringify({ found: false, why })); process.exitCode = REFUSED; return }
   const session = cli.value('--session') || process.env.CLAUDE_CODE_SESSION_ID || ''
   let result
   try {

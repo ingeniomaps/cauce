@@ -148,8 +148,8 @@ test('las dos listas se leen de su sección, y la viñeta que no encaja se ve', 
   fs.cpSync(TEMPLATE_PLANNING, planning, { recursive: true })
   const file = path.join(planning, RC.FILE)
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
-    .replace(/\|---\|---\|---\|---\|\n/,
-      '|---|---|---|---|\n| deps | mensual | 2026-01-01 | Actualizar. _Aceptación: verde._ (service: .) |\n')
+    .replace(/\|---\|---\|---\|---\|---\|\n/,
+      '|---|---|---|---|---|\n| deps | mensual | 2026-01-01 | Actualizar. _Aceptación: verde._ (service: .) |\n')
     .replace(/## Postergaciones/,
       '## Postergaciones\n\n- **deps** 2026-02-10 — Esperando el release.\n- me olvidé de deps\n'))
 
@@ -212,8 +212,8 @@ test('context nombra la recurrencia vencida, y sólo la vencida', () => {
   fs.cpSync(TEMPLATE_PLANNING, planning, { recursive: true })
   const file = path.join(planning, RC.FILE)
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(
-    /\|---\|---\|---\|---\|\n/,
-    '|---|---|---|---|\n'
+    /\|---\|---\|---\|---\|---\|\n/,
+    '|---|---|---|---|---|\n'
       + '| deps | mensual | 2026-01-01 | Actualizar. _Aceptación: verde._ (service: .) |\n'
       + '| lejana | anual | 2999-01-01 | Mirar. _Aceptación: verde._ (service: .) |\n',
   ))
@@ -253,8 +253,10 @@ test('cada fila de ejemplo del molde, descomentada, deja check sin errores', () 
     const file = path.join(planning, RC.FILE)
     const text = fs.readFileSync(file, 'utf8')
     const row = text.match(new RegExp(`^\\| ${id} .*$`, 'm'))[0]
-    fs.writeFileSync(file, text.replace(`${row}\n`, '').replace('|---|---|---|---|\n', `|---|---|---|---|\n${row}\n`))
+    const rule = '|---|---|---|---|---|\n'
+    fs.writeFileSync(file, text.replace(`${row}\n`, '').replace(rule, `${rule}${row}\n`))
     // Sólo las de RECURRING: la copia suelta del molde no trae `integrations/`, y eso es del montaje.
+    assert.ok(RC.read(planning).rows.some((one) => one.id === id), `${id} quedó en la tabla`)
     const check = JSON.parse(run(['check', planning, '--json']).stdout)
     assert.deepEqual(check.errors.filter((one) => /RECURRING/.test(one)), [], `${id} descomentada no rompe check`)
   }
@@ -281,4 +283,37 @@ test('una fila sin nombre y una celda vacía se rechazan diciendo cuál es', () 
   assert.deepEqual(errors({ id: '' }),
     ['RECURRING.md (fila sin nombre): el identificador va en minúsculas, sin espacios'])
   assert.deepEqual(errors({ task: '' }), ['RECURRING.md x: la celda no arma una línea de tarea'])
+})
+
+// Caso 664: la quinta celda, opcional, viaja a cada línea que nombra la fila.
+test('quien mira una fila sale con ella en lo que la avisa, y sin la celda no sale nada', () => {
+  const planning = path.join(tempRoot('cauce-recurring-owner-'), 'planning')
+  fs.cpSync(TEMPLATE_PLANNING, planning, { recursive: true })
+  const file = path.join(planning, RC.FILE)
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(
+    /\| Tarea y aceptación observable \| Quién \|\n\|---\|---\|---\|---\|---\|\n/,
+    '| Tarea y aceptación observable | Quién |\n|---|---|---|---|---|\n'
+      + '| deps | mensual | 2026-01-01 | Actualizar. _Aceptación: verde._ (service: .) | quien lidera backend |\n'
+      + '| costos | mensual | 2026-01-01 | Mirar. _Aceptación: verde._ (service: .) |\n'
+      + '| lejana | anual | 2999-01-01 | Mirar. _Aceptación: verde._ (service: .) | quien lleva producto | otra |\n',
+  ))
+  assert.equal(RC.read(planning).rows.find((one) => one.id === 'deps').owner, 'quien lidera backend')
+
+  const check = JSON.parse(run(['check', planning, '--json']).stdout)
+  assert.deepEqual(check.errors.filter((one) => /RECURRING/.test(one)), [])
+  assert.ok(check.warnings.some((one) => /deps vencida .* — la mira quien lidera backend$/.test(one)))
+  assert.ok(check.warnings.some((one) => /costos vencida .*\)$/.test(one)), 'sin la celda, la línea de antes')
+
+  const context = run(['context', planning])
+  assert.match(context.stdout, /^DUE {4}deps: vencida hace \d+ día\(s\) — la mira quien lidera backend$/m)
+  assert.match(context.stdout, /^DUE {4}costos: vencida hace \d+ día\(s\)$/m)
+  const listed = run(['recurring', planning]).stdout
+  assert.match(listed, /deps .* — la mira quien lidera backend$/m)
+  assert.doesNotMatch(listed.split('\n').find((one) => /costos/.test(one)), /la mira/)
+  // La que no venció también la nombra, y con una sexta celda manda la quinta.
+  assert.match(listed, /^OK {3}lejana .* — la mira quien lleva producto$/m)
+  const json = JSON.parse(run(['recurring', planning, '--json']).stdout)
+  assert.deepEqual(json.map((one) => one.owner), ['quien lidera backend', '', 'quien lleva producto'])
+  const seen = JSON.parse(run(['context', planning, '--json']).stdout).recurring
+  assert.deepEqual(seen.map((one) => one.owner), ['quien lidera backend', ''])
 })

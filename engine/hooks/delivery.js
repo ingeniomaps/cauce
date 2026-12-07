@@ -5,9 +5,9 @@
 // una forma reconocible en un comando (caso 025). Para `gh` eso no es así, y dos instancias construyeron este
 // mismo guard por su cuenta; una de ellas, después de dos merges que nadie había autorizado.
 //
-// Son reglas «con salida» de `destructive`: frenan y se destraban como el resto —el diálogo de Claude Code,
-// una orden en el chat, o la línea exacta en `.ops-approval`—. La orden nombra el comando, salvo para mergear,
-// cerrar o reabrir un PR, que se piden con sus palabras (`ordersPull`). Lo que se gobierna es una lista, no todo lo
+// Son reglas «con salida» de `destructive`: frenan y se destraban como el resto —el diálogo de Claude Code, la
+// respuesta al bloqueo, o la línea exacta en `.ops-approval`—. Mergear, cerrar o reabrir un PR se ordena además con
+// sus palabras (`ordersPull`). Lo que se gobierna es una lista, no todo lo
 // que pudiera desplegar: un deploy hecho con un script propio no tiene forma hasta que el proyecto la declara en
 // `deployCommands`.
 
@@ -15,7 +15,7 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { configOf, cwdOf, opsRoot } = require('./input')
 const { apiActs } = require('./github-api')
-const { namedCommand } = require('./chat')
+const { confirmedOnly } = require('./chat')
 const { ordersPull } = require('./orders')
 const { masked, PROGRAM_PATH } = require('./quoting')
 
@@ -89,7 +89,7 @@ function rewrittenPull(line) {
 }
 
 // Lo mismo, pedido a la API (caso 539).
-const API = { items: (command) => [...new Set(apiActs(command).map((one) => one.text))], asked: namedCommand }
+const API = { items: (command) => [...new Set(apiActs(command).map((one) => one.text))], asked: confirmedOnly }
 const API_ACT = 'pide a la API de GitHub un acto que R10 deja a una persona —mergear, aprobar, cerrar o comentar un '
   + 'PR, disparar un workflow, publicar una release o mover una rama—, igual que su subcomando de `gh`.'
 
@@ -241,7 +241,7 @@ function destination(input) {
   return [[new RegExp(AT + String.raw`${GH_REPO}\s+pr\s+(?:create|new)\b`),
     `'gh pr create' ${what}. R10 dice que lo que se publica va al repositorio en el que se trabaja —en un fork, el `
       + 'fork—, y saltar al original se pide.',
-    { items: (command) => [...new Set(items(command))], asked: namedCommand }, GH]]
+    { items: (command) => [...new Set(items(command))], asked: confirmedOnly }, GH]]
 }
 
 // En la forma de la tabla de `destructive`, que describe `rulesOf` (`shell.js`): todas tienen salida y todas publican.

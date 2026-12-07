@@ -25,6 +25,7 @@ const { beyond, reached, removed, refusal, inTemp } = require('./boundary')
 const LS = require('./line-scope')
 const GI = require('./git-internals')
 const AP = require('./approval')
+const CHAT = require('./chat')
 const { publish } = require('./push')
 const { selfApprovalShell } = require('./self-approval')
 const { deliveryRules, namesRepo, GH, DIR } = require('./delivery')
@@ -261,7 +262,8 @@ function destructive(input) {
     const asked = items.filter((one) => loose.has(one) || !(filed.has(one) || whole.some((line) => filed.has(line))))
     // Publicar vale para el turno de la orden o del «dale» y no se concede, como el push y por lo mismo (`push.js`).
     // Concedido, sobrevivía a un «pará» o a «no despliegues nada» (casos 524 y 527).
-    const reads = parts ? by.asked : AP.namedCommand
+    // Lo que se lee por partes —un PR por su número— se ordena; un destructivo o un deploy se confirma.
+    const reads = parts ? by.asked : CHAT.confirmedOnly
     const held = !open ? items
       : publishes ? AP.pendingNow('', asked, input, reads, { logged: true }) : AP.pending('', asked, input, reads)
     if (!held.length) continue

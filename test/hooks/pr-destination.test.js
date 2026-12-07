@@ -132,7 +132,9 @@ test('se aprueba como el resto: por el chat, o con la línea en .ops-approval', 
   const create = 'gh pr create --repo org/app --base develop --fill'
   const chat = chatSession()
   try {
-    assert.doesNotThrow(() => execute('destructive', chat.says(`corré ${create}`)(run(app, create))))
+    // Pedirlo no alcanza: se confirma respondiendo al bloqueo (caso 658).
+    blocked('destructive', chat.says(`corré ${create}`)(run(app, create)), FOREIGN)
+    assert.doesNotThrow(() => execute('destructive', chat.says('dale')(run(app, create))))
   } finally { chat.close() }
   blocked('destructive', run(app, create), FOREIGN)
   assert.deepEqual(pasteApproval(root, messageOf('destructive', run(app, create))), ['gh pr create --repo org/app'])

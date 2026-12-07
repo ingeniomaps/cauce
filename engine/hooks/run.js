@@ -24,7 +24,9 @@ const { runtimeWrites, runtimeShell } = require('./runtime')
 const { lineCommand } = require('./line-command')
 const { jiraAdf } = require('./jira')
 const { mcpWrites, mcpGranted } = require('./mcp-writes')
+const { secretsGranted } = require('./secrets-granted')
 const { testWorkers } = require('./workers')
+const { waitLoop } = require('./wait-loop')
 const { comments } = require('./comments')
 const { liveCommit } = require('./live-commit')
 const { aiSignature } = require('./ai-signature')
@@ -99,7 +101,9 @@ const guards = {
   'jira-adf': jiraAdf,
   'mcp-writes': mcpWrites,
   'mcp-granted': mcpGranted,
+  'secrets-granted': secretsGranted,
   'test-workers': testWorkers,
+  'wait-loop': waitLoop,
   comments,
   chat: chat.record,
   'rules-notice': rulesNotice,
@@ -112,12 +116,13 @@ const hookGroups = {
   'pre-shell': ['tree-publish', 'destructive', 'git-add', 'dependencies', 'governance', 'live-commit', 'ai-signature',
     'comments', 'verify',
     'shell-boundary', 'secrets-shell', 'test-evidence-shell', 'ops-config-shell', 'runtime-shell', 'line-command',
-    'test-workers'],
+    'test-workers', 'wait-loop'],
   'pre-files': ['secrets', 'generated', 'workspace-boundary', 'engine', 'migrations',
     'integration-snapshot', 'test-evidence', 'plan-first', 'ops-config', 'runtime'],
   'pre-read': ['secrets-read'],
   'pre-mcp': ['jira-adf', 'mcp-writes'],
   'post-mcp': ['mcp-granted'],
+  'post-read': ['secrets-granted'],
   prompt: ['chat'],
   // Aparte de `prompt`: lo que `chat` imprime se descarta, y lo de éste es justo lo que tiene que llegar.
   'prompt-notice': ['rules-notice'],
@@ -194,6 +199,11 @@ const hookMetadata = [
     purpose: 'Frena jest o vitest llamados sin cota de workers, que lanzan tantos procesos como núcleos.',
   },
   {
+    name: 'wait-loop',
+    event: 'PreToolUse · shell',
+    purpose: 'Frena un bucle que espera con pgrep -f, que se encuentra a sí mismo y no termina nunca.',
+  },
+  {
     name: 'jira-adf',
     event: 'PreToolUse · mcp',
     purpose: 'Frena editar por MCP la descripción de una tarjeta de Jira en markdown, que aplana el ADF.',
@@ -211,10 +221,16 @@ const hookMetadata = [
       + 'alguien la aprobó; no frena nada.',
   },
   {
+    name: 'secrets-granted',
+    event: 'PostToolUse · read, shell',
+    purpose: 'Deja concedida el resto de la sesión la credencial que secrets-read o secrets-shell frenan y que igual '
+      + 'se leyó, porque alguien la aprobó; no frena nada.',
+  },
+  {
     name: 'secrets-shell',
     event: 'PreToolUse · shell',
-    purpose: 'Bloquea leer o escribir por shell una credencial conocida o declarada; lo que la persona pidió en '
-      + 'el chat pasa.',
+    purpose: 'Bloquea leer o escribir por shell una credencial conocida o declarada; lo que la persona confirma '
+      + 'pasa.',
   },
   {
     name: 'ops-config',
@@ -292,8 +308,8 @@ const hookMetadata = [
   {
     name: 'chat',
     event: 'UserPromptSubmit / BeforeAgent',
-    purpose: 'Registra el mensaje de la persona: lo que nombró o aprobó en el chat pasa sin archivo. Nunca '
-      + 'bloquea.',
+    purpose: 'Registra el mensaje de la persona: lo que nombró o confirmó en el chat pasa sin archivo, y lo que no se '
+      + 'deshace sólo confirmado. Nunca bloquea.',
   },
   {
     name: 'rules-notice',

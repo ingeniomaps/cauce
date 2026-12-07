@@ -57,10 +57,10 @@ test('guard-destructive bloquea pérdida o publicación y permite lecturas', () 
   }
 })
 
-// Hasta 0.83.0 estas reglas no tenían ninguna salida —ni variable, ni línea en el archivo, ni «dale»—, así
-// que `docker compose down` pedido con todas las letras se frenaba igual que si lo hubiera decidido el
-// agente (caso 117). Las de R8 no entran acá: reescribir historia publicada y `rm -r` sobre la raíz o el
-// home siguen sin salida, y por qué está escrito en `destructive`.
+// Hasta 0.83.0 estas reglas no tenían ninguna salida —ni variable, ni línea en el archivo, ni «dale»—, así que `docker
+// compose down` se frenaba igual que si lo hubiera decidido el agente (caso 117). La salida es el «dale» o el diálogo,
+// no el pedido (caso 658). Las de R8 no entran acá: reescribir historia publicada y `rm -r` sobre la raíz o el home
+// siguen sin salida, y por qué está escrito en `destructive`.
 test('destructive deja pasar lo que la persona pidió, y sigue cerrado en lo que R8 prohíbe', () => {
   const runs = (command) => ({ tool_input: { command } })
   const published = publishedRepo('ops-amend-cerrado-')
@@ -73,9 +73,11 @@ test('destructive deja pasar lo que la persona pidió, y sigue cerrado en lo que
       ['docker system prune', /limpieza global de Docker/],
       ['git restore .', /no sólo lo que estás mirando/],
     ]) {
-      // Sin nadie que lo haya pedido se frena como siempre: lo que cambia es que ahora hay salida.
+      // Sin nadie que lo haya pedido se frena como siempre: lo que cambia es que ahora hay salida. Desde el 658 la
+      // salida es confirmarlo al bloqueo: pedirlo lo nombra, y un destructivo no pasa por nombrarlo.
       blocked('destructive', runs(command), reason)
-      assert.doesNotThrow(() => execute('destructive', chat.says(`corré ${command}`)(runs(command))), command)
+      blocked('destructive', chat.says(`corré ${command}`)(runs(command)), reason)
+      assert.doesNotThrow(() => execute('destructive', chat.says('dale')(runs(command))), command)
     }
   } finally { chat.close() }
 

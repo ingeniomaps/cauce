@@ -34,6 +34,10 @@ test('las rutas de lo que Review abrió llegan a DONE relativas a su raíz', asy
   ])).seen, ['servicio/src/alta.go', 'git -C servicio diff HEAD~1', 'servicio:12', 'web/src/a.ts',
     'web', 'planning/rules/security.md', 'AGENTS.md', '.', 'cd . && ls',
     'diff "servicio/a.go" (servicio/b.go)', 'servicio/a.go y servicio/b.go'])
+  // Los llamadores que quien revisa declara viajan con la misma forma (caso 652).
+  assert.match((await reviewed(SIDECAR, [`${ROOT}/api/a.go`],
+    { review: { callers: ['/srv/acme+co/web/src/a.ts:4 llama a POST /alta', 42] } })).fact,
+  / · llamadores: web\/src\/a\.ts:4 llama a POST \/alta \| 42/)
   // Con el producto en la misma carpeta que la instancia, el código va por el servicio y planning no.
   assert.deepEqual((await reviewed(['main → .'], [`${ROOT}/src/a.js`, `${ROOT}/planning/done/T-0.md`, ROOT])).seen,
     ['main/src/a.js', 'planning/done/T-0.md', 'main'])
