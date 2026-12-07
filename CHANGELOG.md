@@ -315,6 +315,12 @@ diseño — eso vive en el commit y en el código.
 - **En Antigravity, lo irreversible se sigue confirmando con la respuesta al bloqueo** (caso 666). Se decidió no pedir
   el diálogo con `force_ask`: medido en `agy` 1.5.25, el modo `toolPermission: always-proceed` lo aprueba sin preguntar
   y el hook no ve en qué modo corre, así que ahí dejaría pasar todo lo que hoy frena. `deny` frenó en los tres modos.
+- **El push a la rama viva se confirma con tu clic o tu sí** (caso 668). «Subí main a origin» frenaba y ni la respuesta
+  ni el clic lo destrababan: había que pegar una línea en `.ops-approval` o nombrar la rama en
+  `runner.pushToLiveBranches`. Ahora frena una vez, nombrando remoto y repositorio, y pasa con el clic o con tu
+  respuesta al bloqueo. El sí no se hereda a tus mensajes siguientes. Sin una persona que conteste —un rol lanzado, un
+  recorrido, CI—, y para `--all` o para borrar la rama viva, sigue frenando como antes. El subagente sigue sin publicar.
+  R10 y `AGENTS.md` lo dicen.
 - **En el árbol de tareas, un commit o un push a mano se frenan siempre** (caso 629). El árbol lo publica `ops tasks
   sync --now`, que antes comprueba que lo que sale sea tuyo, pase `check` y no traiga un secreto; un `git commit` o un
   `git push` a mano no pasaban por nada de eso, y con `runner.allowPush` o una orden en el chat publicaban lo ajeno. Un

@@ -410,6 +410,6 @@ function grantedIn(root) {
   return [...found].sort()
 }
 
-module.exports = { DIR, record, recordPath, delegated, said, wordsOf, authorized, unauthorized, unauthorizedNow, hold,
-  grantedIn, grantRan, placed, spokenOf, isPush, refuses, misread, namedUnasked, namedCommand, CLAUSE, HALT,
-  NEGATION, confirmedOnly, readOf }
+module.exports = { DIR, record, recordPath, delegated, said, present, wordsOf, authorized, unauthorized,
+  unauthorizedNow, hold, grantedIn, grantRan, placed, spokenOf, isPush, refuses, misread, namedUnasked, namedCommand,
+  CLAUSE, HALT, NEGATION, confirmedOnly, readOf }

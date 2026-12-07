@@ -306,8 +306,9 @@ Publicar es lo único de todo eso que este proyecto puede habilitar, y `runner.a
 `ops.config.json` es la autorización que R10 pide para las ramas de trabajo. La rama viva —`main`,
 `master`, la rama por defecto del remoto o las que el proyecto declara en `runner.liveBranches`, como
 `develop` o `production` con GitFlow— no la alcanza si el proyecto no la nombra en
-`runner.pushToLiveBranches`, y un subagente no publica con ningún permiso —salvo `ops claim`, `ops done` y
-`ops review` en el árbol de tareas, que publican por el canal de la clave `tasks` (R10)—. Sin la llave, pasa el push
+`runner.pushToLiveBranches`: se confirma cada vez, con tu clic o tu sí, y frena sin salida donde no hay quien
+conteste —un rol lanzado, un recorrido, CI— o si publica todas las ramas o borra la viva. Ahí sigue haciendo falta la
+llave o la línea en `.ops-approval`. Un subagente no publica con ningún permiso —salvo `ops claim`, `ops done` y `ops review` en el árbol de tareas, que publican por el canal de la clave `tasks` (R10)—. Sin la llave, pasa el push
 que la persona pide en el chat nombrando el remoto y la rama, o el que ella confirma cuando se frena.
 Reescribir historia publicada no entra en el trato: un `push --force` se frena con la llave prendida o
 apagada.

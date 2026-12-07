@@ -92,8 +92,8 @@ test('dentro de un grupo, un bloqueo de verdad le gana a una pregunta', () => {
     const both = { cwd: root, tool_input: { command: 'git push origin feat/x && git add -A' } }
     assert.throws(() => executeAll(['pre-shell'], call(both)),
       (error) => error.blocked && !error.ask && /git add/.test(error.message))
-    // Y un bloqueo que no se aprueba con un sí no se vuelve pregunta.
-    const live = { cwd: root, tool_input: { command: 'git push origin main' } }
+    // Y un bloqueo que no se aprueba con un sí no se vuelve pregunta: borrar la rama viva (caso 668).
+    const live = { cwd: root, tool_input: { command: 'git push origin :main' } }
     assert.throws(() => executeAll(['pre-shell'], call(live)), (error) => error.blocked && !error.ask)
   } finally { chat.close() }
 })
