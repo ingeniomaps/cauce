@@ -305,6 +305,9 @@ diseño — eso vive en el commit y en el código.
 - **La respuesta a un bloqueo se sigue leyendo entera** (caso 659). Se decidió no aprobar por la primera cláusula:
   aprobaba «sí, pero no ahora» y «dale, mejor no». Un sí que trae un «no» o una pregunta no aprueba, y el bloqueo
   siguiente lo dice (caso 631). Lo que cambió es qué se confirma: los casos 657 y 658.
+- **En Antigravity, lo irreversible se sigue confirmando con la respuesta al bloqueo** (caso 666). Se decidió no pedir
+  el diálogo con `force_ask`: medido en `agy` 1.5.25, el modo `toolPermission: always-proceed` lo aprueba sin preguntar
+  y el hook no ve en qué modo corre, así que ahí dejaría pasar todo lo que hoy frena. `deny` frenó en los tres modos.
 - **En el árbol de tareas, un commit o un push a mano se frenan siempre** (caso 629). El árbol lo publica `ops tasks
   sync --now`, que antes comprueba que lo que sale sea tuyo, pase `check` y no traiga un secreto; un `git commit` o un
   `git push` a mano no pasaban por nada de eso, y con `runner.allowPush` o una orden en el chat publicaban lo ajeno. Un
