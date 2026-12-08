@@ -1,7 +1,8 @@
 'use strict'
 
 // Qué archivos del diff leyó de verdad quien revisó en `/autobuild`, según su transcripción y no según lo que declaró
-// en `opened` (caso 549). Sólo Claude Code deja esa transcripción; en otro runner no hay nada que leer y se dice.
+// en `opened` (caso 549), y con `--rules` qué reglas de las que declaró leyó enteras (caso 676). Sólo Claude Code deja
+// esa transcripción; en otro runner no hay nada que leer y se dice.
 //
 // La forma del `.jsonl` no es una API documentada: está medida en Claude Code 2.1.330 sobre siete corridas reales —
 // `<proyectos>/<carpeta>/<sesión>/subagents/workflows/<recorrido>/journal.jsonl`, con `label` y `agentId`, y al lado
@@ -76,30 +77,35 @@ function succeeded(entries) {
 const READERS = /^(?:cat|sed|head|tail|nl|less)$/
 // Una ruta del comando contra la del archivo, literal o como glob, desde la raíz o desde la carpeta en que corrió.
 const names = (word, file, root, cwd) => {
-  const target = path.join(root, file)
+  const target = path.resolve(root, file)
   const candidates = [path.resolve(cwd || root, word), path.resolve(root, word)]
   return candidates.some((one) => one === target || (/[*?[]/.test(word) && path.matchesGlob(target, one)))
 }
 
-function readsOf(call, files, root) {
+// Con `whole`, sólo lo leído entero: un Read sin ventana o un `cat`, porque una regla a medias es lo que se busca.
+function readsOf(call, files, root, whole = false) {
   const found = {}
   if (call.name === 'Read' && call.input.file_path) {
+    if (whole && (call.input.offset > 1 || call.input.limit !== undefined)) return found
     const opened = path.resolve(root, call.input.file_path)
-    for (const file of files) if (opened === path.join(root, file)) found[file] = 'read'
+    for (const file of files) if (opened === path.resolve(root, file)) found[file] = 'read'
     return found
   }
   if (call.name !== 'Bash' || typeof call.input.command !== 'string') return found
-  for (const piece of call.input.command.split(/&&|\|\||;|\|/)) {
-    const words = piece.trim().split(/\s+/).map((one) => one.replace(/^["']|["']$/g, ''))
+  const pieces = call.input.command.split(/(&&|\|\||;|\|)/)
+  for (let at = 0; at < pieces.length; at += 2) {
+    const words = pieces[at].trim().split(/\s+/).map((one) => one.replace(/^["']|["']$/g, ''))
+    // Un `cat` que sigue en una tubería no se sabe qué mostró: un `grep` o un `wc` lo recortan sin decirlo.
+    if (whole && pieces[at + 1] === '|') continue
     let cwd = root
     if (words[0] === 'git' && words[1] === '-C' && words[2]) { cwd = path.resolve(root, words[2]); words.splice(1, 2) }
-    if (READERS.test(words[0] || '')) {
+    if (whole ? words[0] === 'cat' : READERS.test(words[0] || '')) {
       for (const file of files) {
         const hit = words.slice(1).find((one) => !one.startsWith('-') && names(one, file, root, cwd))
         if (hit && !found[file]) found[file] = /[*?[]/.test(hit) ? 'glob' : 'cat'
       }
     }
-    if (words[0] === 'git' && ['diff', 'show'].includes(words[1])) {
+    if (!whole && words[0] === 'git' && ['diff', 'show'].includes(words[1])) {
       // Lo que el diff mostró, por su encabezado: sin rutas, o con un árbol limpio, puede no mostrar nada.
       for (const file of files) {
         if (!found[file] && call.output.includes(` b/${file}\n`)) found[file] = 'diff'
@@ -112,16 +118,22 @@ function readsOf(call, files, root) {
 // De más fuerte a más débil: abrirlo entero gana sobre verlo en un glob, y eso sobre ver sólo su hunk.
 const STRENGTH = ['read', 'cat', 'glob', 'diff']
 
-function contrast(transcripts, files, root) {
+const bare = (rule) => rule.split('#')[0]
+// Las reglas que el revisor declaró en `rules` (caso 676) se resuelven desde la instancia, no desde el repositorio.
+function contrast(transcripts, files, root, rules = null, base = process.cwd()) {
   const read = {}
+  const ruled = new Set()
   for (const file of transcripts) {
     for (const call of succeeded(lines(file))) {
       for (const [one, how] of Object.entries(readsOf(call, files, root))) {
         if (!read[one] || STRENGTH.indexOf(how) < STRENGTH.indexOf(read[one])) read[one] = how
       }
+      // Sin el ancla: el revisor puede nombrar la regla como cita sus `ref`, `archivo.md#R3`.
+      if (rules) for (const one of Object.keys(readsOf(call, rules.map(bare), base, true))) ruled.add(one)
     }
   }
-  return { found: true, read, unread: files.filter((file) => !read[file]) }
+  const result = { found: true, read, unread: files.filter((file) => !read[file]) }
+  return rules ? { ...result, rules_unread: rules.filter((one) => !ruled.has(bare(one))) } : result
 }
 
 // La raíz del repositorio del servicio la resuelve el motor: pedírsela a quien corre el comando dejaba el paso sin
@@ -137,10 +149,13 @@ function rootOf(service) {
 }
 
 function reviewRead(given, cli) {
-  const files = String(cli.value('--files') || '').split(',').map((one) => one.trim()).filter(Boolean)
+  const list = (flag) => String(cli.value(flag) || '').split(',').map((one) => one.trim()).filter(Boolean)
+  const files = list('--files')
+  const rules = cli.has('--rules') ? list('--rules') : null
   const service = cli.value('--service')
   if ((!given && !service) || !files.length) {
-    fail('Uso: ops review-read <raíz-del-repositorio>|--service <servicio> --files <a,b> [--label review]', USAGE)
+    fail('Uso: ops review-read <raíz-del-repositorio>|--service <servicio> --files <a,b> [--rules <a,b>] '
+      + '[--label review]', USAGE)
   }
   const { root, why } = given ? { root: given } : rootOf(service)
   if (!root) { console.log(JSON.stringify({ found: false, why })); process.exitCode = REFUSED; return }
@@ -150,7 +165,7 @@ function reviewRead(given, cli) {
     const transcripts = session ? located(session, cli.value('--label') || 'review') : null
     result = !session ? { found: false, why: 'sin CLAUDE_CODE_SESSION_ID: este runner no deja transcripción' }
       : !transcripts ? { found: false, why: `no hay transcripción de review para la sesión ${session}` }
-        : contrast(transcripts, files, path.resolve(root))
+        : contrast(transcripts, files, path.resolve(root), rules)
   } catch {
     // Sin el mensaje del error: el de `JSON.parse` cita la línea que no pudo leer, y puede ser cualquier cosa.
     result = { found: false, why: 'la transcripción no tiene la forma conocida' }

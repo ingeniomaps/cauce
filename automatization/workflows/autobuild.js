@@ -608,6 +608,7 @@ const REVIEW_READ = {
   type: 'object', additionalProperties: false, required: ['found', 'unread'],
   properties: {
     found: { type: 'boolean' }, why: { type: 'string' }, unread: { type: 'array', items: { type: 'string' } },
+    rules_unread: { type: 'array', items: { type: 'string' } },
   },
 }
 // El pedido de archivos del diff, igual para la foto de antes de Build y para lo que juzga Review: si los dos se
@@ -2485,9 +2486,11 @@ while (rounds++ < MAX_TASKS) {
       .reduce((out, from) => (from ? out.split(from).join(declared) : out), one)
     // La raíz va resuelta: el árbol de la tarea si lo hay, y si no la saca el comando del servicio (caso 656).
     const repoArg = tree && tree.path ? shellArg(tree.path) : `--service ${shellArg(declared || '.')}`
+    // Las reglas que declaró también se contrastan, enteras (caso 676): nombrarlas no es haberlas leído.
+    const declaredRules = (review.rules || []).length ? ` --rules ${shellArg(review.rules.join(','))}` : ''
     const contrasted = required.length ? await clerk(`Corré "node tools/ops.js review-read ${repoArg} `
-      + `--files ${required.join(',')}${runnerFlag()}" `
-      + `desde ${ROOT} y copiá found, why y unread de lo que `
+      + `--files ${required.join(',')}${declaredRules}${runnerFlag()}" `
+      + `desde ${ROOT} y copiá found, why, unread y rules_unread de lo que `
       + 'imprima, también si sale con 1. No abras ningún archivo ni corras otra cosa.' + WHERE,
     { schema: REVIEW_READ, label: 'review-read' }) : null
     reviewFact = `${review.verdict} por ${cast.review}, sobre `
@@ -2502,6 +2505,9 @@ while (rounds++ < MAX_TASKS) {
         : !contrasted.found ? ` · opened declarado, no comprobado (${contrasted.why || 'sin transcripción'})`
           : contrasted.unread.length ? ` · la transcripción no muestra leídos: ${contrasted.unread.join(', ')}`
             : ' · la transcripción muestra leído todo el diff'
+      if (contrasted && contrasted.found && (contrasted.rules_unread || []).length) {
+        reviewFact += ` · la transcripción no muestra leídas enteras las reglas: ${contrasted.rules_unread.join(', ')}`
+      }
     }
     // Qué superficie crítica tocó, dicho siempre: «no toca ninguna» también es lo que se miró. Y si la tabla
     // está sin declarar se dice acá, que es lo que llega a `done/`, en vez de suponer que no hay ninguna.

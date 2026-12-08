@@ -176,3 +176,44 @@ test('con --service la raíz sale de donde la instancia declara el servicio', ()
     workspaceRoots: [{ name: 'uno', path: '../uno' }, { name: 'dos', path: '../dos' }] }))
   assert.match(JSON.parse(ask('web').stdout).why, /web existe en más de un repositorio/)
 })
+
+// Caso 676. Las reglas que el revisor declaró cuentan sólo leídas enteras: a medias es justo lo que hay que ver.
+test('una regla cuenta leída entera: Read sin ventana o cat, y no un sed, una ventana, un recorte ni un hunk', () => {
+  const base = fs.realpathSync(tempRoot('cauce-review-read-rules-'))
+  const ops = path.join(base, 'ops')
+  const rules = ['entera.md', 'cat.md', 'glob/a.md', 'desde-1.md', 'ancla.md#R3', 'sed.md', 'ventana.md', 'nunca.md#R1',
+    'negada.md', 'recortada.md', 'filtrada.md', 'desde-5.md', 'absoluta.md']
+    .map((one) => `planning/rules/${one}`)
+  const at = (one) => path.join(ops, one)
+  const home = tempRoot('cauce-review-read-home-')
+  const projects = path.join(home, '.claude', 'projects')
+  fs.mkdirSync(projects, { recursive: true })
+  fs.cpSync(project('s7', 'wf_7', [['g1', 'review', [
+    { call: use('Read', { file_path: at(rules[0]) }) },
+    { call: use('Bash', { command: `cat ${rules[1]}` }) },
+    { call: use('Bash', { command: 'cat planning/rules/glob/*.md' }) },
+    { call: use('Read', { file_path: at(rules[3]), offset: 1 }) },
+    { call: use('Bash', { command: 'cat planning/rules/ancla.md' }) },
+    { call: use('Bash', { command: `cat ${at('planning/rules/absoluta.md')}` }) },
+    { call: use('Bash', { command: `sed -n 1,40p ${rules[5]}` }) },
+    { call: use('Read', { file_path: at(rules[6]), offset: 1, limit: 30 }) },
+    { call: use('Bash', { command: 'git diff -- planning/rules/nunca.md' }), output: DIFF('planning/rules/nunca.md') },
+    { call: use('Read', { file_path: at(rules[8]) }), denied: true },
+    { call: use('Bash', { command: `cat ${rules[9]} | head -20` }) },
+    { call: use('Bash', { command: `cat ${rules[10]} | grep R3` }) },
+    { call: use('Read', { file_path: at(rules[11]), offset: 5 }) },
+  ]]]), projects, { recursive: true })
+  const root = repo()
+  fs.mkdirSync(ops)
+  const out = run(['review-read', root, '--files', 'src/sum.js', '--rules', rules.join(','), '--session', 's7'], ops,
+    { HOME: home })
+  assert.equal(out.status, 0, out.stderr)
+  assert.deepEqual(JSON.parse(out.stdout).rules_unread, rules.slice(5, -1))
+  // Sin --rules la salida es la de antes, y una regla absoluta vale igual.
+  assert.equal('rules_unread' in JSON.parse(run(['review-read', root, '--files', 'src/sum.js', '--session', 's7'], ops,
+    { HOME: home }).stdout), false)
+  const absolute = run(['review-read', root, '--files', 'src/sum.js', '--rules', `${at(rules[0])},${at(rules.at(-1))}`,
+    '--session', 's7'], root,
+    { HOME: home })
+  assert.deepEqual(JSON.parse(absolute.stdout).rules_unread, [])
+})

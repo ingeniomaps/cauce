@@ -167,3 +167,19 @@ test('sin archivos en el diff no se pregunta por la transcripción', async () =>
   const run = await runFlow({ [KEY.review]: passes(approves()) })
   assert.ok(!run.asked.some((key) => key.endsWith('|review-read')))
 })
+
+// Caso 676. Las reglas que la revisión nombra viajan al contraste, y las que no muestra leídas enteras llegan al hecho.
+test('el hecho de revisión dice qué reglas declaradas no muestra leídas enteras la transcripción', async () => {
+  const ruled = { ...approves('api/alta.go'), rules: ['planning/rules/system/process.md', 'planning/rules/propia.md'] }
+  const run = await runFlow({ ...DIFF, [KEY.review]: passes(ruled),
+    'Review|review-read': { found: true, unread: [], rules_unread: ['planning/rules/propia.md'] } })
+  ranToEnd(run.result)
+  const ask = (run.prompts.find((one) => one.key === 'Review|review-read') || {}).prompt || ''
+  assert.match(ask, /--rules planning\/rules\/system\/process\.md,planning\/rules\/propia\.md/)
+  assert.match(doneFacts(run), /review=[^;]*no muestra leídas enteras las reglas: planning\/rules\/propia\.md/)
+  const whole = await runFlow({ ...DIFF, [KEY.review]: passes(ruled),
+    'Review|review-read': { found: true, unread: [], rules_unread: [] } })
+  assert.doesNotMatch(doneFacts(whole), /leídas enteras/)
+  const bare = await runFlow({ ...DIFF, [KEY.review]: passes(approves('api/alta.go')) })
+  assert.doesNotMatch((bare.prompts.find((one) => one.key === 'Review|review-read') || {}).prompt || '', /--rules/)
+})

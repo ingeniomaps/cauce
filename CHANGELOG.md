@@ -300,6 +300,10 @@ diseño — eso vive en el commit y en el código.
   un repo de producto, ni pisa lo que ya estaba o se editó allá. Retira lo que se queda sin fuente o sin runners que lo
   usen, y `doctor` avisa lo que falta, quedó atrás o se apartó. Sólo en sidecar y donde git no versiona esa carpeta;
   la configuración del runner queda afuera.
+- **`ops review-read --rules` contrasta las reglas que el revisor declara** (caso 676). Devuelve `rules_unread`
+  con las que la transcripción no muestra leídas enteras —un Read sin ventana o un `cat` de su ruta—, y `autobuild` lo
+  anota en el hecho de revisión que llega a `done/`, como ya hacía con los archivos del diff. No frena. Sobre una corrida
+  real, un revisor que declaró seis reglas había abierto entera una sola.
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su
