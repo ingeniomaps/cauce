@@ -1,7 +1,7 @@
 'use strict'
 
 // Qué archivos del diff leyó de verdad quien revisó en `/autobuild`, según su transcripción y no según lo que declaró
-// en `opened` (caso 549), y con `--rules` qué reglas de las que declaró leyó enteras (caso 676). Sólo Claude Code deja
+// en `opened` (caso 549), y con `--rules` qué reglas de las que declaró leyó enteras (caso 684). Sólo Claude Code deja
 // esa transcripción; en otro runner no hay nada que leer y se dice.
 //
 // La forma del `.jsonl` no es una API documentada: está medida en Claude Code 2.1.330 sobre siete corridas reales —
@@ -119,7 +119,7 @@ function readsOf(call, files, root, whole = false) {
 const STRENGTH = ['read', 'cat', 'glob', 'diff']
 
 const bare = (rule) => rule.split('#')[0]
-// Las reglas que el revisor declaró en `rules` (caso 676) se resuelven desde la instancia, no desde el repositorio.
+// Las reglas que el revisor declaró en `rules` (caso 684) se resuelven desde la instancia, no desde el repositorio.
 function contrast(transcripts, files, root, rules = null, base = process.cwd()) {
   const read = {}
   const ruled = new Set()

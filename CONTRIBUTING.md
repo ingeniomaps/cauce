@@ -54,6 +54,13 @@ El número se lee, no se calcula: sale del encabezado más nuevo del `CHANGELOG.
 decide. Un workflow abre solo el PR que sincroniza `package.json`; al mergearlo, el tag dispara la
 publicación. Nadie publica a mano.
 
+## Contar lo que construiste
+
+Si hiciste un proyecto con Cauce, el formulario
+[«Lo construí con Cauce»](https://github.com/ingeniomaps/cauce/issues/new?template=built-with-cauce.yml)
+lo propone para la lista del [`README.md`](README.md). Quien mantiene el repositorio lo revisa y, si lo
+aprueba, agrega la línea por PR —nombre, enlace y la descripción de una línea— y cierra el issue.
+
 ## Reportar un problema
 
 Un bug o una idea, en los [issues](https://github.com/ingeniomaps/cauce/issues). Una vulnerabilidad

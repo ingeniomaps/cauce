@@ -3,7 +3,7 @@
 // Leer o escribir una credencial por shell. `secrets-read` mira la herramienta de lectura del runner, y un `cat .env`
 // no pasa por ella: en Claude lo tapaba una regla nativa `permissions.deny`, que además frenaba lo que la
 // persona pedía, y en los otros runners no lo tapaba nada (caso 104). Esto lo mira donde pasan todos los
-// comandos, con la misma salida que el resto: lo que la persona pidió en el chat pasa.
+// comandos, con la misma salida que la herramienta de lectura: un clic, la respuesta al bloqueo o `.ops-approval`.
 //
 // Como todo lo que lee el texto de un comando, frena la forma habitual y no un script decidido: un nombre
 // armado en una variable o un `grep -r` sobre la carpeta sin nombrar el archivo pasan.
@@ -104,6 +104,16 @@ function readingOf(words, verb, base) {
   }
   if (name === 'git' && gitNamesOnly(rest)) return null
   return installed(verb, base) ? 'words' : null
+}
+
+// Lo que un tramo lee por su entrada: el destino de cada `<` o `<>`, y nada más del tramo, así que el pedido entre
+// comillas de `codex exec "…" < /dev/null` no es una ruta (caso 667). Lo escapado y lo entrecomillado se saltean
+// enteros: `echo "a < .env"` no redirige. `<<`, `<<<` y `<&` no nombran un archivo, y `<(` lo lee `pieces`.
+const INPUT = new RegExp(String.raw`\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'|(?<![<>])<>?(?![<(&])\s*`
+  + String.raw`((?:\\[\s\S]|"[^"]*"|'[^']*'|[^\s;|&<>()\\])+)`, 'g')
+function inputsOf(piece) {
+  return [...piece.matchAll(INPUT)].filter((match) => match[1])
+    .map((match) => match[1].replace(/\\([\s\S])|"([^"]*)"|'([^']*)'/g, '$1$2$3'))
 }
 
 // Los argumentos enteros de un tramo, sin comillas, y el valor de un `--opción=valor` o de una asignación —el programa
@@ -278,14 +288,17 @@ const wordsOf = (piece) => piece.trim().replace(/^(?:(?:then|else|elif|if|do|whi
 
 // Los comandos de un tramo: el de afuera y el de cada sustitución, que se lee hasta el final del tramo porque su `)`
 // puede estar entre comillas. Lo que sigue al primer `)` se le pasa además al de afuera, con la sustitución como un
-// valor sin resolver: en `cat "$(pwd)/.env"` la ruta la lee `cat`, no `pwd`.
+// valor sin resolver: en `cat "$(pwd)/.env"` la ruta la lee `cat`, no `pwd`. Sin `)` no era una sustitución sino
+// texto —`grep '<(' .env`—, y vuelve entero al de afuera.
 function pieces(segment) {
-  const parts = segment.split(/(\$\(|`)/)
+  // `<(…)` y `>(…)` corren su comando como `$(…)`: `done < <(cat .env)` lee la credencial ahí adentro.
+  const parts = segment.split(/(\$\(|[<>]\(|`)/)
   const found = [parts[0]]
   for (let at = 2; at < parts.length; at += 2) {
     found.push(parts[at])
-    const close = parts[at - 1] === '$(' ? parts[at].indexOf(')') : -1
+    const close = parts[at - 1] !== '`' ? parts[at].indexOf(')') : -1
     if (close >= 0) found[0] += `$_${parts[at].slice(close + 1)}`
+    else if (parts[at - 1] !== '`') found[0] += parts[at - 1] + parts[at]
   }
   return found
 }
@@ -337,8 +350,9 @@ function readTokens(command, cwd, depth = 0) {
       if (/^\s*(?:else|elif)\b/.test(piece) && base !== cwd) base = null
       const verb = verbOf(words)
       if (verb === 'cd') pending = scoped ? null : moved(base, words[words.indexOf(verb) + 1])
-      const asks = onlyAsks(words, verb) && !/<|>\(/.test(piece)
-      const reading = asks ? null : /<(?![<(])/.test(piece) ? 'all' : readingOf(words, verb, base)
+      const asks = onlyAsks(words, verb) && !/</.test(piece)
+      const reading = asks ? null : readingOf(words, verb, base)
+      for (const token of inputsOf(piece)) found.set(`${base}\0${token}`, { token, base })
       // Lo que va después de `>` es el destino, no lo que se lee: `cat > .npmrc` escribe, y eso lo juzga
       // `writtenCredentials` como escritura (caso 402).
       const read = withoutPattern(piece, verb).replace(REDIRECT, ' ')
@@ -371,11 +385,11 @@ function writtenCredentials(input, command) {
   // una credencial.
   for (const { raw, base } of writes(command, cwdOf(input))) {
     if (SETUP_ENV.test(path.basename(raw))) continue
-    // Bajo un `cd` que no se resuelve no se sabe dónde cae, y una aprobación por archivo no tendría qué ruta nombrar:
-    // se juzga por el nombre, que es lo que decide, y pasa sólo si la persona lo pidió en el chat nombrándolo.
+    // Bajo un `cd` que no se resuelve no se sabe dónde cae, y no hay ruta que aprobar ni confirmar: se juzga por el
+    // nombre y la salida es la ruta absoluta.
     if (base === null && !path.isAbsolute(raw)) {
       const reason = credential(input, raw)
-      if (reason && CHAT.unauthorized(input, [raw]).length) {
+      if (reason) {
         block(`${raw} ${reason}\nEl comando hace \`cd\` a un destino que no se puede resolver acá: escribí la ruta `
           + 'absoluta, o hacé el `cd` en un comando aparte.')
       }
@@ -385,7 +399,7 @@ function writtenCredentials(input, command) {
     const reason = credential(input, file)
     if (reason) found.set(file, reason)
   }
-  const left = AP.pending(opsRoot(input), [...found.keys()], input)
+  const left = AP.pending(opsRoot(input), [...found.keys()], input, CHAT.confirmedOnly)
   if (!left.length) return
   block(`${left.map((file) => `${file} ${found.get(file)}`).join('\n')}\n${AP.HOW(null, left, input)}`)
 }
@@ -412,7 +426,7 @@ function remoteIn(input, dir) {
   const remotes = RC.credentialedRemotes(dir)
   if (!remotes.length) return
   const items = remotes.map((one) => `remote ${one.name} @ ${dir}`)
-  const left = AP.pending(opsRoot(input), items, input)
+  const left = AP.pending(opsRoot(input), items, input, CHAT.confirmedOnly)
   if (!left.length) return
   const named = remotes.filter((one) => left.includes(`remote ${one.name} @ ${dir}`))
   block(`el comando imprime la URL del remoto ${named.map((one) => one.name).join(' y ')} de ${dir}, que lleva una `
@@ -421,9 +435,26 @@ function remoteIn(input, dir) {
 }
 
 function secretsShell(input) {
-  const raw = commandOf(input)
   writtenCredentials(input, rawCommandOf(input))
   if (process.env.OPS_SECRETS_READ_OVERRIDE === '1') return
+  const { command, reads, lost, files } = credentialsRead(input)
+  remoteShown(input, command, reads)
+  if (lost) {
+    block(`el comando lee ${lost}, que es una credencial, después de un \`cd\` a un destino que no se puede `
+      + 'resolver acá: escribí la ruta absoluta, o hacé el `cd` en un comando aparte.')
+  }
+  const left = AP.readPending(opsRoot(input), files, input)
+  if (!left.length) return
+  block(`el comando lee ${left.join(', ')}, que es una credencial: leerla la deja en el contexto de la sesión. `
+    + 'Si hace falta un valor, pedíselo a una persona.\n'
+    + AP.HOW('OPS_SECRETS_READ_OVERRIDE', left, input, left.filter((one) => !UNRESOLVED.test(one)),
+      { durable: true, reading: true }))
+}
+
+// Las credenciales que lee el comando, con la ruta que se aprueba, y la primera que cae bajo un `cd` que no se sabe,
+// donde no hay qué ruta aprobar.
+function credentialsRead(input) {
+  const raw = commandOf(input)
   // El mensaje de un commit es dato, como en `destructive`: nombrar el archivo ahí no lo lee. Lo demás corre.
   const command = isCommit(raw) ? asRun(raw) : raw
   // Una identidad declarada se reconoce también por su ruta resuelta desde la carpeta del tramo; la regla por nombre la
@@ -432,26 +463,13 @@ function secretsShell(input) {
   const declared = root && fs.existsSync(path.join(root, 'organization', 'secrets.json'))
     ? require('../secrets').identityFiles(root) : []
   const reads = readTokens(command, cwdOf(input))
-  remoteShown(input, command, reads)
   const named = reads
     .filter(({ token, base }) => patternNames(token).some((name) => credential(input, name))
       || (base !== null && declared.includes(path.resolve(base, token.replace(/^~(?=$|\/)/, os.homedir())))))
-  // Bajo un `cd` que no se sabe no hay qué ruta aprobar; pasa si la persona lo pidió en el chat nombrándolo, como la
-  // escritura.
-  const lost = named.find(({ token, base }) => base === null && !/^[~/]/.test(token)
-    && CHAT.unauthorized(input, [token]).length)
-  if (lost) {
-    block(`el comando lee ${lost.token}, que es una credencial, después de un \`cd\` a un destino que no se puede `
-      + 'resolver acá: escribí la ruta absoluta, o hacé el `cd` en un comando aparte.')
-  }
+  const lost = named.find(({ token, base }) => base === null && !/^[~/]/.test(token))
   const files = named.filter(({ token, base }) => base !== null || /^[~/]/.test(token))
     .map(({ token, base }) => path.resolve(base || '/', token.replace(/^~(?=$|\/)/, os.homedir())))
-  const left = AP.pending(opsRoot(input), [...new Set(files)], input)
-  if (!left.length) return
-  block(`el comando lee ${left.join(', ')}, que es una credencial: leerla la deja en el contexto de la sesión. `
-    + 'Si hace falta un valor, pedíselo a una persona.\n'
-    + AP.HOW('OPS_SECRETS_READ_OVERRIDE', left, input, left.filter((one) => !UNRESOLVED.test(one)),
-      { durable: true }))
+  return { command, reads, lost: lost ? lost.token : '', files: [...new Set(files)] }
 }
 
-module.exports = { secretsShell }
+module.exports = { secretsShell, credentialsRead }

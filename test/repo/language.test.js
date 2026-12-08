@@ -157,15 +157,21 @@ test('el detector reconoce el español y deja pasar el inglés', () => {
     ['rama', 'lista', 'otro', 'uno'])
 })
 
-test('un informe de investigación no cuenta como prosa', () => {
+test('un informe de investigación o un registro de evaluación no cuentan como prosa', () => {
   const root = tempRoot('cauce-prosa-')
-  const report = path.join(root, 'agents', 'roles', 'system', 'probe', 'learning', 'reports', '2099-01-07.md')
-  fs.mkdirSync(path.dirname(report), { recursive: true })
-  fs.writeFileSync(report, 'La fuente lo llama decodequux.\n')
+  const agent = path.join(root, 'agents', 'roles', 'system', 'probe')
+  const report = path.join(agent, 'learning', 'reports', '2099-01-07.md')
+  const record = path.join(agent, 'evaluations', 'results', '2099-01-07.md')
+  for (const [file, word] of [[report, 'decodequux'], [record, 'fixedquux']]) {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, `La fuente lo llama ${word}.\n`)
+  }
   fs.writeFileSync(path.join(root, 'README.md'), 'Prosa propia con palabraquux.\n')
   assert.equal(spawnSync('git', ['init', '-q'], { cwd: root }).status, 0)
-  assert.equal(spawnSync('git', ['add', '--', 'README.md', path.relative(root, report)], { cwd: root }).status, 0)
+  const tracked = ['README.md', path.relative(root, report), path.relative(root, record)]
+  assert.equal(spawnSync('git', ['add', '--', ...tracked], { cwd: root }).status, 0)
   const words = proseWords(root)
   assert.ok(words.has('palabraquux'), 'la prosa propia sigue contando')
   assert.ok(!words.has('decodequux'), 'lo que cita un informe no se vuelve español')
+  assert.ok(!words.has('fixedquux'), 'lo que cita la respuesta registrada de un cargo no se vuelve español')
 })

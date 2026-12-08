@@ -429,6 +429,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/hooks/block-trail.js": {
+    "lines": 100,
+    "branches": 72,
+    "functions": 100
+  },
   "engine/hooks/chat.js": {
     "lines": 100,
     "branches": 88,
@@ -527,6 +532,11 @@
   "engine/hooks/runtime.js": {
     "lines": 100,
     "branches": 95,
+    "functions": 100
+  },
+  "engine/hooks/secrets-granted.js": {
+    "lines": 100,
+    "branches": 88,
     "functions": 100
   },
   "engine/hooks/secrets-shell.js": {

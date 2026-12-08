@@ -1,5 +1,5 @@
 ---
-caso: 668
+caso: 683
 titulo: el tipo de evidencia se elige después de generarla, y la forma la decide la herramienta
 estado: resuelto
 resuelto-en: 0.125.0
@@ -7,7 +7,7 @@ prioridad: media
 version-detectada: 0.125.0
 ---
 
-# 668 — El tipo de evidencia se elige después de generarla, y la forma la decide la herramienta
+# 683 — El tipo de evidencia se elige después de generarla, y la forma la decide la herramienta
 
 **🟢 resuelto en 0.125.0** · detectado en 0.125.0 · prioridad **media**: una evidencia con la forma equivocada tacha un criterio
 sin probarlo, y después nadie vuelve a preguntar por él.

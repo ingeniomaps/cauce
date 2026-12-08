@@ -131,7 +131,9 @@ test('el acto por la API se aprueba como el resto: por el chat o con la línea e
   const dispatch = 'gh api -X POST repos/acme/app/actions/workflows/deploy.yml/dispatches -f ref=main'
   const chat = chatSession()
   try {
-    assert.doesNotThrow(() => execute('destructive', chat.says(`corré ${dispatch}`)(run(root, dispatch))))
+    // Pedirlo no alcanza: se confirma respondiendo al bloqueo (caso 658).
+    blocked('destructive', chat.says(`corré ${dispatch}`)(run(root, dispatch)), API)
+    assert.doesNotThrow(() => execute('destructive', chat.says('dale')(run(root, dispatch))))
   } finally { chat.close() }
   blocked('destructive', run(root, dispatch), API)
   pasteApproval(root, messageOf('destructive', run(root, dispatch)))

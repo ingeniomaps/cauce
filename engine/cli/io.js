@@ -72,7 +72,7 @@ function declaredZone() {
   }
   return ''
 }
-// La hora de un paso del árbol de tareas, en UTC y al segundo (caso 667).
+// La hora de un paso del árbol de tareas, en UTC y al segundo (caso 682).
 const NOW = (now = new Date()) => now.toISOString().replace(/\.\d+Z$/, 'Z')
 function TODAY(now = new Date()) {
   if (zone === undefined) zone = declaredZone()

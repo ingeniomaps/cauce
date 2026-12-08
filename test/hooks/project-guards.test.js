@@ -256,9 +256,9 @@ test('guards sólo acepta eventos que juzgan y rutas relativas a la raíz ops', 
 })
 
 test('cada grupo del motor está clasificado: admite guards del proyecto o está exento con su razón', () => {
-  // Los dos de `prompt` registran el mensaje y le nombran las reglas a la sesión, y `post-mcp` anota lo que ya corrió:
-  // ninguno frena nunca.
-  const exempt = ['prompt', 'prompt-notice', 'post-mcp']
+  // Los dos de `prompt` registran el mensaje y le nombran las reglas a la sesión, y los tres `post-` anotan lo que ya
+  // corrió: ninguno frena nunca.
+  const exempt = ['prompt', 'prompt-notice', 'post-mcp', 'post-read', 'post-asked']
   assert.deepEqual([...GUARD_EVENTS, ...exempt].sort(), Object.keys(hookGroups).sort())
   const schema = require('../../engine/schemas/ops-config.schema.json')
   assert.deepEqual(Object.keys(schema.properties.guards.properties).sort(), [...GUARD_EVENTS].sort())

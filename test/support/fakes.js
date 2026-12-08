@@ -44,7 +44,7 @@ function fakeSecrets() {
   }
 }
 
-// Un reloj quieto para los procesos de `ops` (caso 667): `claim`, `review` y `done` escriben en el árbol la hora del
+// Un reloj quieto para los procesos de `ops` (caso 682): `claim`, `review` y `done` escriben en el árbol la hora del
 // reloj, y una prueba necesita pasos separados por horas sin esperarlas. Devuelve el `NODE_OPTIONS` que lo carga; la
 // hora de cada corrida va en su `FAKE_NOW`, y sin ella el reloj es el de siempre.
 function fakeClock(dir) {

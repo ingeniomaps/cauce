@@ -13,7 +13,7 @@ aceptación que nombre una prueba, cae fuera de la tabla, y el tipo de evidencia
 
 ## Resumen
 
-El paso «Elegir el tipo de evidencia por el criterio» de `template/planning/QA.md` (caso 668) tiene seis filas:
+El paso «Elegir el tipo de evidencia por el criterio» de `template/planning/QA.md` (caso 683) tiene seis filas:
 `respuesta`, `salida`, `visual`, `version`, `sin-cambio` y `herramienta`. Ninguna cubre dos criterios comunes: lo que
 devuelve una función exportada (una biblioteca, sin API ni comando) y lo que afirma una prueba del producto («una
 prueba en `test/x.test.js` asercia ese valor»). `herramienta` habla de herramientas del repositorio —un hook, el CI,
@@ -67,5 +67,5 @@ Las corridas reales del caso 670, al comprobar que el QA de `autobuild` aplica `
 
 ## Relacionados
 
-- 668: el paso del tipo de evidencia y su tabla.
+- 683: el paso del tipo de evidencia y su tabla.
 - 670: el QA de `autobuild` lee `QA.md`.

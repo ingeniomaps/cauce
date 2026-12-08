@@ -12,6 +12,8 @@ const path = require('node:path')
 
 const { execute, executeAll } = require('../../engine/hooks/run')
 
+const LIVE_ASK = /la rama viva[\s\S]*reintentá el mismo push/
+
 test('un push que la persona ordena con su remoto y su rama pasa, y ningún otro', () => {
   const root = pushRoot('ops-hook-push-orden-')
   const push = (call, command) => call({ cwd: root, tool_input: { command } })
@@ -263,17 +265,28 @@ test('allowPush no alcanza la rama viva sin su permiso, ni a un subagente con ni
   blocked('destructive', push('git push origin feat/x', { agent_id: 'sub' }), /desde un subagente/)
   fs.rmSync(path.join(root, 'planning', '.ops-approval'))
 
-  // La orden del chat sola tampoco la alcanza; con la rama nombrada, sí.
-  const chat = chatSession()
+  // La orden del chat sola tampoco la alcanza: se confirma, nombrarla no alcanza (casos 522, 658 y 668), porque «main
+  // está detrás de origin» la nombra igual que un pedido.
+  const unlisted = chatSession()
   try {
     declare({ allowPush: false })
-    blocked('destructive', chat.says('subí main a origin')(push('git push origin main')), LIVE)
+    assert.match(messageOf('destructive', unlisted.says('subí main a origin')(push('git push origin main'))),
+      /la rama viva[\s\S]*reintentá el mismo push/)
+  } finally { unlisted.close() }
+  const chat = chatSession()
+  try {
     declare({ allowPush: false, pushToLiveBranches: ['main'] })
-    assert.doesNotThrow(() => execute('destructive', chat.says('subí main a origin')(push('git push origin main'))))
-    // Caso 522.
+    blocked('destructive', chat.says('subí main a origin')(push('git push origin main')), LIVE_ASK)
+    assert.doesNotThrow(() => execute('destructive', chat.says('dale')(push('git push origin main'))))
     for (const message of ['main está detrás de origin', 'revisá main en origin']) {
       const alone = chatSession()
-      try { blocked('destructive', alone.says(message)(push('git push origin main')), WORK) } finally { alone.close() }
+      const dialog = { hook_event_name: 'PreToolUse', permission_mode: 'default' }
+      try {
+        // Primero con diálogo, que no deja nada pendiente: al revés, el segundo mensaje sería la respuesta al bloqueo.
+        assert.throws(() => executeAll(['destructive'], alone.says(message)(push('git push origin main', dialog))),
+          (error) => error.ask === true, message)
+        blocked('destructive', alone.says(message)(push('git push origin main')), LIVE_ASK)
+      } finally { alone.close() }
     }
   } finally { chat.close() }
 })

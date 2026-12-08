@@ -31,19 +31,38 @@ if [ -z "$runner" ]; then
   exit 2
 fi
 
+# Lo que no contesta no autoriza, salvo lo que no puede frenar por un defecto propio: `CANNOT_STOP` de `run.js`, que una
+# prueba compara con esta lista. Vive sólo acá; el atajador de abajo recibe la decisión en vez de copiarla.
+quiet_groups="prompt prompt-notice stop chat rules-notice planning-drift"
+stops=0
+for name in "$@"; do
+  case " $quiet_groups " in *" $name "*) ;; *) stops=1 ;; esac
+done
+
+# Sin node, el `exec` de abajo falla en bash y sale con 127, que Claude Code y Codex dejan pasar (caso 671).
+if ! command -v node >/dev/null 2>&1; then
+  if [ "$stops" = 1 ]; then
+    echo "BLOQUEADO [$*]: no hay node en el PATH de esta sesión, y los guards de Cauce lo necesitan." >&2
+  else
+    echo "Aviso [$*]: no hay node en el PATH de esta sesión; este guard no corrió." >&2
+  fi
+  echo "  Enlazá node en un directorio que ya esté en el PATH del runner, como ~/.local/bin: un export no le cambia" >&2
+  echo "  el PATH al runner. En Claude Code, lo que se corre con «!» no pasa por los guards." >&2
+  [ "$stops" = 1 ] && exit 2
+  exit 1
+fi
+
 # Un motor que no carga —un `require` roto tira antes de que `run.js` decida— salía con 1, y Claude Code sólo frena con
 # 2: los guards dejaban pasar todo (caso 557). Node arranca con un atajador que lo convierte en 2 y después corre
-# `run.js` como su programa. Lo que no contesta no autoriza, salvo lo que no puede frenar por un defecto propio, que es
-# `CANNOT_STOP` de `run.js` y una prueba compara con esta lista. Va con `exec` para que la señal con que el runner
-# corta el hook le llegue a node y no a un bash intermedio, que la dejaría corriendo sin padre. `runMain` es lo que
-# hace a `run.js` el programa principal, y pide la ruta absoluta que arma este shim; si dejara de hacerlo,
-# `test/tools/hooks-smoke.sh` deja de ver el bloqueo.
+# `run.js` como su programa. Va con `exec` para que la señal con que el runner corta el hook le llegue a node y no a un
+# bash intermedio, que la dejaría corriendo sin padre. `runMain` es lo que hace a `run.js` el programa principal, y pide
+# la ruta absoluta que arma este shim; si dejara de hacerlo, `test/tools/hooks-smoke.sh` deja de ver el bloqueo.
+export CAUCE_HOOK_STOPS="$stops"
 exec node -e '
-const quiet = new Set(["prompt", "prompt-notice", "stop", "chat", "rules-notice", "planning-drift"])
 const names = process.argv.slice(2)
 process.on("uncaughtException", (error) => {
   const said = String(error && error.message).split("\n")[0]
-  const stops = !(names.length && names.every((name) => quiet.has(name)))
+  const stops = process.env.CAUCE_HOOK_STOPS !== "0"
   process.stderr.write(`${stops ? "BLOQUEADO" : "Aviso"} [${names.join(" ")}]: el motor de hooks falló sin decidir `
     + `(${said})${stops ? ", y lo que no contesta no autoriza" : ""}. Revisá que el paquete de Cauce esté instalado `
     + "entero (npm install en la raíz ops).\n")

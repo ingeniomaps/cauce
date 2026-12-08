@@ -3,13 +3,13 @@
 // Dónde cae un commit: en la rama viva sólo si alguien lo pidió o el proyecto lo declaró (caso 284).
 
 const { tempRoot } = require('../support/environment')
-const { blocked, git, initRepo, chatSession } = require('../support/hooks-harness')
+const { blocked, git, initRepo, chatSession, messageOf } = require('../support/hooks-harness')
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { execute } = require('../../engine/hooks/run')
+const { execute, executeAll } = require('../../engine/hooks/run')
 const { ordersCommit, branchAfter } = require('../../engine/hooks/live-commit')
 
 const LIVE = /cae en main, la rama viva/
@@ -102,14 +102,20 @@ test('pasa donde no le toca opinar: lo declarado, lo ajeno, el primer commit, el
   })
 })
 
-test('la persona lo habilita nombrando la rama, y «commiteá» a secas no alcanza', () => {
+test('la persona lo habilita nombrando la rama y confirmándolo, y «commiteá» a secas no alcanza', () => {
   onMain('cauce-live-chat-', (root) => {
     const chat = chatSession()
     try {
       const call = (says) => says({ cwd: root, tool_input: { command: 'git commit -m "feat: x"' } })
       blocked('live-commit', call(chat.says('commiteá lo que hay')), LIVE)
       blocked('live-commit', call(chat.says('no commitees en main todavía')), LIVE)
-      assert.doesNotThrow(() => execute('live-commit', call(chat.says('commiteá en main'))))
+      // Nombrarla deja el commit esperando su sí, también sin diálogo (caso 658): «el ci de main está roto» la nombra.
+      blocked('live-commit', call(chat.says('commiteá en main')), /pedile que lo confirme/)
+      assert.doesNotThrow(() => execute('live-commit', call(chat.says('dale'))))
+      // Si su mensaje arranca negando, nada queda esperando y el bloqueo no ofrece el sí.
+      const refused = messageOf('live-commit', call(chat.says('No anda el login. Commiteá el fix en main')))
+      assert.match(refused, /no quedó esperando/)
+      assert.doesNotMatch(refused, /pedile que lo confirme/)
     } finally { chat.close() }
   })
 
@@ -118,7 +124,36 @@ test('la persona lo habilita nombrando la rama, y «commiteá» a secas no alcan
     'mandalo a main nomás', '¡eso va a main!']) assert.equal(ordersCommit(said, 'commit main'), true, said)
   for (const said of ['commiteá lo que hay', 'nunca commitees en main', 'a main no', '¿lo commiteo en main?',
     'commiteá en mainline', 'tampoco en main']) assert.equal(ordersCommit(said, 'commit main'), false, said)
-
+  for (const said of ['jamás en main', "main isn't where this goes", 'this doesn’t go to main',
+    "this doesn't go to main", 'nunca, main está roto']) assert.equal(ordersCommit(said, 'commit main'), false, said)
+  assert.equal(require('../../engine/hooks/live-commit').NEGATED, undefined, 'una sola lectura de la negación')
   assert.equal(branchAfter('git commit -m x', 'main'), 'main')
   assert.equal(branchAfter('git checkout -b fix/y origin/main && git commit -m x', 'main'), 'fix/y')
+})
+
+// Caso 657. Lo que no nombra la rama sigue frenando sin diálogo: eso lo corrige el agente cortando una rama.
+test('con diálogo, la rama viva nombrada en el chat se confirma con un clic, y lo no pedido sigue frenando', () => {
+  onMain('cauce-live-click-', (root) => {
+    const chat = chatSession()
+    try {
+      const dialog = (says) => says({ hook_event_name: 'PreToolUse', permission_mode: 'default', cwd: root,
+        tool_input: { command: 'git commit -m "feat: x"' } })
+      const outcome = (input) => {
+        try { executeAll(['live-commit'], input); return 'pasa' } catch (error) {
+          if (error.ask) return 'diálogo'
+          if (error.blocked) return 'frena'
+          throw error
+        }
+      }
+      assert.equal(outcome(dialog(chat.says('commiteá en main'))), 'diálogo')
+      assert.equal(outcome(dialog(chat.says('el ci de main está roto'))), 'diálogo')
+      assert.equal(outcome(dialog(chat.says('commiteá lo que hay'))), 'frena')
+      assert.equal(outcome(dialog(chat.says('jamás en main'))), 'frena')
+      assert.throws(() => executeAll(['live-commit'], dialog(chat.says('commiteá en main'))),
+        (error) => error.ask && /cae en main, la rama viva/.test(error.message) && /diálogo/.test(error.message)
+          && /Si lo rechaza, cortá una rama/.test(error.message))
+      assert.throws(() => executeAll(['live-commit'], dialog(chat.says('commiteá lo que hay'))),
+        (error) => !error.ask && /»— y lo confirma, o siempre/.test(error.message))
+    } finally { chat.close() }
+  })
 })

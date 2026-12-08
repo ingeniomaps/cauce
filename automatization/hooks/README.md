@@ -54,8 +54,8 @@ búsqueda del runner (`Read` y `Grep` en Claude, `read_file` y `grep_search` en 
 el shell de los cuatro runners, cuando un comando la nombra como argumento. Cualquier programa instalado cuenta
 como lector, también uno que el guard no conoce —`comm`, `zcat`, `git diff`—, y además una redirección `<` y un
 intérprete en línea. Un comodín que la nombra —`rg -g '.env*'`, `--include='*.env'`— cuenta igual. Lo que sólo la
-nombra —`ls`, `test -f`, `rm`, `cp .env.example .env`, `git add`, `docker compose --env-file`— pasa, y lo que la
-persona pidió en el chat también.
+nombra —`ls`, `test -f`, `rm`, `cp .env.example .env`, `git add`, `docker compose --env-file`— pasa. Lo que frena no
+pasa porque la persona lo nombre: lo confirma con un clic en Claude Code, o con su respuesta al bloqueo (caso 658).
 
 ### Escribir una credencial desde el shell
 
@@ -83,8 +83,10 @@ pidió con todas las letras y lo que el agente decidió solo. `chat` corre sobre
 runner lo dispara cuando ella manda algo, nunca por el resultado de una herramienta— y lo deja donde los
 guards lo leen:
 
-- lo que la persona **pidió nombrándolo** pasa: «leé el `.env`» autoriza leer el `.env`; «no toques el
-  `.env`» no, y tampoco una pregunta o un comentario que sólo lo nombra —«¿qué tiene el `.env`?»—;
+- lo que la persona **nombró** pasa, en una frase que no lo niega ni pregunta: «reescribí `notas.md`» autoriza
+  escribirlo, sin que haga falta un verbo de una lista; «no toques `notas.md`» no, y tampoco «¿qué tiene
+  `notas.md`?». Lo que no se deshace —una credencial, borrar o apagar una prueba, una migración destructiva, un
+  destructivo del shell, un deploy, un push o un commit a la rama viva— no pasa por nombrarlo: se confirma (caso 658);
 - lo que se frenó sin que lo nombrara queda anotado, y su confirmación en el mensaje siguiente —con las
   palabras que sea— aprueba exactamente eso. Si ese mensaje niega, frena o pregunta, no aprueba nada, aunque el «no»
   o la pregunta hablen de otra cosa, y el reintento lo dice nombrando qué leyó; y lo que se frenó mientras ella
@@ -102,8 +104,9 @@ devolverlo a quien lo lanzó para que se lo pregunte, y lo que ella confirme pas
 subagente. En Claude y Codex cada llamada trae el identificador del mensaje que la originó;
 Gemini no lo manda, y ahí vale el último mensaje. El registro vive en el temporal del sistema, uno por
 sesión, y los guards de límites lo cuidan junto con `planning/.ops-approval`: el registro no lo escribe
-nunca una herramienta, y en la aprobación sólo entran las líneas que la persona nombró en ese mismo
-mensaje —por shell, ninguna: un comando no dice con qué va a quedar el archivo—. Como todo lo de esta página, frena la forma habitual y no un script decidido.
+nunca una herramienta, y en la aprobación sólo entran las líneas que la persona confirmó viéndolas —con un clic,
+o con su respuesta al bloqueo que se las mostró; nombrarlas no alcanza, porque valen hasta que alguien las borre— y,
+por shell, ninguna: un comando no dice con qué va a quedar el archivo. Como todo lo de esta página, frena la forma habitual y no un script decidido.
 
 ## Cómo se ejecutan
 
@@ -137,6 +140,8 @@ despegado y vuelve, siempre con 0, y sin la clave `tasks` no hace nada (caso 615
 | `pre-read` | secrets-read | `guard-secrets-read.sh` |
 | `pre-mcp` | jira-adf, mcp-writes | `guard-mcp.sh` |
 | `post-mcp` | mcp-granted | `guard-mcp-granted.sh` |
+| `post-read` | secrets-granted | `guard-secrets-granted.sh` |
+| `post-asked` | asked-ran | `guard-asked-ran.sh` |
 | `prompt` | chat | `guard-chat.sh` |
 | `prompt-notice` | rules-notice | `guard-rules-notice.sh` |
 | `stop` | planning-drift | `guard-planning-drift.sh` |
@@ -144,7 +149,16 @@ despegado y vuelve, siempre con 0, y sin la clave `tasks` no hace nada (caso 615
 `pre-mcp` y `post-mcp` corren sólo en Claude Code, sobre toda herramienta MCP (`mcp__.*`): Codex, Gemini y
 Antigravity no instalan esos hooks, así que ahí lo que un agente escribe por MCP no lo frena ningún guard. `post-mcp`
 corre después de la herramienta y no frena: anota como concedida la que se aprobó, para que el diálogo no la vuelva a
-preguntar en la misma sesión.
+preguntar en la misma sesión. `post-read` hace lo mismo con una credencial que se leyó por `Read`, `Grep` o `Bash`
+(caso 658), y también corre sólo en Claude Code: en los otros runners la concede el «dale». En los dos casos lo
+concedido es leerla; escribirla se confirma aparte.
+
+Todo freno y toda pregunta de un guard queda en `planning/.block-log`, con el guard y lo intentado en forma corta
+—el verbo de un comando o la ruta de una escritura, nunca el comando entero— (caso 674). `post-asked` es su otra mitad,
+también sólo en Claude Code: corre después de `Bash`, `Edit` y `Write` —en `PostToolUse` y, si fallaron, en
+`PostToolUseFailure`—, y si la llamada había esperado el diálogo anota en `planning/.grant-log` que corrió, con
+`via: 'diálogo'` y `failed: true` cuando falló. Lo que destraba una línea de `.ops-approval` va al mismo
+rastro con `via: 'archivo'`.
 
 `prompt` corre sobre el mensaje de la persona —`UserPromptSubmit` en Claude y Codex, `BeforeAgent` en
 Gemini— y no sobre una herramienta, y su shim sale siempre con 0.

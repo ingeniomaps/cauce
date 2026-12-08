@@ -87,7 +87,7 @@ La auditoría de instancias del 2026-12-08, ítem 14.
 ## Relacionados
 
 - 105: el revisor nombra sus reglas.
-- 676: `review-read` contrasta las reglas que el revisor declara.
+- 684: `review-read` contrasta las reglas que el revisor declara.
 
 ## Cierre
 

@@ -1,6 +1,6 @@
 'use strict'
 
-// Caso 666: `check` avisa la rama `hotfix/*` que no volvió a una rama viva, y calla la que volvió por merge,
+// Caso 681: `check` avisa la rama `hotfix/*` que no volvió a una rama viva, y calla la que volvió por merge,
 // cherry-pick o squash.
 
 const test = require('node:test')

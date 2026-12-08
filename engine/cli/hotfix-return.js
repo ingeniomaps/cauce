@@ -1,6 +1,6 @@
 'use strict'
 
-// Las ramas `hotfix/*` que no volvieron a una rama viva (caso 666). Un hotfix parte de lo desplegado y se integra en
+// Las ramas `hotfix/*` que no volvieron a una rama viva (caso 681). Un hotfix parte de lo desplegado y se integra en
 // producción; si no vuelve a las demás ramas vivas, la release siguiente sale de una que no lo tiene y lo deshace. El
 // molde lo pide en prosa (`delivery/branches.md`, «Hotfix»), y esto lo avisa desde `check`: avisa y no frena, porque
 // el hotfix en curso todavía no volvió y es legítimo.

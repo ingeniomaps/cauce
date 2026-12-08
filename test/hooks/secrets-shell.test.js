@@ -67,13 +67,13 @@ test('secrets-shell frena leer una credencial por shell y deja pasar lo demás',
     assert.doesNotThrow(() => execute('secrets-shell', runs(command)), command)
   }
   assert.throws(() => executeAll(['pre-shell'], runs('cat .env')), /lee .*credencial/)
-  // Sin chat queda la aprobación por archivo; con chat, pasa lo que la persona nombró.
+  // Sin chat queda la aprobación por archivo; con chat, pasa lo que la persona confirmó al bloqueo (caso 658).
   pasteApproval(root, messageOf('secrets-shell', runs('cat .env')))
   assert.doesNotThrow(() => execute('secrets-shell', runs('cat .env')))
   const chat = chatSession()
   try {
-    const asked = chat.says('mostrame qué hay en el .npmrc')
-    assert.doesNotThrow(() => execute('secrets-shell', asked(runs('cat .npmrc'))))
+    blocked('secrets-shell', chat.says('mostrame qué hay en el .npmrc')(runs('cat .npmrc')), /lee .*credencial/)
+    assert.doesNotThrow(() => execute('secrets-shell', chat.says('dale')(runs('cat .npmrc'))))
     blocked('secrets-shell', runs('cat .npmrc'), /lee .*credencial/)
     // Nombrar sin pedir tampoco autoriza por esta vía (caso 109). El 109 lo dio por cubierto porque este
     // guard coteja por el mismo `unauthorized` que el de lectura, y eso es un argumento: la vía que el
@@ -207,11 +207,12 @@ test('secrets-shell juzga la escritura de una credencial aunque el comando commi
     // `$HOME` sí se resuelve, y entonces se ofrece aprobarlo como cualquier otra ruta.
     assert.match(messageOf('secrets-shell', runs('cd "$HOME/x" && echo x > .npmrc')),
       new RegExp(`${path.join(os.homedir(), 'x', '.npmrc').replace(/[.]/g, '\\.')} es un archivo de credenciales`))
-    // Lo que la persona pidió en el chat nombrándolo pasa también bajo un `cd` que no se resuelve.
+    // Bajo un `cd` que no se resuelve no hay ruta que confirmar: ni pedirlo ni el «dale» lo destraban (caso 658).
     const chat = chatSession()
     try {
-      const asked = chat.says('escribí el token en el .npmrc de $DIR')
-      assert.doesNotThrow(() => execute('secrets-shell', asked(runs('cd $DIR && echo x > .npmrc'))))
+      const lost = 'cd $DIR && echo x > .npmrc'
+      blocked('secrets-shell', chat.says('escribí el token en el .npmrc de $DIR')(runs(lost)), /ruta absoluta/)
+      blocked('secrets-shell', chat.says('dale')(runs(lost)), /ruta absoluta/)
     } finally { chat.close() }
     // El `>` redirige pegado a lo de antes, igual que con espacio.
     for (const command of ['echo x>.npmrc', 'cat>.npmrc <<EOF\nx\nEOF', 'echo a>b>.npmrc']) {
@@ -251,13 +252,13 @@ test('secrets-shell frena escribir una credencial por shell como escritura, y no
   try {
     blocked('secrets-shell', runs('echo x > .npmrc'), /archivo de credenciales/)
   } finally { delete process.env.OPS_SECRETS_READ_OVERRIDE }
-  // Se aprueba como cualquier otra escritura de una credencial: por archivo, o pidiéndolo en el chat.
+  // Se aprueba como cualquier otra escritura de una credencial: por archivo, o confirmándolo en el chat.
   pasteApproval(root, messageOf('secrets-shell', runs('echo x > .npmrc')))
   assert.doesNotThrow(() => execute('secrets-shell', runs('echo x > .npmrc')))
   const chat = chatSession()
   try {
-    const asked = chat.says('escribí el token en el .pypirc')
-    assert.doesNotThrow(() => execute('secrets-shell', asked(runs('echo x > .pypirc'))))
+    blocked('secrets-shell', chat.says('escribí el token en el .pypirc')(runs('echo x > .pypirc')), /credenciales/)
+    assert.doesNotThrow(() => execute('secrets-shell', chat.says('dale')(runs('echo x > .pypirc'))))
   } finally { chat.close() }
 })
 
@@ -302,11 +303,12 @@ test('secrets-shell resuelve una lectura desde el cd del mismo comando', () => {
   assert.doesNotThrow(() => execute('secrets-shell', runs("echo 'hint; cd ..; make'; cat .env")))
   blocked('secrets-shell', runs('cd "sub dir" && cat .env'), new RegExp(`lee ${path.join(portal, 'sub dir', '.env')},`))
   assert.doesNotThrow(() => execute('secrets-shell', runs(`cat ${path.join(root, '.env')}`)))
-  // Igual que la escritura de arriba: pedido en el chat, pasa bajo un `cd` que no se resuelve.
+  // Igual que la escritura de arriba: bajo un `cd` que no se resuelve, la salida es la ruta absoluta.
   const chat = chatSession()
   try {
-    const said = chat.says('leé el .env.keys de $DIR y decime qué claves tiene')
-    assert.doesNotThrow(() => execute('secrets-shell', said(runs('cd "$DIR" && cat .env.keys'))))
+    const keys = 'cd "$DIR" && cat .env.keys'
+    blocked('secrets-shell', chat.says('leé el .env.keys de $DIR y decime qué claves tiene')(runs(keys)), /no se puede/)
+    blocked('secrets-shell', chat.says('dale')(runs(keys)), /no se puede/)
   } finally { chat.close() }
 })
 
@@ -334,3 +336,26 @@ test('una identidad declarada se reconoce también después de un cd', () => {
   }
 })
 
+
+// Caso 667. Un `<` lee su destino, no el resto del comando: cerrar la entrada de un rol lanzado (`< /dev/null`, como
+// pide `teamwork.md`) frenaba cada vez que el pedido entre comillas nombraba una credencial.
+test('una redirección de entrada lee su destino, no el pedido entre comillas', () => {
+  const root = planFirstRoot('ops-hook-entrada-', WIP_WITH_PLAN)
+  const runs = (command) => ({ cwd: root, tool_input: { command } })
+  for (const command of ['echo "leé .npmrc" < /dev/null', 'codex exec "revisá el .env" < /dev/null',
+    'claude -p "revisá .npmrc" 0</dev/null', 'echo "a < .env"', 'echo "x <.npmrc y"',
+    "echo 'b' <<< \"dato de .env\"", 'wc <<< .env', 'echo \\< .env', 'echo "a \\" < .env b"']) {
+    assert.doesNotThrow(() => execute('secrets-shell', runs(command)), command)
+  }
+  for (const command of ['wc -l <.env', 'wc -l < ".env"', "wc -l < '.npmrc'", 'cat 0<.npmrc', '0< .env cat',
+    'while read l; do echo "$l"; done < .env', 'sort <> .npmrc', 'codex exec "x" < .env',
+    // Lo que el tramo lee por sí mismo sigue frenando con la entrada cerrada.
+    `node -e "console.log(require('node:fs').readFileSync('.env','utf8'))" < /dev/null`,
+    'sh -c "cat .env" < /dev/null',
+    // La sustitución de proceso corre su comando, y el destino se lee como lo lee bash: sin escapes ni comillas.
+    'while read l; do echo "$l"; done < <(cat .env)', 'mapfile -t a < <(grep KEY .env)', 'tee >(cat .env) < x',
+    'diff <(no-such-program) .env', "grep '<(' .env", 'grep -F ">(" .env', "grep '$(' .env",
+    'wc -l <\\.env', 'wc -l \\" < .env \\"', 'wc -l < .e"n"v']) {
+    blocked('secrets-shell', runs(command), /lee .*credencial/)
+  }
+})

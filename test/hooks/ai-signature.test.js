@@ -168,6 +168,8 @@ test('lo que la persona pide en el chat nombrando la firma no se frena', () => {
   assert.equal(ordersSignature('Dejá el Generated with en el cuerpo del PR'), true)
   assert.equal(ordersSignature('No pongas Generated with. Commiteá'), false)
   assert.equal(ordersSignature('commiteá'), false)
+  for (const said of ['jamás pongas co-authored-by', "this isn't generated with anything", 'don’t add co-authored-by'])
+    assert.equal(ordersSignature(said), false, said)
 })
 
 test('qué cuenta como firma', () => {

@@ -1,5 +1,5 @@
 ---
-caso: 667
+caso: 682
 titulo: un hito no dice cuánto tardó cada tarea ni dónde esperó
 estado: resuelto
 resuelto-en: 0.125.0
@@ -7,7 +7,7 @@ prioridad: baja
 version-detectada: 0.125.0
 ---
 
-# 667 — Un hito no dice cuánto tardó cada tarea ni dónde esperó
+# 682 — Un hito no dice cuánto tardó cada tarea ni dónde esperó
 
 **🟢 resuelto en 0.125.0** · detectado en 0.125.0 · prioridad **baja**: es una lectura para quien lidera un equipo. No frena ni
 rompe nada, y sin ella el ritmo de un hito se nota cuando una persona se queja, no cuando el proceso lo muestra.

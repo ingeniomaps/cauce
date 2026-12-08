@@ -5,7 +5,7 @@
 // proyecto declara (196). Los dos lados de cada uno, por la razón que da `hooks-harness.js`.
 
 const { tempRoot, run } = require('../support/environment')
-const { blocked, git, initRepo } = require('../support/hooks-harness')
+const { blocked, chatSession, git, initRepo } = require('../support/hooks-harness')
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -259,4 +259,16 @@ test('un parche se juzga archivo por archivo, y cada uno por el bloque que aplic
   passes({ cwd: python, tool_name: 'apply_patch', tool_input: { command: ['*** Begin Patch',
     `*** Update File: ${revision}`, '@@', ' def downgrade():', '     op.drop_index("ix")', '@@',
     '     op.execute("SELECT 1")', '+    op.drop_table("items")', '*** End Patch'].join('\n') } })
+})
+
+// Caso 658. Una migración que ya viajó no se reescribe porque el mensaje la nombre: la confirma la respuesta.
+test('una migración destructiva no pasa por nombrarla, y sí confirmándola', () => {
+  const root = instance('ops-hook-mig-chat-')
+  const file = 'db/migrations/000002_drop.up.sql'
+  const drop = write(root, file, 'DROP TABLE legacy;\n')
+  const chat = chatSession()
+  try {
+    blocked('migrations', chat.says(`escribí ${file} con el DROP TABLE`)(drop), /SQL destructivo/)
+    passes(chat.says('dale')(drop))
+  } finally { chat.close() }
 })

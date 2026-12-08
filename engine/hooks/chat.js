@@ -17,8 +17,6 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { opsRoot } = require('./input')
-const { readWip } = require('../planning/parser')
-const { runner } = require('../planning/claims')
 const TRAIL = require('./trail')
 
 // Dónde queda anotado lo que se concedió. Cómo se escribe un rastro, en `trail.js`; por qué éste no
@@ -55,53 +53,15 @@ function load(session) {
 // En inglés la negación se escribe contraída, y de todas se conocía una sola: `don't`. «the tool doesn't
 // read the .env» nombraba el archivo, traía un verbo de la lista y ninguna negación reconocida, así que una
 // frase que **prohíbe** autorizaba (caso 120). Es el error en la dirección peligrosa, al revés que el 109.
-// El auxiliar entra en la alternancia con el apóstrofo opcional, que es lo que `don'?t` ya hacía para uno;
-// `don't` sale de acá —`do` + `n't`—, así que no quedan dos reglas para lo mismo.
-const CONTRACTED = String.raw`(?:do|does|did|is|are|was|were|ca|wo|would|should)n'?t`
+// El auxiliar entra en la alternancia con el apóstrofo opcional, recto o tipográfico —el que pone un autocorrector—;
+// `don't` sale de acá —`do` + `n't`—, así que no quedan dos reglas para lo mismo. Es la negación de todo el chat: la
+// de la rama viva y la de la firma también (caso 657).
+const CONTRACTED = String.raw`(?:do|does|did|is|are|was|were|ca|wo|would|should)n['’]?t`
 const NEGATION = new RegExp(
-  String.raw`(?:^|[^\p{L}])(?:no|nunca|jam[aá]s|ni|sin|not|never|${CONTRACTED})(?![\p{L}])`, 'iu')
+  String.raw`(?:^|[^\p{L}])(?:no|nunca|jam[aá]s|tampoco|ni|sin|not|never|${CONTRACTED})(?![\p{L}])`, 'iu')
 // Un punto corta sólo si cierra la oración: el de `x.js` es parte del nombre, y cortar ahí dejaba el verbo de
 // «agregá src/x.js a .ops-approval» en otra frase que la del archivo.
 const CLAUSE = /[,;:!?\n]|\.(?=\s|$)/
-
-// Y no negarlo tampoco alcanza: «¿para qué sirven las credentials?» o «el .env tiene algo raro» nombran el
-// archivo sin pedir nada (caso 109). La frase del nombre tiene que traer un verbo que pida una acción, en
-// español o en inglés; se compara sin tildes y sin el pronombre pegado —«leelo», «abrime»—. La lista va a
-// quedar corta, y lo que no reconoce no se pierde: se frena, y un «dale» lo aprueba.
-//
-// Autorizar también es pedir, y era lo que faltaba: «autorizo la lectura del .env» es la forma más
-// explícita de decir que sí y se frenaba igual, porque ninguna de sus palabras estaba (caso 118). Entran
-// las formas con que una persona **concede** —primera persona e imperativo— y no los sustantivos que
-// nombran el acto: `lectura`, `permiso` y `autorizacion` aparecen igual en una pregunta que no autoriza
-// nada, y dejarlos afuera es lo que el 109 decidió cuando dijo que nombrar no alcanza.
-const ASKS = new Set(('lee leer abri abre abrir mostra muestra mostrar ensena edita editar cambia cambiar borra '
-  + 'borrar elimina eliminar escribi escribe escribir corre correr ejecuta ejecutar desactiva desactivar apaga '
-  + 'apagar reescribi reescribe reescribir agrega agregar anadi anade anadir saca sacar quita quitar actualiza '
-  + 'actualizar modifica modificar revisa revisar mira mirar fijate chequea verifica verificar instala instalar '
-  + 'subi sube subir pushea pushear commitea commitear usa usar crea crear arregla arreglar carga cargar copia '
-  + 'copiar toca tocar aproba aprueba aprobar habilita habilitar reemplaza reemplazar renombra renombrar mueve '
-  + 'mover restaura restaurar imprimi imprime imprimir deci dime proba probar '
-  + 'autorizo autoriza autorizar autorizado permito permiti permite permitir apruebo habilito '
-  + 'read open show print display edit change delete remove write run execute disable rewrite add update modify '
-  + 'check review inspect look cat commit push install use create fix load copy touch approve enable replace '
-  + 'rename move restore skip '
-  + 'authorize authorized allow allowed permit permitted grant granted approved').split(' '))
-const ENCLITIC = /(?:selo|sela|melo|mela|telo|tela|los|las|lo|la|le|me)$/
-
-// El alcance que la persona ya escribe al conceder: «escribí X mientras dure la tarea t-014». Medido, de
-// esa frase sobrevivía la ruta y el acote se tiraba, así que la concesión valía la sesión entera aunque
-// alguien hubiera dicho hasta cuándo (caso 127).
-//
-// Exige la palabra `tarea` o `task` a propósito. Sin ella —«mientras dure esto», «for now»— no hay contra
-// qué comparar, y adivinar un alcance que nadie nombró concede de menos por una lectura propia. La lista
-// es corta por lo mismo que la de verbos: lo que no se reconoce no se pierde, vale lo de antes.
-const SCOPE = new RegExp(String.raw`(?:mientras dure|mientras siga|durante|s[oó]lo para|solo para|only for)`
-  + String.raw`\s+(?:la\s+|the\s+)?(?:tarea|task)\s+([\p{L}\p{N}][\p{L}\p{N}._-]*)`, 'iu')
-
-function asks(clause) {
-  const words = clause.normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[a-z]+/g) || []
-  return words.some((word) => ASKS.has(word) || ASKS.has(word.replace(ENCLITIC, '')))
-}
 
 // Dónde vale un comando aprobado: el ítem lleva el lugar al final, porque el mismo texto en otro repositorio u
 // otra carpeta es otra operación (caso 446). Va pegado y no en un campo aparte para que todo lo que guarda y
@@ -117,8 +77,12 @@ function spokenOf(item) {
 // Si un ítem es un destino de push, `push <remoto> <rama>`, con su lugar o sin él.
 const isPush = (item) => /^push\s+\S+\s+\S+$/.test(spokenOf(item))
 
-// Cada aparición del nombre en el texto: si va negada y si su frase pide algo. Un nombre tiene que estar
+// Cada aparición del nombre en el texto: si va negada y si su frase pregunta. Un nombre tiene que estar
 // entero: `.env` no aparece en «el .env.example», y un punto sólo lo cierra si termina la frase.
+//
+// Nombrar el ítem entero, sin negarlo ni preguntar, es pedirlo: qué quiso la persona lo lee el agente, y una lista de
+// verbos frenaba «dale con…» y dejaba pasar «mirá … y decime qué hace» (caso 658). Lo que no se deshace no pasa por
+// nombrarlo: `confirmedOnly`.
 function mentions(text, given, { command = false } = {}) {
   const item = spokenOf(given)
   const lower = String(text).toLowerCase()
@@ -134,24 +98,17 @@ function mentions(text, given, { command = false } = {}) {
       if (before && !/[\s'"`(/]/.test(before)) continue
       if (rest && !/^(?:[\s'"`),;:!?]|\.(?:\s|$)|$)/.test(rest)) continue
       const clause = lower.slice(0, at).split(CLAUSE).pop()
-      const phrase = `${clause} ${rest.split(CLAUSE)[0]}`
+      const tail = rest.split(CLAUSE)[0]
       const whole = file || name === item.toLowerCase()
-      found.push({
-        denied: NEGATION.test(clause),
-        whole,
-        asked: whole && asks(phrase),
-        // El alcance se lee de la misma frase que decide si la ruta fue pedida, y no del mensaje entero:
-        // un «mientras dure la tarea t-014» que hable de otra cosa, en otra oración, no acota a ésta.
-        scope: (phrase.match(SCOPE) || [])[1] || '',
-      })
+      // «¿para qué sirve el .env?» lo nombra sin pedirlo (caso 109): la frase que lo nombra no puede preguntar.
+      const asking = clause.includes('¿') || rest[tail.length] === '?'
+      found.push({ denied: NEGATION.test(clause), whole, asked: whole && !asking })
     }
   }
-  const asked = found.filter((one) => one.asked && !one.denied)
   return {
-    named: asked.length > 0,
+    named: found.some((one) => one.asked && !one.denied),
     seen: found.some((one) => one.whole),
     denied: found.some((one) => one.denied),
-    scope: (asked.find((one) => one.scope) || {}).scope || '',
   }
 }
 
@@ -164,7 +121,7 @@ function mentions(text, given, { command = false } = {}) {
 // que la persona no aprobó.
 const HALT = /^\s*(?:par[aá]|deten\p{L}*|esper[aá]|cancel\p{L}*|stop|wait|hold on)(?![\p{L}])/iu
 // Qué del mensaje se leyó como negativa, para decírselo a quien reintenta (caso 631). La lectura es la del 184 y no
-// se afina: un «no» sobre otra cosa y un «dale, mejor no» no se separan por dónde está la palabra.
+// se afina: un «no» sobre otra cosa y un «dale, mejor no» no se separan por dónde está la palabra (caso 659).
 function refusal(text) {
   const halt = HALT.exec(text)
   if (halt) return `«${halt[0].trim()}», que frena`
@@ -173,6 +130,16 @@ function refusal(text) {
   return /[?¿]/.test(text) ? 'una pregunta' : ''
 }
 const refuses = (text) => Boolean(refusal(text))
+
+// Lo que no se deshace no pasa porque el mensaje lo nombre: «el .env tiene algo raro» o «el ci de main está roto» lo
+// nombran sin pedirlo (casos 109 y 658). Lo aprueba el diálogo, la respuesta a su bloqueo, una línea de
+// `.ops-approval` o lo concedido antes en la sesión.
+const confirmedOnly = () => false
+
+// Una lectura confirmada —con un clic o con la respuesta al bloqueo— se concede con su propio ítem: lo que se mostró
+// fue «leer», y con la ruta sola abría también escribirla el resto de la sesión. La negación y el «pará» la revocan
+// igual que a la ruta.
+const readOf = (item) => `read ${item}`
 
 // El hook de mensaje. Nunca frena: un mensaje de la persona no se bloquea, y sin registro los guards
 // deciden como antes. Un texto que empieza con una etiqueta no lo escribió una persona —Claude avisa así
@@ -201,10 +168,6 @@ function record(input) {
     // valiendo, y lo que queda en pie se vuelve a pedir (caso 527).
     const halted = HALT.test(text)
     const granted = previous && !halted ? (previous.granted || []).filter((one) => !mentions(text, one).denied) : []
-    // El acote viaja con lo concedido: lo que se negó pierde las dos cosas a la vez, y nada queda con un
-    // alcance que ya no acota a nadie.
-    const scopes = {}
-    for (const one of granted) if (previous.scopes && previous.scopes[one]) scopes[one] = previous.scopes[one]
     // Que haya alguien a quien preguntarle es de la sesión y no de este mensaje. Una notificación de una
     // tarea de fondo entra por este mismo hook —es un `UserPromptSubmit` con el texto
     // `<task-notification>…`, medido sobre los registros reales— así que se anota con `human: false`, y
@@ -230,7 +193,7 @@ function record(input) {
     // falta, en `grantedIn`.
     fs.writeFileSync(recordPath(input.session_id), JSON.stringify(
       { id: idOf(input), text, spoken, human, askable, flow, root: opsRoot(input), approved, granted,
-        scopes, pending, unconfirmed }))
+        pending, unconfirmed }))
   } catch { /* registrar es un extra: si falla, los guards siguen frenando lo que frenaban */ }
 }
 
@@ -303,39 +266,11 @@ const named = (text, item) => mentions(text, item).named
 // basename lo ordenaba (caso 523).
 const namedCommand = (text, item) => mentions(text, item, { command: true }).named
 
-// Si el acote que la persona puso sigue en pie. Sin alcance no hay nada que comprobar y vale lo de
-// siempre —la sesión—, que es lo que decidió el 116; con alcance, vale mientras esa tarea sea la del WIP,
-// y `readWip` devuelve nada con el WIP en IDLE, así que «se cerró» se lee sin mecanismo nuevo.
-//
-// El orden importa y es el mismo que toma `files.js` con el plan: primero lo barato. Una concesión sin
-// alcance —el caso común— no paga ninguna lectura del planning.
-//
-// Sin WIP legible el alcance venció, y son el mismo caso tres cosas que parecen distintas: el WIP en
-// IDLE, el archivo que no está y el `planning` que no se puede leer. `readWip` las devuelve todas como
-// nada —su lectura traga el error—, así que acá no hay ninguna rama de excepción que atender, y vencer es
-// la dirección de la que se vuelve: quien lo necesite lo vuelve a pedir.
-//
-// Sin instancia resoluble no hay WIP contra el cual comparar, y eso no es lo mismo: el alcance se respeta,
-// porque revocar ahí sería castigar a quien trabaja fuera de una instancia por algo que no dijo.
-//
-// El WIP es el de la línea que la sesión lleva: con el de la principal, una concesión de la línea vencía o seguía viva
-// por una tarea que no era la suya (caso 429). `line-scope` se pide acá y no arriba porque llega a este archivo por
-// `approval`, y cargarlo al principio cerraría el ciclo con este módulo a medio exportar.
-function scopeAlive(input, saved, item) {
-  const scope = (saved.scopes || {})[item]
-  if (!scope) return true
-  if (!saved.root) return true
-  const line = require('./line-scope').lineOf(input, saved.root)
-  const wip = readWip(path.join(saved.root, 'planning'), runner(line, saved.root))
-  return Boolean(wip && String(wip.task).toLowerCase() === String(scope).toLowerCase())
-}
-
 function why(input, saved, item, asked, inherit) {
   if (asked(wordsOf(saved), item, { relayed: !saved.human })) return 'orden'
   if (saved.approved.includes(item)) return 'dale'
   if (!inherit) return ''
-  if (!(saved.granted || []).includes(item)) return ''
-  return scopeAlive(input, saved, item) ? 'concedido' : ''
+  return (saved.granted || []).includes(item) ? 'concedido' : ''
 }
 
 // Lo que un guard dejó pasar queda anotado, que es la contracara de `hold`: hasta 0.82.0 sólo se anotaba
@@ -353,8 +288,6 @@ function grant(input, saved, entries) {
   const grantedAt = new Date().toISOString()
   try {
     saved.granted = [...before, ...added.map((one) => one.item)]
-    saved.scopes = { ...(saved.scopes || {}) }
-    for (const one of added) if (one.scope) saved.scopes[one.item] = one.scope
     fs.writeFileSync(recordPath(input.session_id), JSON.stringify(saved))
   } catch { /* sin anotarlo, se vuelve a pedir */ }
   // Y queda el rastro, que es lo que el registro de la sesión no puede dar: muere con ella, y lo que una
@@ -370,7 +303,7 @@ function grantRan(input, items, via) {
 }
 
 const trail = (root, input, entries, grantedAt = new Date().toISOString()) => TRAIL.append(root, LOG, entries.map(
-  (one) => ({ grantedAt, item: one.item, scope: one.scope || null, via: one.via, session: input.session_id || null })))
+  (one) => ({ grantedAt, item: one.item, via: one.via, session: input.session_id || null })))
 
 // Con qué autorización pasa cada uno de los que pasan. Lo pregunta quien necesita el porqué y no sólo el
 // qué —el rastro de un push lo anota (caso 112)—, y no concede nada: preguntar no cambia qué va a valer
@@ -404,19 +337,13 @@ function unauthorized(input, items, asked = named) {
     const passed = confirmed(input, items)
     if (passed.length) {
       const record = passed[0].saved
-      grant(input, record, passed.map((one) => ({ item: one.item, via: one.via,
-        scope: (record.scopes || {})[one.item] || '' })))
+      grant(input, record, passed.map((one) => ({ item: one.item, via: one.via })))
     }
     const cleared = new Set(passed.map((one) => one.item))
     return items.filter((item) => !cleared.has(item))
   }
   const passed = items.map((item) => ({ item, via: why(input, saved, item, asked, true) })).filter((one) => one.via)
-  // El alcance sale del mensaje cuando es éste el que lo concede, y del registro cuando se hereda: una
-  // orden vieja no se reinterpreta contra un texto que no la nombraba.
-  grant(input, saved, passed.map((one) => ({
-    ...one,
-    scope: one.via === 'orden' ? mentions(wordsOf(saved), one.item).scope : (saved.scopes || {})[one.item] || '',
-  })))
+  grant(input, saved, passed)
   const cleared = new Set(passed.map((one) => one.item))
   return items.filter((item) => !cleared.has(item))
 }
@@ -483,6 +410,6 @@ function grantedIn(root) {
   return [...found].sort()
 }
 
-module.exports = { DIR, record, recordPath, delegated, said, wordsOf, authorized, unauthorized, unauthorizedNow, hold,
-  grantedIn, grantRan, placed, spokenOf, isPush, refuses, misread, namedUnasked, namedCommand, CLAUSE, ENCLITIC, HALT,
-  NEGATION }
+module.exports = { DIR, record, recordPath, delegated, said, present, wordsOf, authorized, unauthorized,
+  unauthorizedNow, hold, grantedIn, grantRan, placed, spokenOf, isPush, refuses, misread, namedUnasked, namedCommand,
+  CLAUSE, HALT, NEGATION, confirmedOnly, readOf }

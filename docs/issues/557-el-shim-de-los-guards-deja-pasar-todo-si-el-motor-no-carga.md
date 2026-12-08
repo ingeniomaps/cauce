@@ -50,7 +50,7 @@ El shim corre node sin `exec`, mira el código, y uno que no es 0 ni 2 pasa a 2 
 
 ## Tradeoffs
 
-- Sin node en la máquina el shim sale con 127, y ahora frena: cada herramienta pide algo que no se puede dar hasta instalar node. Es la dirección de R27, y Cauce no corre sin node.
+- *(Corregido el 2026-12-08: falso, ver el Cierre y el caso 671.)* Sin node en la máquina el shim sale con 127, y ahora frena: cada herramienta pide algo que no se puede dar hasta instalar node. Es la dirección de R27, y Cauce no corre sin node.
 - La lista de lo que no frena vive en dos lugares, shell y JavaScript; la prueba los compara (R27, el comparador).
 - Antigravity carga el motor en su propio proceso (`automatization/runners/antigravity/hook.js`) y no pasa por el shim; no cambia.
 
@@ -72,6 +72,8 @@ Auditoría del 2026-11-24 sobre lo que una instancia real construyó por su cuen
 - **Se exime `CANNOT_STOP`**: se hizo; en esos grupos sale 1 y el mensaje dice «Aviso», no «BLOQUEADO». Una prueba
   compara la lista del shim con `CANNOT_STOP`, que `run.js` ahora exporta.
 - **Tradeoff, sin node frena todo**: es así, en la dirección de R27.
+  **Corrección del 2026-12-08 (caso 671): no es así.** Sin node no arranca el atajador, el `exec` falla en bash y el shim
+  sale con 127, que Claude Code y Codex dejan pasar. Lo arregla el 671.
 - **Antigravity**: no cambia; carga el motor en su proceso.
 - **Lo que el enunciado no preveía**: el reenvío de señales —un shim sin `exec` deja huérfano a node— y que el mensaje
   de los grupos que no frenan no puede decir «BLOQUEADO». Además, `Module.runMain` no figura en la documentación pública

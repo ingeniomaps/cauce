@@ -1,6 +1,6 @@
 'use strict'
 
-// `ops metrics`: cuánto tardó cada tarea de un hito y dónde esperó (caso 667). Lee la rama publicada del árbol de
+// `ops metrics`: cuánto tardó cada tarea de un hito y dónde esperó (caso 682). Lee la rama publicada del árbol de
 // tareas, sin red y sin escribir. Cada hora la escribió quien dio el paso —`taken` en la reserva, `submitted` al
 // pasarla a Review, y las dos más `closed` en la entrada de `done/`—, así que no depende de cuándo salió. Una entrada o
 // una reserva de antes de esos campos, o una tarea cerrada sin reservarla, dice «sin hora». Las vueltas de Review no se

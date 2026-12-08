@@ -73,7 +73,7 @@ function review(dir, slug, cli) {
   const file = path.join(claim.base, claim.at)
   const rel = `${home}/${claim.at}`
   const before = fs.readFileSync(file, 'utf8')
-  // La primera vez que pasa a Review queda su hora; volver a correrlo con otro PR no la mueve (caso 667). La que ya
+  // La primera vez que pasa a Review queda su hora; volver a correrlo con otro PR no la mueve (caso 682). La que ya
   // estaba en Review sin la hora la pasó un motor anterior: ésa queda sin hora, no con la de esta vuelta.
   const was = P.frontmatter(before)
   const first = was('submitted') || was('phase') === 'review' ? {} : { submitted: NOW() }

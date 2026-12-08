@@ -1,5 +1,5 @@
 ---
-caso: 676
+caso: 684
 titulo: review-read no contrasta las reglas que el revisor declara haber leído
 estado: resuelto
 resuelto-en: 0.125.0
@@ -7,7 +7,7 @@ prioridad: media
 version-detectada: 0.125.0
 ---
 
-# 676 — review-read no contrasta las reglas que el revisor declara haber leído
+# 684 — review-read no contrasta las reglas que el revisor declara haber leído
 
 **🟢 resuelto en 0.125.0** · detectado en 0.125.0
 

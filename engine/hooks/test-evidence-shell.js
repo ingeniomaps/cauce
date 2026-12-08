@@ -21,6 +21,7 @@ const { spawnSync } = require('node:child_process')
 const { commandOf, cwdOf, block, opsRoot, configOf, assignedValues, outsideRoots } = require('./input')
 const { isTestFile } = require('./files')
 const AP = require('./approval')
+const CHAT = require('./chat')
 const { withTaskTrees } = require('../core/task-trees')
 const { afterLeaders } = require('./shell-wrappers')
 
@@ -95,7 +96,7 @@ function testEvidenceShell(input) {
     .filter((file) => !outsideRoots(file, project))
     .filter((file) => isTestFile(within(file)) || TEST_DIR.test(path.basename(file)))
     .filter(committed)
-  const left = AP.pending(root, [...new Set(targets)], input)
+  const left = AP.pending(root, [...new Set(targets)], input, CHAT.confirmedOnly)
   if (!left.length) return
   block(`el comando borra ${left.join(', ')}, que es una prueba.\n`
     + 'Una suite sin ella sale verde igual: el verde deja de decir que el comportamiento está y pasa a decir '

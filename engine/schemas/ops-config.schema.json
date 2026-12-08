@@ -198,7 +198,7 @@
         },
         "pushToLiveBranches": {
           "type": "array",
-          "description": "Las ramas vivas —main, master y la rama por defecto de cada remoto— en las que se puede publicar. Sin nombrarla acá, ni allowPush ni una orden en el chat llegan a una rama viva. Nombres exactos, sin patrones.",
+          "description": "Las ramas vivas —main, master y la rama por defecto de cada remoto— en las que se puede publicar. Sin nombrarla acá, ni allowPush ni una orden en el chat llegan a una rama viva: el push se confirma cada vez, con el clic o con la respuesta de la persona al bloqueo, y sin persona que conteste no pasa. Nombres exactos, sin patrones.",
           "items": {
             "type": "string",
             "pattern": "^[^\\s*?\\[]+$"

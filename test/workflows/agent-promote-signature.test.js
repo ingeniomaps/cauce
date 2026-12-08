@@ -41,3 +41,16 @@ test('con la huella intacta, o sin huella, sigue a aplicar', async () => {
     assert.ok(run.asked.includes('aplica:probe'), `con «${output}» no aplicó`)
   }
 })
+
+// Una archivada no se aplica aunque la firma se lea aprobada: el frontmatter manda (caso 632).
+test('una propuesta archivada no se aplica', async () => {
+  const saved = { ...SIGNED }
+  Object.assign(SIGNED, { status: 'archived' })
+  try {
+    const run = await promote({ exitCode: 0, output: '✓' })
+    assert.equal(run.result.reason, 'archivada')
+    assert.ok(!run.asked.includes('aplica:probe'), 'aplicó una propuesta archivada')
+  } finally {
+    Object.assign(SIGNED, saved)
+  }
+})

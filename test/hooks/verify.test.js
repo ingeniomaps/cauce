@@ -178,6 +178,33 @@ test('un gate que falla dice cuánto tardó y qué dijo la herramienta', () => {
   assert.equal(typeof EV.runs(root).slice(-1)[0].ms, 'number', 'la duración queda en el registro')
 })
 
+// npm 12 cambió el eco del script: `npm notice run <paquete> <script>` y `npm notice run <comando>` en lugar de
+// `> …`. Copiado del job `ci (current)` del 2026-12-07, con npm 12.2.3: el resumen se quedaba con el eco.
+test('el resumen de un gate salta el eco de npm 12', () => {
+  const root = tempRoot('ops-hook-npm12-')
+  initRepo(root)
+  fs.mkdirSync(path.join(root, 'planning'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'ops.config.json'), JSON.stringify({ project: 'x', mode: 'embedded' }))
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ scripts: { test: 'node gate.js' } }))
+  fs.writeFileSync(path.join(root, 'app.js'), 'module.exports = 1\n')
+  git(['add', 'package.json', 'app.js'], root)
+  // El `npm` de mentira: lo único que se necesita de npm 12 es su eco, y en esta máquina corre otro npm.
+  const fake = tempRoot('ops-hook-npm12-bin-')
+  fakeCommand(fake, 'npm', '#!/usr/bin/env bash\n'
+    + 'echo "npm notice run x@1.0.0 test" >&2\n'
+    + 'echo "npm notice run node gate.js" >&2\n'
+    + 'echo "ROTO_EN_EL_INDICE" >&2\n'
+    + 'exit 1\n')
+  const before = process.env.PATH
+  try {
+    process.env.PATH = `${fake}${path.delimiter}${before}`
+    const commit = { cwd: root, tool_input: { command: 'git commit -m x' } }
+    blocked('verify', commit, /test \(exit 1, [\d.]+ s\): ROTO_EN_EL_INDICE/)
+  } finally {
+    process.env.PATH = before
+  }
+})
+
 // Un archivo marcado `assume-unchanged` o `skip-worktree` no aparece en `git status`, así que el árbol
 // parecía igual al índice y el gate corría sobre una versión que el commit no lleva (caso 648).
 test('verify juzga el índice aunque git esconda la diferencia con el árbol', async (t) => {

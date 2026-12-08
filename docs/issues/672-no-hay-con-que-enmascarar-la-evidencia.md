@@ -95,7 +95,7 @@ estados, fechas y códigos quedan como están, porque suelen ser lo que se prueb
 ## Contexto de descubrimiento
 
 Auditoría de una instancia que en su propio repositorio tiene un filtro de evidencia, ítem 28. Viene del mismo paso que
-los casos 668 y 669.
+los casos 683 y 669.
 
 ## Relacionados
 

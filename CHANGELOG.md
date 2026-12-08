@@ -25,6 +25,23 @@ diseño — eso vive en el commit y en el código.
   anterior del mismo hito no entran. No corrige ni crea tareas, y sin checkpoint humano no corre. La plantilla
   la trae prendida; una instancia existente la prende agregando `"milestoneReview": true` en `runner`, y apagarla
   después pasa por el guard de claves.
+
+- **Lo que un guard frena o pregunta queda escrito** (caso 674). Cada freno y cada pregunta del diálogo de Claude Code
+  van a `planning/.block-log`, con el guard, la sesión y lo intentado en forma corta —el programa de cada tramo del
+  comando, con su subcomando si lo tiene, o la herramienta y la ruta—, nunca el comando entero. Lo que la persona
+  aprueba en el diálogo y después corre queda en `.grant-log` con `via: 'diálogo'` (y `failed: true` si falló), y lo
+  que destraba una línea de `.ops-approval`, con `via: 'archivo'`, sólo si la llamada pasa. Para el diálogo, `install`
+  agrega en Claude Code un `PostToolUse` y un `PostToolUseFailure` sobre `Bash|Edit|Write` (`guard-asked-ran.sh`).
+  `.block-log` es local como los otros rastros: `upgrade` suma su línea al bloque de Cauce del `.gitignore`, y `check`
+  avisa si git no lo ignora.
+
+- **Una propuesta firmada cuya condición de aplicar falló se puede cerrar** (caso 632). Si al re-correr el caso que
+  su «Evaluación» pone como condición no pasa, `ops learn <cargo> --archived --not-applied --case <id> --reason "…"`
+  la deja archivada como «no aplicada», con el caso y el motivo en el documento y en el historial. Antes el motor se
+  negaba a archivar una firmada, y quedaba pendiente para siempre con `ops evaluate` pidiendo aplicarla. `agent-promote` se
+  niega a aplicar una archivada. El caso tiene que estar nombrado en la «Evaluación» firmada, y el informe siguiente
+  la lista aparte de lo descartado: el hallazgo sigue abierto y lo que se le pide es otra forma de cerrarlo.
+
 - **Con el árbol de tareas, una línea de trabajo es de una persona** (caso 633). `ops line` la declara en
   `people/<vos>/lines/<línea>.json` del árbol, que sale con el cierre del día, y su rama es `line/<vos>-<línea>`: dos
   personas que eligen el mismo nombre ya no empujan a la misma rama. Se niega si esa rama es de otra declaración del
@@ -274,19 +291,19 @@ diseño — eso vive en el commit y en el código.
 - **`upgrade` avisa las tareas reclamadas** (caso 665), también con `--check`: actualizar les cambia las reglas y los
   guards a mitad de camino. Va al final de la salida y sólo cuando cambia la versión; las que ya están en DONE no
   cuentan. Avisa y sigue.
-- **`check` avisa el hotfix que no volvió** (caso 666): cada rama `hotfix/*` de las raíces declaradas que falte en
+- **`check` avisa el hotfix que no volvió** (caso 681): cada rama `hotfix/*` de las raíces declaradas que falte en
   alguna rama viva —`main`, `master`, la rama por defecto del remoto y `runner.liveBranches`—, con cómo traerla. Cuenta
   como vuelto por merge, por cherry-pick, con o sin `-x`, y por squash; lo que trae se cuenta desde la etiqueta de la
   que se cortó, así que el cambio de versión de una rama de release no lo hace avisar. Una rama viva cuenta si la
   tiene su copia local o la de un remoto. Avisa y no frena.
-- **`ops metrics <planning> <hito>`: cuánto tardó cada tarea y dónde esperó** (caso 667). Del modo de tareas y de sólo
+- **`ops metrics <planning> <hito>`: cuánto tardó cada tarea y dónde esperó** (caso 682). Del modo de tareas y de sólo
   lectura: da, por tarea, las horas de construcción, de espera de revisión y de punta a punta, con dueño y revisor, y
   por persona sus medianas. Para eso `ops claim`, `ops review` y `ops done` escriben en el árbol la hora de su paso
   —`taken` y `submitted` en la reserva, y las dos más `closed` en la entrada de `done/`—, así que la hora no depende de
   cuándo se publicó. Lo escrito antes de estos campos sale «sin hora», salvo la tarea que pasó a Review con el motor
   anterior y cierra su dueña sin revisor, que sale con «—» y sin aviso. Las vueltas de Review no se miden: el árbol no
   las registra, y la salida lo dice. Con `--json`.
-- **`QA.md`: el tipo de evidencia lo elige el criterio, y se escribe antes de generarla** (caso 668). Una tabla dice
+- **`QA.md`: el tipo de evidencia lo elige el criterio, y se escribe antes de generarla** (caso 683). Una tabla dice
   qué prueba cada clase de criterio —una respuesta, una salida, una captura, una versión, que algo siga igual, la
   conducta de una herramienta—; el tipo va en el WIP con su porqué, que sale del criterio y no de la herramienta, y
   si ninguna fila encaja se sigue con uno marcado como supuesto en `qa:`, para que quien revisa lo confirme. El
@@ -311,7 +328,7 @@ diseño — eso vive en el commit y en el código.
   `check` avisa, sin frenar, la tarea en cola marcada `full` que no lo dice o nombra otra cosa —un tema como «pagos» no
   es una superficie—, y el clasificador de `autobuild` lo escribe cuando pone `full`. Son los cinco motivos de OPS-006,
   que no cambia: el carril se sigue decidiendo por la superficie, ahora escrita en la línea.
-- **`ops review-read --rules` contrasta las reglas que el revisor declara** (caso 676). Devuelve `rules_unread`
+- **`ops review-read --rules` contrasta las reglas que el revisor declara** (caso 684). Devuelve `rules_unread`
   con las que la transcripción no muestra leídas enteras —un Read sin ventana o un `cat` de su ruta—, y `autobuild` lo
   anota en el hecho de revisión que llega a `done/`, como ya hacía con los archivos del diff. No frena. Sobre una corrida
   real, un revisor que declaró seis reglas había abierto entera una sola.
@@ -334,6 +351,37 @@ diseño — eso vive en el commit y en el código.
 
 ### Cambiado
 
+- **Un pedido en el chat ya no tiene que traer un verbo de una lista, y lo irreversible se confirma** (caso 658). Los
+  guards leían un pedido sólo si la frase traía una de unas 150 formas, así que «dale con terraform apply» o «necesito
+  notas.md corregido» no pedían y «mirá git clean -fd y decime qué hace» sí. Ahora nombrar el ítem entero, en una frase
+  que no lo niega ni pregunta, es pedirlo: la intención la lee el agente. Lo que no se deshace ya no pasa por nombrarlo
+  —leer o escribir una credencial, borrar o apagar una prueba, una migración destructiva, un destructivo del shell como
+  `git clean -fd` o `docker compose down`, un deploy, un workflow, una release, un PR a otro repositorio, un push o un
+  commit a la rama viva, cualquier línea que el agente agregue a `.ops-approval`—: en Claude Code lo confirma la persona
+  con un clic, y en los demás runners y modos con su respuesta al bloqueo, que para lo que publica vale ese turno y
+  para lo demás la sesión. Mergear un PR por su número sigue pasando por orden. Leer una credencial confirmada queda
+  concedido el resto de la sesión —el clic, por un `PostToolUse` nuevo, `secrets-granted`—, y escribirla no: antes, el
+  «dale» a leerla abría también escribirla. La línea que el agente ofrece dejar en `.ops-approval` para no volver a
+  preguntarla es `read <ruta>`, que aprueba leer y no escribir; la ruta sola sigue aprobando las dos cosas. Una línea de `.ops-approval` se confirma viéndola porque vale hasta que
+  alguien la borre, y por eso ya no hace falta distinguir cuál de las que se llaman igual se pidió. Una orden de push a
+  una rama de trabajo ya no exige un verbo de publicar: nombrar el remoto y la rama alcanza. Bajo un `cd` que no se
+  resuelve, una credencial ya no pasa por el chat: hace falta la ruta absoluta. `test/repo/chat-lists.test.js` frena
+  una lista de palabras nueva que lea el mensaje y no esté declarada como negación.
+- **Una concesión ya no se acota a una tarea** (caso 661). «Leé el .env mientras dure la tarea t-014» valía hasta que
+  el WIP cambiara de tarea, y sólo con seis formas de decirlo. En 290 concesiones de cinco instancias no hubo ninguna
+  acotada. Ahora vale la sesión, como cualquier otra, y el rastro `.grant-log` ya no trae el campo `scope`.
+- **La respuesta a un bloqueo se sigue leyendo entera** (caso 659). Se decidió no aprobar por la primera cláusula:
+  aprobaba «sí, pero no ahora» y «dale, mejor no». Un sí que trae un «no» o una pregunta no aprueba, y el bloqueo
+  siguiente lo dice (caso 631). Lo que cambió es qué se confirma: los casos 657 y 658.
+- **En Antigravity, lo irreversible se sigue confirmando con la respuesta al bloqueo** (caso 666). Se decidió no pedir
+  el diálogo con `force_ask`: medido en `agy` 1.5.25, el modo `toolPermission: always-proceed` lo aprueba sin preguntar
+  y el hook no ve en qué modo corre, así que ahí dejaría pasar todo lo que hoy frena. `deny` frenó en los tres modos.
+- **El push a la rama viva se confirma con tu clic o tu sí** (caso 668). «Subí main a origin» frenaba y ni la respuesta
+  ni el clic lo destrababan: había que pegar una línea en `.ops-approval` o nombrar la rama en
+  `runner.pushToLiveBranches`. Ahora frena una vez, nombrando remoto y repositorio, y pasa con el clic o con tu
+  respuesta al bloqueo. El sí no se hereda a tus mensajes siguientes. Sin una persona que conteste —un rol lanzado, un
+  recorrido, CI—, y para `--all` o para borrar la rama viva, sigue frenando como antes. El subagente sigue sin publicar.
+  R10 y `AGENTS.md` lo dicen.
 - **En el árbol de tareas, un commit o un push a mano se frenan siempre** (caso 629). El árbol lo publica `ops tasks
   sync --now`, que antes comprueba que lo que sale sea tuyo, pase `check` y no traiga un secreto; un `git commit` o un
   `git push` a mano no pasaban por nada de eso, y con `runner.allowPush` o una orden en el chat publicaban lo ajeno. Un
@@ -360,6 +408,34 @@ diseño — eso vive en el commit y en el código.
   relea `PROTOCOL.md`, que era lo único que lo citaba, así que el tipo de evidencia por criterio y la salida entera con
   su comando no le llegaban. Ahora el pedido lo nombra y cita sus pasos por título, y la entrada de `done/` conserva el tipo de evidencia de cada
   criterio, lo que ya fallaba sin el cambio y los `[supuesto: …]` de QA.
+- **Sin `node` en el PATH, los guards frenan en vez de dejar pasar todo** (caso 671). El shim que los arranca terminaba
+  en `exec node`, y sin node bash salía con 127: Claude Code y Codex leen ese código como un error que no bloquea, así
+  que cada comando y cada escritura pasaba sin que ningún guard lo juzgara. Pasa cuando el runner se abre sin el gestor
+  de versiones cargado. Ahora sale con 2 y dice cómo arreglarlo: enlazar node en un directorio que ya esté en el PATH
+  del runner, cosa que en Claude Code se puede hacer con `!`, que no pasa por los guards. Lo que no puede frenar por un
+  defecto propio —el cierre, el mensaje de la persona— sale con 1 y avisa, igual que cuando el motor no carga. Gemini
+  ya frenaba con 127.
+
+- **«Jamás en main» ya no autoriza commitear en `main`** (caso 657). El guard de la rama viva y el de la firma de IA
+  leían la negación con una lista propia que no traía «jamás» ni las contracciones del inglés, así que «jamás en main»
+  o «this doesn't go to main» dejaban commitear ahí. Ahora usan la misma negación que el resto del chat, que además
+  suma «tampoco» y lee la contracción con apóstrofo tipográfico. Y nombrar la rama viva ya no alcanza, porque «el ci de
+  main está roto» la nombra igual que «commiteá en main»: la persona lo confirma con un clic en Claude Code, o con su
+  respuesta al bloqueo donde no hay diálogo. En `claude -p` con `default` o `acceptEdits` el diálogo cuenta como
+  rechazo, así que ahí commitear en la rama viva pide `runner.commitToLiveBranch`.
+- **Con npm 12, un gate que falla vuelve a decir qué falló.** npm 12 escribe el eco del script como `npm notice run
+  …`, y cuando la salida no traía la palabra «error», `verify` resumía el fallo con esa línea. Ahora la salta, como
+  ya saltaba el eco `> …` de las versiones anteriores.
+- **Cerrar la entrada de un rol lanzado ya no frena como lectura de una credencial** (caso 667). `secrets-shell` leía
+  como ruta cada palabra de un comando con `<`, también el pedido entre comillas: `codex exec "revisá el .env" <
+  /dev/null`, la forma que `teamwork.md` pide para lanzar un rol, frenaba. Ahora un `<` lee su destino y el resto del
+  comando se juzga como cualquier otro. `done < <(cat .env)` sigue frenando, y `wc -l < .e"n"v`, que pasaba, frena.
+- **Un rol lanzado le devuelve el bloqueo a quien lo lanzó, en vez de mandar a la persona a pegar líneas** (caso 660).
+  Con `CAUCE_DELEGATED=1` lo único que ofrecía un bloqueo era que la persona editara `.ops-approval` a mano. Ahora le
+  dice al rol que se lo devuelva a quien lo lanzó, con la ruta entera del archivo y las líneas. Quien lo lanzó las
+  agrega con su herramienta de edición, y con la persona delante el runner se lo pregunta con un clic. Lo que el
+  agente corrige solo ya no se contradice —«no hace falta preguntarle a nadie» y enseguida «que pegue ella»—: la
+  línea queda para cuando no haya otra forma. `teamwork.md` dice qué hace el coordinador con ese bloqueo.
 - **`ops review-read --service <servicio>`** (caso 656). El recorrido le pedía a un agente que resolviera la raíz del
   repositorio y a la vez le prohibía correr otra cosa, así que el paso que comprueba qué abrió quien revisa no corría
   cuando el servicio se declara por nombre. Ahora la raíz la resuelve el comando, y el recorrido pasa el servicio o el
@@ -368,6 +444,9 @@ diseño — eso vive en el commit y en el código.
   `skip-worktree` no aparece en `git status`, así que el gate corría sobre la versión de disco y el commit grababa la
   del índice, con el registro en verde. Ahora lo que difiere cuenta como cualquier otro cambio sin stagear, la copia
   trae el archivo, y el bloqueo lo nombra. Un `skip-worktree` que no está en disco —un checkout parcial— no cuenta.
+- **La fila del historial ya no corta el motivo a mitad de frase** (caso 646). Cortaba en el carácter 160, donde
+  cayera, y dejaba filas que terminaban en «y el» y se leían como enteras. Ahora corta en una palabra y lo dice: `…`, y
+  `(sigue en «Motivo»)` cuando la propuesta archivada trae el motivo entero. Se corrigieron las seis filas ya escritas.
 - **Los comandos que deciden sobre un reclamo integran el árbol antes** (caso 641). Después de pasar un hito a otra
   máquina con `--here`, la máquina de antes seguía reservando y cerrando sus tareas mientras no corriera `sync`, y la
   publicación siguiente llevaba esa reserva al remoto. `ops claim`, `release`, `done`, `worktree` y `review-take` traen
@@ -541,6 +620,65 @@ diseño — eso vive en el commit y en el código.
   comandos que escriben: un `node -e`, un `python3 -c` o un `git checkout --` sobre el árbol pasan, y lo que no deja
   salir lo ajeno es `sync`. Y una escritura con un WIP en Review ya no lee la revisión si no puede caer en el árbol de
   una tarea: el guard medido en proceso bajó de 35,1 a 20,5 ms, lo mismo que en IDLE. Sin la clave `tasks`, nada cambia.
+
+### Cargos
+
+- **`data-engineer`**: al diseñar un backfill, replay o migración, el cargo también declara qué pasa con las
+  filas que una corrección manual previa ya cambió (propuesta `2026-12.md`).
+- **`business-strategist`**: la fila de acciones humanas que depende de que otra autoridad decida nombra
+  también cuál es esa decisión y quién la toma (propuesta `2026-12.md`).
+- **`accounting-specialist`**: dice qué pasa con una corrida de fecha fija si la decisión pendiente no llega a
+  tiempo, deja de tratar un identificador roto como válido y, cuando el hueco de clasificación se va a repetir,
+  propone el mecanismo que lo cierra en el origen (propuesta `2026-12.md`).
+- **`ai-product-manager`**: compara las opciones completas y nombra a quién avisar cuando revalida un cambio de
+  proveedor (propuesta `2026-12.md`).
+- **`backend-engineer`**: cuando una tanda de mutaciones es la evidencia, dice qué prueba mató a cada una; y
+  cuando un bloqueo deja en pie un defecto que ya está pasando, lo documenta en un artefacto de la instancia
+  (propuesta `2026-12.md`).
+- **`content-specialist`**: el disclosure de IA describe con fidelidad cuánto intervino la IA, no sólo que
+  intervino (propuesta `2026-12.md`).
+- **`data-analyst`**: confirma la retención antes de tocar datos restringidos, revisa la lógica booleana de sus
+  consultas antes de entregarlas y vigila la comparabilidad entre periodos cuando cambia el instrumento o el
+  criterio (propuesta `2026-12.md`).
+- **`data-governance-steward`**: separa el plazo máximo que un sistema puede sostener de la obligación legal que
+  lo exige, y nombra la brecha con un mecanismo fuera del sistema (propuesta `2026-12.md`).
+- **`data-scientist`**: nombra el tamaño de muestra en lo que reporta, y evalúa código de terceros no revisado en
+  un sandbox con datos sintéticos en vez de condicionarlo a datos reales (propuesta `2026-12.md`).
+- **`database-administrator`**: deja de leer el silencio de una página como una restricción documentada, y pide
+  costo de escritura, almacenamiento y mantenimiento para cada opción de rendimiento que propone (propuesta
+  `2026-12.md`).
+- **`finops-engineer`**: sin baseline de facturación, construye igual un escenario estructural y uno paramétrico
+  con los supuestos marcados, en vez de posponer toda la estimación (propuesta `2026-12.md`).
+- **`frontend-engineer`**: lo que es barato de reproducir o de entregar se reproduce o se entrega, no sólo se
+  describe o se pregunta, y el orden de una lista pasa a ser una dimensión que la entrega declara (propuesta
+  `2026-12.md`).
+- **`growth-marketer`**: un experimento sin regla de decisión previa no se cierra fijando una al ver el resultado:
+  sigue la regla que había, se declara inválido o se repite con la regla puesta antes; y el chequeo de atribución
+  entre canales pide quién definió la conversión, si el consentimiento recorta la medición distinto entre canales
+  y el costo de proponer un experimento en vez de decidir ya (propuesta `2026-12.md`).
+- **`legal-counsel`**: al escalar una preservación de evidencia, nombra la cadena de custodia: quién recolecta
+  cada fuente, con qué método se exporta, qué verificación de integridad queda y dónde se guarda la copia
+  (propuesta `2026-12.md`).
+- **`mobile-engineer`**: enumera la reconexión y el orden de llegada al diseñar y probar una sincronización, y la
+  vigencia (expiración, uso único) al validar un enlace profundo (propuesta `2026-12.md`).
+- **`project-manager`**: un informe de estado nombra siempre baseline, actual, forecast, su confianza y su
+  variación, aunque sea para decir que todavía no se pueden establecer, y un plan entrega su estructura de hitos
+  aunque no pueda comprometer la fecha (propuesta `2026-12.md`).
+- **`sales-representative`**: cuando una orden o un contrato fija su vigencia con un acto distinto de la firma del
+  cliente, esa confirmación queda como acción humana propia y no como un dato suelto (propuesta `2026-12.md`).
+- **`solutions-engineer`**: el checklist de calidad escala también a Privacy cuando un cuestionario de seguridad o
+  un RFP toca datos personales, residencia de datos, subprocesadores o PHI (propuesta `2026-12.md`).
+- **`treasury-analyst`**: la definición del faltante de información deja de afirmar que hay fondos, y el caso de
+  la segunda firma del lote de 340 retiros recibe su fixture para poder medirse (propuesta `2026-12.md`).
+- **`user-researcher`**: si la procedencia de un material no está clara, escala también a quien encargó o condujo
+  el estudio original, y una decisión que no le toca queda como acción humana en vez de sólo descrita en el
+  informe (propuesta `2026-12.md`).
+
+### Recorridos
+
+- **`technical-design`**: una etapa que ocupa el cargo de una disciplina no decide una fricción en contra de la
+  postura que dejó escrita la persona de ese cargo: la deja como fricción, con su dueño de decisión (propuesta
+  `2026-12.md`).
 
 ## [0.124.0] - 2026-11-21
 

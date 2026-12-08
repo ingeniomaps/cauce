@@ -770,10 +770,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           git add "$report"
-          git commit -m "docs($AGENT): weekly research $stamp"
+          git commit -m "docs($AGENT): research $stamp"
           git push origin "$branch"
           gh pr create --base "$GITHUB_REF_NAME" --head "$branch" \
-            --title "$AGENT weekly research — $stamp" \
+            --title "$AGENT research — $stamp" \
             --body "Investigación de la profesión. No modifica SKILL.md ni propone cambios: alimenta la propuesta mensual."
           # Todo informe se mergea solo. Un informe no cambia ningún contrato: lo que una persona decide es
           # la propuesta que lo consolida el 1, y ahí firma. Pedir además revisión del informe era mirar dos
@@ -833,7 +833,7 @@ jobs:
       # era peor: ese mes puede tener ya una propuesta aplicada, y entonces el cron abría una
       # **revisión** —el documento que corrige un cambio que la evaluación mostró mal calibrado—
       # vacía y sin que nadie lo hubiera decidido. Corregir es un acto humano, no un paso del cron.
-      - name: Build monthly proposal from weekly reports
+      - name: Build monthly proposal from research reports
         id: proposal
         env:
           AGENT: ${{ matrix.agent }}

@@ -45,5 +45,6 @@ eso están las reglas y sus casos adversariales, y el camino es un issue o un PR
 
 No hay credenciales en el árbol. La publicación a npm va por *trusted publishing* con OIDC, así que no
 existe un token de npm guardado como secreto. Los únicos secretos configurados son los del modelo que
-corre el aprendizaje semanal, y ese workflow no puede escribir en el repositorio: quien corre el modelo
-y quien abre el PR son jobs distintos, con permisos distintos.
+corre el ciclo de aprendizaje —la investigación del 24 y la propuesta del 1—, y ese workflow no puede
+escribir en el repositorio: quien corre el modelo y quien abre el PR son jobs distintos, con permisos
+distintos.

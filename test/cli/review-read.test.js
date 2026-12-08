@@ -177,7 +177,7 @@ test('con --service la raíz sale de donde la instancia declara el servicio', ()
   assert.match(JSON.parse(ask('web').stdout).why, /web existe en más de un repositorio/)
 })
 
-// Caso 676. Las reglas que el revisor declaró cuentan sólo leídas enteras: a medias es justo lo que hay que ver.
+// Caso 684. Las reglas que el revisor declaró cuentan sólo leídas enteras: a medias es justo lo que hay que ver.
 test('una regla cuenta leída entera: Read sin ventana o cat, y no un sed, una ventana, un recorte ni un hunk', () => {
   const base = fs.realpathSync(tempRoot('cauce-review-read-rules-'))
   const ops = path.join(base, 'ops')

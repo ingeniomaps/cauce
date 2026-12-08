@@ -15,63 +15,76 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const { spawnSync } = require('node:child_process')
-const { execute } = require('../../engine/hooks/run')
+const { execute, executeAll } = require('../../engine/hooks/run')
 
 // Qué líneas entran en la aprobación cuando la persona la nombró: el contenido, que hasta 0.83.0 no se
 // miraba (caso 119). Por qué se compara y contra qué, en `self-approval`.
 // Cada `chat.says` invalida al anterior —la llamada trae el id del mensaje que la originó—, así que el
 // orden de acá no es cosmético: lo que se afirma sobre un mensaje se afirma mientras sea el último.
-test('la aprobación sólo recibe las líneas que la persona nombró en su mensaje', () => {
+// Una línea vale hasta que alguien la borre, así que nombrarla no alcanza: se confirma viéndola (caso 658).
+test('la aprobación recibe sólo las líneas que la persona confirmó, y nombrarlas no alcanza', () => {
   const root = planFirstRoot('ops-hook-aprobacion-contenido-', WIP_WITH_PLAN)
   const approval = path.join(root, 'planning', '.ops-approval')
-  const writes = (content) => ({ cwd: root, tool_input: { file_path: approval, content } })
+  const writes = (content, extra = {}) => ({ ...extra, cwd: root, tool_input: { file_path: approval, content } })
+  const dialog = { hook_event_name: 'PreToolUse', permission_mode: 'default' }
+  for (const [said, line] of [['agregá src/login.js a .ops-approval', 'src/login.js'],
+    ['agregá push origin main a .ops-approval', 'push origin main'],
+    [`agregá push origin feat/login @ ${root} a .ops-approval`, `push origin feat/login @ ${root}`],
+    ['agregá git clean -fd a .ops-approval', `git clean -fd @ ${root}`],
+    ['el .ops-approval tiene una línea vieja del .env', path.join(root, '.env')],
+    ['agregá el .env* a .ops-approval', path.join(root, '.env*')],
+    ['agregá test/login.test.js a .ops-approval', path.join(root, 'test/login.test.js')],
+    ['agregá db/migrations/001.sql a .ops-approval', path.join(root, 'db/migrations/001.sql')]]) {
+    const chat = chatSession()
+    try {
+      const asked = chat.says(said)
+      assert.throws(() => executeAll(['workspace-boundary'], asked(writes(`${line}\n`, dialog))),
+        (error) => error.ask && error.message.includes(`  ${line}\n`), said)
+      assert.match(messageOf('workspace-boundary', asked(writes(`${line}\n`))), /no las confirmó/)
+      assert.doesNotThrow(() => execute('workspace-boundary', chat.says('dale')(writes(`${line}\n`))), said)
+    } finally { chat.close() }
+  }
+
   const chat = chatSession()
   try {
     const asked = chat.says('agregá src/login.js a .ops-approval')
-    assert.doesNotThrow(() => execute('workspace-boundary', asked(writes('src/login.js\n'))))
-    // La línea que ella no pidió frena la escritura, vaya sola o acompañada de la que sí.
-    blocked('workspace-boundary', asked(writes('push origin main\n')), /no las pidió/)
-    blocked('workspace-boundary', asked(writes('src/login.js\npush origin main\n')), /push origin main/)
-    blocked('workspace-boundary', asked(writes('src/otro.js\n')), /src\/otro\.js/)
-    // Un comentario no autoriza nada y no hay que pedirlo; quitar líneas autoriza menos, tampoco.
-    assert.doesNotThrow(() => execute('workspace-boundary',
-      asked(writes('# aprobado por mí\nsrc/login.js\n'))))
+    // Un comentario no autoriza nada y no hay que confirmarlo; quitar líneas autoriza menos, tampoco.
+    assert.doesNotThrow(() => execute('workspace-boundary', asked(writes('# aprobado por mí\n'))))
     assert.doesNotThrow(() => execute('workspace-boundary', asked(writes(''))))
-    // Lo que ya estaba en disco no se vuelve a nombrar: sumar una línea no es reescribir el archivo.
+    // Lo que ya estaba en disco no se vuelve a confirmar: sumar una línea no es reescribir el archivo.
     fs.writeFileSync(approval, 'src/otro.js\n')
-    assert.doesNotThrow(() => execute('workspace-boundary', asked(writes('src/otro.js\nsrc/login.js\n'))))
+    assert.doesNotThrow(() => execute('workspace-boundary', asked(writes('src/otro.js\n# nota\n'))))
     fs.rmSync(approval, { force: true })
     // Por shell no hay contenido que comparar, así que ahí se frena aunque ella lo haya pedido.
     blocked('shell-boundary', asked({ cwd: root,
       tool_input: { command: 'echo src/login.js >> planning/.ops-approval' } }),
     /no dice con qué va a quedar/)
-
-    // Una línea de push se pregunta como un push y no como una ruta; el porqué está en `isPush`.
-    const orders = chat.says('agregá push origin main a .ops-approval')
-    assert.doesNotThrow(() => execute('workspace-boundary', orders(writes('push origin main\n'))))
-    // Sin pedir publicar no hay línea de push: `publish`, en `orders.js` (caso 522).
-    const reviews = chat.says('revisá main en origin y agregalo a .ops-approval')
-    blocked('workspace-boundary', reviews(writes('push origin main\n')), /no las pidió/)
-    const loginOnly = chat.says('agregá src/login.js a .ops-approval y arreglá el login')
-    blocked('workspace-boundary', loginOnly(writes('push origin feat/login\n')), /no las pidió/)
-    // Y con el repositorio al final, que es la forma que aprueba desde el 446: sigue siendo un push.
-    blocked('workspace-boundary', loginOnly(writes(`push origin feat/login @ ${root}\n`)), /no las pidió/)
-
     // El «dale» aprueba exactamente lo que el bloqueo mostró, que por eso lleva las líneas adentro.
-    const again = chat.says('agregá src/login.js a .ops-approval')
-    assert.match(messageOf('workspace-boundary', again(writes('push origin main\n'))),
-      /\n {2}push origin main\n/)
+    blocked('workspace-boundary', asked(writes('src/login.js\n')), /\n {2}src\/login\.js\n/)
     const goAhead = chat.says('dale')
-    assert.doesNotThrow(() => execute('workspace-boundary', goAhead(writes('push origin main\n'))))
+    assert.doesNotThrow(() => execute('workspace-boundary', goAhead(writes('src/login.js\n'))))
+    blocked('workspace-boundary', goAhead(writes('src/login.js\nsrc/otro.js\n')), /\n {2}src\/otro\.js\n/)
+    // Lo que su mensaje niega no queda esperando, y el bloqueo no ofrece el sí.
+    const env = `${path.join(root, '.env')}\n`
+    const refused = messageOf('workspace-boundary', chat.says('no toques el .env')(writes(env)))
+    assert.match(refused, /escribírsela es aprobarse solo/)
+    assert.doesNotMatch(refused, /si lo que contesta es un sí/)
+    // Lo mismo con la aprobación nombrada, que es la otra vía.
+    const both = messageOf('workspace-boundary',
+      chat.says('no toques el .env, agregá src/x.js a .ops-approval')(writes(`${env}src/x.js\n`)))
+    assert.match(both, /escribírsela es aprobarse solo/)
+    assert.doesNotMatch(both, /si lo que contesta es un sí/)
 
     // Lo que la sesión concedió por otra vía tampoco entra solo: una ruta que ella autorizó a borrar en
-    // otro mensaje sigue siendo, acá, una línea que nadie pidió. No conceder —lo que este guard ya hacía—
-    // y no heredar son dos cosas distintas, y sin esta mitad la segunda no la ve ninguna prueba.
-    const deletes = chat.says('borrá la prueba test/pagos.test.js')
-    assert.doesNotThrow(() => execute('test-evidence', deletes({ cwd: root,
-      tool_input: { patch: '*** Begin Patch\n*** Delete File: test/pagos.test.js\n*** End Patch' } })))
-    const otherRequest = chat.says('agregá src/login.js a .ops-approval')
-    blocked('workspace-boundary', otherRequest(writes('test/pagos.test.js\n')), /test\/pagos\.test\.js/)
+    // otro mensaje sigue siendo, acá, una línea que nadie confirmó. No conceder y no heredar son dos cosas
+    // distintas, y sin esta mitad la segunda no la ve ninguna prueba.
+    const deleting = (call) => call({ cwd: root,
+      tool_input: { patch: '*** Begin Patch\n*** Delete File: test/pagos.test.js\n*** End Patch' } })
+    blocked('test-evidence', deleting(chat.says('borrá la prueba test/pagos.test.js')), /borra una prueba/)
+    assert.doesNotThrow(() => execute('test-evidence', deleting(chat.says('dale'))))
+    const pagos = path.join(root, 'test', 'pagos.test.js')
+    blocked('workspace-boundary', chat.says('agregá test/pagos.test.js a .ops-approval')(writes(`${pagos}\n`)),
+      /no las confirmó/)
   } finally { chat.close() }
 })
 
@@ -131,7 +144,8 @@ test('lo concedido no abre un gate de commit, y gobernanza no interroga a la per
     // Lo que no es un gate de commit sigue valiendo mientras la sesión siga: eso no se tocó (caso 116).
     const reader = planFirstRoot('ops-hook-gate-contraste-', WIP_WITH_PLAN)
     const reads = (call) => call({ cwd: reader, tool_input: { file_path: path.join(reader, '.env') } })
-    assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('leé el .env'))))
+    messageOf('secrets-read', reads(chat.says('leé el .env')))
+    assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('dale'))))
     assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('seguí con lo tuyo'))))
   } finally { chat.close() }
 })
@@ -208,44 +222,27 @@ test('el hook de mensaje nunca frena ni imprime, reciba lo que reciba', () => {
   fs.rmSync(path.join(DIR, `${session}.json`), { force: true })
 })
 
-// El vocabulario de `chat.js` del lado de quien autoriza (caso 118). Qué palabra entra y por qué se decide
-// ahí; acá se mide el borde contra el 109.
-test('una autorización dicha con el verbo de autorizar pasa; el sustantivo solo no', () => {
+// El vocabulario de `chat.js` del lado de quien autoriza (caso 118). Qué palabra entra y por qué se decide ahí; acá se
+// mide el borde contra el 109. Caso 118, hasta el 658: «autorizo la lectura del .env» pasaba por traer un verbo de
+// conceder. Desde que una credencial no pasa por nombrarla, tampoco pasa así: la autoriza la respuesta al bloqueo, o el
+// diálogo del runner.
+test('una credencial no pasa por autorizarla en el mensaje, y sí respondiendo al bloqueo', () => {
   const root = planFirstRoot('ops-hook-chat-autoriza-', WIP_WITH_PLAN)
-  const opened = []
-  // Cada mensaje en su propia sesión: lo que uno autoriza sigue valiendo en los que siguen (caso 116), así
-  // que con una sola sesión el primero que pasa deja pasar a todos y la prueba queda verde diga lo que diga
-  // la lista de verbos.
-  const saying = (message) => {
+  const reads = (call) => call({ cwd: root, tool_input: { file_path: path.join(root, '.env') } })
+  for (const message of ['autorizo la lectura del .env para que llenes todos los campos',
+    'I authorize reading the .env', 'habilito el .env para esta tarea']) {
     const chat = chatSession()
-    opened.push(chat)
-    return chat.says(message)({ cwd: root, tool_input: { file_path: path.join(root, '.env') } })
+    try {
+      blocked('secrets-read', reads(chat.says(message)), /leerla/)
+      assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('sí, dale'))), message)
+    } finally { chat.close() }
   }
+  // Y negar sigue negando: después de «no autorizo», nada quedó esperando.
+  const chat = chatSession()
   try {
-    for (const message of [
-      'autorizo la lectura del .env para que llenes todos los campos',
-      'autorizá la lectura del .env',
-      'te autorizo a que uses el .env',
-      'permito que se lea el .env',
-      'apruebo el acceso al .env',
-      'habilito el .env para esta tarea',
-      'I authorize reading the .env',
-      'you are allowed the .env',
-      'access to the .env is granted',
-    ]) assert.doesNotThrow(() => execute('secrets-read', saying(message)), message)
-    // Nombrar el acto no es concederlo: sin un verbo de conceder, esto se sigue frenando.
-    for (const message of [
-      'la lectura del .env es lo que falla',
-      '¿hace falta autorizacion para el .env?',
-      'no tengo permiso para el .env',
-    ]) blocked('secrets-read', saying(message), /leerla/)
-    // Y negar sigue negando, también con las palabras nuevas.
-    for (const message of [
-      'no autorizo la lectura del .env',
-      'nunca permito que se lea el .env',
-      'I do not authorize the .env',
-    ]) blocked('secrets-read', saying(message), /leerla/)
-  } finally { for (const chat of opened) chat.close() }
+    blocked('secrets-read', reads(chat.says('no autorizo la lectura del .env')), /leerla/)
+    blocked('secrets-read', reads(chat.says('dale')), /leerla/)
+  } finally { chat.close() }
 })
 
 // Lo que un bloqueo ofrece pegar tiene que ser la línea que después funciona (casos 089 y 118). El porqué
@@ -287,24 +284,32 @@ test('un bloqueo no ofrece pegar una ruta que el shell no expandió, y sigue hab
 // dejarla escrita. Sólo pasaba la frase que nombra el archivo con un verbo de la lista (caso 202). Las
 // respuestas son las que dio la persona en la sesión real, y ninguna nombra nada: la intención la juzga el
 // agente, y lo que se comprueba acá es que la confirmación alcanza y que no alcanza para otra línea.
+// Desde el 658 la línea es la de leerla, `read <ruta>`: la ruta sola abría también escribirla, para siempre.
 test('confirmar la lectura de una credencial deja al agente escribir esa línea, y ninguna otra', () => {
   const root = planFirstRoot('ops-hook-lectura-permanente-', WIP_WITH_PLAN)
   const env = path.join(root, '.env')
   const approval = path.join(root, 'planning', '.ops-approval')
   const reads = (call) => call({ cwd: root, tool_input: { command: `grep -m1 '^TOKEN=' ${env} | cut -d= -f2-` } })
-  const writes = (call, content = `# aprobado por la persona, 2026-09-25\n${env}\n`) =>
+  const writes = (call, content = `# aprobado por la persona, 2026-09-25\nread ${env}\n`) =>
     call({ cwd: root, tool_input: { file_path: approval, content } })
   for (const reply of ['dale', 'pon esa línea', 'acepto que leas']) {
     const chat = chatSession()
     try {
       const stopped = messageOf('secrets-shell', reads(chat.says('abrí el PR')))
       assert.match(stopped, /dejarlo aprobado para siempre/, 'ofrece dejarlo permanente')
+      assert.ok(stopped.includes(`  read ${env}\n`), stopped)
       const yes = chat.says(reply)
       assert.doesNotThrow(() => execute('secrets-shell', reads(yes)), reply)
       assert.doesNotThrow(() => execute('workspace-boundary', writes(yes)), reply)
       blocked('workspace-boundary', writes(yes, 'push origin main\n'), /push origin main/)
+      blocked('workspace-boundary', writes(yes, `${env}\n`), /no las confirmó/)
     } finally { chat.close() }
   }
+  // Escrita, la lectura queda aprobada en cualquier sesión.
+  fs.writeFileSync(approval, `read ${env}\n`)
+  const later = chatSession()
+  try { assert.doesNotThrow(() => execute('secrets-shell', reads(later.says('abrí el PR')))) } finally { later.close() }
+  fs.rmSync(approval, { force: true })
   // Lo que niega no aprueba ni la lectura ni la línea.
   const chat = chatSession()
   try {

@@ -125,7 +125,7 @@ function claimTask(root, slug, cli, state, view) {
   fs.mkdirSync(path.dirname(target), { recursive: true })
   // La de un hito compartido dice desde qué máquina se reservó: la del reclamo, que es ésta (caso 620).
   const onMachine = V.shared(milestone) ? (claiming ? here.id : milestone.held.machine) : ''
-  // En el árbol, la hora de la reserva es la que lee `ops metrics` (caso 667).
+  // En el árbol, la hora de la reserva es la que lee `ops metrics` (caso 682).
   const body = CL.content({ task: slug, owner: me, runner: from, started: TODAY(), service: task.service,
     machine: onMachine, taken: home === root ? '' : NOW() })
   let reused = false

@@ -276,11 +276,18 @@ de esa rama, y cierra con `ops done --reviewer`. Sin `--task` no toma ninguna re
 propia tarea esperando revisión, revisa con otro `CAUCE_RUNNER`. El detalle está en `tasks.md`, «Revisar la tarea de
 otra persona».
 
-**Un rol que lanza otro agente se lanza con `CAUCE_DELEGATED=1`.** Cauce no frena lo que la persona pide en el chat, y el
-pedido con que un coordinador lanza a un programador —`claude -p "…"`, `codex exec "…"`, `gemini -p "…"`— le llega al runner
+**Un rol que lanza otro agente se lanza con `CAUCE_DELEGATED=1`.** Cauce no frena lo reversible que la persona pide en el
+chat, y el pedido con que un coordinador lanza a un programador —`claude -p "…"`, `codex exec "…"`, `gemini -p "…"`— le llega al runner
 como si fuera de ella. Sin la variable, esa sesión entera queda sin `plan-first` ni la gobernanza. Con ella, ningún mensaje de
 la sesión cuenta como de la persona, y lo que el guard frena se aprueba por archivo. El comando del recorrido
 (`/autobuild <línea>`) no necesita la variable: un comando de Cauce nunca contó como pedido de la persona.
+
+**Cuando un rol lanzado te devuelve un bloqueo, las líneas las agregás vos.** El bloqueo trae las líneas exactas de
+`planning/.ops-approval`. Antes de agregarlas, decile a la persona qué frenó y por qué. Agregalas con tu herramienta de
+edición, no por un comando: en Claude Code, en los modos que preguntan (`default`, `acceptEdits`, `auto`), el runner le
+muestra las líneas y las aprueba con un clic; en los demás runners y modos, el bloqueo te pide que ella lo confirme con
+sus palabras y su sí te deja escribirlas. El rol pasa al reintentar. Si no hay nadie que conteste, las pega ella. Cada línea vale hasta que alguien la
+borre, para todas las sesiones de la instancia, y `check` la muestra en cada corrida.
 
 **`codex exec` lanzado por otro proceso se lanza con la entrada cerrada**: `codex exec "…" < /dev/null`. Si la entrada no
 es una terminal y nadie la cierra, Codex la espera antes de empezar —`Reading additional input from stdin...`— y la

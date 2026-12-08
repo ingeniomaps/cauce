@@ -1,5 +1,5 @@
 ---
-caso: 666
+caso: 681
 titulo: un hotfix que no volvió al tronco no se avisa
 estado: resuelto
 resuelto-en: 0.125.0
@@ -7,7 +7,7 @@ prioridad: media
 version-detectada: 0.125.0
 ---
 
-# 666 — Un hotfix que no volvió al tronco no se avisa
+# 681 — Un hotfix que no volvió al tronco no se avisa
 
 **🟢 resuelto en 0.125.0** · detectado en 0.125.0 · prioridad **media**: el molde dice que un hotfix no termina hasta volver al
 tronco y que una release no puede omitirlo, y nada lo comprueba. Lo que se pierde es un arreglo que ya está en

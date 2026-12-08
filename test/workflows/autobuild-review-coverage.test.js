@@ -168,7 +168,7 @@ test('sin archivos en el diff no se pregunta por la transcripción', async () =>
   assert.ok(!run.asked.some((key) => key.endsWith('|review-read')))
 })
 
-// Caso 676. Las reglas que la revisión nombra viajan al contraste, y las que no muestra leídas enteras llegan al hecho.
+// Caso 684. Las reglas que la revisión nombra viajan al contraste, y las que no muestra leídas enteras llegan al hecho.
 test('el hecho de revisión dice qué reglas declaradas no muestra leídas enteras la transcripción', async () => {
   const ruled = { ...approves('api/alta.go'), rules: ['planning/rules/system/process.md', 'planning/rules/propia.md'] }
   const run = await runFlow({ ...DIFF, [KEY.review]: passes(ruled),

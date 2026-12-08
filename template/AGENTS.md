@@ -155,11 +155,12 @@ juzgando esa ruta. Cada ruta va entera, como la nombra el bloqueo, para que valg
 aprobaste y en ningún otro; por eso el archivo es tuyo y de tu máquina, y no se commitea. Lo escribís vos, o el agente con tu confirmación: si intenta escribírselo solo, un
 guard lo frena y te muestra qué iba a agregar.
 
-**Una lectura que necesitás siempre se aprueba una vez.** El «dale» dura la sesión, y el diálogo de Claude
-Code se vuelve a abrir en cada lectura. Cuando el agente se
+**Una lectura que necesitás siempre se aprueba una vez.** El «dale» o el clic en el diálogo de Claude Code
+duran la sesión, y aprueban leerla: escribirla se confirma aparte. Cuando el agente se
 frena leyendo una credencial —el token con el que una regla tuya manda autenticar—, te pregunta además si
-querés dejarla aprobada para siempre; si esa es tu intención, escribe la ruta en ese archivo, con quién lo
-aprobó y para qué, y ninguna sesión vuelve a preguntarlo. `check` la sigue nombrando mientras exista, como
+querés dejarla aprobada para siempre; si esa es tu intención, escribe en ese archivo `read <ruta>`, con quién lo
+aprobó y para qué, y ninguna sesión vuelve a preguntarlo. Esa línea aprueba leerla y no escribirla; la ruta sola
+aprueba las dos cosas. `check` la sigue nombrando mientras exista, como
 toda exención; se revoca borrando la línea.
 
 | lo que te frena | qué ruta aprobás |
@@ -305,8 +306,9 @@ Publicar es lo único de todo eso que este proyecto puede habilitar, y `runner.a
 `ops.config.json` es la autorización que R10 pide para las ramas de trabajo. La rama viva —`main`,
 `master`, la rama por defecto del remoto o las que el proyecto declara en `runner.liveBranches`, como
 `develop` o `production` con GitFlow— no la alcanza si el proyecto no la nombra en
-`runner.pushToLiveBranches`, y un subagente no publica con ningún permiso —salvo `ops claim`, `ops done` y
-`ops review` en el árbol de tareas, que publican por el canal de la clave `tasks` (R10)—. Sin la llave, pasa el push
+`runner.pushToLiveBranches`: se confirma cada vez, con tu clic o tu sí, y frena sin salida donde no hay quien
+conteste —un rol lanzado, un recorrido, CI— o si publica todas las ramas o borra la viva. Ahí sigue haciendo falta la
+llave o la línea en `.ops-approval`. Un subagente no publica con ningún permiso —salvo `ops claim`, `ops done` y `ops review` en el árbol de tareas, que publican por el canal de la clave `tasks` (R10)—. Sin la llave, pasa el push
 que la persona pide en el chat nombrando el remoto y la rama, o el que ella confirma cuando se frena.
 Reescribir historia publicada no entra en el trato: un `push --force` se frena con la llave prendida o
 apagada.

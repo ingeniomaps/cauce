@@ -60,12 +60,12 @@ lo que QA devuelve llega al cierre, de donde lo lleva una persona: QA no escribe
 
 ## Contexto de descubrimiento
 
-La tercera revisión independiente de los casos 668 y 669 (2026-12-08), al buscar si `autobuild` aplicaba los pasos
+La tercera revisión independiente de los casos 683 y 669 (2026-12-08), al buscar si `autobuild` aplicaba los pasos
 nuevos de `QA.md`.
 
 ## Relacionados
 
-- 668 y 669: los pasos de `QA.md` que no le llegan.
+- 683 y 669: los pasos de `QA.md` que no le llegan.
 
 ## Cierre
 
@@ -143,7 +143,7 @@ Las otras dos salidas no se tomaron: el contrato de `qa-engineer` no cambia, as�
   - El contraste encontró el tipo perdido en `done/`, dos cláusulas que ninguna prueba miraba y un cierre que afirmaba
     de más.
   - La segunda revisión, sobre ese texto, encontró la cita por número, el porqué falso del INBOX y el paso 4 afuera.
-  - El segundo contraste encontró la quita de lo preexistente sin declarar, citas viejas y los casos 668 y 669
+  - El segundo contraste encontró la quita de lo preexistente sin declarar, citas viejas y los casos 683 y 669
     desactualizados.
   - La tercera revisión, sobre el diff final, encontró que «no hace fallar el QA» dejaba pasar un criterio
     incumplido, que «sin el cambio» no decía dónde se corría, y la razón falsa del paso 3 en el rol review. También
@@ -186,9 +186,9 @@ Las otras dos salidas no se tomaron: el contrato de `qa-engineer` no cambia, as�
 10. hecho: dependientes:
     - la fila `lite` de `PROTOCOL.md` no cambia;
     - `autobuild-claim.test.js` sigue afirmando «done y qa no van textuales»;
-    - los casos 668 y 669 derivan a éste;
+    - los casos 683 y 669 derivan a éste;
     - el conteo de `runners-contract.test.js` se mantuvo reescribiendo un comentario;
-    - los casos 668 y 669 decían que `autobuild` no aplica `QA.md`: llevan una línea que dice que desde éste sí.
+    - los casos 683 y 669 decían que `autobuild` no aplica `QA.md`: llevan una línea que dice que desde éste sí.
 11. hecho: cuatro revisiones. La cuarta, sobre lo que cambió después de la tercera, no encontró nada que impida
     entregar; de lo opinable se tomó anclar la prueba al texto de la guía.
 12. hecho: pasada de comentarios. Se quitó uno que repetía el pedido, el de `QA_GUIDE` dejó de nombrar una ruta, y el

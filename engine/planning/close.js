@@ -11,7 +11,7 @@ const JUDGED = ['done', 'qa', 'tests', 'decisions', 'commit', 'review', 'critiqu
 // `owner` y `reviewer` los escribe el motor sólo en el árbol de tareas: de quién es la entrada y quién la cerró
 // revisándola (caso 601). Por eso no están en JUDGED, y pasados en `--fields` se rechazan.
 // `taken`, `submitted` y `closed` también son del motor: las horas de la reserva, del paso a Review y del cierre, que
-// lee `ops metrics` (caso 667). La reserva se suelta después del cierre, así que la entrada es donde quedan.
+// lee `ops metrics` (caso 682). La reserva se suelta después del cierre, así que la entrada es donde quedan.
 const OPTIONAL = ['decisions', 'owner', 'reviewer', 'taken', 'submitted', 'closed']
 // El orden de la plantilla de `done/README.md`, que es el que se lee.
 const ORDER = ['acept', 'fecha', 'done', 'qa', 'tests', 'decisions', 'commit', 'lane', 'review', 'critique', 'owner',

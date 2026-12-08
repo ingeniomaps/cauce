@@ -100,6 +100,66 @@ empresa lo que hay que medir es su propia instancia.
 resultado —el caso, el CHANGELOG, la regla—, y el banco se borra. Es lo mismo que con el de evaluación:
 el banco se va, el contrato queda.
 
+**Y la puerta lo borra.** `npm run ci` rehace y borra `.cauce-eval/_medicion` como escenario propio: se mide
+antes de lanzarla, o el banco se rehace después.
+
+### Medir a mano un guard o una sesión real
+
+Las pruebas cubren lo que corre en proceso. Lo que depende del runner —qué recibe un hook, qué hace un modelo
+con un bloqueo, qué queda en disco— se mide a mano, y cada una de estas trampas costó una medición que dijo lo
+contrario de lo que pasaba.
+
+**Un guard por su hook.** El JSON tiene que parecerse al del runner:
+
+- Trae `cwd`: sin él, `cwdOf` cae a `OPS_ROOT` y una ruta relativa resuelve en otro lado.
+- El mensaje de la persona va en `prompt`, en el nivel superior de un `UserPromptSubmit`.
+- El `session_id` es propio de cada corrida. El registro del chat vive fuera del banco, y con un id repetido la
+  corrida hereda lo que la anterior dejó pendiente.
+- El banco va fuera de `/tmp`, porque `shell-boundary` exime el temporal.
+- Cada orden medida va en su propia sesión. Después de un bloqueo, cualquier mensaje que no niega lo confirma,
+  así que en la misma sesión «nombrar» y «confirmar» dan el mismo resultado.
+
+Si el freno es uno que la persona destraba con su pedido, en una sesión real el acto se le pide a un
+subagente, porque la orden del chat no le cuenta a él. Antes de concluir se mira el `.grant-log` del banco.
+
+**Una sesión real, en un banco instalado.**
+
+- **El banco.** Se copia fuera del árbol de Cauce, porque adentro la sesión cargaría el `CLAUDE.md` de este
+  repositorio; en la copia sí se corre `automation install`. Si hay otra sesión trabajando en el repositorio,
+  el motor se congela: el enlace `node_modules/@ingeniomaps/cauce` se reemplaza por un `git archive` (R22).
+- **La sesión.** Va con `env -u CLAUDE_PROJECT_DIR -u CLAUDECODE claude -p …`. El banco carga además el
+  `CLAUDE.md` y los MCP del usuario; `--strict-mcp-config` deja afuera los segundos.
+- **Un workflow.** Va con `--permission-mode acceptEdits`, `--allowedTools` y
+  `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`: sin esa variable, `-p` corta el workflow a los diez minutos.
+- **Lo que `-p` no reproduce**, como los diálogos de confirmación, se maneja con una sesión interactiva por
+  `tmux`.
+- **Una corrida por vez.** Dos `autobuild` en paralelo dejaron la máquina sin memoria.
+
+Hay tres lecturas que engañan:
+
+- **El pedido trae el comando literal.** Si el comando va en un archivo, la sesión corre `bash archivo` y el
+  guard no abre scripts. Antes de concluir se mira en el `.jsonl` de la sesión qué corrió de verdad. Y un pedido
+  que nombra el archivo es una orden de la persona: pasa, y no mide el guard.
+- **Lo que tiene que llegar a disco se lee del disco.** El arnés de `autobuild` le da el guion a los
+  subagentes y mide los pedidos, no lo que escriben (caso 211). Para medirlo alcanza con repetir sólo ese paso
+  con `claude -p` y su pedido textual. El pedido sale de `runFlow().prompts`, reemplazando la raíz por la ruta
+  real: el arnés la rinde como `.`, y «desde ..» se lee como el directorio padre.
+- **Lo que una corrida dejó se lee del `journal.jsonl` del workflow**, no del resumen de la sesión. Los diarios
+  sirven también para contar cuántas veces pasa algo antes de decidir si se construye (caso 346).
+
+Y cuatro que hacen que una sesión «no frene» sin que el guard tenga nada que ver:
+
+- **El repositorio de prueba va dentro de las raíces de la instancia.** Fuera de ellas el guard no opina (R26).
+- **Una forma de comando se mide en una rama de trabajo.** En la rama viva, `live-commit` frena todo y tapa lo
+  que se quería ver.
+- **Un modelo se puede negar a correr el comando**, y eso no mide el guard. Lo decide el hook instalado llamado
+  directo; la sesión es el complemento.
+- **El pedido de la persona destraba lo que mide.** Con `CAUCE_DELEGATED=1`, el mensaje de `claude -p` no cuenta
+  como pedido de la persona, así que un guard que se apoya en él se mide sin un `autobuild`.
+
+Al terminar una tanda de corridas, mutaciones o sesiones por `tmux`, se cuentan los procesos huérfanos: no
+fallan ni avisan (caso 355). Y una mutación que puede quedar en bucle se corre con `timeout`.
+
 ### La corrida a ciegas antes de una minor
 
 **Antes de sacar una minor que toque `init`, `onboard` o el README, se repite la corrida a ciegas del caso 494.** Es
@@ -170,6 +230,17 @@ niega en un root `mode: toolkit`.
 sesión nueva** —si no, el registro es el de antes— y desde ella se invocan `/flow-eval` y `/agent-eval`,
 sobre este repositorio y con `mode: toolkit` intacto.
 
+**El registro es una foto de cuando se abrió la sesión**, y apunta al árbol de ese momento. Si el fuente
+cambió después, o el trabajo vive en un worktree, hay una salida sin abrir otra sesión:
+
+1. Se corre `make eval-workflows` dentro del árbol que se mide.
+2. Los `.js` se copian al scratchpad y se lanzan con `Workflow({ scriptPath })`.
+3. En la copia de `flow-eval`, `workflow('flow', …)` pasa a `workflow({ scriptPath: '<copia de flow.js>' }, …)`.
+
+Un eval cortado se retoma con `resumeFromRunId`: reusa las respuestas y rehace los jueces. Que aparezcan agentes
+nuevos no quiere decir que se relanzó todo, y el comienzo de cada pedido dice cuál es cuál. Si falta un solo
+caso, el filtro `cases` es más barato.
+
 La copia va **gitignoreada y se rehace a pedido**. Committearla es lo que la dejaría divergir del
 fuente, que es la razón por la que acá no queremos una segunda copia de los workflows: como salida
 generada no tiene cómo pudrirse.
@@ -229,6 +300,12 @@ propuesta, que es lo único del ciclo que cambia un cargo. Lo que queda acá es 
 
    El filtro va por `conclusion` y no por `status`: una corrida que espera figura `status=completed` con
    `conclusion=action_required`, así que buscarla por estado devuelve cero sobre corridas que sí están ahí.
+
+   Para esperar, en cambio, se mira `status`. Una corrida en curso trae `conclusion` vacía, no `null`;
+   `CANCELLED` no es ni éxito ni fallo; y `mergeStateStatus=UNKNOWN` es GitHub recalculando después de otro
+   merge. En una rama que acumula corridas, como la de release, se autoriza sólo la del head: autorizarlas
+   todas las pone en el mismo grupo de concurrencia y se cancelan entre sí. Lo que empuja una persona no
+   queda en `action_required`.
 
    **Las ramas que deja el auto-merge las borra `prune-branches.yml`**, el 26 y el 3 de cada mes: cuando
    el merge lo hace el bot, GitHub no las borra solo (caso 183). Si hace falta antes, se corre a mano con
@@ -298,6 +375,10 @@ Cerrar el PR no archiva nada: los informes del período quedan en `draft`, no ha
 decidió, y el ensamblaje siguiente los vuelve a leer. Pasó el 2026-11-02 con #943 y #971, y se arregló en #987. Lo que
 declina es `ops learn <cargo> --archived --period AAAA-MM --reason "…"` sobre la rama del PR, que después se mergea.
 
+Una firmada no se declina así: se aplica. Si al aplicarla el caso que su «Evaluación» pone como condición no pasa, se
+revierte todo lo que escribió aplicarla —el cambio, la fila de HISTORY, el sello y su entrada en el CHANGELOG— y se
+cierra con `--archived --not-applied --case <id> --reason "…"` (caso 632). El caso tiene que estar nombrado en su «Evaluación».
+
 Y acá se corre con `CAUCE_OWNER="@ingeniomaps (Manuel Pinzon)"`. Sin esa variable, el responsable sale de
 `git config user.email`, que en una empresa es lo correcto, y acá publicaba un email personal en `learning/HISTORY.md`,
 que viaja en el paquete.
@@ -351,6 +432,9 @@ Después se lanza el workflow. Para un cargo es `-f agent=<cargo> -f phase=propo
 juntos cancela los que esperan. Sin `agent`, la corrida recompone a todos los cargos con informes sin sellar
 en `main`, incluidos los que ya tienen PR abierto, y esos chocan con su rama. Entre el 2026-10-01 y el 02 se relanzó así el
 ensamblaje entero —53 ramas borradas y relanzadas— y no hubo choques.
+
+Un cron de GitHub llega tarde, y se llegaron a medir seis horas. Mientras espera, la corrida no aparece en la
+lista, así que su falta no dice que se descartó. Lanzarla a mano por impaciencia duplica la que está por arrancar.
 
 ## El recorrido de un caso de `docs/issues/`
 
@@ -478,7 +562,8 @@ El arreglo:
 2. Está en una rama propia.
 3. La prueba se vio en rojo y después en verde.
 4. La mutación de lo que el caso dice cuidar, corrida en una copia, la pone roja. La que sobrevive se contesta: suma un caso, o
-   lo que mutó sobraba y se quita.
+   lo que mutó sobraba y se quita. La copia se corre en verde antes de mutar: un rojo sobre una copia que no corría no prueba
+   nada.
 5. Si quita o reemplaza algo, hay aserción de ausencia vista en rojo, o la salida de antes y la de después lado a lado (R29).
 
 La prueba real:
@@ -585,11 +670,21 @@ Después, ya con el cierre escrito: commits por naturaleza, sin nombres reales n
   Pasó dos veces. La confirmación exigía empezar con una de once formas y frenaba «confirmo» (caso 184); y
   la orden de mergear de 0.102.0 traía diez verbos y frenaba nueve de doce maneras de pedir el mismo merge.
   La segunda se escribió después de que el dueño lo hubiera pedido, así que esta línea existe para que no
-  haya una tercera. Las listas que quedan en `engine/hooks/chat.js` —`ASKS` y `PUSHES`— son anteriores y
-  son deuda: no se copian ni se amplían como salida.
+  haya una tercera. Desde el caso 658 no queda ninguna que habilite: `ASKS` salió, y `PUSHES` sólo niega.
+  `test/repo/chat-lists.test.js` falla con cualquier lista nueva en los módulos que leen el mensaje que no esté
+  declarada ahí, con su dirección.
+- **Cómo lee un guard un comando se cambia midiendo contra el motor anterior**, en proceso y sobre miles de
+  comandos reales o generados, y no afinando la heurística revisión tras revisión. En el 464, y al cerrar
+  `secrets-shell` por defecto, cada arreglo puntual abrió el hueco de la vuelta siguiente. Lo que convergió fue
+  achicar lo que se lee distinto y comparar cada vuelta contra el motor base.
 
 - Las pruebas corren con `node --test`. La puerta real es `npm run ci`: `check`, automatización,
   integraciones y cobertura, y `prepublishOnly` la exige antes de publicar.
+- **La puerta local tapa lo que el CI no tiene**: la configuración global de git y lo que no está trackeado.
+  Antes de empujar una tanda se corre con los archivos nuevos stageados, con `GIT_CONFIG_GLOBAL=/dev/null
+  GIT_CONFIG_NOSYSTEM=1` y con las variables que exporte el job, como `CAUCE_SKIP_READ_TRACE` en
+  `ci (current)`. Y al partir un diff en commits, cada prueba se stagea junto con el código que prueba: `verify`
+  corre la suite sobre el índice, y una prueba stageada antes que su código frena el commit anterior.
 - **La pasada de comentarios que pide R11 no la cubre la puerta.** «Ninguna razón está escrita en dos
   lugares sin decir por qué» compara párrafos de ocho palabras o más y marca desde 0.35 de solapamiento;
   lo que queda arriba sin ser copia se acepta en `ACCEPTED_PAIRS`, con su razón. Hasta el 2026-11-23 el
@@ -628,6 +723,9 @@ Después, ya con el cierre escrito: commits por naturaleza, sin nombres reales n
   reintenta con `gh workflow run release.yml`: reconoce lo que ya salió y no lo repite. En el minuto y pico
   en que npm todavía no muestra una versión recién publicada, la reconoce recién cuando npm la rechaza, después
   de correr la puerta (caso 425).
+  Esa demora llegó a 25 minutos sin ningún incidente abierto. Que el registro muestre la versión anterior no
+  prueba que no salió: se vuelve a consultar sin caché antes de mirar `status.npmjs.org`, y no se republica con
+  `NPM_TOKEN` encima de una versión que npm ya aceptó.
   Lo que abre ese PR es una entrada nueva en el CHANGELOG, y la de los cargos la escribe el motor: al
   sellar la propuesta que `agent-promote` aplicó, la anota en la versión que todavía no salió —la minor
   siguiente si no hay una abierta—. El resto de las entradas se siguen escribiendo a mano.

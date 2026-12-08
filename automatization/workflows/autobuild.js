@@ -2509,7 +2509,7 @@ while (rounds++ < MAX_TASKS) {
       .reduce((out, from) => (from ? out.split(from).join(declared) : out), one)
     // La raíz va resuelta: el árbol de la tarea si lo hay, y si no la saca el comando del servicio (caso 656).
     const repoArg = tree && tree.path ? shellArg(tree.path) : `--service ${shellArg(declared || '.')}`
-    // Las reglas que declaró también se contrastan, enteras (caso 676): nombrarlas no es haberlas leído.
+    // Las reglas que declaró también se contrastan, enteras (caso 684): nombrarlas no es haberlas leído.
     const declaredRules = (review.rules || []).length ? ` --rules ${shellArg(review.rules.join(','))}` : ''
     const contrasted = required.length ? await clerk(`Corré "node tools/ops.js review-read ${repoArg} `
       + `--files ${required.join(',')}${declaredRules}${runnerFlag()}" `

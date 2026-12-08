@@ -123,7 +123,7 @@ test('un comodín .env.* frena la lectura, por Grep y por el shell, y una planti
 // Los tres tenían la misma forma que `secrets-read` y ninguna de sus salidas: `secrets-read` consultaba la
 // aprobación desde 0.80.0 y estos frenaban sin ofrecer nada, así que escribir una credencial no se podía
 // autorizar ni pidiéndolo, mientras que leerla sí (caso 117).
-test('los guards de archivo dejan pasar el archivo que la persona nombró', () => {
+test('los guards de archivo dejan pasar el archivo que la persona nombró, y la credencial que confirmó', () => {
   const at = (file) => ({ tool_input: { file_path: file } })
 
   // Y su bloqueo no ofrece ninguna variable, porque no tienen apagado por sesión; por qué no se anuncia, en
@@ -133,12 +133,15 @@ test('los guards de archivo dejan pasar el archivo que la persona nombró', () =
   const chat = chatSession()
   try {
     for (const [guard, file] of [
-      ['secrets', '/project/.env.production'],
       ['generated', '/project/api/client_generated.go'],
       ['integration-snapshot', '/project/integrations/jira/staging/KEY-1/remote.json'],
     ]) {
       assert.doesNotThrow(() => execute(guard, chat.says(`editá ${file}`)(at(file))), guard)
     }
+    // Una credencial no pasa por nombrarla: la confirma la respuesta al bloqueo (caso 658).
+    const secret = '/project/.env.production'
+    blocked('secrets', chat.says(`editá ${secret}`)(at(secret)), /parece contener secretos/)
+    assert.doesNotThrow(() => execute('secrets', chat.says('dale')(at(secret))))
   } finally { chat.close() }
 
   // En sesión nueva, por lo mismo que en `destructive`: lo concedido arriba se hereda y taparía el negativo.

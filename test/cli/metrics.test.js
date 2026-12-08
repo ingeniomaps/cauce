@@ -1,6 +1,6 @@
 'use strict'
 
-// Caso 667: `ops metrics` lee la hora que `claim`, `review` y `done` escribieron en el árbol. Ana construye en m1 y
+// Caso 682: `ops metrics` lee la hora que `claim`, `review` y `done` escribieron en el árbol. Ana construye en m1 y
 // beto revisa en m2, sobre el mismo bare. La hora de cada paso es la del reloj de quien lo da, fijada con un reloj
 // quieto; la del commit que lo publica se fija aparte, para ver que no la toma.
 
@@ -60,7 +60,7 @@ function reviewed(at) {
 }
 
 test('ops metrics da por tarea y por persona las horas de construcción, de espera de revisión y punta a punta', () => {
-  const at = bench('667-metrics')
+  const at = bench('682-metrics')
   reviewed(at)
   // Lo que ana todavía no trajo con un sync no está en su copia: lee lo publicado hasta ahí.
   const mine = run(['metrics', at.p1, 'ana.cobros'], at.one, { ...WHO, ...ANA })
@@ -94,7 +94,7 @@ test('ops metrics da por tarea y por persona las horas de construcción, de espe
 })
 
 test('soltada queda sin reservar; la nueva reserva cuenta desde cero; y el primer paso a Review no se mueve', () => {
-  const at = bench('667-again')
+  const at = bench('682-again')
   as(ANA, '2026-12-01T08:00:00Z', at.one, ['claim', at.p1, 'cobrar'])
   const held = run(['metrics', at.p1, 'ana.cobros'], at.one, { ...WHO, ...ANA })
   assert.match(held.stdout, /^ {2}cobrar {2}ana: en construcción hace \d+\.\d h$/m)
@@ -119,7 +119,7 @@ test('sin el modo de tareas, sin el árbol, sin nada publicado o con un hito que
   const without = run(['metrics', path.join(plain, 'planning'), 'algo'], plain)
   assert.equal(without.status, 2)
   assert.match(said(without), /es del modo de tareas/)
-  const at = bench('667-missing')
+  const at = bench('682-missing')
   const missing = run(['metrics', at.p1, 'otro'], at.one, { ...WHO, ...ANA })
   assert.equal(missing.status, 2)
   assert.match(said(missing), /el hito otro no está en la cola/)
@@ -134,7 +134,7 @@ test('sin el modo de tareas, sin el árbol, sin nada publicado o con un hito que
 })
 
 test('el cierre de la dueña que viaja con lo que publica otro paso conserva su hora', () => {
-  const at = bench('667-own')
+  const at = bench('682-own')
   as(ANA, '2026-12-01T09:00:00Z', at.one, ['claim', at.p1, 'cobrar'])
   as({ ...ANA, CAUCE_RUNNER: 'r2' }, '2026-12-01T10:00:00Z', at.one, ['claim', at.p1, 'anular'])
   // Las horas las escribe el motor: traídas en `--fields`, la entrada no se escribe.
@@ -159,7 +159,7 @@ test('el cierre de la dueña que viaja con lo que publica otro paso conserva su 
 })
 
 test('la reserva que viaja en el reclamo de otro hito o con --here conserva su hora', () => {
-  const at = bench('667-ride')
+  const at = bench('682-ride')
   write(at.a, 'teams/pagos/backlog/ana.otro.md', '---\norder: 2\nowner: ana\n---\n\n## Hito ana.otro — otro\n\n'
     + '- [ ] **otra** [lite] — Hace otra. _Aceptación: anda._ (service: api)\n')
   commitAll(at.a, 'otro hito')
@@ -182,7 +182,7 @@ function offline(at, step) {
 }
 
 test('el paso a Review o el cierre que no pudo publicarse en el momento conserva su hora', () => {
-  const at = bench('667-offline')
+  const at = bench('682-offline')
   as(ANA, '2026-12-01T09:00:00Z', at.one, ['claim', at.p1, 'cobrar'])
   // El review falla sin red a las 10:00, y ana lo reintenta a las 15:00 como pide el aviso.
   const failed = offline(at, () => run(['review', at.p1, 'cobrar', '--pr', PR], at.one,
@@ -199,7 +199,7 @@ test('el paso a Review o el cierre que no pudo publicarse en el momento conserva
 })
 
 test('la reserva y la entrada de antes de las horas dicen sin hora', () => {
-  const at = bench('667-old')
+  const at = bench('682-old')
   reviewed(at)
   // Lo que escribió un motor anterior no trae `taken`, `submitted` ni `closed`.
   ok(at.a, 'pull', '-q', 'origin', 'tasks')
@@ -220,7 +220,7 @@ test('la reserva y la entrada de antes de las horas dicen sin hora', () => {
 })
 
 test('una reserva en Review de antes de las horas queda sin hora de Review, abierta y cerrada', () => {
-  const at = bench('667-old-review')
+  const at = bench('682-old-review')
   as(ANA, '2026-12-01T09:00:00Z', at.one, ['claim', at.p1, 'cobrar'])
   as(ANA, '2026-12-01T10:00:00Z', at.one, ['review', at.p1, 'cobrar', '--pr', PR])
   ok(at.a, 'pull', '-q', 'origin', 'tasks')
@@ -247,7 +247,7 @@ test('una reserva en Review de antes de las horas queda sin hora de Review, abie
 })
 
 test('borrar la reserva vieja de quien tenía la tarea no suelta la de quien la tiene ahora', () => {
-  const at = machines('667-stale', 'sidecar', { people: { ...TEAM, leads: { pagos: ['beto'] } } })
+  const at = machines('682-stale', 'sidecar', { people: { ...TEAM, leads: { pagos: ['beto'] } } })
   write(at.a, 'teams/pagos/backlog/ana.cobros.md', '---\norder: 1\nowner: ana\n---\n\n## Hito ana.cobros — cobros\n\n'
     + '- [ ] **cobrar** [lite] — Hace cobrar. _Aceptación: anda._ (service: api)\n'
     + '- [ ] **pagar** [lite] — Hace pagar. _Aceptación: anda._ (service: api)\n')
@@ -280,7 +280,7 @@ test('borrar la reserva vieja de quien tenía la tarea no suelta la de quien la 
 })
 
 test('en un hito personal la reserva es de su dueña, y la tarea cerrada sin reservar no tiene inicio', () => {
-  const at = machines('667-personal', 'sidecar', { people: TEAM })
+  const at = machines('682-personal', 'sidecar', { people: TEAM })
   write(at.a, 'people/ana/backlog/cobros.md', '---\norder: 1\nowner: ana\n---\n\n## Hito cobros — cobros\n\n'
     + ['cobrar', 'pagar'].map((slug) => `- [ ] **${slug}** [lite] — Hace ${slug}. _Aceptación: anda._ (service: api)\n`)
       .join(''))

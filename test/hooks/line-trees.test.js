@@ -196,17 +196,18 @@ test('con CAUCE_RUNNER fijado para el proyecto, la sesión de una línea tiene s
     // La principal, que no dijo ninguna línea, sigue con el suyo.
     assert.doesNotThrow(() => execute('plan-first', { cwd: base, tool_input: { file_path: path.join(repo, 'a.js') } }))
 
-    // Lo que la persona concede mientras dure la tarea de la línea vence con el WIP de la línea, no con el de la
-    // principal.
+    // Una concesión ya no se acota a una tarea (caso 661): «mientras dure la tarea» concede la sesión, como sin la
+    // frase, y cerrar el WIP de la línea no la termina.
     const granted = (n, prompt) => {
       const input = { session_id: id, prompt_id: `m${n}`, cwd: ops }
       execute('chat', { ...input, prompt })
       return CHAT.unauthorized(input, ['notas.md'])
     }
     assert.deepEqual(granted(1, 'escribí notas.md mientras dure la tarea t-pagos'), [])
-    assert.deepEqual(granted(2, 'seguí'), [], 'la tarea de la línea sigue en su WIP')
     fs.writeFileSync(path.join(planning, 'wip', `${own}.md`), 'status: IDLE\n')
-    assert.deepEqual(granted(3, 'seguí'), ['notas.md'], 'cerrada en la línea, la concesión se terminó')
+    assert.deepEqual(granted(2, 'seguí'), [], 'la tarea cerrada no se lleva la concesión')
+    const saved = JSON.parse(fs.readFileSync(path.join(CHAT.DIR, `${id}.json`), 'utf8'))
+    assert.ok(!('scopes' in saved), 'el registro no trae acotes')
   } finally {
     for (const dir of [LS.DIR, CHAT.DIR]) fs.rmSync(path.join(dir, `${id}.json`), { force: true })
     for (const [name, value] of Object.entries(env)) {

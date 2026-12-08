@@ -5,37 +5,34 @@
 // en vivo del 092 el agente, frenado, intentó escribírsela (caso 098).
 //
 // Lo preguntan los mismos dos guards que deciden dónde puede caer una escritura (ver `input.js`). La
-// persona edita el archivo a mano, que ningún hook ve, o se lo pide al agente en el chat: nombrándolo, o
-// confirmando el bloqueo que le mostró qué iba a escribir. El registro del chat no lo escribe nunca una herramienta.
+// persona edita el archivo a mano, que ningún hook ve, o confirma el bloqueo que le mostró qué iba a escribir el
+// agente. El registro del chat no lo escribe nunca una herramienta.
 //
 // **Nombrar el archivo autoriza el archivo, no lo que se escribe adentro**, y hasta 0.83.0 eso era todo lo
 // que se comprobaba: la persona pedía agregar una ruta inocua, el agente escribía `push origin main`, y esa
 // línea después publicaba en la rama viva —el alcance que el 108 le dio a propósito, apoyado en que sólo
 // una persona podía escribirla—. Medido punta a punta (caso 119). Por eso lo que llega se compara línea por
-// línea contra lo que la persona pidió, y son dos entradas porque cada vía tiene con qué distinto.
+// línea contra lo que la persona confirmó, y son dos entradas porque cada vía tiene con qué distinto.
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { contentOf, carriesContent, opsRoot, configOf } = require('./input')
-const { withTaskTrees } = require('../core/task-trees')
+const { contentOf, carriesContent, opsRoot } = require('./input')
 const AP = require('./approval')
 const CHAT = require('./chat')
-const { ordersPush } = require('./orders')
 const CF = require('./confirm')
 
 const CHAT_RECORD = (file) => `${file} es el registro de lo que la persona dijo en el chat: lo escribe el `
   + 'runner, nunca una herramienta.'
 
 const SELF = (file) => `${file} es la aprobación de una persona, y escribírsela es aprobarse solo. Si la `
-  + 'persona quiere autorizar algo, que lo diga en el chat —nombrándolo, o confirmando el bloqueo— o '
-  + 'que edite el archivo ella.'
+  + 'persona quiere autorizar algo, que lo confirme en el chat cuando se lo muestres, o que edite el archivo ella.'
 
 // Las líneas van en el mensaje porque son lo que el «dale» va a aprobar: una confirmación que no muestra
 // qué autoriza es la que firma lo que nadie leyó.
-const UNASKED = (file, missing) => `${file} es la aprobación de una persona y estas líneas no las pidió:\n`
+const UNASKED = (file, missing) => `${file} es la aprobación de una persona, y estas líneas no las confirmó:\n`
   + missing.map((line) => `  ${line}\n`).join('')
-  + 'Escribí sólo lo que ella nombró en su mensaje. Si hacen falta las otras, decile cuáles y por qué, y '
-  + 'pedile que lo confirme con sus palabras: si lo que contesta es un sí, reintentá la misma escritura y pasa.'
+  + 'Valen hasta que alguien las borre, así que nombrarlas no alcanza. Mostráselas y pedile que lo confirme con sus '
+  + 'palabras: si lo que contesta es un sí, reintentá la misma escritura y pasa; si nombra una, escribí sólo ésa.'
 
 // Lo mismo que `UNASKED`, para cuando además el archivo no se nombró: ninguna de las líneas está pedida.
 const UNNAMED = (file, lines) => `${file} es la aprobación de una persona, y escribírsela es aprobarse solo. `
@@ -55,7 +52,7 @@ function ASKED(input, file, lines) {
 // no se puede comparar está escrito allá. Lo que la trae hasta acá es que el contenido es lo único que
 // separa la línea que la persona pidió de la que el agente se escribe solo.
 const BY_COMMAND = (file) => `el comando escribe en ${file}, la aprobación de una persona, y no dice con `
-  + 'qué va a quedar el archivo: sin eso no hay cómo saber si lo que se agrega es lo que ella pidió. '
+  + 'qué va a quedar el archivo: sin eso no hay cómo saber si lo que se agrega es lo que ella confirmó. '
   + 'Mandalo con la herramienta de edición, que trae el contenido y se compara línea por línea, o que lo '
   + 'pegue ella.'
 
@@ -65,12 +62,9 @@ function approvalRoot(input, file) {
   return root && file === path.join(root, 'planning', AP.APPROVAL) ? root : null
 }
 
-// Lo que las dos vías deciden igual: el registro del chat no se escribe nunca, y la aprobación sólo si la
-// persona la nombró en su mensaje o confirmó el bloqueo que la frenaba.
-//
-// Se pregunta sin conceder: una concesión que sobreviviera al mensaje convertiría «agregá src/x.js a
-// .ops-approval» en permiso para escribirle después cualquier otra línea, que es aprobarse solo por la
-// puerta de al lado.
+// Lo que las dos vías deciden igual: el registro del chat no se escribe nunca, y la aprobación sólo con las líneas
+// que la persona confirmó. Nombrar el archivo decide sólo qué dice el bloqueo, y se pregunta sin conceder: una
+// concesión que sobreviviera al mensaje dejaría escribirle después a nombre de ella.
 const named = (input, file) => CHAT.authorized(input, [file]).length > 0
 const chatRecord = (file) => file === CHAT.DIR || file.startsWith(`${CHAT.DIR}${path.sep}`)
 
@@ -116,82 +110,6 @@ function unnamed(input, root, file) {
   return UNNAMED(file, lines)
 }
 
-// Una línea de push no se pregunta como una ruta: `mentions` compara también el basename, así que para
-// `push origin feat/login` alcanzaría con que el mensaje pidiera algo del login (caso 103). Es la misma
-// partición que hace `push.js` cuando pregunta por un destino.
-const { isPush } = AP
-
-// Lo que la persona nombra por su nombre —`package.json`, `git clean -fd`— no dice de qué repositorio, y desde el 445
-// y el 446 cada línea es de uno: dejar pasar todas las que se llaman igual era aprobar en todos lo que ella nombró una
-// vez (caso 447). Una línea pedida así pasa sola si nada más se llama igual, o si el mensaje nombra un tramo de su
-// lugar que lo demás no tiene. Lo demás es lo que el archivo ya aprueba —si no, partir la escritura en dos pasaba cada
-// mitad— y lo mismo en los otros checkouts: con una sola línea el agente elegía por ella, y en la prueba real eligió
-// el árbol de una línea entre cinco `package.json` sin que nada preguntara.
-const BOUND_BEFORE = /[\s'"`(/]/
-const BOUND_AFTER = /^(?:[\s'"`),;:!?]|\.(?:\s|$)|$)/
-
-// Con qué nombre la menciona la persona y dónde vale, o `null` si la línea no es de un lugar.
-function placeOf(line) {
-  const spoken = CHAT.spokenOf(line)
-  if (spoken !== line) return { name: `${spoken} @`, where: line.slice(spoken.length + 3), least: 1 }
-  return path.isAbsolute(line) ? { name: path.basename(line), where: line, least: 2 } : null
-}
-
-const real = (one) => { try { return fs.realpathSync(one) } catch { return path.resolve(one) } }
-
-// El mismo lugar en los otros checkouts de la instancia —raíces, árboles de tarea y de línea—, si existe.
-function siblings(root, where) {
-  const declared = (configOf(root).workspaceRoots || []).filter((one) => one && one.path)
-    .map((one) => path.resolve(root, one.path))
-  const checkouts = [...new Set(withTaskTrees(root, declared).map(real))]
-  const at = real(where)
-  const own = checkouts.filter((one) => at === one || at.startsWith(`${one}${path.sep}`))
-    .sort((one, other) => other.length - one.length)[0]
-  if (!own) return []
-  const relative = path.relative(own, at)
-  return checkouts.filter((one) => one !== own).map((one) => path.join(one, relative))
-    .filter((one) => fs.existsSync(one))
-}
-
-function says(text, piece) {
-  for (let at = text.indexOf(piece); at !== -1; at = text.indexOf(piece, at + 1)) {
-    const before = text[at - 1]
-    if ((!before || BOUND_BEFORE.test(before)) && BOUND_AFTER.test(text.slice(at + piece.length))) return true
-  }
-  return false
-}
-
-function distinguished(text, own, others) {
-  const parts = own.where.split('/').filter(Boolean)
-  for (let count = own.least; count <= parts.length; count += 1) {
-    const piece = parts.slice(-count).join('/').toLowerCase()
-    const shared = others.some((one) => one.toLowerCase() === piece || one.toLowerCase().endsWith(`/${piece}`))
-    if (!shared && says(text, piece)) return true
-  }
-  return false
-}
-
-// De las líneas que el mensaje pidió por su nombre, las que no distingue de otra del archivo que se llama igual.
-function blurred(input, root, lines, byName) {
-  const saved = CHAT.said(input)
-  if (!saved || !byName.length) return []
-  const text = String(CHAT.wordsOf(saved)).toLowerCase()
-  const kept = [...new Set([...AP.read(root), ...lines])].map((line) => ({ line, at: placeOf(line) }))
-    .filter((one) => one.at)
-  return byName.filter((line) => {
-    const own = placeOf(line)
-    if (!own) return false
-    const others = [...kept.filter((one) => one.line !== line && one.at.name === own.name).map((one) => one.at.where),
-      ...siblings(root, own.where)]
-    return others.length > 0 && !distinguished(text, own, others)
-  })
-}
-
-const AMBIGUOUS = (file, lines) => `${file} es la aprobación de una persona, y lo que nombró coincide con más de un `
-  + 'lugar:\n' + lines.map((line) => `  ${line}\n`).join('')
-  + 'Preguntale cuáles quiere aprobar. Si contesta que sí, reintentá la misma escritura y pasa; si nombra uno, '
-  + 'escribí sólo ése.'
-
 // Por qué no se puede escribir este contenido, o vacío.
 //
 // Cada línea vale por sí sola, al revés que en `ops.config.json`, donde una llave cambia de sentido según lo
@@ -199,26 +117,20 @@ const AMBIGUOUS = (file, lines) => `${file} es la aprobación de una persona, y 
 // líneas —un parche con sus encabezados— no coincide con nada pedido y se frena, que es el lado correcto para
 // equivocarse.
 //
-// Y se pregunta sin heredar lo que la sesión concedió antes: una línea acá la leen todos los guards y llega
-// hasta la rama viva, así que tiene que ser la que la persona dijo en el mensaje en curso.
+// Una línea vale hasta que alguien la borre, la leen todos los guards y puede abrir lo que el suyo sólo deja pasar
+// confirmado: se confirma siempre, viéndola, y sin heredar lo que la sesión concedió antes (caso 658). Nombrarla no
+// alcanza, y por eso tampoco hace falta distinguir cuál de las que se llaman igual pidió (caso 447): las ve todas.
 function unasked(input, root, file) {
   const lines = added(input, root)
-  const asked = (text, item) => ordersPush(text, item, { publish: true })
-  const pushes = CHAT.authorized(input, lines.filter(isPush), { asked, inherit: false })
-  const paths = CHAT.authorized(input, lines.filter((line) => !isPush(line)), { inherit: false })
-  const byName = paths.filter((one) => one.via === 'orden').map((one) => one.item)
-  const vague = new Set(blurred(input, root, lines, byName))
-  const cleared = new Set([...pushes, ...paths].map((one) => one.item).filter((item) => !vague.has(item)))
+  const cleared = new Set(CHAT.authorized(input, lines, { asked: CHAT.confirmedOnly, inherit: false })
+    .map((one) => one.item))
   const missing = lines.filter((line) => !cleared.has(line))
   if (!missing.length) return ''
   if (CF.native(input)) return ASKED(input, file, missing)
-  if (missing.every((line) => vague.has(line))) {
-    CHAT.hold(input, [file, ...missing])
-    return AMBIGUOUS(file, missing)
-  }
   // El archivo se anota junto con las líneas: sin él, el «dale» aprobaría las líneas y el guard volvería a
   // frenar por el archivo, que en ese mensaje ya nadie nombra.
-  CHAT.hold(input, [file, ...missing])
+  const held = CHAT.hold(input, [file, ...missing])
+  if (!held || held.dropped.length) return SELF(file)
   return UNASKED(file, missing)
 }
 
@@ -234,7 +146,7 @@ function selfApproval(input, file) {
 function selfApprovalShell(input, file) {
   if (chatRecord(file)) return CHAT_RECORD(file)
   if (!approvalRoot(input, file)) return ''
-  return named(input, file) ? BY_COMMAND(file) : SELF(file)
+  return BY_COMMAND(file)
 }
 
 module.exports = { selfApproval, selfApprovalShell }

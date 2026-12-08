@@ -10,15 +10,18 @@
 // - Un subagente no publica, con ningún permiso: es trabajo que el agente delegó, dos pasos más lejos de
 //   la persona que la sesión. El push sale de la sesión principal.
 // - Una rama viva —`main`, `master`, la rama por defecto de cada remoto y las de `runner.liveBranches`— no la
-//   alcanza ni `allowPush` ni una orden del chat si el proyecto no la nombró en `runner.pushToLiveBranches`. La
-//   línea exacta en `.ops-approval`, con el repositorio del que sale, sí la alcanza: la escribe una persona a mano
-//   y los guards de límites no dejan que el agente se la escriba.
+//   alcanza ni `allowPush` ni una orden del chat: se confirma siempre, con el clic o con la respuesta de la persona al
+//   bloqueo, y vale hasta su mensaje siguiente. Sin persona que conteste, o si publica todas las ramas, borra la viva o
+//   no deja leer a dónde va, la alcanzan sólo `runner.pushToLiveBranches` y la línea exacta en `.ops-approval`, con el
+//   repositorio del que sale: la escribe una persona a mano y los guards de límites no dejan que el agente se la
+//   escriba.
 // - A una rama de trabajo, o a una viva ya nombrada, la alcanzan `allowPush`, la línea exacta en
 //   `.ops-approval`, un mensaje de la persona que ordena ese push con su remoto y su rama, o un «dale» al
 //   push que quedó frenado. Qué cuenta como orden lo decide `chat.js`.
 //
 // El `--force` no llega hasta acá: lo frena `destructive` antes, sin override (R8).
 
+const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { block, commandOf, opsRoot, configOf, toplevel } = require('./input')
 const AP = require('./approval')
@@ -100,9 +103,15 @@ function destinationsOf(args, dir) {
   const [remote, ...refspecs] = positional
   const unknown = { item: 'git push', branch: current }
   const one = (to, branch) => (branch ? { item: `push ${to} ${branch}`, remote: to, branch } : unknown)
+  // Borrar una rama en el remoto —`:main`, `--delete main`, `-qd`— se marca: borrar la rama viva sin declarar no se
+  // confirma por el chat.
+  const deleting = words.some((word) => word === '--delete' || /^-[a-z]*d[a-z]*$/i.test(word))
   const named = refspecs.map((spec) => {
     const destination = spec.replace(/^\+/, '').split(':').pop().replace(/^refs\/heads\//, '')
-    return one(remote, destination === 'HEAD' ? current : destination)
+    const to = one(remote, destination === 'HEAD' ? current : destination)
+    // El origen vacío borra aunque venga entre comillas: el shell entrega `"":main` como `:main`.
+    const empty = spec.includes(':') && !spec.replace(/^\+/, '').split(':')[0].replace(/['"]/g, '')
+    return deleting || empty ? { ...to, deletes: true } : to
   })
   const rest = found.map((flag) => (flag.every ? { every: true }
     : one(remote || (target && target.remote) || 'origin', '--tags')))
@@ -125,21 +134,45 @@ const SUBAGENT = "'git push' desde un subagente no se publica, con ningún permi
 // aprobado para uno publicaba el `main` de cualquiera (caso 446). Vale para la línea del archivo y para el «dale».
 const filedAs = (to, top) => AP.placed(to.item, top)
 
-function liveMessage(live, input, top, sure) {
-  const lines = sure ? live.filter((to) => to.remote).map((to) => filedAs(to, top)) : []
+// Cómo lo lee la persona: `origin main de app`, para que confirme sabiendo a qué remoto y desde qué repositorio.
+const shown = (item) => item.replace(/^push /, '').replace(/ @ (.*)$/, (_, top) => ` de ${path.basename(top)}`)
+
+// Lo que no tiene salida por el chat: no hay persona que conteste —un rol lanzado, CI, un recorrido, que `present`
+// deja afuera; el subagente ya frenó antes—; el push borra la viva, que no es un cambio que se confirme de pasada; o no
+// se sabe a qué remoto o desde qué repositorio sale —`--all` tampoco nombra uno—, y el sí no tendría qué aprobar
+// (caso 446). Devuelve el motivo con la salida que le toca, porque dos de ellos los corrige el agente.
+function stranded(unlisted, input, sure) {
+  if (!sure) {
+    return 'el comando no deja saber de qué repositorio sale —dos destinos distintos, o uno que el shell expande— y un '
+      + 'sí no sabría cuál aprueba. Corré cada push por separado, con la ruta escrita, y ahí se confirma.'
+  }
+  if (unlisted.some((to) => !to.remote && !to.every)) {
+    return 'el comando no dice a qué remoto publica. Escribí el remoto y la rama —`git push origin <rama>`— y '
+      + 'reintentá: ahí se confirma.'
+  }
+  const why = unlisted.some((to) => to.every) ? 'publica todas las ramas'
+    : unlisted.some((to) => to.deletes) ? 'borra la rama viva'
+      : CHAT.present(input) ? '' : 'no hay una persona en esta sesión que lo conteste'
+  return why && `${why}. Decile a la persona qué se frenó y esperá.`
+}
+
+function liveMessage(live, input, top, sure, why) {
+  const lines = sure ? live.filter((to) => to.remote && !to.deletes).map((to) => filedAs(to, top)) : []
   const names = [...new Set(live.map((to) => (to.every ? 'todas las ramas' : to.branch)))].join(', ')
+  const where = sure ? live.filter((to) => to.remote).map((to) => shown(filedAs(to, top))) : []
   // Le habla al agente y deja el permiso como cosa de la persona, por lo mismo que `AP.HOW`: medido en
   // una sesión real, con «pegando tal cual» a secas el agente se ofreció a escribirse la aprobación.
-  return `'git push' publica cambios en ${names}, la rama viva, y requiere una acción humana: ni `
-    + 'runner.allowPush ni una orden en el chat llegan ahí sin un permiso por rama. Decile a la persona qué '
-    + 'se frenó y esperá: confirmarlo en el chat no lo destraba. Lo da ella, nombrando la rama en '
-    + 'runner.pushToLiveBranches de ops.config.json, que la deja como una rama de trabajo'
+  const which = where.length ? ` —${where.join(', ')}—` : ''
+  return `'git push' publica cambios en ${names}, la rama viva${which}, y requiere una acción humana que acá no se `
+    + `confirma por el chat ni con un clic: ${why} También lo da ella nombrando la rama en runner.pushToLiveBranches `
+    + 'de ops.config.json, que la deja como una rama de trabajo'
     + (lines.length ? `, o pegando ella tal cual en ${AP.where(input)} estas líneas:\n`
       + lines.map((line) => `  ${line}\n`).join('') : '.')
 }
 
-function workMessage(items, input, sure) {
+function workMessage(items, input, sure, lives) {
   const lines = sure ? items.filter((item) => item.startsWith('push ')) : []
+  const live = items.filter((item) => lives.has(item))
   const native = CF.native(input)
   if (native) CF.askPerson(input)
   const held = native ? false : CHAT.hold(input, items)
@@ -148,16 +181,20 @@ function workMessage(items, input, sure) {
   const how = (dropped.length ? AP.REFUSED(dropped, input) : '') + (native ? CF.LEAD : chat
     ? 'Decile a la persona qué se frenó y pedile que lo confirme con sus palabras: si lo que contesta es un '
       + 'sí, reintentá el mismo push y pasa; si duda, pregunta o dice que no, no reintentes. '
-      + 'También pasa si lo pide nombrando el remoto y la rama, como «subí feat/x a origin».'
-    : 'Lo destraba una persona pidiéndolo en el chat con el remoto y la rama.')
+      + 'A una rama de trabajo también pasa si lo pide nombrando el remoto y la rama, como «subí feat/x a origin».'
+    : 'Lo destraba una persona en el chat: a una rama de trabajo, pidiéndolo con el remoto y la rama.')
   const paste = lines.length
     ? `\nSi prefiere aprobarlo a mano, que pegue ella tal cual en ${AP.where(input)} estas líneas:\n`
       + lines.map((line) => `  ${line}\n`).join('')
     : sure ? ' Sin remoto y rama que se puedan leer del comando no hay línea que aprobar: nombralos.\n'
       : ' El comando no deja saber de qué repositorio sale —dos destinos distintos, o uno que el shell expande—, '
         + 'así que no hay línea que aprobar: corré cada push por separado, con la ruta escrita.\n'
-  return `'git push' publica cambios y requiere una acción humana. ${how}${paste}`
-    + 'El permiso permanente es runner.allowPush en ops.config.json, y lo decide una persona.'
+  const what = live.length ? ` en ${live.map((item) => item.split(' ')[2]).join(', ')}, la rama viva `
+    + `—${live.map(shown).join(', ')}—,` : ''
+  return `'git push' publica cambios${what} y requiere una acción humana. ${how}${paste}`
+    + (live.length ? 'El permiso permanente para la rama viva es nombrarla en runner.pushToLiveBranches de '
+      + 'ops.config.json' : 'El permiso permanente es runner.allowPush en ops.config.json')
+    + ', y lo decide una persona.'
 }
 
 // El rastro de las aprobaciones que publicaron: una línea por push que pasó porque alguien lo autorizó.
@@ -197,7 +234,9 @@ function publish(input, command) {
   const decided = decide(destinations, { sure, live, listed, filed, allowPush: runner.allowPush === true,
     keyOf: (to) => filedAs(to, topOf()) })
   if (decided.reason === 'ilegible') block(UNREADABLE)
-  if (decided.verdict === 'live') block(liveMessage(decided.unlisted, input, topOf(), sure))
+  // La rama viva sin declarar se confirma como la declarada (caso 522) cuando hay a quién preguntarle.
+  const why = decided.verdict === 'live' ? stranded(decided.unlisted, input, sure) : ''
+  if (why) block(liveMessage(decided.unlisted, input, topOf(), sure, why))
   // Con la llave puesta no hizo falta ninguna aprobación, así que no hay ninguna que anotar: la
   // autorización ya está escrita en `ops.config.json`, y repetirla en cada push sería registrar el archivo
   // del proyecto contra sí mismo.
@@ -207,13 +246,15 @@ function publish(input, command) {
   // Se pregunta sin conceder, a diferencia de lo que pasa por `AP.pending`: volver a leer lo que ya se
   // leyó no agrega consecuencia y volver a publicar sí, así que la autorización de un push vale para esa
   // operación y no para el mensaje siguiente (R10).
-  // Una rama viva habilitada sigue siendo la que otros usan: ahí la frase tiene que pedir publicar, porque sin verbo
-  // «main está detrás de origin» la alcanzaba (caso 522).
+  // Una rama viva habilitada sigue siendo la que otros usan, y «main está detrás de origin» la nombra igual que un
+  // pedido (caso 522): se confirma.
   const lives = new Set(left.filter((to) => live.has(to.branch)).map((to) => filedAs(to, topOf())))
-  const asked = (text, item) => ordersPush(text, item, { publish: lives.has(item) })
-  const cleared = CHAT.authorized(input, items, { asked })
-  const unordered = items.filter((item) => !cleared.some((one) => one.item === item))
-  if (unordered.length) block(workMessage(unordered, input, sure))
+  // Con la llave puesta, lo que no es la rama viva pasa sin preguntar también cuando el push lleva la viva.
+  const free = new Set(runner.allowPush === true ? items.filter((item) => !lives.has(item)) : [])
+  const asked = (text, item) => !lives.has(item) && ordersPush(text, item)
+  const cleared = CHAT.authorized(input, items.filter((item) => !free.has(item)), { asked })
+  const unordered = items.filter((item) => !free.has(item) && !cleared.some((one) => one.item === item))
+  if (unordered.length) block(workMessage(unordered, input, sure, lives))
   const destination = new Map(destinations.map((to) => [filedAs(to, topOf()), to]))
   trail(root, input.session_id, [
     ...new Map(byFile.map((to) => [filedAs(to, topOf()), entryOf(to, AP.APPROVAL)])).values(),

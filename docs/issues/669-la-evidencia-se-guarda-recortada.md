@@ -43,11 +43,11 @@ que se cambia es lo que hay que enmascarar, sin cortarlo.
 
 ## Tradeoffs
 
-- **Baja a todas las instancias** con `upgrade`, igual que el 668, y no se carga en cada agente.
+- **Baja a todas las instancias** con `upgrade`, igual que el 683, y no se carga en cada agente.
 - **Sin puerta.** En texto libre un corte no siempre se nota, y un chequeo automático daría una seguridad que no
   tiene; la instancia de origen llegó a lo mismo. Lo sostiene quien revisa: que ninguna línea termine a mitad de un
   valor, y que el guión no corte lo que va al crudo.
-- **`autobuild` no lo aplica todavía**, por lo mismo que el 668: su QA no lee `QA.md`. Es el caso 670, y **desde él,
+- **`autobuild` no lo aplica todavía**, por lo mismo que el 683: su QA no lee `QA.md`. Es el caso 670, y **desde él,
   también en 0.125.0, sí lo aplica**.
 - **Enmascarar no es cortar.** Cauce no trae una herramienta que enmascare: la regla dice qué se puede cambiar y qué
   no, y cómo se enmascara queda en manos de quien prueba.
@@ -58,7 +58,7 @@ que se cambia es lo que hay que enmascarar, sin cortarlo.
 
 ## Relacionados
 
-- 668: el tipo de evidencia lo elige el criterio; mismo paso de `QA.md`.
+- 683: el tipo de evidencia lo elige el criterio; mismo paso de `QA.md`.
 - 670: el QA de `autobuild` no lee `QA.md`.
 
 ## Cierre
@@ -73,12 +73,12 @@ decía que un corte siempre esconde el dato: dice que puede llevárselo, y que s
 - **Enmascarar no es cortar:** Cauce no trae una herramienta que enmascare; la marca a una que no existía se quitó.
 - **`autobuild` no lo aplica:** salió como el caso 670, abierto.
 
-**Lo que el enunciado no preveía.** El hueco de `autobuild`, compartido con el 668: su QA no lee `QA.md`.
+**Lo que el enunciado no preveía.** El hueco de `autobuild`, compartido con el 683: su QA no lee `QA.md`.
 
 **Qué se corrió.**
 - **Reproducción:** sobre el `QA.md` de `HEAD`, el `grep` sale con exit 1 y sin salida; sobre el nuevo, encuentra el
   paso 6 (`base668-669.txt`).
-- **Las mismas cuatro pasadas de revisión que el 668:** la cuarta no encontró nada que impida entregar.
+- **Las mismas cuatro pasadas de revisión que el 683:** la cuarta no encontró nada que impida entregar.
 - **Las pruebas de casos, idioma, nombres ajenos y documentos del molde:** 20 de 20.
 
 **Sin probar:** que un agente deje de recortar la salida con el texto nuevo; no corrió ninguna sesión.
@@ -94,8 +94,8 @@ decía que un corte siempre esconde el dato: dice que puede llevárselo, y que s
 7. no aplica: el caso no pide correr nada con un modelo.
 8. hecho: corrió la reproducción antes y después; no corrió ninguna sesión.
 9. no aplica: no coordina nada.
-10. hecho: lo mismo que el 668. Nadie cita por número el paso movido, y nada del molde lo contradice.
-11. hecho: cuatro pasadas de revisión independiente compartidas con el 668; la cuarta, sin nada que impida entregar.
+10. hecho: lo mismo que el 683. Nadie cita por número el paso movido, y nada del molde lo contradice.
+11. hecho: cuatro pasadas de revisión independiente compartidas con el 683; la cuarta, sin nada que impida entregar.
 12. no aplica: no hay comentarios de código.
 13. hecho: `npm run ci` con todo stageado, 2660 de 2660 y exit 0 (`ci-42.log`).
 14. hecho: recorre el Fix y los Tradeoffs.
