@@ -20,7 +20,7 @@ const V = require('../planning/view')
 const VA = require('./validate')
 const S = require('./tasks-sync')
 const TP = require('./tasks-publish')
-const { fail, planningRoot, USAGE, REFUSED } = require('./io')
+const { fail, NOW, planningRoot, USAGE, REFUSED } = require('./io')
 
 const ASK = 'Si la revisaste, cerrala con --reviewer.'
 
@@ -103,7 +103,7 @@ function closeReviewed(dir, slug, cli, { writeEntry, laneOf }) {
   const from = CL.runner(asked.id, path.join(root, '..'))
   const lane = laneOf(found.task, P.readWips(root), P.wipName(from))
   const target = writeEntry(root, found.task, { cli, home: view.tree.dir, lane,
-    extra: { owner: found.owner, reviewer: me.key } })
+    extra: { owner: found.owner, reviewer: me.key, ...CS.steps(claim, NOW()) } })
   console.log(`✓ ${path.relative(process.cwd(), target)} (owner ${found.owner}, reviewer ${me.key})`)
   // El WIP propio que llevaba la revisión queda en IDLE, como en el cierre de siempre; el de quien construyó es suyo.
   const own = P.readWip(root, from)

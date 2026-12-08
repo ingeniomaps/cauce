@@ -256,7 +256,8 @@ function doneFiles(dir) {
 // `fecha` entra al vocabulario porque un campo que no esté acá no corta al anterior: sin nombrarlo, el
 // `done:` de la entrada se lo tragaría entero como parte de su propio texto. `status` es la marca que el dueño
 // escribe debajo de `owner:` cuando ops ya tiene la entrada (caso 617).
-const DONE_FIELDS = 'acept|fecha|done|qa|tests|decisions|commit|lane|review|critique|owner|reviewer|status'
+const DONE_FIELDS = 'acept|fecha|done|qa|tests|decisions|commit|lane|review|critique|owner|reviewer|taken|submitted|'
+  + 'closed|status'
 
 // Un campo vale hasta el próximo campo, una línea en blanco o el fin de la entrada. Mismo corte que ya
 // se arregló para los criterios y las historias, con el mismo síntoma: el valor es prosa y se envuelve a

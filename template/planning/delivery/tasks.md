@@ -17,6 +17,7 @@ este árbol y no una instancia por equipo: `teamwork.md`, «Cuando el equipo cre
 - [Lo que muestra `ops context`](#lo-que-muestra-ops-context)
 - [Revisar la tarea de otra persona](#revisar-la-tarea-de-otra-persona)
 - [Pedirle algo a otra persona](#pedirle-algo-a-otra-persona)
+- [Cuánto tardó cada tarea de un hito](#cuánto-tardó-cada-tarea-de-un-hito)
 - [Consolidar un hito](#consolidar-un-hito)
 - [Lo que no se hace a mano](#lo-que-no-se-hace-a-mano)
 - [El paso del tiempo: reclamos viejos, archivo y bajas](#el-paso-del-tiempo-reclamos-viejos-archivo-y-bajas)
@@ -255,6 +256,23 @@ un sync a mano), y cualquier `ops tasks sync` la publica sin la espera al azar, 
 tuyo pendiente. Quien la recibe la ve en `ops context` como `HUMAN`, y todos ven la línea `URGENT` de quien las pone:
 es el freno a que un agente las marque por su cuenta. `check` frena una `urgent` en tu carpeta, sin `for` o para vos
 mismo, y avisa de un `for` que el registro no conoce. Quien trabaja sin agente la escribe a mano con la misma forma.
+
+## Cuánto tardó cada tarea de un hito
+
+`ops metrics <planning> <hito>` lee lo que el árbol publicó de cada tarea y da, por tarea, las horas de construcción
+(reserva → Review), de espera de revisión (Review → cierre) y de punta a punta, con dueño y revisor; y por persona, la
+mediana de punta a punta de lo que cerró y la de espera de lo que revisó. Una tarea abierta dice en qué paso está y
+cuánto lleva. Con `--json` sale lo mismo para otra herramienta.
+
+Son horas de reloj, con noches y fines de semana: sirven para ver qué tarea o qué revisión se demoró frente a las demás
+del hito, no como esfuerzo. Cuenta lo publicado hasta tu último sync. Cada hora la escribe quien da el paso, con el
+reloj de su máquina: `ops claim` pone `taken` en la reserva, `ops review` pone `submitted` la primera vez que la pasa a
+Review, y `ops done` copia las dos en la entrada de `done/` junto con `closed`, la del cierre. Por eso no importa cuándo
+se publicó cada paso. Una reserva o una entrada escrita antes de esos campos, o una tarea cerrada sin reservarla, dice
+«sin hora». La excepción es la que pasó a Review con un motor anterior y cerró su dueña sin revisor: la entrada no
+dice que pasó por Review, así que sale con «—» y sin aviso. Una tarea soltada antes de cerrarse vuelve a «sin
+reservar». Las vueltas de Review no se miden, porque pedir cambios es un
+comentario en el PR y el árbol no lo registra. Se corre antes de consolidar: consolidar archiva el hito.
 
 ## Consolidar un hito
 

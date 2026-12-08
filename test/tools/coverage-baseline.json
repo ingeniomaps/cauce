@@ -209,6 +209,11 @@
     "branches": 86,
     "functions": 90
   },
+  "engine/cli/metrics.js": {
+    "lines": 100,
+    "branches": 95,
+    "functions": 100
+  },
   "engine/cli/offboard.js": {
     "lines": 91,
     "branches": 55,

@@ -124,9 +124,9 @@ function read(root) {
 // El cuerpo de un reclamo. Es corto a propósito: todo lo que crezca acá vuelve a viajar por git en cada
 // cambio, que es de lo que este archivo vino a separarse. `machine` va sólo en la de un hito compartido: es lo que
 // `--here` lee para decir qué quedó reservado en otra máquina (caso 620).
-function content({ task, owner, runner: from, started, service, machine = '' }) {
+function content({ task, owner, runner: from, started, service, machine = '', taken = '' }) {
   return `---\ntask: ${task}\nowner: ${owner}\nrunner: ${from}\nstarted: ${started}\n`
-    + `service: ${service || ''}\n${machine ? `machine: ${machine}\n` : ''}---\n\n`
+    + `service: ${service || ''}\n${machine ? `machine: ${machine}\n` : ''}${taken ? `taken: ${taken}\n` : ''}---\n\n`
     + 'Tomada. El plan vive en el `wip/` de quien la tomó.\n'
 }
 

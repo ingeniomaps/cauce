@@ -272,6 +272,13 @@ diseño — eso vive en el commit y en el código.
   como vuelto por merge, por cherry-pick, con o sin `-x`, y por squash; lo que trae se cuenta desde la etiqueta de la
   que se cortó, así que el cambio de versión de una rama de release no lo hace avisar. Una rama viva cuenta si la
   tiene su copia local o la de un remoto. Avisa y no frena.
+- **`ops metrics <planning> <hito>`: cuánto tardó cada tarea y dónde esperó** (caso 667). Del modo de tareas y de sólo
+  lectura: da, por tarea, las horas de construcción, de espera de revisión y de punta a punta, con dueño y revisor, y
+  por persona sus medianas. Para eso `ops claim`, `ops review` y `ops done` escriben en el árbol la hora de su paso
+  —`taken` y `submitted` en la reserva, y las dos más `closed` en la entrada de `done/`—, así que la hora no depende de
+  cuándo se publicó. Lo escrito antes de estos campos sale «sin hora», salvo la tarea que pasó a Review con el motor
+  anterior y cierra su dueña sin revisor, que sale con «—» y sin aviso. Las vueltas de Review no se miden: el árbol no
+  las registra, y la salida lo dice. Con `--json`.
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su

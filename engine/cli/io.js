@@ -72,6 +72,8 @@ function declaredZone() {
   }
   return ''
 }
+// La hora de un paso del árbol de tareas, en UTC y al segundo (caso 667).
+const NOW = (now = new Date()) => now.toISOString().replace(/\.\d+Z$/, 'Z')
 function TODAY(now = new Date()) {
   if (zone === undefined) zone = declaredZone()
   if (!zone) return now.toISOString().slice(0, 10)
@@ -114,4 +116,4 @@ function planningRoot(dir) {
   return root
 }
 
-module.exports = { fail, opsRoot, planningRoot, shellWord, TODAY, useRoot, USAGE, REFUSED }
+module.exports = { fail, opsRoot, planningRoot, shellWord, NOW, TODAY, useRoot, USAGE, REFUSED }

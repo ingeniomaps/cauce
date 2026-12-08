@@ -9,11 +9,12 @@ const fs = require('node:fs')
 const { spawnSync } = require('node:child_process')
 const path = require('node:path')
 const CL = require('../planning/claims')
+const P = require('../planning/parser')
 const ST = require('../planning/state')
 const V = require('../planning/view')
 const S = require('./tasks-sync')
 const TP = require('./tasks-publish')
-const { fail, planningRoot, USAGE, REFUSED } = require('./io')
+const { fail, NOW, planningRoot, USAGE, REFUSED } = require('./io')
 
 // Lo que se comprueba de `--pr` sin red: que sea una URL web con dónde, de una sola línea porque va al frontmatter, y
 // sin nada que pueda ser una credencial —usuario, clave, query o fragmento—: la reserva la lee toda la organización y
@@ -72,7 +73,11 @@ function review(dir, slug, cli) {
   const file = path.join(claim.base, claim.at)
   const rel = `${home}/${claim.at}`
   const before = fs.readFileSync(file, 'utf8')
-  const after = CL.withFields(before, { phase: 'review', branch, pr: url })
+  // La primera vez que pasa a Review queda su hora; volver a correrlo con otro PR no la mueve (caso 667). La que ya
+  // estaba en Review sin la hora la pasó un motor anterior: ésa queda sin hora, no con la de esta vuelta.
+  const was = P.frontmatter(before)
+  const first = was('submitted') || was('phase') === 'review' ? {} : { submitted: NOW() }
+  const after = CL.withFields(before, { phase: 'review', branch, pr: url, ...first })
   if (after !== before) fs.writeFileSync(file, after)
   const shown = S.run(view.tree.dir, ['show', `HEAD:${rel}`])
   if (shown.status === 0 && shown.stdout === after) {

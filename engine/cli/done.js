@@ -23,7 +23,7 @@ const F = require('./tasks-fresh')
 const S = require('./tasks-sync')
 const TP = require('./tasks-publish')
 const TS = require('./tasks-state')
-const { fail, planningRoot, TODAY, USAGE, REFUSED } = require('./io')
+const { fail, NOW, planningRoot, TODAY, USAGE, REFUSED } = require('./io')
 
 // La aceptación como la recibe el runner: la propia o, si la tarea la hereda, el texto de los criterios que cita
 // (`context`, caso 537). Sin esto la entrada salía con `acept:` vacío y `check` la rechazaba con todo ya escrito.
@@ -90,6 +90,12 @@ function writeEntry(root, task, { cli, home, lane, extra }) {
   fs.writeFileSync(target, CS.entryText({ task: resolved, fecha: entry.fecha, lane, fields: { ...parsed.fields,
     ...extra } }))
   return target
+}
+
+function stepsOf(reservation) {
+  let text = ''
+  try { text = fs.readFileSync(reservation, 'utf8') } catch { /* sin reserva: queda sólo la hora del cierre */ }
+  return CS.steps(text, NOW())
 }
 
 // Lo que nadie espera sale en el cierre del día de quien cierra (caso 610), o antes si publica otra cosa.
@@ -169,7 +175,8 @@ function done(dir, slug, cli) {
   if (already) console.log(`${slug} ya tiene su entrada en done/; no se reescribe`)
   else {
     const lane = laneOf(task, P.readWips(root), P.wipName(from))
-    const target = writeEntry(root, task, { cli, home, lane, extra: tree ? { owner: V.ownerOf(milestone) } : {} })
+    const extra = tree ? { owner: V.ownerOf(milestone), ...stepsOf(CL.file(V.claimsHome(milestone, root), slug)) } : {}
+    const target = writeEntry(root, task, { cli, home, lane, extra })
     touched.push(tree ? path.relative(process.cwd(), target) : `done/${slug}.md`)
   }
 

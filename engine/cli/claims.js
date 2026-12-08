@@ -18,7 +18,7 @@ const CT = require('./claims-tree')
 const S = require('./tasks-sync')
 const F = require('./tasks-fresh')
 const TS = require('./tasks-state')
-const { fail, planningRoot, shellWord, TODAY, USAGE, REFUSED } = require('./io')
+const { fail, planningRoot, shellWord, NOW, TODAY, USAGE, REFUSED } = require('./io')
 
 function claim(dir, names, cli) {
   const root = planningRoot(dir)
@@ -125,8 +125,9 @@ function claimTask(root, slug, cli, state, view) {
   fs.mkdirSync(path.dirname(target), { recursive: true })
   // La de un hito compartido dice desde qué máquina se reservó: la del reclamo, que es ésta (caso 620).
   const onMachine = V.shared(milestone) ? (claiming ? here.id : milestone.held.machine) : ''
+  // En el árbol, la hora de la reserva es la que lee `ops metrics` (caso 667).
   const body = CL.content({ task: slug, owner: me, runner: from, started: TODAY(), service: task.service,
-    machine: onMachine })
+    machine: onMachine, taken: home === root ? '' : NOW() })
   let reused = false
   try {
     // Reservar **es** crear el archivo, así que el único juez de quién la tiene es el archivo. `wx` falla

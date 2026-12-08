@@ -10,10 +10,12 @@ const JUDGED = ['done', 'qa', 'tests', 'decisions', 'commit', 'review', 'critiqu
 // El PROTOCOL la deja opcional; exigida, la primera sesión real la llenó con evidencia que no era una decisión.
 // `owner` y `reviewer` los escribe el motor sólo en el árbol de tareas: de quién es la entrada y quién la cerró
 // revisándola (caso 601). Por eso no están en JUDGED, y pasados en `--fields` se rechazan.
-const OPTIONAL = ['decisions', 'owner', 'reviewer']
+// `taken`, `submitted` y `closed` también son del motor: las horas de la reserva, del paso a Review y del cierre, que
+// lee `ops metrics` (caso 667). La reserva se suelta después del cierre, así que la entrada es donde quedan.
+const OPTIONAL = ['decisions', 'owner', 'reviewer', 'taken', 'submitted', 'closed']
 // El orden de la plantilla de `done/README.md`, que es el que se lee.
 const ORDER = ['acept', 'fecha', 'done', 'qa', 'tests', 'decisions', 'commit', 'lane', 'review', 'critique', 'owner',
-  'reviewer']
+  'reviewer', 'taken', 'submitted', 'closed']
 
 // Una línea `campo: valor` por campo; un renglón indentado sigue al campo anterior y `#` es un comentario. Lo que no
 // encaja vuelve en `stray`: el archivo lo escribe una persona, y descartarlo callado perdía parte de lo que juzgó.
@@ -44,6 +46,12 @@ function entryText({ task, fecha, lane, fields }) {
   return `- [x] **${task.slug}**${task.epic ? ` (epic: ${task.epic})` : ''} — ${title}\n`
     + ORDER.filter((name) => !OPTIONAL.includes(name) || String(values[name] || '').trim())
       .map((name) => `  ${name}: ${values[name] || ''}\n`).join('')
+}
+
+// Las horas que la entrada de un cierre del árbol copia de la reserva, más la del cierre.
+function steps(reservation, closed) {
+  const field = P.frontmatter(String(reservation || ''))
+  return { taken: field('taken'), submitted: field('submitted'), closed }
 }
 
 // Lo que se lee de una línea sin sus comentarios HTML, y si termina dentro de uno: un comentario al final de la
@@ -105,5 +113,5 @@ const idleWip = (text) => inFrontmatter(text, (front) => (/^status:.*$/m.test(fr
 const hasTaskLines = (text) => String(text).split('\n').some((line) => P.taskFromLine(line.replace(/^\s*<!--\s*/, '')))
 
 module.exports = {
-  parseFields, missingFields, unknownFields, entryText, withoutTask, closedEpic, idleWip, hasTaskLines,
+  parseFields, missingFields, unknownFields, entryText, steps, withoutTask, closedEpic, idleWip, hasTaskLines,
 }

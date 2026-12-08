@@ -166,6 +166,8 @@ test('dos reclamos simultáneos de la misma tarea los gana uno solo', async () =
   const claim = fs.readFileSync(path.join(dir, 'claims', 'dashboard.md'), 'utf8')
   const runners = ['/w/uno', '/w/dos'].filter((one) => claim.includes(`runner: ${one}`))
   assert.equal(runners.length, 1, 'y el archivo quedó con un solo runner adentro')
+  // La hora de la reserva es del árbol de tareas (caso 667): la de ops no la lleva.
+  assert.doesNotMatch(claim, /^taken:/m)
 })
 
 test('sin reclamos y sin WIP en disco, check no dice nada de ninguno de los dos', () => {
