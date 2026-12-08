@@ -279,6 +279,13 @@ diseño — eso vive en el commit y en el código.
   cuándo se publicó. Lo escrito antes de estos campos sale «sin hora», salvo la tarea que pasó a Review con el motor
   anterior y cierra su dueña sin revisor, que sale con «—» y sin aviso. Las vueltas de Review no se miden: el árbol no
   las registra, y la salida lo dice. Con `--json`.
+- **`QA.md`: el tipo de evidencia lo elige el criterio, y se escribe antes de generarla** (caso 668). Una tabla dice
+  qué prueba cada clase de criterio —una respuesta, una salida, una captura, una versión, que algo siga igual, la
+  conducta de una herramienta—; el tipo va en el WIP con su porqué, que sale del criterio y no de la herramienta, y
+  si ninguna fila encaja se sigue con uno marcado como supuesto en `qa:`, para que quien revisa lo confirme. El
+  veredicto de `qa:` nombra el tipo de cada evidencia.
+- **`QA.md`: la evidencia se guarda entera, con el comando que la regenera** (caso 669). Lo que se muestra se arma
+  desde la salida cruda, y lo único que se cambia es lo que hay que enmascarar, sin cortarlo.
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su

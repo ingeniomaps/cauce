@@ -14,11 +14,33 @@ cómo, paso por paso. El método general —riesgos, oráculos, niveles de prueb
    Probar una versión vieja da un verde que no dice nada.
 4. **Saber qué datos se gastan.** Si la prueba crea, cobra, envía o borra, decidir antes con qué datos y en qué
    ambiente, y respetar R12: lo que no está nombrado como sandbox es producción.
-5. **Ir por el camino real** y guardar lo que se vio: el comando con su salida, la respuesta, la captura.
-6. **Devolver lo que se tocó.** Una configuración, un flag o un dato cambiado para probar se lee antes, se
+5. **Elegir el tipo de evidencia por el criterio, y escribirlo antes de generarla.** Elegido después, el tipo se
+   acomoda a lo que ya se generó, y una captura de una pantalla que no cambió tacha el criterio sin probar nada;
+   después nadie vuelve a preguntar. Lo que prueba un criterio es la propiedad que nombra, y la forma sale de ahí:
+
+   | Qué afirma el criterio | Qué lo prueba | Tipo |
+   |---|---|---|
+   | Qué devuelve una API en su cuerpo: un campo, o un código junto con su cuerpo | la petición —método, ruta y cuerpo—, el código y la respuesta completa | `respuesta` |
+   | Algo que no es un cuerpo: un código de estado solo, un encabezado, una línea de log, lo que imprime un comando | el comando y su salida tal cual, con su fecha | `salida` |
+   | Algo que se ve: una pantalla, un correo | la captura; el video sólo si lo que vale es la transición | `visual` |
+   | Una versión, un aviso cerrado, una cota | la salida leída del ambiente desplegado, no del repositorio, con su fecha | `version` |
+   | Que algo siga igual: una subida de dependencias, un refactor | la misma salida antes y después, lado a lado, diciendo qué caminos se recorrieron y cuáles no; y la evidencia de lo que se rompería en silencio, si lo hay | `sin-cambio` |
+   | La conducta de una herramienta del repositorio: un hook, el CI, un guard | la prueba con su mutación en rojo | `herramienta` |
+
+   El tipo va en el WIP de la tarea, en una sección propia, una línea por criterio con su porqué: `CA2: salida — es
+   un encabezado, no un cuerpo`. Un criterio que prueba dos cosas de clase distinta lleva una línea por cada una, y
+   el sufijo nombra qué parte del criterio prueba: `CA5-login: respuesta`, `CA5-logout: salida`. **El porqué sale del
+   criterio, nunca de la herramienta**: «la herramienta no manda ese encabezado» no cambia la fila, pide extender la
+   herramienta. Si ninguna fila encaja, no se elige la más parecida: se usa el tipo que mejor prueba la propiedad,
+   marcado como supuesto en `qa:` —que es lo que llega al cierre— para que quien lo revisa lo confirme o lo corrija.
+6. **Ir por el camino real y guardar la salida entera**, como salió y con el comando que la vuelve a generar. Lo que
+   se muestra —el campo resaltado, la captura, el resumen— se arma desde ese crudo, que se guarda completo: un
+   `cut`, un `head` o un `slice` antes de guardar puede llevarse lo que el criterio afirma, que suele estar al final,
+   y sin el comando nadie puede rehacerla. Lo único que se cambia es lo que hay que enmascarar, sin cortarlo.
+7. **Devolver lo que se tocó.** Una configuración, un flag o un dato cambiado para probar se lee antes, se
    cambia y se deja como estaba, y se dice que se hizo.
-7. **Separar lo que ya fallaba.** Si algo falla, correrlo sin el cambio: lo que falla igual es preexistente y
+8. **Separar lo que ya fallaba.** Si algo falla, correrlo sin el cambio: lo que falla igual es preexistente y
    va al INBOX, no a la entrega.
-8. **Escribir el veredicto en `qa:`**, criterio por criterio, con la evidencia de cada uno.
-9. **Contrastar contra la enumeración** (R15): cada criterio de la tarea tiene su línea, también el que no se
+9. **Escribir el veredicto en `qa:`**, criterio por criterio, con la evidencia de cada uno y su tipo.
+10. **Contrastar contra la enumeración** (R15): cada criterio de la tarea tiene su línea, también el que no se
    pudo probar —con qué lo activa y quién lo revisa—.
