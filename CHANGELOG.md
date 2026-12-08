@@ -293,6 +293,13 @@ diseño — eso vive en el commit y en el código.
   y el UUID. De cada valor deja las puntas y de una contraseña nada. Montos, estados, fechas y códigos quedan, salvo en
   un campo cuyo nombre sea uno de ésos o en el resto de una línea `Cookie` sin comillas. Si no puede
   leer, no escribe nada. `QA.md` lo nombra en el paso 6.
+- **Lo propio del runner en una sidecar tiene fuente: `workspace/` de la instancia** (caso 673). `automation install`
+  copia su árbol a la carpeta donde se abre la sesión, con la misma ruta: un skill, un subagente o lo que sea. Lo de
+  `workspace/CLAUDE.md` —o del archivo de instrucciones de cada runner— va al final del que entrega Cauce, entre marcas,
+  y Cauce lo sigue actualizando. No copia lo que se llama como algo de Cauce, lo que caería dentro de la instancia o de
+  un repo de producto, ni pisa lo que ya estaba o se editó allá. Retira lo que se queda sin fuente o sin runners que lo
+  usen, y `doctor` avisa lo que falta, quedó atrás o se apartó. Sólo en sidecar y donde git no versiona esa carpeta;
+  la configuración del runner queda afuera.
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su

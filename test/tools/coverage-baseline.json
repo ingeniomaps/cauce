@@ -64,6 +64,11 @@
     "branches": 54,
     "functions": 94
   },
+  "engine/automation/own-files.js": {
+    "lines": 100,
+    "branches": 92,
+    "functions": 100
+  },
   "engine/automation/own-workflows.js": {
     "lines": 100,
     "branches": 93,

@@ -15,6 +15,7 @@ const path = require('node:path')
 const { SYSTEM_FILES } = require('../core/ownership')
 const M = require('../core/manifest')
 const { claudeHome } = require('../core/claude-home')
+const { withoutOwn } = require('./own-files')
 
 const FLOOR = 120000
 const FILE_FLOOR = 40000
@@ -63,9 +64,15 @@ function parts(file, text, { home, claude, opsRoot, delivered }) {
   const untouched = SYSTEM_FILES.includes(rel) && !M.editedPaths(opsRoot, [rel]).length && Boolean(M.read(opsRoot)[rel])
   const fromCauce = untouched || /^planning\/rules\/(?:system|adopted)\//.test(rel)
     || /[/\\]@ingeniomaps[/\\]cauce[/\\]/.test(file) || delivered.has(file)
-  if (fromCauce) return { cauce: shown(text).length }
+  // La sección que trae `workspace/` es de la empresa aunque viva en un archivo de Cauce (caso 673).
+  const bare = withoutOwn(text)
+  if (fromCauce) return { cauce: shown(bare).length, project: shown(text).length - shown(bare).length }
   let cauce = 0
-  const rest = text.replace(CAUCE_BLOCK, (all, name, inner) => { cauce += shown(inner).length; return '' })
+  const rest = text.replace(CAUCE_BLOCK, (all, name, inner) => {
+    if (name === 'propio') return all
+    cauce += shown(inner).length
+    return ''
+  })
   return { project: shown(rest).length, cauce }
 }
 
