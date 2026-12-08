@@ -139,6 +139,8 @@ test('develop cuenta si lo tiene la copia de un remoto, aunque la local esté at
   git(['checkout', '-q', 'main'], origin)
   const clone = tempRoot('cauce-hotfix-clon-')
   git(['clone', '-q', origin, clone], clone)
+  git(['config', 'user.email', 'prueba@ejemplo'], clone)
+  git(['config', 'user.name', 'Prueba'], clone)
   git(['branch', 'develop', 'origin/develop~1'], clone)
   git(['branch', 'hotfix/pago', 'origin/hotfix/pago'], clone)
   fs.writeFileSync(path.join(clone, 'ops.config.json'), JSON.stringify({ runner: { liveBranches: ['develop'] } }))
