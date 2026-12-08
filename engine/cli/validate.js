@@ -49,6 +49,7 @@ const RV = require('../planning/reviews')
 const TC = require('../planning/tree-check')
 const OW = require('../automation/own-workflows')
 const CT = require('./contract')
+const HF = require('./hotfix-return')
 const { fail, planningRoot, TODAY, REFUSED } = require('./io')
 
 // Un lint con `--fix` no lo corre `verify` cuando el commit coincide con el árbol, porque escribiría en él
@@ -130,6 +131,9 @@ function check(dir, cli) {
           }
           if (skipped.length) {
             warnings.push(`--skip-roots: ${skipped.length} raíz(ces) ausente(s) sin comprobar (${skipped.join(', ')})`)
+          }
+          for (const repo of R.reposFor(path.dirname(configPath), '.')) {
+            warnings.push(...HF.warnings(repo, path.dirname(configPath)))
           }
           // Un rojo declarado es una exención y se ve en cada corrida; uno mal escrito no declara nada (caso 241).
           const red = KR.readKnownRed(root, config.workspaceRoots.map((one) => Object(one).name), TODAY())

@@ -267,6 +267,11 @@ diseño — eso vive en el commit y en el código.
 - **`upgrade` avisa las tareas reclamadas** (caso 665), también con `--check`: actualizar les cambia las reglas y los
   guards a mitad de camino. Va al final de la salida y sólo cuando cambia la versión; las que ya están en DONE no
   cuentan. Avisa y sigue.
+- **`check` avisa el hotfix que no volvió** (caso 666): cada rama `hotfix/*` de las raíces declaradas que falte en
+  alguna rama viva —`main`, `master`, la rama por defecto del remoto y `runner.liveBranches`—, con cómo traerla. Cuenta
+  como vuelto por merge, por cherry-pick, con o sin `-x`, y por squash; lo que trae se cuenta desde la etiqueta de la
+  que se cortó, así que el cambio de versión de una rama de release no lo hace avisar. Una rama viva cuenta si la
+  tiene su copia local o la de un remoto. Avisa y no frena.
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su
