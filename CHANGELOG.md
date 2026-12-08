@@ -18,6 +18,15 @@ diseño — eso vive en el commit y en el código.
 
 ### Agregado
 
+- **Lo que un guard frena o pregunta queda escrito** (caso 674). Cada freno y cada pregunta del diálogo de Claude Code
+  van a `planning/.block-log`, con el guard, la sesión y lo intentado en forma corta —el programa de cada tramo del
+  comando, con su subcomando si lo tiene, o la herramienta y la ruta—, nunca el comando entero. Lo que la persona
+  aprueba en el diálogo y después corre queda en `.grant-log` con `via: 'diálogo'` (y `failed: true` si falló), y lo
+  que destraba una línea de `.ops-approval`, con `via: 'archivo'`, sólo si la llamada pasa. Para el diálogo, `install`
+  agrega en Claude Code un `PostToolUse` y un `PostToolUseFailure` sobre `Bash|Edit|Write` (`guard-asked-ran.sh`).
+  `.block-log` es local como los otros rastros: `upgrade` suma su línea al bloque de Cauce del `.gitignore`, y `check`
+  avisa si git no lo ignora.
+
 - **Una propuesta firmada cuya condición de aplicar falló se puede cerrar** (caso 632). Si al re-correr el caso que
   su «Evaluación» pone como condición no pasa, `ops learn <cargo> --archived --not-applied --case <id> --reason "…"`
   la deja archivada como «no aplicada», con el caso y el motivo en el documento y en el historial. Antes el motor se
