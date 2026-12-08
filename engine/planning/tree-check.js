@@ -147,15 +147,17 @@ function forAndUrgent(scope, row, { known }) {
   const at = `${scope.rel}/${row.file}`
   const found = []
   const add = (level, text) => found.push({ owner, at, level, text: `${at}: ${text}` })
-  if (row.for && !known.has(row.for)) add('warning', `for «${row.for}» no es una persona ni un rol de ${PE.FILE}`)
+  if (row.for && !known.has(row.for)) {
+    add('warning', `for «${row.for}» no es una persona, un rol ni un equipo de ${PE.FILE}`)
+  }
   if (!['', 'true', 'false'].includes(row.urgent)) add('error', `urgent «${row.urgent}» no es true ni false`)
   if (row.urgent !== 'true') return found
   if (scope.owner !== null) {
     add('error', 'urgent: true en una carpeta personal no le llega a nadie más; una acción para otra persona va en '
       + `el ${HA.DIR}/ de su equipo o en ${PE.GLOBAL}/${HA.DIR}/, con for`)
   } else if (!row.for || row.for === owner) {
-    add('error', 'urgent: true sin un for de otra persona o rol no bloquea a nadie y publicaría en el momento: poné '
-      + 'en for a quien la tiene que hacer, o sacá urgent')
+    add('error', 'urgent: true sin un for de otra persona, rol o equipo no bloquea a nadie y publicaría en el '
+      + 'momento: poné en for a quien la tiene que hacer, o sacá urgent')
   }
   return found
 }
@@ -265,7 +267,8 @@ function findings(dir, { epics = [], roles = new Set(), registry = {}, done, rem
     .map((name) => [path.basename(name, '.md'), P.frontmatter(P.read(path.join(dir, 'claims', name)))('owner')]))
   const people = registry && typeof registry.people === 'object' && registry.people ? registry.people : {}
   const named = registry && typeof registry.roles === 'object' && registry.roles ? registry.roles : {}
-  const known = new Set([...Object.keys(people), ...Object.keys(named)])
+  const teams = Object.values(people).flatMap((one) => (one && Array.isArray(one.teams) ? one.teams : []))
+  const known = new Set([...Object.keys(people), ...Object.keys(named), ...teams])
   const context = { epics, roles, closed, tree, consolidated, reused, claimed, known }
   const all = scopes(dir)
   const read = all.map((scope) => ({ scope, milestones: BK.readBacklog(scope.base) }))

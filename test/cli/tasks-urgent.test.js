@@ -136,7 +136,7 @@ test('una urgent sin for ajeno es error y no dispara nada', (t) => {
   const checked = as(ANA, at.one, ['check', path.join(at.one, 'planning')])
   assert.equal(checked.status, 1, said(checked))
   for (const rel of ['teams/pagos/human/ana.yo.md', 'global/human/ana.nadie.md']) {
-    assert.match(checked.stderr, new RegExp(`✗ ${rel}: urgent: true sin un for de otra persona o rol`), rel)
+    assert.match(checked.stderr, new RegExp(`✗ ${rel}: urgent: true sin un for de otra persona, rol o equipo`), rel)
   }
   assert.match(checked.stderr, /✗ people\/ana\/human\/propia\.md: urgent: true en una carpeta personal/)
   assert.match(checked.stderr, /✗ teams\/pagos\/human\/ana\.raro\.md: urgent «si» no es true ni false/)

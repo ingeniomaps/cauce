@@ -4,7 +4,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { publishable, classify, ownerOfPath, consolidated } = require('../../engine/planning/publishable')
+const { publishable, classify, ownerOfPath, consolidated, byHand } = require('../../engine/planning/publishable')
 
 const ANA = { key: 'ana', teams: ['pagos'], leads: [], roles: ['qa'] }
 const LEAD = { ...ANA, leads: ['pagos'] }
@@ -141,6 +141,28 @@ test('human/ ajeno: la persona o el rol de for: cambia sólo status; cualquier o
   assert.equal(of(rel, { before: human('pendiente'), after: human('pendiente').replace('for: ana', 'for: beto') }),
     'foreign')
   assert.equal(of(rel, { before: human('pendiente') }), 'foreign', 'borrarla no')
+})
+
+test('human/ ajeno de un equipo: quien está en él cambia su status, con for del equipo o sin for (caso 685)', () => {
+  const rel = 'teams/pagos/human/beto.firma.md'
+  const bare = (status) => human(status).replace('for: ana\n', '')
+  assert.equal(of(rel, { before: human('pendiente', 'pagos'), after: human('resuelta', 'pagos') }),
+    'exception:human-status')
+  assert.equal(of(rel, { before: bare('pendiente'), after: bare('resuelta') }), 'exception:human-status', 'sin for')
+  assert.equal(of(rel, { before: human('pendiente', 'envios'), after: human('resuelta', 'envios') }), 'foreign')
+  assert.equal(of('global/human/beto.firma.md', { before: bare('pendiente'), after: bare('resuelta') }), 'foreign',
+    'sin for en global no es de nadie')
+  assert.equal(of('teams/envios/human/beto.firma.md', { before: bare('pendiente'), after: bare('resuelta') }),
+    'foreign', 'sin for en otro equipo')
+  assert.equal(of(rel, { before: bare('pendiente'), after: `${bare('resuelta')}Y algo más.\n` }), 'foreign')
+  const marked = (status) => `\uFEFF${human(status, 'carla')}`.replace(/\n/g, '\r\n')
+  assert.equal(byHand(rel, { me: ANA, before: marked('pendiente') }), 'foreign',
+    'a mano, con BOM y CRLF, el for de otra persona sigue mandando')
+  assert.equal(byHand(rel, { me: ANA, before: bare('pendiente') }), 'exception:human-status', 'a mano, sin for')
+  const twice = human('pendiente', 'carla').replace('for: carla\n', 'for: carla\nfor: pagos\n')
+  assert.equal(byHand(rel, { me: ANA, before: twice }), 'foreign', 'con dos for manda el primero, como en context')
+  assert.equal(byHand(rel, { me: ANA, before: human('pendiente', 'carla').replace(/^---\n/, '--- \n') }), 'foreign',
+    'un frontmatter que no se lee no se le da al equipo')
 })
 
 test('archivar: la copia en archive/<fecha>/ vale lo que la ruta original', () => {

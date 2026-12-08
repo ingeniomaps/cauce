@@ -237,6 +237,10 @@ revisión se abre con `CAUCE_RUNNER=<otro id>`—, y la tarea propia queda donde
 Una acción humana en el `human/` de un equipo de quien la recibe o en `global/human/`, con tu prefijo y `for:` con la clave de la persona o
 de un rol del registro. En `people/<otro>/` no se escribe.
 
+`for:` también puede nombrar un equipo, y entonces es de cualquiera que esté en él. Sin `for`, la que vive en el `human/`
+de un equipo es de ese equipo, y la de `global/human/` no es de nadie en particular. Por eso el registro no deja que un
+equipo se llame igual que un rol o que una persona.
+
 ```markdown
 ---
 task: cobrar

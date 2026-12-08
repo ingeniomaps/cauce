@@ -18,6 +18,14 @@ diseño — eso vive en el commit y en el código.
 
 ### Agregado
 
+- **Una acción humana se le puede asignar a un equipo** (caso 685). `for:` acepta el nombre de un equipo del registro,
+  y quien está en él la ve en `ops context` como «para vos, como <equipo>». Sin `for`, la que vive en el `human/` de un
+  equipo es de ese equipo, y `context --json` la trae con ese `for`; la de `global/human/` sigue sin asignado. `check`
+  deja de avisar un `for` de equipo, y rechaza un registro donde un equipo se llama igual que un rol o que una
+  persona: una instancia que lo tenga renombra uno de los dos en `organization/people.json`. Quien está en el equipo puede publicar el cambio de `status`
+  de esa acción, igual que la persona o el rol de su `for`. Un `for` escrito dos veces pasa a ser error de `check`,
+  como ya lo era un `status` repetido.
+
 - **`/autobuild` revisa juntos los commits del hito antes de su checkpoint** (caso 680). Con `runner.milestoneReview`,
   al cerrar un hito, hasta tres revisores —código productivo, pruebas, infraestructura— leen juntos los commits de
   las tareas que la corrida cerró y buscan lo que una rompe de otra. Lo que encuentran queda en una sección «Revisión

@@ -12,6 +12,7 @@
 // hitos que esta misma publicación lleva, con su texto nuevo.
 
 const P = require('./parser')
+const HA = require('./human-actions')
 const PE = require('./people')
 const CA = require('./claim-age')
 const { SHAPE } = require('../config/machine')
@@ -107,8 +108,12 @@ function shared(scope, rest, { me, before, after, tree, edited, byPath }) {
     return 'foreign'
   }
   if (kind === 'human' && before !== null && after !== null) {
-    const target = P.frontmatter(before)('for')
-    if ((target === me.key || me.roles.includes(target)) && (byPath || onlyStatus(before, after))) {
+    // El mismo asignado que `pendingHumanActions` le muestra a `context` (caso 685), con su mismo lector: otro leía
+    // vacío un `for` con BOM, o el último de dos, y le daba la acción al equipo. Ilegible, no es del equipo.
+    const row = HA.parse(name, before)
+    const target = row.for || (row.readable && scope.startsWith('teams/') ? scope.slice('teams/'.length) : '')
+    const assigned = target === me.key || me.roles.includes(target) || (me.teams || []).includes(target)
+    if (assigned && (byPath || onlyStatus(before, after))) {
       return 'exception:human-status'
     }
   }
