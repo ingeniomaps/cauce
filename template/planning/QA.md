@@ -36,7 +36,8 @@ cómo, paso por paso. El método general —riesgos, oráculos, niveles de prueb
 6. **Ir por el camino real y guardar la salida entera**, como salió y con el comando que la vuelve a generar. Lo que
    se muestra —el campo resaltado, la captura, el resumen— se arma desde ese crudo, que se guarda completo: un
    `cut`, un `head` o un `slice` antes de guardar puede llevarse lo que el criterio afirma, que suele estar al final,
-   y sin el comando nadie puede rehacerla. Lo único que se cambia es lo que hay que enmascarar, sin cortarlo.
+   y sin el comando nadie puede rehacerla. Lo único que se cambia es lo que hay que enmascarar, sin cortarlo: `ops mask`
+   tapa los formatos de credencial, contraseña y contacto que conoce, y lo que no conoce se mira a mano.
 7. **Devolver lo que se tocó.** Una configuración, un flag o un dato cambiado para probar se lee antes, se
    cambia y se deja como estaba, y se dice que se hizo.
 8. **Separar lo que ya fallaba.** Si algo falla, correrlo sin el cambio: lo que falla igual es preexistente y

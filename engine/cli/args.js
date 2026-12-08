@@ -49,6 +49,7 @@ const FLAGS = {
   review: ['--pr', '--branch'],
   'review-take': ['--json', '--line'],
   metrics: ['--json'],
+  mask: [],
   'review-read': ['--files', '--label', '--session', '--service'],
   governed: ['--json', '--service'],
   evidence: ['--json', '--task'],

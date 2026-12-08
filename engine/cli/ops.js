@@ -199,6 +199,7 @@ function usage() {
   ops review <planning-dir> <tarea> --pr <url> [--branch <rama>]
   ops review-take <planning-dir> <tarea> [--json]
   ops metrics <planning-dir> <hito> [--json]
+  ops mask [archivo]
   ops governed <planning-dir> <archivo>... [--service <dir>] [--json]
   ops review-read <raíz-del-repositorio>|--service <servicio> --files <a,b> [--label review] [--session <id>]
   ops worktree <planning-dir> <tarea> [--line <nombre>] [--json]
@@ -323,6 +324,7 @@ async function run(cli) {
   else if (command === 'review') require('./review').review(arg[1], arg[2], cli)
   else if (command === 'review-take') require('./review-take').reviewTake(arg[1], arg[2], cli)
   else if (command === 'metrics') require('./metrics').metrics(arg[1], arg[2], cli)
+  else if (command === 'mask') await require('./mask').maskCommand(arg[1], arg.slice(2))
   else if (command === 'review-read') require('./review-read').reviewRead(arg[1], cli)
   else if (command === 'governed') GOV.governed(arg[1], arg.slice(2), cli)
   else if (command === 'worktree') WT.worktree(arg[1], arg[2], cli)

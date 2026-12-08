@@ -286,6 +286,13 @@ diseño — eso vive en el commit y en el código.
   veredicto de `qa:` nombra el tipo de cada evidencia.
 - **`QA.md`: la evidencia se guarda entera, con el comando que la regenera** (caso 669). Lo que se muestra se arma
   desde la salida cruda, y lo único que se cambia es lo que hay que enmascarar, sin cortarlo.
+- **`ops mask [archivo]` enmascara una evidencia antes de guardarla** (caso 672). Tapa los formatos de credencial que
+  ya conoce `secret-scan`, las cabeceras `Authorization`, `Cookie` y `Set-Cookie` —también en un JSON o citadas en un
+  `curl -H`—, un JWT, una clave privada, un hash, la contraseña de una URL y la de `curl -u`, y el valor de todo campo
+  cuyo nombre diga contraseña, secreto, token, clave o sesión; también el email, el teléfono en un campo que lo nombre
+  y el UUID. De cada valor deja las puntas y de una contraseña nada. Montos, estados, fechas y códigos quedan, salvo en
+  un campo cuyo nombre sea uno de ésos o en el resto de una línea `Cookie` sin comillas. Si no puede
+  leer, no escribe nada. `QA.md` lo nombra en el paso 6.
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su

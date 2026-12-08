@@ -402,6 +402,7 @@ contrastable
 control
 conventions
 conversation
+cookie
 copied
 copies
 copy
@@ -1011,6 +1012,7 @@ judged
 judgment
 just
 justified
+jwt
 keep
 keeps
 kept
@@ -1357,6 +1359,7 @@ pass
 passed
 passes
 passing
+password
 past
 paste
 pasteable
@@ -1726,6 +1729,7 @@ scan
 scenario
 schedule
 schema
+scheme
 scope
 scoped
 scopes
@@ -1758,6 +1762,7 @@ sends
 sensitive
 sent
 sentence
+sep
 separate
 separator
 september
@@ -1794,6 +1799,7 @@ short
 show
 shown
 shows
+side
 sidecar
 sign
 signal
@@ -2017,6 +2023,7 @@ trail
 trailer
 transcript
 transcripts
+transform
 transient
 translate
 transport
