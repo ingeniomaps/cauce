@@ -30,6 +30,8 @@ const ASK = Symbol('cauce.ask')
 // tres sesiones en `auto` —dos con Read, una con Bash—: el diálogo apareció a los cinco segundos y esperó más
 // de siete minutos sin resolverse. Ahí también lo contesta una persona. Los siete pedidos que en otra sesión
 // corrieron sin que conste quién los aprobó siguen sin explicación; ninguna de estas tres lo reprodujo.
+// Re-medido el 2026-12-08 con Claude Code 2.1.339, interactivo y sin nadie al teclado: el guard devolvió `ask` y el
+// diálogo siguió abierto cinco minutos sin resolverse; el clasificador no lo contesta.
 //
 // `bypassPermissions` salió el 2026-10-20 (caso 416). Interactivo el diálogo aparece, pero en `claude -p` no, y lo
 // pedido se aprueba solo: medido con Claude Code 2.1.305, un `echo … > app/.npmrc` frenado por `secrets-shell` se
