@@ -94,6 +94,7 @@ article
 artifact
 artifacts
 ask
+asked
 asking
 assumed
 assumptions

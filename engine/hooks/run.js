@@ -35,6 +35,7 @@ const { governance } = require('./governance')
 const { treePublish } = require('./tree-publish')
 const LS = require('./line-scope')
 const PG = require('./project-guards')
+const BT = require('./block-trail')
 
 function planningDrift(input) {
   const root = opsRoot(input)
@@ -108,6 +109,7 @@ const guards = {
   chat: chat.record,
   'rules-notice': rulesNotice,
   'planning-drift': planningDrift,
+  'asked-ran': BT.ran,
 }
 
 // Grupos por evento: un runner corre el grupo entero en un solo proceso en lugar de un guard por hook.
@@ -123,6 +125,7 @@ const hookGroups = {
   'pre-mcp': ['jira-adf', 'mcp-writes'],
   'post-mcp': ['mcp-granted'],
   'post-read': ['secrets-granted'],
+  'post-asked': ['asked-ran'],
   prompt: ['chat'],
   // Aparte de `prompt`: lo que `chat` imprime se descarta, y lo de éste es justo lo que tiene que llegar.
   'prompt-notice': ['rules-notice'],
@@ -306,6 +309,12 @@ const hookMetadata = [
     purpose: 'Exige WIP activo con plan escrito antes de cambiar el producto.',
   },
   {
+    name: 'asked-ran',
+    event: 'PostToolUse · shell, files',
+    purpose: 'Anota en el rastro de concesiones lo que corrió después de que un guard lo preguntara en el diálogo, '
+      + 'porque alguien lo aprobó; no frena nada.',
+  },
+  {
     name: 'chat',
     event: 'UserPromptSubmit / BeforeAgent',
     purpose: 'Registra el mensaje de la persona: lo que nombró o confirmó en el chat pasa sin archivo, y lo que no se '
@@ -346,6 +355,7 @@ function executeAll(names, input) {
   // La línea que la sesión dice llevar, antes de que los guards de límites la lean (caso 422).
   LS.remember(input)
   const asked = []
+  const askers = []
   for (const name of resolve(names)) {
     // Una marca que quedó de un guard que no llegó a bloquear no puede convertir en pregunta el bloqueo de
     // otro.
@@ -356,8 +366,9 @@ function executeAll(names, input) {
       if (!error || !error.blocked) {
         throw new Error(`el guard ${name} falló sin llegar a juzgar: ${(error && error.message) || error}`)
       }
-      if (!CF.takeAsk(input)) throw error
+      if (!CF.takeAsk(input)) throw Object.assign(error, { guard: error.guard || name })
       asked.push(error.message)
+      askers.push(name)
     }
   }
   // Los del proyecto, después de los de Cauce y antes de cualquier diálogo: si uno frena, frena (caso 428).
@@ -366,6 +377,7 @@ function executeAll(names, input) {
     const error = new Error(asked.join('\n\n'))
     error.ask = true
     error.notices = notices
+    error.guards = askers
     throw error
   }
   return notices
@@ -388,6 +400,9 @@ function noticeOutput(names, notices) {
     ...(before ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: text } } : {}) })
 }
 
+// Quién quedó en el rastro de frenos: el guard de Cauce que frenó, o los del proyecto, que llegan sin nombre.
+const blockersOf = (error) => (error.guards || [error.guard || 'proyecto'])
+
 // Un guard que falla no contestó, y lo que no contesta no autoriza (R27): Claude Code sólo frena con un 2. Se exime lo
 // que no puede frenar por un defecto propio: en `stop` ataría la sesión a no poder cerrar, y en `prompt` se tragaría el
 // mensaje de la persona (caso 467).
@@ -406,14 +421,20 @@ if (require.main === module) {
   const { nearer } = require('./nearer-install')
   if (nearer(process.env.CLAUDE_PROJECT_DIR, process.env.CAUCE_SUBFOLDER_OF)) process.exit(0)
   const names = process.argv.slice(2)
+  let seen = {}
   readInput().then((input) => {
+    seen = input
     const notices = executeAll(names, input)
+    BT.cleared(input)
+    BT.passed(input)
     if (notices.length) process.stdout.write(noticeOutput(names, notices))
   }).catch((error) => {
     if (error.ask) {
+      BT.blocked(seen, blockersOf(error), 'preguntó')
       process.stdout.write(askOutput(error.message, error.notices))
       return
     }
+    if (error.blocked) BT.blocked(seen, blockersOf(error))
     const code = exitCodeOf(names, error)
     console.error(`${code === 2 ? 'BLOQUEADO' : 'ERROR'}: ${error.message}`)
     process.exit(code)

@@ -141,6 +141,7 @@ despegado y vuelve, siempre con 0, y sin la clave `tasks` no hace nada (caso 615
 | `pre-mcp` | jira-adf, mcp-writes | `guard-mcp.sh` |
 | `post-mcp` | mcp-granted | `guard-mcp-granted.sh` |
 | `post-read` | secrets-granted | `guard-secrets-granted.sh` |
+| `post-asked` | asked-ran | `guard-asked-ran.sh` |
 | `prompt` | chat | `guard-chat.sh` |
 | `prompt-notice` | rules-notice | `guard-rules-notice.sh` |
 | `stop` | planning-drift | `guard-planning-drift.sh` |
@@ -151,6 +152,13 @@ corre después de la herramienta y no frena: anota como concedida la que se apro
 preguntar en la misma sesión. `post-read` hace lo mismo con una credencial que se leyó por `Read`, `Grep` o `Bash`
 (caso 658), y también corre sólo en Claude Code: en los otros runners la concede el «dale». En los dos casos lo
 concedido es leerla; escribirla se confirma aparte.
+
+Todo freno y toda pregunta de un guard queda en `planning/.block-log`, con el guard y lo intentado en forma corta
+—el verbo de un comando o la ruta de una escritura, nunca el comando entero— (caso 674). `post-asked` es su otra mitad,
+también sólo en Claude Code: corre después de `Bash`, `Edit` y `Write` —en `PostToolUse` y, si fallaron, en
+`PostToolUseFailure`—, y si la llamada había esperado el diálogo anota en `planning/.grant-log` que corrió, con
+`via: 'diálogo'` y `failed: true` cuando falló. Lo que destraba una línea de `.ops-approval` va al mismo
+rastro con `via: 'archivo'`.
 
 `prompt` corre sobre el mensaje de la persona —`UserPromptSubmit` en Claude y Codex, `BeforeAgent` en
 Gemini— y no sobre una herramienta, y su shim sale siempre con 0.

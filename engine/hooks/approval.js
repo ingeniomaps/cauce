@@ -28,6 +28,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const { opsRoot, cwdOf, toplevel, gitDirectory } = require('./input')
 const CHAT = require('./chat')
+const BT = require('./block-trail')
 const CF = require('./confirm')
 
 const APPROVAL = '.ops-approval'
@@ -72,20 +73,31 @@ function read(root) {
 // Qué queda sin aprobar de lo que un guard está por bloquear. Se reporta sólo eso: mandar a revisar lo
 // que ya se aprobó es lo que hace que la próxima vez nadie lea el mensaje. Cuenta también lo que la
 // persona pidió en el chat.
-const left = (root, files) => {
-  const approved = new Set(root ? read(root) : [])
+const left = (root, files, input) => {
+  const approved = filedSet(root, input)
   return files.filter((file) => !approved.has(file))
 }
 
+// El archivo, para cotejar: cada línea que coincide con lo que un guard iba a frenar lo destrabó, y queda en el rastro
+// de concesiones (caso 674). El push no pasa por acá: lo que el archivo le aprueba ya va a `.push-log`.
+function filedSet(root, input) {
+  const approved = new Set(root ? read(root) : [])
+  return { has: (item) => {
+    const hit = approved.has(item)
+    if (hit) BT.filed(root, input, [item])
+    return hit
+  } }
+}
+
 function pending(root, files, input, asked) {
-  return CHAT.unauthorized(input, left(root, files), asked)
+  return CHAT.unauthorized(input, left(root, files, input), asked)
 }
 
 // Lo mismo para leer una credencial, que se concede como lectura (`CHAT.readOf`). Lo concedido antes para la ruta —una
 // escritura confirmada— la sigue abriendo.
 function readPending(root, files, input) {
-  const filed = new Set(root ? read(root) : [])
-  const unfiled = left(root, files).filter((file) => !filed.has(CHAT.readOf(file)))
+  const filed = filedSet(root, input)
+  const unfiled = left(root, files, input).filter((file) => !filed.has(CHAT.readOf(file)))
   const confirmed = (items, inherit) => CHAT.authorized(input, items, { asked: CHAT.confirmedOnly, inherit })
     .map((one) => one.item)
   const asRead = (items, inherit) => items.filter((file) => confirmed([CHAT.readOf(file)], inherit).length)
@@ -106,7 +118,7 @@ function readPending(root, files, input) {
 // por venir todos de `pending`—, y se midió: con otro mensaje en curso, un commit de gobernanza pasaba
 // (caso 119).
 function pendingNow(root, files, input, asked, options) {
-  return CHAT.unauthorizedNow(input, left(root, files), asked, options)
+  return CHAT.unauthorizedNow(input, left(root, files, input), asked, options)
 }
 
 // El archivo que el guard va a leer, nombrado desde la carpeta en la que está la sesión. En sidecar la
@@ -347,5 +359,5 @@ function warnings(root) {
 module.exports = {
   APPROVAL, at, inRepo, locate, placed: CHAT.placed, spokenOf: CHAT.spokenOf, isPush: CHAT.isPush, lines, read,
   namedCommand: CHAT.namedCommand,
-  pending, pendingNow, readPending, where, HOW, REFUSED, SELF_FIX, warnings,
+  filedSet, pending, pendingNow, readPending, where, HOW, REFUSED, SELF_FIX, warnings,
 }
