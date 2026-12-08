@@ -3,7 +3,7 @@
 // La cola y el estado que sale de ella: qué línea se puede leer, qué umbral obliga a decidir y con
 // qué precedencia se elige la tarea que toca. Se juzga sobre el estado ya leído, sin tocar disco.
 
-const { tempRoot } = require('../support/environment')
+const { tempRoot, run } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -446,4 +446,34 @@ test('check rechaza el slug repetido en la cola y el criterio que la épica no t
   ]).join('|'), /BACKLOG h-uno: repetida en la cola \(h, k\)/, 'y entre dos hitos, nombrándolos')
   assert.match(errors([{ slug: 'h', title: 'H', tasks: [task('h-uno', ['C9'])] }]).join('|'),
     /BACKLOG h-uno: cita C9, que no existe en epic-001/)
+})
+
+// Un `full` lleva escrito qué cruza, con los valores de OPS-006: «por tema» no nombra ninguno.
+test('una tarea full sin superficie, o con una que no está en la lista, se avisa y la superficie se lee', () => {
+  const line = (tail) => P.taskFromLine(`- [ ] **t** [full] — Hace algo. _Aceptación: pasa._ (service: api)${tail}`)
+  const read = line(' (superficie: Datos)')
+  assert.equal(read.surface, 'Datos')
+  assert.match(read.description, /\(superficie: Datos\)/, 'queda en la descripción, que es lo que llega a las fases')
+  const judge = (...tasks) => PC.fullWithoutSurface([{ slug: 'h', tasks }])
+  assert.deepEqual(judge(read, line(' (superficie: borde)'), line(' (superficie: autenticación)'),
+    line(' (superficie: autenticacion)')), [], 'sin tilde también: así lo escribe mucha gente')
+  const [bare, themed] = judge(line(''), line(' (superficie: pagos)'))
+  assert.match(bare,
+    /BACKLOG t: es full y no dice qué cruza; agregá "\(superficie: contrato\|datos\|autenticación\|permisos\|borde\)"/)
+  assert.match(themed, /BACKLOG t: es full y «pagos» no es una de las cinco superficies/)
+  assert.equal(line(' (Superficie: datos)').surface, 'datos', 'la clave con mayúscula también se lee')
+  const lite = P.taskFromLine('- [ ] **u** [lite] — Hace algo. _Aceptación: pasa._ (service: api)')
+  const unclassified = P.taskFromLine('- [ ] **v** — Hace algo. _Aceptación: pasa._ (service: api)')
+  assert.deepEqual(judge(lite, unclassified), [], 'sólo el full declarado')
+})
+
+test('check imprime el aviso de una tarea full sin superficie y no frena', () => {
+  const instance = tempRoot('ops-full-surface-')
+  fs.cpSync(path.join(__dirname, '..', '..', 'template'), instance, { recursive: true })
+  const planning = path.join(instance, 'planning')
+  fs.appendFileSync(path.join(planning, 'BACKLOG.md'), '\n## Hito h — Uno\n\n'
+    + '- [ ] **sin-motivo** [full] — Hace algo. _Aceptación: pasa._ (service: .) (cast: backend-engineer)\n')
+  const out = run(['check', planning], planning)
+  assert.equal(out.status, 0, out.stderr)
+  assert.match(out.stdout + out.stderr, /BACKLOG sin-motivo: es full y no dice qué cruza/)
 })

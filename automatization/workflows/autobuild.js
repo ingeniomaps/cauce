@@ -1406,7 +1406,9 @@ while (rounds++ < MAX_TASKS) {
       `cast salvo las [manual], que no se tocan, ` +
       `empezando por ${task.id} en ${task.service} —aceptación: ${task.acceptance}—. El lane va entre ` +
       `corchetes después del slug y el reparto al final de la línea, con la forma ` +
-      `"(cast: quien-entrega → quien-revisa, otro)"; una tarea manual no lleva reparto, porque no la toma ` +
+      `"(cast: quien-entrega → quien-revisa, otro)"; una tarea full lleva además qué cruza, una de estas cinco ` +
+      `"(superficie: contrato|datos|autenticación|permisos|borde)"; una tarea manual no lleva reparto, ` +
+      `porque no la toma ` +
       `ningún cargo. No toques nada más de la línea, ni el orden del hito, ` +
       `ni las tareas que ya declaran las dos cosas. Reportá lo que escribiste.`,
       { schema: CLASSIFICATION, label: 'classify' },

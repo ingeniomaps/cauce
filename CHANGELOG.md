@@ -300,6 +300,10 @@ diseño — eso vive en el commit y en el código.
   un repo de producto, ni pisa lo que ya estaba o se editó allá. Retira lo que se queda sin fuente o sin runners que lo
   usen, y `doctor` avisa lo que falta, quedó atrás o se apartó. Sólo en sidecar y donde git no versiona esa carpeta;
   la configuración del runner queda afuera.
+- **Una tarea `full` dice qué cruza: `(superficie: contrato|datos|autenticación|permisos|borde)`** (caso 678).
+  `check` avisa, sin frenar, la tarea en cola marcada `full` que no lo dice o nombra otra cosa —un tema como «pagos» no
+  es una superficie—, y el clasificador de `autobuild` lo escribe cuando pone `full`. Son los cinco motivos de OPS-006,
+  que no cambia: el carril se sigue decidiendo por la superficie, ahora escrita en la línea.
 - **`ops review-read --rules` contrasta las reglas que el revisor declara** (caso 676). Devuelve `rules_unread`
   con las que la transcripción no muestra leídas enteras —un Read sin ventana o un `cat` de su ruta—, y `autobuild` lo
   anota en el hecho de revisión que llega a `done/`, como ya hacía con los archivos del diff. No frena. Sobre una corrida

@@ -214,6 +214,7 @@ function taskFromLine(line) {
     slug: task[1].trim(), tier: task[2] || '', cast: readCast(rest),
     epic: ((rest.match(/\(epic:\s*(\d{3})\)/) || [])[1] || ''),
     service: ((rest.match(/\(service:\s*([^)]+)\)/) || [])[1] || '').trim(),
+    surface: ((rest.match(/\(superficie:\s*([^)]+)\)/i) || [])[1] || '').trim(),
     acceptance,
     // Lo que la aceptación no puede decir y alguien ya decidió: dónde vive un símbolo, qué queda fuera de
     // alcance, con qué se produce la evidencia. Por contrato la aceptación describe estado observable del

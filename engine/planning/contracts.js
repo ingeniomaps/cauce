@@ -52,6 +52,26 @@ function unverifiableAcceptance(milestones = []) {
   return warnings
 }
 
+// Lo que gana `full`, según OPS-006: escrito en la línea, el carril caro deja de poder ganarse por tema (caso 678).
+const FULL_SURFACES = ['contrato', 'datos', 'autenticación', 'permisos', 'borde']
+const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+
+function fullWithoutSurface(milestones = []) {
+  const warnings = []
+  const known = FULL_SURFACES.map(plain)
+  const choices = `"(superficie: ${FULL_SURFACES.join('|')})"`
+  for (const milestone of milestones) {
+    for (const task of milestone.tasks || []) {
+      if (task.tier !== 'full' || known.includes(plain(task.surface || ''))) continue
+      warnings.push(task.surface
+        ? `BACKLOG ${task.slug}: es full y «${task.surface}» no es una de las cinco superficies; usá ${choices}, `
+          + 'una sola, o bajale el carril'
+        : `BACKLOG ${task.slug}: es full y no dice qué cruza; agregá ${choices}, una sola, o bajale el carril`)
+    }
+  }
+  return warnings
+}
+
 // Un WIP activo sobre una tarea que ya está en `done/`: la sesión se cortó entre escribir la entrada y dejarlo en IDLE
 // (caso 535). Es aviso y no error, porque el WIP no viaja por git y lo que se repara es local.
 const STALE_ADVICE = 'El cierre quedó a medias: dejá el WIP en status: IDLE (PROTOCOL, punto 4 de los gates de '
@@ -341,5 +361,6 @@ module.exports = {
   validateState,
   milestoneErrors,
   unverifiableAcceptance,
+  fullWithoutSurface,
   validateEpic,
 }

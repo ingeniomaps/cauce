@@ -214,6 +214,7 @@ function check(dir, cli) {
   // Antes de que el recorrido pague Build para descubrirlo en Verify. Cuesta un regex sobre la cola y
   // corre en los cuatro carriles, incluidos los que saltean Ready (caso 140).
   warnings.push(...PC.unverifiableAcceptance(milestones))
+  warnings.push(...PC.fullWithoutSurface(milestones))
   // Lo hecho es la unión: una tarea del árbol que cerró quien la revisó deja el WIP de quien la construyó apuntándola.
   warnings.push(...PC.staleWips(wips, V.done(view, doneRead)))
   if (view.tree) warnings.push(...unmigrated(root, milestones, humanActions))

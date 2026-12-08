@@ -13,7 +13,7 @@ invariantes.
   mismo `BACKLOG.md` chocan cada vez que una trae a la otra, y partido por hito cada una escribe el suyo.
   `ops split-backlog planning` pasa los hitos de `BACKLOG.md` a sus archivos. La cola es la unión de los dos:
   primero `BACKLOG.md`, después `backlog/` por `order`.
-- Tarea: `- [ ] **slug** [manual|express|directo|lite|full] — descripción. _Aceptación: observable._ (service: ruta) (cast: quien-entrega → quien-revisa, otro)`;
+- Tarea: `- [ ] **slug** [manual|express|directo|lite|full] — descripción. _Aceptación: observable._ (service: ruta) (cast: quien-entrega → quien-revisa, otro)`, y en `full` también `(superficie: …)`;
   puede heredar aceptación usando `(→ CN) (epic: NNN)` y declarar `(depende: slug, otro)`. Lane y cast son
   opcionales: sin ellos la tarea está sin clasificar, que es un estado y no un error. Una tarea con
   dependencias no se ofrece ni se toma hasta que todas estén en DONE.
@@ -137,7 +137,9 @@ vez por corrida. La tarea que llega sin ella se clasifica antes de ejecutarse.
   cast.
 - `lite`: comportamiento nuevo dentro de un servicio con superficie conocida.
 - `full` o sin tag: cruza contratos entre servicios, datos, autenticación o permisos, o la aceptación
-  tiene un borde sin decidir.
+  tiene un borde sin decidir. Una tarea `full` dice cuál en su línea, una sola:
+  `(superficie: contrato|datos|autenticación|permisos|borde)`. `check` avisa la que no lo dice o nombra otra cosa: un
+  tema —«pagos», «el alta»— no es una superficie, y el carril caro ganado por tema es lo que esto evita.
 
 Qué fases corre cada carril, de Ready a Done, en cualquier runner. En los que no tienen recorrido con fases
 —Antigravity, Codex, Gemini—, esta tabla es lo que gradúa la tarea; y cuando quien construye y quien revisa son
