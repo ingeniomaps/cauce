@@ -343,6 +343,14 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **Sin `node` en el PATH, los guards frenan en vez de dejar pasar todo** (caso 671). El shim que los arranca terminaba
+  en `exec node`, y sin node bash salía con 127: Claude Code y Codex leen ese código como un error que no bloquea, así
+  que cada comando y cada escritura pasaba sin que ningún guard lo juzgara. Pasa cuando el runner se abre sin el gestor
+  de versiones cargado. Ahora sale con 2 y dice cómo arreglarlo: enlazar node en un directorio que ya esté en el PATH
+  del runner, cosa que en Claude Code se puede hacer con `!`, que no pasa por los guards. Lo que no puede frenar por un
+  defecto propio —el cierre, el mensaje de la persona— sale con 1 y avisa, igual que cuando el motor no carga. Gemini
+  ya frenaba con 127.
+
 - **«Jamás en main» ya no autoriza commitear en `main`** (caso 657). El guard de la rama viva y el de la firma de IA
   leían la negación con una lista propia que no traía «jamás» ni las contracciones del inglés, así que «jamás en main»
   o «this doesn't go to main» dejaban commitear ahí. Ahora usan la misma negación que el resto del chat, que además

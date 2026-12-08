@@ -195,9 +195,35 @@ test('run-hook.sh frena cuando el motor no carga, y deja pasar lo que no puede f
 test('lo que el shim deja pasar con el motor roto es exactamente lo que run.js no frena', () => {
   const { CANNOT_STOP } = require('../../engine/hooks/run')
   const text = fs.readFileSync(path.join(__dirname, '..', '..', 'automatization', 'hooks', 'run-hook.sh'), 'utf8')
-  const listed = (text.match(/const quiet = new Set\(\[([^\]]+)\]\)/) || [])[1]
-  assert.ok(listed, 'el shim declara su lista en const quiet = new Set([…])')
-  assert.deepEqual(listed.split(',').map((one) => one.trim().replace(/"/g, '')).sort(), [...CANNOT_STOP].sort())
+  const listed = (text.match(/^quiet_groups="([^"]+)"$/m) || [])[1]
+  assert.ok(listed, 'el shim declara su lista en quiet_groups="…"')
+  assert.deepEqual(listed.split(' ').sort(), [...CANNOT_STOP].sort())
+  assert.doesNotMatch(text, /new Set\(\[/, 'la lista vive sólo en quiet_groups')
+})
+
+// Caso 671: el shim sin node en el PATH. El porqué de cada salida está en `run-hook.sh`.
+test('run-hook.sh sin node frena lo que frena y avisa en lo que no puede frenar', () => {
+  const root = tempRoot('cauce-sin-node-')
+  const bin = path.join(root, 'bin')
+  fs.mkdirSync(bin)
+  // Un PATH con sólo lo que el shim usa antes de node: así no lo encuentra aunque el sistema lo tenga en /usr/bin.
+  for (const tool of ['bash', 'dirname']) {
+    const found = spawnSync('bash', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim()
+    fs.symlinkSync(found, path.join(bin, tool))
+  }
+  const shim = path.join(__dirname, '..', '..', 'automatization', 'hooks', 'run-hook.sh')
+  const run = (...names) => spawnSync(path.join(bin, 'bash'), [shim, ...names],
+    { input: '{}', encoding: 'utf8', env: { PATH: bin } })
+  for (const names of [['pre-shell'], ['git-add'], ['stop', 'pre-shell']]) {
+    const ran = run(...names)
+    assert.equal(ran.status, 2, names.join(' '))
+    assert.match(ran.stderr, /BLOQUEADO \[.+\]: no hay node en el PATH/)
+  }
+  for (const names of [['stop'], ['chat'], ['prompt', 'prompt-notice']]) {
+    const ran = run(...names)
+    assert.equal(ran.status, 1, names.join(' '))
+    assert.match(ran.stderr, /^Aviso \[.+\]: no hay node en el PATH/)
+  }
 })
 
 // Si el shim perdiera el `exec`, quedaría como padre de node: la entrada tiene que llegar, y el corte del runner tiene
