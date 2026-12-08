@@ -22,6 +22,7 @@ export const meta = {
     { title: 'QA', detail: 'El comportamiento ejercitado como lo ve quien lo usa' },
     { title: 'Commit', detail: 'Conventional Commits, uno por naturaleza del diff, sin push' },
     { title: 'Done', detail: 'Cierre atómico: evidencia escrita, cola y plan limpios, reserva suelta' },
+    { title: 'Milestone review', detail: 'Los commits del hito, revisados juntos antes de su checkpoint' },
     { title: 'Closing', detail: 'Check de planning y checkpoint humano del hito' },
   ],
 }
@@ -438,6 +439,9 @@ const COMMIT = {
     // `live` lo contesta quien commiteó porque es el único que ve el remoto: la rama por defecto no es
     // siempre `main`, y el recorrido no corre git.
     branch: { type: 'string' }, live: { type: 'boolean' },
+    // La raíz del repositorio del commit, con `git rev-parse --show-toplevel`: el servicio es un nombre de planning
+    // y no una ruta, y la revisión del hito vuelve a ese commit después (caso 680).
+    repo: { type: 'string' },
     leftovers: { type: 'array', items: { type: 'string' } }, reason: { type: 'string' },
     needsApproval: { type: 'array', items: { type: 'string' } },
   },
@@ -581,7 +585,7 @@ const CONTRACT = {
     maxTaskHours: { type: 'number' }, commitPerTask: { type: 'boolean' },
     commitToLiveBranch: { type: 'boolean' },
     liveBranches: { type: 'array', items: { type: 'string' } },
-    humanCheckpoint: { type: 'boolean' }, contracts: { type: 'string' },
+    humanCheckpoint: { type: 'boolean' }, milestoneReview: { type: 'boolean' }, contracts: { type: 'string' },
     boundaries: { type: 'array', items: { type: 'string' } },
     // Qué archivos de un runner quedaron atrás del motor instalado; por qué importa, donde se lee.
     staleAdapter: { type: 'array', items: { type: 'string' } },
@@ -1181,6 +1185,8 @@ governing = planning.rules || []
 
 let currentMilestone = planning.wipActive ? planning.hito : ''
 const completed = []
+const commitsOf = []
+const unlisted = []
 // Las ramas donde esta corrida ya commiteó una tarea: la siguiente no se apila ahí (caso 307).
 const usedBranches = []
 // Tope de tareas por corrida. No protege de un hito grande —cincuenta tareas en un hito es un problema
@@ -2071,7 +2077,8 @@ while (rounds++ < MAX_TASKS) {
       + (crossed ? `, tal cual; su rama es ${crossed.branch}.`
         : ' y su rama con "git branch --show-current", los dos con git -C <raíz del repositorio> y no con cd.')
       + `${WHERE} Del log quedate con los hashes que, entre sus valores separados por coma, uno es exactamente `
-      + `${task.id}: committed=true, en hash todos ésos en ese orden separados por "; ", y branch; si no hay `
+      + `${task.id}: committed=true, en hash todos ésos en ese orden separados por "; ", branch, y en repo la `
+      + 'salida de git rev-parse --show-toplevel en el repositorio donde los encontraste; si no hay '
       + 'ninguno, committed=false y en reason lo que devolvió.',
     { schema: COMMIT, label: 'commit-found' }) : { committed: true, reason: 'runner.commitPerTask está apagado' }
     if (!handed) return halt('agent-unavailable', 'la búsqueda del commit de quien construyó no devolvió resultado')
@@ -2789,7 +2796,8 @@ while (rounds++ < MAX_TASKS) {
     `${asRole(OWNERS.commit)}Encontrá el repositorio git dueño de ${task.service}, inspeccioná status y diff, ` +
     `stageá por nombre los archivos de la tarea, creá un solo Conventional Commit con el footer ` +
     `"Task: ${task.id}" y después verificá log y status. ${NO_REWRITE} Reportá lo que quedó suelto ` +
-    `y no era de la tarea. Si un guard frena el commit pidiendo la aprobación de una persona, no la pidas ni la ` +
+    `y no era de la tarea. En repo, la salida de git rev-parse --show-toplevel en ese repositorio. Si un guard ` +
+    `frena el commit pidiendo la aprobación de una persona, no la pidas ni la ` +
     `esquives: committed en false, y en needsApproval las rutas que nombra.` +
     `${TWO_COMMANDS}${MESSAGE_OF(task.id)}${BRANCHED(task.id, tree, usedBranches)}${OPERATOR()}`,
     { schema: COMMIT, label: 'commit' },
@@ -2966,6 +2974,13 @@ while (rounds++ < MAX_TASKS) {
   const taskBranch = commit && commit.branch && commit.branch.endsWith(`/${task.id}`)
   if (taskBranch && !usedBranches.includes(commit.branch)) usedBranches.push(commit.branch)
   completed.push(task.id)
+  // Para la revisión del hito: los commits de cada tarea en su repositorio, guardados acá y no buscados después en
+  // done/, donde la entrada nombra el repositorio y no su ruta, y con el árbol de tareas ni siquiera vive ahí.
+  const shas = String((commit && commit.committed && commit.hash) || '').split(/[;,\s]+/).filter(Boolean)
+  // Con árbol, su checkout principal: `--show-toplevel` devuelve el árbol, que en una línea vieja ya se borró.
+  const repo = (tree && tree.repo) || (commit && commit.repo)
+  if (shas.length && repo) commitsOf.push({ id: task.id, repo, shas })
+  else if (contract.commitPerTask) unlisted.push(task.id)
   planning = await readContext()
   if (!planning) return halt('context-unavailable', `no se pudo releer el estado de ${P}`)
   if (stranded) break
@@ -3101,6 +3116,107 @@ if (learned.length) {
     + `con encabezado | Regla | Estado | Tareas | Fecha |. Lecciones: ${JSON.stringify(learned)}. Entradas: `
     + `${JSON.stringify(entries)}`, { label: 'lessons-noted' })
 }
+// La revisión de los commits del hito juntos (caso 680). Review mira cada tarea sola, y lo que dos tareas rompen juntas
+// no lo veía nadie antes del checkpoint. Corre sólo cuando hay checkpoint, porque sus hallazgos los decide una persona.
+const MILESTONE_FILES = {
+  type: 'object', additionalProperties: false, required: ['ran', 'files'],
+  properties: { ran: { type: 'boolean' }, files: { type: 'array', items: { type: 'string' } },
+    why: { type: 'string' } },
+}
+const MILESTONE_REVIEW = {
+  type: 'object', additionalProperties: false, required: ['findings', 'rules'],
+  properties: {
+    findings: { type: 'array', items: { type: 'object', additionalProperties: false,
+      required: ['detail', 'blocking', 'file', 'commit'],
+      properties: { detail: { type: 'string' }, blocking: { type: 'boolean' }, file: { type: 'string' },
+        commit: { type: 'string' } } } },
+    rules: { type: 'array', items: { type: 'string' } },
+  },
+}
+// Lo generado no lo revisa nadie; las pruebas y la infraestructura van aparte porque se juzgan con otra mirada.
+const GENERATED = new RegExp(String.raw`(^|/)(vendor|node_modules|dist|__snapshots__)/`
+  + String.raw`|(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|go\.sum|[A-Za-z]+\.lock)$`
+  + String.raw`|\.snap$|_gen\.go$|\.pb\.go$|\.generated\.`)
+const KINDS = [
+  ['pruebas', new RegExp(String.raw`(^|/)(test|tests|__tests__|e2e)/|\.(test|spec|e2e-spec|cy)\.[cm]?[jt]sx?$`
+    + String.raw`|_test\.(go|py)$|(^|/)test_[^/]*\.py$|_spec\.rb$|[a-z0-9]Tests?\.(java|kt|cs)$`)],
+  // Ni `infra/` ni `deploy/`: en una arquitectura por capas son código del producto.
+  ['infraestructura', new RegExp(String.raw`(^|/)(Dockerfile[^/]*|(docker-)?compose(\.[^/]*)?\.ya?ml|Makefile)$`
+    + String.raw`|\.tf$|(^|/)(\.github/workflows|k8s|helm)/`)],
+]
+const kindOf = (file) => (KINDS.find(([, pattern]) => pattern.test(file)) || ['productivo'])[0]
+
+async function reviewMilestone() {
+  const covered = `Cubre las tareas cerradas en esta corrida (${completed.join(', ')}); una del mismo hito ` +
+    'cerrada en una corrida anterior no entra.' +
+    (unlisted.length ? ` Sin commit que revisar: ${unlisted.join(', ')}.` : '')
+  if (!commitsOf.length) {
+    return `${covered} No se revisó: ${contract.commitPerTask ? 'ninguna tarea dejó su commit.'
+      : 'runner.commitPerTask está apagado, así que no hay commits por tarea que leer.'}`
+  }
+  const repos = [...new Set(commitsOf.map((one) => one.repo))]
+  const lists = await parallel(repos.map((repo) => () => clerk(
+    `Corré exactamente "git -C ${repo} show --name-only --format= ` +
+    `${commitsOf.filter((one) => one.repo === repo).flatMap((one) => one.shas).join(' ')}" y devolvé en files cada ` +
+    'ruta que imprime, una vez cada una, con ran=true. Si el comando falla, ran=false y en why lo que devolvió.',
+    { schema: MILESTONE_FILES, label: `milestone-files:${repo}` },
+  )))
+  const parts = {}
+  const unread = []
+  let generated = 0
+  repos.forEach((repo, at) => {
+    const listed = lists[at]
+    if (!listed || !listed.ran) {
+      unread.push(`${repo}: ${listed ? listed.why || 'sin respuesta' : 'sin respuesta'}`)
+      return
+    }
+    for (const file of [...new Set(listed.files || [])].filter(Boolean)) {
+      if (GENERATED.test(file)) { generated += 1; continue }
+      const kind = kindOf(file)
+      parts[kind] = parts[kind] || {}
+      parts[kind][repo] = parts[kind][repo] || []
+      parts[kind][repo].push(file)
+    }
+  })
+  const kinds = Object.keys(parts)
+  const answers = await parallel(kinds.map((kind) => () => run(
+    `Revisá los commits del hito ${currentMilestone}: lo que las ${commitsOf.length} tarea(s) del hito ` +
+    `${currentMilestone} escribieron juntas. Cada una ya se revisó sola; lo que buscás es lo que una rompe de otra, ` +
+    'lo que dos duplican y la regla que el conjunto cruza. Tu parte es el código ' +
+    `${kind}: ${Object.entries(parts[kind]).map(([repo, files]) => `en ${repo}, ${files.join(', ')}, con los ` +
+      `commits ${commitsOf.filter((one) => one.repo === repo).map((one) => `${one.shas.join(' ')} (${one.id})`)
+        .join(', ')}`).join('; ')}. Mirá cada commit con git -C <repositorio> show y leé lo que haga falta para ` +
+    'juzgarlo. Reportá sólo lo que esos commits escribieron: lo que ya estaba va sólo si lo empeoran. En findings, ' +
+    'cada hallazgo con su archivo, el commit que lo introdujo y blocking=true si impide aprobar el hito. En rules, ' +
+    'las reglas contra las que revisaste. No corrijas nada.',
+    { schema: MILESTONE_REVIEW, label: `milestone-review:${kind}` },
+  )))
+  const said = unread.map((one) => `No se pudo listar lo que tocó ${one}.`)
+  const blocking = []
+  const optional = []
+  const rules = new Set()
+  kinds.forEach((kind, at) => {
+    const answer = answers[at]
+    if (!answer) { said.push(`${kind}: el revisor no contestó.`); return }
+    for (const rule of answer.rules || []) rules.add(rule)
+    for (const one of answer.findings || []) {
+      (one.blocking ? blocking : optional).push(`${one.detail} (${one.file}, ${one.commit})`)
+    }
+  })
+  const answered = kinds.filter((_, at) => answers[at])
+  return [
+    covered,
+    ...(blocking.length ? [`Impide aprobar el hito: ${blocking.join('; ')}.`] : []),
+    ...(optional.length ? [`Opinable: ${optional.join('; ')}.`] : []),
+    ...(blocking.length || optional.length || !answered.length || unread.length ? []
+      : [`Sin hallazgos en ${answered.join(', ')}.`]),
+    ...(kinds.length || unread.length ? [] : [generated ? 'Todo lo que tocaron es generado: no hubo qué revisar.'
+      : 'Sus commits no listaron ningún archivo: no hubo qué revisar.']),
+    ...(rules.size ? [`Revisado contra: ${[...rules].join(', ')}.`] : []),
+    ...said,
+  ].join(' ')
+}
+
 // El archivo nace con su estado escrito porque la compuerta lo lee de ahí —R28, y el porqué vive junto a
 // esa lectura—. Sin decirlo acá la fase escribe prosa sin `status`, y la instancia queda con una compuerta
 // que sólo se destraba borrando: la forma que la regla prohíbe, escrita por el propio recorrido.
@@ -3118,6 +3234,12 @@ if (learned.length) {
 let checkpointNote = ''
 // El hito de una revisión de otra máquina es de otra persona: su checkpoint no es de esta instancia (caso 605).
 if (completed.length && contract.humanCheckpoint && !cut && !crossed) {
+  let rangeReview = ''
+  if (contract.milestoneReview) {
+    phase('Milestone review')
+    rangeReview = await reviewMilestone()
+    phase('Closing')
+  }
   const file = `${CHECKPOINTS}/${currentMilestone}.md`
   const front = `"status: pendiente", "hito: ${currentMilestone}" y `
     + (runLine ? `"line: ${runLine}"` : '"line:" a secas, sin valor')
@@ -3132,7 +3254,11 @@ if (completed.length && contract.humanCheckpoint && !cut && !crossed) {
     `humanas pendientes y las instrucciones exactas para continuar. Arrancá el archivo con un frontmatter de ` +
     `tres campos, uno por renglón y en este orden: ${front}. Decí que se destraba cambiando status a ` +
     `"resuelta" —no borrando el archivo, que es lo que deja leer después qué se revisó—. Nunca hagas push ni ` +
-    `deploy.${committing(`chore(planning): await review of ${currentMilestone}`)}`,
+    `deploy.` +
+    (rangeReview ? ' Agregá una sección «## Revisión del hito» con lo que dio la revisión de sus commits juntos, ' +
+      `tal cual, ` +
+      `primero lo que impide aprobar: ${rangeReview}` : '') +
+    `${committing(`chore(planning): await review of ${currentMilestone}`)}`,
     { label: 'human-checkpoint' },
   )
   const holds = async () => {

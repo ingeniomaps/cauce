@@ -263,6 +263,8 @@ function contract(dir, cli) {
     liveBranches: (Array.isArray(runner.liveBranches) ? runner.liveBranches : [])
       .filter((one) => typeof one === 'string'),
     humanCheckpoint: Boolean(runner.humanCheckpointBetweenMilestones),
+    // Sin la clave no corre: una instancia anterior al caso 680 no la trae, y prenderla es decisión suya.
+    milestoneReview: Boolean(runner.milestoneReview),
     // Lo instalado que quedó atrás del motor. Después de `upgrade` y antes de reinstalar el runner, el
     // recorrido y sus agentes son los de la versión anterior: la corrida anda, y anda con lo viejo (caso 308).
     // El registro anota «runner/archivo», así que el runner es lo que va antes de la primera barra.

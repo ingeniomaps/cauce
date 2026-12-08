@@ -160,6 +160,9 @@
         "humanCheckpointBetweenMilestones": {
           "type": "boolean"
         },
+        "milestoneReview": {
+          "type": "boolean"
+        },
         "commitPerTask": {
           "type": "boolean"
         },

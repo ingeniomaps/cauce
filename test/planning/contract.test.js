@@ -65,6 +65,7 @@ test('contract deriva del disco los diez campos que el recorrido pedía a un mod
   assert.equal(typeof value.commitPerTask, 'boolean')
   assert.equal(typeof value.humanCheckpoint, 'boolean')
   assert.equal(value.commitToLiveBranch, false, 'el molde no pide commitear en la rama viva')
+  assert.equal(value.milestoneReview, true, 'el molde prende la revisión del rango del hito (caso 680)')
   // Sin `verify` declarado no hay gate que nombrar, y la lista vacía significa eso y no «no lo miré».
   assert.deepEqual(value.gates, [], 'el molde no declara verify en ninguna raíz')
   assert.ok(value.contracts.includes('Contratos'), 'la sección de PROTOCOL.md viaja entera')

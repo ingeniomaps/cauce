@@ -112,7 +112,9 @@ invariantes.
     admite push, va a **una** rama de trabajo que se acumula, con un solo PR abierto: la que ya exista,
     y no una nueva por cada cambio de estado.
 14. Cierre: check verde, deuda residual al INBOX y checkpoint entre hitos: con
-    `runner.humanCheckpointBetweenMilestones`, el hito que se cerró deja `checkpoints/<hito>.md` en `pendiente`.
+    `runner.humanCheckpointBetweenMilestones`, el hito que se cerró deja `checkpoints/<hito>.md` en `pendiente`. Con
+    `runner.milestoneReview`, antes se revisan juntos los commits del hito —lo que las tareas rompen entre sí,
+    que la revisión por tarea no ve— y lo que encuentra queda en ese checkpoint, para quien lo resuelve.
 
 ## Lanes
 

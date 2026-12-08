@@ -18,6 +18,13 @@ diseño — eso vive en el commit y en el código.
 
 ### Agregado
 
+- **`/autobuild` revisa juntos los commits del hito antes de su checkpoint** (caso 680). Con `runner.milestoneReview`,
+  al cerrar un hito, hasta tres revisores —código productivo, pruebas, infraestructura— leen juntos los commits de
+  las tareas que la corrida cerró y buscan lo que una rompe de otra. Lo que encuentran queda en una sección «Revisión
+  del hito» del checkpoint, lo que impide aprobar primero, y la sección dice qué tareas cubrió: las de una corrida
+  anterior del mismo hito no entran. No corrige ni crea tareas, y sin checkpoint humano no corre. La plantilla
+  la trae prendida; una instancia existente la prende agregando `"milestoneReview": true` en `runner`, y apagarla
+  después pasa por el guard de claves.
 - **Con el árbol de tareas, una línea de trabajo es de una persona** (caso 633). `ops line` la declara en
   `people/<vos>/lines/<línea>.json` del árbol, que sale con el cierre del día, y su rama es `line/<vos>-<línea>`: dos
   personas que eligen el mismo nombre ya no empujan a la misma rama. Se niega si esa rama es de otra declaración del
