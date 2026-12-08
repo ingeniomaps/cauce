@@ -64,6 +64,11 @@
     "branches": 54,
     "functions": 94
   },
+  "engine/automation/own-files.js": {
+    "lines": 100,
+    "branches": 92,
+    "functions": 100
+  },
   "engine/automation/own-workflows.js": {
     "lines": 100,
     "branches": 93,
@@ -174,6 +179,11 @@
     "branches": 90,
     "functions": 100
   },
+  "engine/cli/hotfix-return.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/cli/inbox-human.js": {
     "lines": 100,
     "branches": 100,
@@ -203,6 +213,16 @@
     "lines": 97,
     "branches": 86,
     "functions": 90
+  },
+  "engine/cli/mask.js": {
+    "lines": 100,
+    "branches": 96,
+    "functions": 95
+  },
+  "engine/cli/metrics.js": {
+    "lines": 100,
+    "branches": 95,
+    "functions": 100
   },
   "engine/cli/offboard.js": {
     "lines": 91,

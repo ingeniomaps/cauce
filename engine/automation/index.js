@@ -5,6 +5,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const F = require('../core/files')
 const { installOwnWorkflows } = require('./own-workflows')
+const OF = require('./own-files')
 const catalog = require('../agents/catalog')
 const O = require('../core/ownership')
 const M = require('../core/manifest')
@@ -67,7 +68,7 @@ function doctor(root, name, output = console, { afterInstall = false } = {}) {
   }
   // Una regla nueva cambia el render: se dice cuál, y calla el genérico, que mandaba a buscar un cambio de Cauce.
   const ruled = RL.drift(root, name)
-  warnings.push(...ruled.map((one) => RL.driftLine(name, one)))
+  warnings.push(...ruled.map((one) => RL.driftLine(name, one)), ...OF.warnings(root, paths, runner))
   const quiet = (item) => ruled.some((one) => one.target === item.target)
   for (const item of runner.instructions || []) {
     const resolved = { item, ...resolveItem(paths, root, name, item) }
@@ -166,7 +167,7 @@ const HOOKS_KEY = 'config.hooks'
 // conservando siempre, así que ninguna mejora del toolkit llegaba nunca a un runner ya instalado.
 function deliveryState(recorded, name, resolved, prefix = '') {
   if (!fs.existsSync(resolved.target)) return 'nuevo'
-  const current = M.digest(resolved.target)
+  const current = M.digestText(OF.withoutOwn(fs.readFileSync(resolved.target, 'utf8')))
   const expectedItem = render(resolved.source, prefix, resolved.automationRoot, resolved.opsRoot)
   if (current === M.digestText(expectedItem)) return 'al día'
   const template = render(resolved.source, prefix, resolved.automationRoot, OPS_ROOT)
@@ -205,6 +206,7 @@ function uninstall(root, name, output = console) {
   const kept = []
   let removed = 0
 
+  OF.remove(paths, name, output) // antes del borrado: una sección editada allá conserva el archivo
   const items = [...(runner.instructions || []), ...(runner.artifacts || [])]
   const deliveredPaths = { ...recorded }
   delete deliveredPaths[deliveryKey(name, HOOKS_KEY)]
@@ -223,7 +225,7 @@ function uninstall(root, name, output = console) {
       continue
     }
     const status = deliveryState(recorded, name, resolved, prefix)
-    if (status === 'ajeno') { kept.push(item.target); continue }
+    if (status === 'ajeno' || OF.hasOwn(resolved.target)) { kept.push(item.target); continue }
     F.removeFile(resolved.target, paths.install)
     delete deliveredPaths[key]
     removed += 1
@@ -391,7 +393,7 @@ function install(root, name, output = console, options = {}) {
     } else {
       fs.mkdirSync(path.dirname(resolved.target), { recursive: true })
       const written = render(resolved.source, opsPrefix(root), resolved.automationRoot, resolved.opsRoot)
-      F.atomicWrite(resolved.target, written)
+      F.atomicWrite(resolved.target, OF.keepOwn(resolved.target, written))
       const verb = status === 'nuevo' ? 'instalado' : 'actualizado'
       output.log(`✓ ${name}: ${verb} ${resolved.item.target}`)
       // Sólo lo nuevo: si un subagente actualizado se lee con la definición anterior no está medido.
@@ -401,7 +403,7 @@ function install(root, name, output = console, options = {}) {
     // Sólo se anota lo que Cauce puso: un archivo conservado con cambios de la empresa no es una
     // entrega, y registrarlo lo volvería indistinguible de uno intacto en la próxima instalación.
     if (!(status === 'ajeno' && ownFile)) {
-      deliveredPaths[deliveryKey(name, resolved.item.target)] = M.digestRelocatable(resolved, OPS_ROOT)
+      deliveredPaths[deliveryKey(name, resolved.item.target)] = M.digestRelocatable(resolved, OPS_ROOT, OF.withoutOwn)
     }
   }
   // Dónde quedaron, con la raíz puesta. Arriba ya se dice de la configuración, que es un archivo que nadie

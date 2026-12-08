@@ -29,6 +29,15 @@ node tools/ops.js automation install . claude
 de la compañía —la que contiene este repo y los de producto—, porque es donde el dev abre la
 herramienta y la única desde la que ve el código. El comando dice la ruta exacta al terminar.
 
+Esa carpeta no suele ser un repositorio, así que lo que escribas ahí a mano —un skill, un subagente, un párrafo
+en `CLAUDE.md`— no viaja y se pierde al reinstalar. Su fuente va en `workspace/` de la instancia, con la misma ruta
+que tendrá allá: `workspace/.claude/skills/mio/SKILL.md` llega a `.claude/skills/mio/SKILL.md`. El archivo de
+instrucciones del runner es la excepción: lo de `workspace/CLAUDE.md` se suma al final del que entrega Cauce, que sigue
+recibiendo su texto. `install` no copia lo que se llama como algo de Cauce ni lo que caería dentro de la instancia o
+de un repo de producto, y no pisa lo que ya estaba ni lo que se editó allá. Retira lo que se quedó sin fuente o sin un
+runner instalado que lo use, y `doctor` avisa lo que falta, quedó atrás o se apartó. La configuración del runner queda
+afuera, y donde git ya versiona esa carpeta no se copia nada: lo tuyo se versiona ahí.
+
 Hay adaptadores para Claude, Codex, Antigravity y Gemini. Antigravity (`agy`) es la opción Google
 recomendada para cuentas individuales y proyectos nuevos; Gemini se conserva para Enterprise, Google
 Cloud y API keys. La instalación conserva la configuración existente, y `doctor` comprueba archivos y

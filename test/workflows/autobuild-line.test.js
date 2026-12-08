@@ -107,6 +107,24 @@ test('en una línea el checkpoint del hito lleva el nombre de la línea', async 
   assert.doesNotMatch(gate, /"line:" a secas/)
 })
 
+// Caso 680.
+test('en una línea la revisión del hito lee los commits en el repositorio del árbol', async () => {
+  const withReview = { ...inLine()[KEY.contract], humanCheckpoint: true, milestoneReview: true }
+  const { result, prompts } = await runFlow(inLine({ [KEY.contract]: withReview,
+    'Milestone review|milestone-files:/original/api': { ran: true, files: [] },
+    [KEY.commit]: { committed: true, hash: 'abc123', branch: 'feat/T-1', live: false, repo: '/linea/api-T-1' } }))
+  ranToEnd(result)
+  assert.match(promptOf(prompts, 'Milestone review|milestone-files:/original/api'), /git -C \/original\/api show/)
+})
+
+test('en una línea sin raíz del árbol, la revisión del hito usa la de quien commiteó', async () => {
+  const withReview = { ...inLine()[KEY.contract], humanCheckpoint: true, milestoneReview: true }
+  const { asked } = await runFlow(inLine({ [KEY.contract]: withReview, [WORKTREE]: { ...TREE, repo: undefined },
+    'Milestone review|milestone-files:/linea/api-T-1': { ran: true, files: [] },
+    [KEY.commit]: { committed: true, hash: 'abc123', branch: 'feat/T-1', live: false, repo: '/linea/api-T-1' } }))
+  assert.ok(asked.includes('Milestone review|milestone-files:/linea/api-T-1'), asked.join(', '))
+})
+
 // Cuatro relecturas: frena a la primera, frena tras una corrección, no frena nunca, y frena por otro checkpoint.
 test('el checkpoint recién escrito se relee, y si no frena se corrige una vez y se dice', async () => {
   const withGate = { ...inLine()[KEY.contract], humanCheckpoint: true }

@@ -90,6 +90,9 @@ test('una tarea sin clasificar se clasifica y la clasificación se escribe donde
   const order = prompts.find((entry) => entry.key === KEY.classify).prompt
   assert.match(order, /BACKLOG\.md/, 'la clasificación se escribe donde vive la tarea')
   assert.match(order, /\(cast:/, 'con el reparto en la línea, no sólo el carril')
+  assert.match(order,
+    /full lleva además qué cruza, una de estas cinco "\(superficie: contrato\|datos\|autenticación\|permisos\|borde\)"/,
+    'y en full, qué cruza: lo que `check` avisa si falta')
 })
 
 // Caso 380: lo que es más barato hecho por la sesión no se construye con agentes, y devolverlo suelta la reserva

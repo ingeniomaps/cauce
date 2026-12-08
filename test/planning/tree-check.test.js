@@ -394,3 +394,22 @@ test('sin la clave, el repetido y el consolidado del árbol no dicen nada', () =
   discard(path.join(tree, 'people'))
   assert.equal(check(planning, ANA).said, off.said)
 })
+
+// Caso 678. Con árbol la cola vive acá, así que el aviso de la tarea full sin superficie también.
+test('una tarea full sin superficie en el árbol avisa y no frena', () => {
+  const { planning, tree } = instance('tree-check-full')
+  write(path.join(tree, 'people', 'ana', 'backlog', 'propio.md'),
+    milestone('propio', '- [ ] **migrar** [full] — Migra. _Aceptación: anda._ (service: api)\n'))
+  const ana = check(planning, ANA)
+  assert.equal(ana.status, 0, ana.said)
+  assert.deepEqual(lines(ana.said, '⚠ people/ana'),
+    [lines(ana.said, '⚠ ').find((one) => /BACKLOG migrar: es full y no dice qué cruza/.test(one))])
+  // De otra persona, lo que la frena encabeza su línea aunque el aviso se lea antes.
+  write(path.join(tree, 'teams', 'pagos', 'backlog', 'beto.a.md'),
+    milestone('beto.a', '- [ ] **ajena** [full] — Hace. _Aceptación: anda._ (service: api)\n', 'beto'))
+  write(path.join(tree, 'teams', 'pagos', 'backlog', 'beto.b.md'), milestone('beto.b', BROKEN('rota'), 'beto'))
+  const again = check(planning, ANA)
+  assert.equal(again.status, 0, again.said)
+  assert.deepEqual(lines(again.said, '⚠ beto'), ['⚠ beto: teams/pagos/backlog/beto.b.md — BACKLOG rota: falta '
+    + 'aceptación explícita o criterio heredado (y 1 más suyo(s) en el árbol de tareas)'])
+})

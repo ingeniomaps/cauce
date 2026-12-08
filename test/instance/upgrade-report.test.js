@@ -168,3 +168,51 @@ test('check cuenta las rutas retiradas que quedaron sin limpiar', () => {
   assert.equal(run(['upgrade', target]).status, 0)
   assert.match(run(['check', path.join(target, 'planning')]).stderr, /1 ruta\(s\) retiradas/)
 })
+
+test('upgrade nombra las tareas reclamadas (caso 665), y sin ninguna en curso no dice nada', () => {
+  const target = path.join(tempRoot('cauce-en-vuelo-'), 'acme')
+  assert.equal(run(['init', target, '--name', 'Acme', '--mode', 'sidecar', '--no-install']).status, 0)
+
+  const claims = path.join(target, 'planning', 'claims')
+  fs.mkdirSync(claims, { recursive: true })
+  fs.writeFileSync(path.join(claims, 'alta-de-usuario.md'),
+    '---\ntask: alta-de-usuario\nowner: quien construye\nrunner: r-1\nstarted: 2026-12-06\nservice: api\n---\n')
+  for (const args of [['upgrade', target, '--check'], ['upgrade', target]]) {
+    assert.doesNotMatch(run(args).stdout, /reclamada/, args.join(' '))
+  }
+
+  const config = path.join(target, 'ops.config.json')
+  const aged = () => {
+    const old = { ...JSON.parse(fs.readFileSync(config, 'utf8')), cauceVersion: '0.100.0' }
+    fs.writeFileSync(config, JSON.stringify(old))
+  }
+  aged()
+  const tail = (said) => said.stdout.trim().split('\n').slice(-2).join('\n')
+  const ahead = /^⚠ 1 tarea\(s\) reclamada\(s\): alta-de-usuario\. Actualizar/
+  assert.match(tail(run(['upgrade', target, '--check'])), ahead)
+  const after = /^⚠ Se actualizó con 1 tarea\(s\) reclamada\(s\): alta-de-usuario\./
+  assert.match(tail(run(['upgrade', target])), after)
+
+  const entry = '- [x] **alta-de-usuario** — Alta.\n  acept: ok\n'
+  fs.writeFileSync(path.join(target, 'planning', 'done', 'alta-de-usuario.md'), entry)
+  aged()
+  const closed = run(['upgrade', target, '--check']).stdout
+  assert.match(closed, /hay una versión más nueva/, 'con la misma versión el silencio de abajo no probaría el filtro')
+  assert.doesNotMatch(closed, /tarea\(s\) reclamada/, 'el changelog viejo también dice «reclamada»')
+})
+
+// En modo de tareas cuenta también el DONE del árbol: una tarea de ops cerrada ahí ya no está en curso.
+test('upgrade descarta la tarea reclamada que el árbol de tareas ya cerró', () => {
+  const { machines, write, WHO } = require('../support/tasks-bench')
+  const at = machines('en-vuelo-arbol', 'sidecar', { people: { people: { ana: { ids: ['ana@example.com'] } } } })
+  const config = path.join(at.one, 'ops.config.json')
+  fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, 'utf8')), cauceVersion: '0.100.0' }))
+  const claims = path.join(at.one, 'planning', 'claims')
+  fs.mkdirSync(claims, { recursive: true })
+  for (const slug of ['sigue', 'cerrada']) {
+    fs.writeFileSync(path.join(claims, `${slug}.md`), `---\ntask: ${slug}\nowner: x\nrunner: r\n---\n`)
+  }
+  write(at.a, 'done/cerrada.md', '- [x] **cerrada** — Hecha.\n  acept: ok\n')
+  const said = run(['upgrade', at.one, '--check'], at.one, { ...WHO, CAUCE_OWNER: 'ana@example.com' })
+  assert.match(said.stdout, /1 tarea\(s\) reclamada\(s\): sigue\./)
+})

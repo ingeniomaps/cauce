@@ -84,6 +84,7 @@ function backlog(scope, milestones, context) {
     const shared = scope.owner === null
     const contents = PC.milestoneErrors(own, { epics: context.epics, roles: context.roles, done: NOTHING_DONE, shared })
     for (const text of contents) add('error', `${at} — ${text}`)
+    for (const text of PC.fullWithoutSurface(own)) add('warning', `${at} — ${text}`)
     // La que reusa el nombre de una consolidada ya tiene su error en `unique`: no es ella la que está cerrada.
     const closed = (one, slug) => context.closed.has(slug) && !context.reused(slug, holders(scope, one, context))
     for (const task of own.flatMap((one) => one.tasks.map((item) => ({ ...item, milestone: one })))
@@ -286,12 +287,14 @@ function split(found, me) {
   const warnings = []
   const others = new Map()
   for (const one of found) {
-    if (one.owner && one.owner !== me) others.set(one.owner, [...(others.get(one.owner) || []), one.text])
+    if (one.owner && one.owner !== me) others.set(one.owner, [...(others.get(one.owner) || []), one])
     else (one.level === 'error' ? errors : warnings).push(one.text)
   }
-  for (const [owner, texts] of [...others].sort(([a], [b]) => a.localeCompare(b))) {
-    const more = texts.length > 1 ? ` (y ${texts.length - 1} más suyo(s) en el árbol de tareas)` : ''
-    warnings.push(`${owner}: ${texts[0]}${more}`)
+  for (const [owner, items] of [...others].sort(([a], [b]) => a.localeCompare(b))) {
+    const more = items.length > 1 ? ` (y ${items.length - 1} más suyo(s) en el árbol de tareas)` : ''
+    // El titular es lo que frena a su dueño, si hay algo: un aviso delante lo escondía en «y N más».
+    const lead = items.find((one) => one.level === 'error') || items[0]
+    warnings.push(`${owner}: ${lead.text}${more}`)
   }
   return { errors, warnings }
 }

@@ -68,6 +68,7 @@ const KEYS = {
   'runner.commitToLiveBranch': turnedOn, // live-commit
   'runner.allowAiSignature': turnedOn, // ai-signature
   'runner.humanCheckpointBetweenMilestones': turnedOff, // autobuild: el checkpoint entre hitos
+  'runner.milestoneReview': turnedOff, // autobuild: la revisión del rango entero del hito (caso 680)
   'runner.maxTaskHours': raised, // autobuild: el tope con que se parte una tarea
   'runner.gateMinFreeMb': lowered, // verify: la memoria libre con que arranca un gate (caso 550)
   boundedCommands: added, // test-workers

@@ -15,7 +15,7 @@ const A = require('../automation')
 const IB = require('../core/ignore-block')
 const { fail, TODAY, USAGE, REFUSED } = require('./io')
 const { declareEngine, pinEngine } = require('./dependency')
-const { adviceFor, previewUpgrade, reportUpgrade } = require('./upgrade-report')
+const { adviceFor, previewUpgrade, reportUpgrade, inFlight } = require('./upgrade-report')
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..')
 
@@ -214,7 +214,11 @@ function upgrade(dir, cli) {
   if (dry) {
     for (const file of colliding) console.log(`  choca con uno tuyo: ${file}`)
     const code = previewUpgrade({ from, to, changed }) || (colliding.length ? 1 : 0)
-    if (code) process.exit(code)
+    // Al final, porque desde una versión vieja la salida pasa de mil líneas; y sin cambio de versión no hay qué avisar.
+    const held = from !== to && inFlight(root, false)
+    if (held) console.log(`\n${held}`)
+    // `exitCode` y no `exit`: con stdout en una tubería, `exit` corta lo que falta escribir, que es este aviso.
+    if (code) process.exitCode = code
     return
   }
 
@@ -378,6 +382,8 @@ function upgrade(dir, cli) {
     root, from, to, system, retired, added, overrides, pinned, droppedBlocks,
     discarded: force ? changed : [], keptFiles: [...keptFiles], pending,
   })
+  const held = from !== to && inFlight(root, true)
+  if (held) console.log(`\n${held}`)
 }
 
 module.exports = { copyTemplate, scaffold, providerNames, upgrade, ignoreInstance, PROJECT_ROOT }

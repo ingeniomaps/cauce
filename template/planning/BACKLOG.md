@@ -15,7 +15,7 @@ o se parte, o lleva `(sin partir: <razón>)` en su línea.
 <!--
 ## Hito primer-resultado — Primer resultado observable
 
-- [ ] **slug-de-tarea** [full] — Resultado a construir. _Aceptación: conducta observable._ (service: ruta) (cast: quien-entrega → quien-revisa)
+- [ ] **slug-de-tarea** [full] — Resultado a construir. _Aceptación: conducta observable._ (service: ruta) (cast: quien-entrega → quien-revisa) (superficie: contrato)
 - [ ] **otro-slug** [lite] — Resultado a construir. (→ C1) (epic: 001) (service: ruta) (cast: quien-entrega → quien-revisa, otro-revisor)
 - [ ] **sin-clasificar** — Resultado a construir. _Aceptación: conducta observable._ (service: ruta)
 - [ ] **la-que-sigue** [lite] — Resultado a construir. _Aceptación: conducta observable._ (service: ruta) (depende: slug-de-tarea)

@@ -44,4 +44,23 @@ function fakeSecrets() {
   }
 }
 
-module.exports = { fakeCommand, fakeSecrets }
+// Un reloj quieto para los procesos de `ops` (caso 682): `claim`, `review` y `done` escriben en el árbol la hora del
+// reloj, y una prueba necesita pasos separados por horas sin esperarlas. Devuelve el `NODE_OPTIONS` que lo carga; la
+// hora de cada corrida va en su `FAKE_NOW`, y sin ella el reloj es el de siempre.
+function fakeClock(dir) {
+  fs.mkdirSync(dir, { recursive: true })
+  const file = path.join(dir, 'fake-clock.js')
+  fs.writeFileSync(file, `'use strict'
+const fixed = Date.parse(process.env.FAKE_NOW || '')
+if (fixed) {
+  const Real = Date
+  global.Date = class extends Real {
+    constructor(...args) { super(...(args.length ? args : [fixed])) }
+    static now() { return fixed }
+  }
+}
+`)
+  return `--require ${file}`
+}
+
+module.exports = { fakeClock, fakeCommand, fakeSecrets }

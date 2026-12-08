@@ -321,6 +321,7 @@ contracts
 contrast
 control
 conventions
+cookie
 copies
 copy
 copyright
@@ -793,6 +794,7 @@ judge
 judged
 just
 justified
+jwt
 keep
 keeps
 kept
@@ -910,6 +912,7 @@ means
 measure
 measures
 mechanism
+median
 medium
 memo
 memory
@@ -1066,6 +1069,7 @@ partnerships
 parts
 pass
 passed
+password
 past
 pasteable
 patch
@@ -1383,6 +1387,7 @@ self
 sends
 sensitive
 sent
+sep
 separator
 september
 sequence
@@ -1411,6 +1416,7 @@ ship
 short
 show
 shown
+side
 sidecar
 sign
 signal
@@ -1589,6 +1595,7 @@ trail
 trailer
 transcript
 transcripts
+transform
 trap
 travel
 treasury

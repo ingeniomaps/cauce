@@ -89,4 +89,7 @@ function scan(text) {
 const LABELS = Object.fromEntries([...RULES, PEM].map((one) => [one.rule, one.label]))
 const label = (rule) => LABELS[rule]
 
-module.exports = { scan, label, RULES: [...RULES.map((one) => one.rule), PEM.rule] }
+// `ops mask` tapa los mismos formatos que esto encuentra (caso 672): una sola lista, para que no diverjan.
+const PATTERNS = RULES.map(({ rule, pattern }) => ({ rule, pattern }))
+
+module.exports = { scan, label, RULES: [...RULES.map((one) => one.rule), PEM.rule], PATTERNS }

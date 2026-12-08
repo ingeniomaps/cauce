@@ -9,7 +9,7 @@ const VALUED_FLAGS = new Set([
   '--name', '--mode', '--fixture', '--payload', '--period', '--record', '--runner', '--integration',
   '--task', '--promote', '--hito', '--reason', '--service', '--line', '--hash', '--closed', '--fields', '--max-mb',
   '--files', '--label', '--session', '--case', '--pr', '--branch', '--runner-id', '--runner-root', '--resolve',
-  '--sync-every', '--to', '--commit', '--older-than',
+  '--sync-every', '--to', '--commit', '--older-than', '--rules',
 ])
 
 // Las que valen en cualquier comando y por eso no declara ninguno. `--runner-id` fija el id del runner como
@@ -48,7 +48,9 @@ const FLAGS = {
   done: ['--fields', '--line', '--skip-roots', '--reviewer'],
   review: ['--pr', '--branch'],
   'review-take': ['--json', '--line'],
-  'review-read': ['--files', '--label', '--session', '--service'],
+  metrics: ['--json'],
+  mask: [],
+  'review-read': ['--files', '--label', '--rules', '--session', '--service'],
   governed: ['--json', '--service'],
   evidence: ['--json', '--task'],
   upgrade: ['--check', '--force'],

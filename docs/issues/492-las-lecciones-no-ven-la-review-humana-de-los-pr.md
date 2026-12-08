@@ -2,7 +2,7 @@
 caso: 492
 titulo: Las lecciones salen sólo del Review de autobuild; lo que una persona corrige en la review del PR no entra
 estado: aplazado
-reabrir-si: una instancia pide sacar lecciones de la review humana de sus PR, o el 484 ya salió y su `corregido:` confirmado se usó un mes en una instancia real
+reabrir-si: una instancia corre por segunda vez la curación de lecciones de sus PR, o el 484 ya salió y su `corregido:` confirmado se usó un mes en una instancia real
 prioridad: baja
 version-detectada: 0.119.0
 ---
@@ -16,6 +16,14 @@ version-detectada: 0.119.0
 Aplazado por quien firma. Hoy ninguna instancia lo pidió, y leer la forja ata el motor de lecciones a GitHub. Además
 el 484, del que depende, recién está en la rama: `corregido:` todavía no se usó con su significado nuevo. Se reabre
 con un pedido real o con ese mes de uso, y lo que se mida entonces decide si la fuente nueva agrega algo.
+
+## Medición del 2026-12-08
+
+Una instancia lo construyó por su cuenta: un script que recolecta con `gh` los hilos de review de los PR mergeados, y
+una política de curación que aplica una persona. Se corrió **una vez**, el 2026-11-10, sobre 3 PR de un solo repo y
+25 hilos. De ahí salieron 11 lecciones: 3 aplicadas y 8 que quedaron observadas o propuestas. En el mes siguiente no
+volvió a correr. La fuente es real, pero un uso no paga meterla en el motor: queda aplazado, y la condición de arriba
+pasa de «una instancia lo pide» a «lo usa por segunda vez».
 
 ## Resumen
 

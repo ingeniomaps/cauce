@@ -18,6 +18,14 @@ diseño — eso vive en el commit y en el código.
 
 ### Agregado
 
+- **`/autobuild` revisa juntos los commits del hito antes de su checkpoint** (caso 680). Con `runner.milestoneReview`,
+  al cerrar un hito, hasta tres revisores —código productivo, pruebas, infraestructura— leen juntos los commits de
+  las tareas que la corrida cerró y buscan lo que una rompe de otra. Lo que encuentran queda en una sección «Revisión
+  del hito» del checkpoint, lo que impide aprobar primero, y la sección dice qué tareas cubrió: las de una corrida
+  anterior del mismo hito no entran. No corrige ni crea tareas, y sin checkpoint humano no corre. La plantilla
+  la trae prendida; una instancia existente la prende agregando `"milestoneReview": true` en `runner`, y apagarla
+  después pasa por el guard de claves.
+
 - **Lo que un guard frena o pregunta queda escrito** (caso 674). Cada freno y cada pregunta del diálogo de Claude Code
   van a `planning/.block-log`, con el guard, la sesión y lo intentado en forma corta —el programa de cada tramo del
   comando, con su subcomando si lo tiene, o la herramienta y la ruta—, nunca el comando entero. Lo que la persona
@@ -280,6 +288,50 @@ diseño — eso vive en el commit y en el código.
   rol que la mira. Lo nombran cada fila de `ops recurring` y el aviso de una vencida en `check` y `context`, y el
   `--json` de `ops recurring` y de `context` lo trae como `owner`. Una instancia que ya existe la agrega a mano a su
   tabla: `upgrade` no reescribe ese archivo.
+- **`upgrade` avisa las tareas reclamadas** (caso 665), también con `--check`: actualizar les cambia las reglas y los
+  guards a mitad de camino. Va al final de la salida y sólo cuando cambia la versión; las que ya están en DONE no
+  cuentan. Avisa y sigue.
+- **`check` avisa el hotfix que no volvió** (caso 681): cada rama `hotfix/*` de las raíces declaradas que falte en
+  alguna rama viva —`main`, `master`, la rama por defecto del remoto y `runner.liveBranches`—, con cómo traerla. Cuenta
+  como vuelto por merge, por cherry-pick, con o sin `-x`, y por squash; lo que trae se cuenta desde la etiqueta de la
+  que se cortó, así que el cambio de versión de una rama de release no lo hace avisar. Una rama viva cuenta si la
+  tiene su copia local o la de un remoto. Avisa y no frena.
+- **`ops metrics <planning> <hito>`: cuánto tardó cada tarea y dónde esperó** (caso 682). Del modo de tareas y de sólo
+  lectura: da, por tarea, las horas de construcción, de espera de revisión y de punta a punta, con dueño y revisor, y
+  por persona sus medianas. Para eso `ops claim`, `ops review` y `ops done` escriben en el árbol la hora de su paso
+  —`taken` y `submitted` en la reserva, y las dos más `closed` en la entrada de `done/`—, así que la hora no depende de
+  cuándo se publicó. Lo escrito antes de estos campos sale «sin hora», salvo la tarea que pasó a Review con el motor
+  anterior y cierra su dueña sin revisor, que sale con «—» y sin aviso. Las vueltas de Review no se miden: el árbol no
+  las registra, y la salida lo dice. Con `--json`.
+- **`QA.md`: el tipo de evidencia lo elige el criterio, y se escribe antes de generarla** (caso 683). Una tabla dice
+  qué prueba cada clase de criterio —una respuesta, una salida, una captura, una versión, que algo siga igual, la
+  conducta de una herramienta—; el tipo va en el WIP con su porqué, que sale del criterio y no de la herramienta, y
+  si ninguna fila encaja se sigue con uno marcado como supuesto en `qa:`, para que quien revisa lo confirme. El
+  veredicto de `qa:` nombra el tipo de cada evidencia.
+- **`QA.md`: la evidencia se guarda entera, con el comando que la regenera** (caso 669). Lo que se muestra se arma
+  desde la salida cruda, y lo único que se cambia es lo que hay que enmascarar, sin cortarlo.
+- **`ops mask [archivo]` enmascara una evidencia antes de guardarla** (caso 672). Tapa los formatos de credencial que
+  ya conoce `secret-scan`, las cabeceras `Authorization`, `Cookie` y `Set-Cookie` —también en un JSON o citadas en un
+  `curl -H`—, un JWT, una clave privada, un hash, la contraseña de una URL y la de `curl -u`, y el valor de todo campo
+  cuyo nombre diga contraseña, secreto, token, clave o sesión; también el email, el teléfono en un campo que lo nombre
+  y el UUID. De cada valor deja las puntas y de una contraseña nada. Montos, estados, fechas y códigos quedan, salvo en
+  un campo cuyo nombre sea uno de ésos o en el resto de una línea `Cookie` sin comillas. Si no puede
+  leer, no escribe nada. `QA.md` lo nombra en el paso 6.
+- **Lo propio del runner en una sidecar tiene fuente: `workspace/` de la instancia** (caso 673). `automation install`
+  copia su árbol a la carpeta donde se abre la sesión, con la misma ruta: un skill, un subagente o lo que sea. Lo de
+  `workspace/CLAUDE.md` —o del archivo de instrucciones de cada runner— va al final del que entrega Cauce, entre marcas,
+  y Cauce lo sigue actualizando. No copia lo que se llama como algo de Cauce, lo que caería dentro de la instancia o de
+  un repo de producto, ni pisa lo que ya estaba o se editó allá. Retira lo que se queda sin fuente o sin runners que lo
+  usen, y `doctor` avisa lo que falta, quedó atrás o se apartó. Sólo en sidecar y donde git no versiona esa carpeta;
+  la configuración del runner queda afuera.
+- **Una tarea `full` dice qué cruza: `(superficie: contrato|datos|autenticación|permisos|borde)`** (caso 678).
+  `check` avisa, sin frenar, la tarea en cola marcada `full` que no lo dice o nombra otra cosa —un tema como «pagos» no
+  es una superficie—, y el clasificador de `autobuild` lo escribe cuando pone `full`. Son los cinco motivos de OPS-006,
+  que no cambia: el carril se sigue decidiendo por la superficie, ahora escrita en la línea.
+- **`ops review-read --rules` contrasta las reglas que el revisor declara** (caso 684). Devuelve `rules_unread`
+  con las que la transcripción no muestra leídas enteras —un Read sin ventana o un `cat` de su ruta—, y `autobuild` lo
+  anota en el hecho de revisión que llega a `done/`, como ya hacía con los archivos del diff. No frena. Sobre una corrida
+  real, un revisor que declaró seis reglas había abierto entera una sola.
 - **`ops governed` anticipa también los guards de archivos** (caso 650). Además de la gobernanza, pregunta a los que
   frenan una edición por su ruta —una credencial, un generado, una migración que ya viajó, un snapshot del
   sincronizador, el motor instalado— y a los `guards.pre-files` del proyecto, y devuelve `guarded` con el guard, su
@@ -352,6 +404,10 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **El QA de `/autobuild` sigue `planning/QA.md`** (caso 670). Su pedido no lo nombraba y el preámbulo le dice que no
+  relea `PROTOCOL.md`, que era lo único que lo citaba, así que el tipo de evidencia por criterio y la salida entera con
+  su comando no le llegaban. Ahora el pedido lo nombra y cita sus pasos por título, y la entrada de `done/` conserva el tipo de evidencia de cada
+  criterio, lo que ya fallaba sin el cambio y los `[supuesto: …]` de QA.
 - **Sin `node` en el PATH, los guards frenan en vez de dejar pasar todo** (caso 671). El shim que los arranca terminaba
   en `exec node`, y sin node bash salía con 127: Claude Code y Codex leen ese código como un error que no bloquea, así
   que cada comando y cada escritura pasaba sin que ningún guard lo juzgara. Pasa cuando el runner se abre sin el gestor

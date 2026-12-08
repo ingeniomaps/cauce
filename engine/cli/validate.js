@@ -49,6 +49,7 @@ const RV = require('../planning/reviews')
 const TC = require('../planning/tree-check')
 const OW = require('../automation/own-workflows')
 const CT = require('./contract')
+const HF = require('./hotfix-return')
 const { fail, planningRoot, TODAY, REFUSED } = require('./io')
 
 // Un lint con `--fix` no lo corre `verify` cuando el commit coincide con el árbol, porque escribiría en él
@@ -131,6 +132,9 @@ function check(dir, cli) {
           if (skipped.length) {
             warnings.push(`--skip-roots: ${skipped.length} raíz(ces) ausente(s) sin comprobar (${skipped.join(', ')})`)
           }
+          for (const repo of R.reposFor(path.dirname(configPath), '.')) {
+            warnings.push(...HF.warnings(repo, path.dirname(configPath)))
+          }
           // Un rojo declarado es una exención y se ve en cada corrida; uno mal escrito no declara nada (caso 241).
           const red = KR.readKnownRed(root, config.workspaceRoots.map((one) => Object(one).name), TODAY())
           errors.push(...red.errors)
@@ -210,6 +214,7 @@ function check(dir, cli) {
   // Antes de que el recorrido pague Build para descubrirlo en Verify. Cuesta un regex sobre la cola y
   // corre en los cuatro carriles, incluidos los que saltean Ready (caso 140).
   warnings.push(...PC.unverifiableAcceptance(milestones))
+  warnings.push(...PC.fullWithoutSurface(milestones))
   // Lo hecho es la unión: una tarea del árbol que cerró quien la revisó deja el WIP de quien la construyó apuntándola.
   warnings.push(...PC.staleWips(wips, V.done(view, doneRead)))
   if (view.tree) warnings.push(...unmigrated(root, milestones, humanActions))

@@ -36,6 +36,17 @@ test('runner.commitToLiveBranch es opcional y sólo admite un booleano', () => {
   assert.deepEqual(errorsOf('si'), ['ops.config.json: runner.commitToLiveBranch debe ser boolean'])
 })
 
+// Caso 680: opcional, porque una instancia anterior no la trae.
+test('runner.milestoneReview es opcional y sólo admite un booleano', () => {
+  const errorsOf = (value) => {
+    const config = opsConfig()
+    if (value !== undefined) config.runner.milestoneReview = value
+    return validateOpsConfig(config).filter((error) => error.includes('milestoneReview'))
+  }
+  for (const good of [undefined, true, false]) assert.deepEqual(errorsOf(good), [])
+  assert.deepEqual(errorsOf('si'), ['ops.config.json: runner.milestoneReview debe ser boolean'])
+})
+
 // El permiso por rama viva (caso 108) compara nombres tal cual, así que un patrón no publicaría en ninguna
 // rama y parecería que en todas: se rechaza acá, donde se ve, y no se descubre al primer push frenado.
 test('runner.pushToLiveBranches acepta nombres exactos y rechaza patrones', () => {

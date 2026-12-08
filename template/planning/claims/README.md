@@ -90,3 +90,7 @@ pr: https://github.com/acme/pagos/pull/42
 `phase: review` es lo que busca quien revisa —`ops review-take` se niega sin él—, `branch` es la rama que se empujó,
 `task/<tarea>` si no se dice otra con `--branch`, y `pr` es por donde quien revisa lee el código. La reserva la lee toda
 la organización: `--pr` se niega con usuario, clave, query o fragmento en el enlace.
+
+La reserva del árbol lleva además dos horas que escribe el motor, en UTC: `taken`, cuando se reservó, y `submitted`, la
+primera vez que pasó a Review. Las lee `ops metrics`, y `ops done` las copia en la entrada de `done/`, porque la
+reserva se suelta después del cierre.

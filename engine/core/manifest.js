@@ -31,9 +31,9 @@ function digest(file) {
 // Quien compara contra lo anotado acepta además el hash del archivo tal cual, que es lo que trae un
 // manifiesto escrito por un motor anterior: sin eso, todo lo entregado se leería como editado por la empresa
 // en el primer `install` después de actualizar, y lo editado no se pisa.
-function digestRelocatable({ target, opsRoot }, marker) {
+function digestRelocatable({ target, opsRoot }, marker, clean = (text) => text) {
   let text
-  try { text = fs.readFileSync(target, 'utf8') } catch { return '' }
+  try { text = clean(fs.readFileSync(target, 'utf8')) } catch { return '' }
   return digestText(opsRoot ? text.split(opsRoot).join(marker) : text)
 }
 

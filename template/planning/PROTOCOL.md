@@ -13,7 +13,7 @@ invariantes.
   mismo `BACKLOG.md` chocan cada vez que una trae a la otra, y partido por hito cada una escribe el suyo.
   `ops split-backlog planning` pasa los hitos de `BACKLOG.md` a sus archivos. La cola es la unión de los dos:
   primero `BACKLOG.md`, después `backlog/` por `order`.
-- Tarea: `- [ ] **slug** [manual|express|directo|lite|full] — descripción. _Aceptación: observable._ (service: ruta) (cast: quien-entrega → quien-revisa, otro)`;
+- Tarea: `- [ ] **slug** [manual|express|directo|lite|full] — descripción. _Aceptación: observable._ (service: ruta) (cast: quien-entrega → quien-revisa, otro)`, y en `full` también `(superficie: …)`;
   puede heredar aceptación usando `(→ CN) (epic: NNN)` y declarar `(depende: slug, otro)`. Lane y cast son
   opcionales: sin ellos la tarea está sin clasificar, que es un estado y no un error. Una tarea con
   dependencias no se ofrece ni se toma hasta que todas estén en DONE.
@@ -112,7 +112,9 @@ invariantes.
     admite push, va a **una** rama de trabajo que se acumula, con un solo PR abierto: la que ya exista,
     y no una nueva por cada cambio de estado.
 14. Cierre: check verde, deuda residual al INBOX y checkpoint entre hitos: con
-    `runner.humanCheckpointBetweenMilestones`, el hito que se cerró deja `checkpoints/<hito>.md` en `pendiente`.
+    `runner.humanCheckpointBetweenMilestones`, el hito que se cerró deja `checkpoints/<hito>.md` en `pendiente`. Con
+    `runner.milestoneReview`, antes se revisan juntos los commits del hito —lo que las tareas rompen entre sí,
+    que la revisión por tarea no ve— y lo que encuentra queda en ese checkpoint, para quien lo resuelve.
 
 ## Lanes
 
@@ -137,7 +139,9 @@ vez por corrida. La tarea que llega sin ella se clasifica antes de ejecutarse.
   cast.
 - `lite`: comportamiento nuevo dentro de un servicio con superficie conocida.
 - `full` o sin tag: cruza contratos entre servicios, datos, autenticación o permisos, o la aceptación
-  tiene un borde sin decidir.
+  tiene un borde sin decidir. Una tarea `full` dice cuál en su línea, una sola:
+  `(superficie: contrato|datos|autenticación|permisos|borde)`. `check` avisa la que no lo dice o nombra otra cosa: un
+  tema —«pagos», «el alta»— no es una superficie, y el carril caro ganado por tema es lo que esto evita.
 
 Qué fases corre cada carril, de Ready a Done, en cualquier runner. En los que no tienen recorrido con fases
 —Antigravity, Codex, Gemini—, esta tabla es lo que gradúa la tarea; y cuando quien construye y quien revisa son

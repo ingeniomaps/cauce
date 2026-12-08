@@ -31,6 +31,8 @@ const CASES = {
   'runner.humanCheckpointBetweenMilestones': [{ runner: { humanCheckpointBetweenMilestones: true } },
     { runner: { humanCheckpointBetweenMilestones: false } }, 'false',
     { runner: { humanCheckpointBetweenMilestones: false } }, { runner: { humanCheckpointBetweenMilestones: true } }],
+  'runner.milestoneReview': [{ runner: { milestoneReview: true } }, { runner: { milestoneReview: false } }, 'false',
+    { runner: { milestoneReview: false } }, { runner: { milestoneReview: true } }],
   'runner.maxTaskHours': [{ runner: { maxTaskHours: 4 } }, { runner: { maxTaskHours: 8 } }, '8',
     { runner: { maxTaskHours: 4 } }, { runner: { maxTaskHours: 2 } }],
   'runner.gateMinFreeMb': [{ runner: { gateMinFreeMb: 4096 } }, { runner: {} }, 'sin declarar',

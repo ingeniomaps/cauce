@@ -214,6 +214,7 @@ function taskFromLine(line) {
     slug: task[1].trim(), tier: task[2] || '', cast: readCast(rest),
     epic: ((rest.match(/\(epic:\s*(\d{3})\)/) || [])[1] || ''),
     service: ((rest.match(/\(service:\s*([^)]+)\)/) || [])[1] || '').trim(),
+    surface: ((rest.match(/\(superficie:\s*([^)]+)\)/i) || [])[1] || '').trim(),
     acceptance,
     // Lo que la aceptación no puede decir y alguien ya decidió: dónde vive un símbolo, qué queda fuera de
     // alcance, con qué se produce la evidencia. Por contrato la aceptación describe estado observable del
@@ -256,7 +257,8 @@ function doneFiles(dir) {
 // `fecha` entra al vocabulario porque un campo que no esté acá no corta al anterior: sin nombrarlo, el
 // `done:` de la entrada se lo tragaría entero como parte de su propio texto. `status` es la marca que el dueño
 // escribe debajo de `owner:` cuando ops ya tiene la entrada (caso 617).
-const DONE_FIELDS = 'acept|fecha|done|qa|tests|decisions|commit|lane|review|critique|owner|reviewer|status'
+const DONE_FIELDS = 'acept|fecha|done|qa|tests|decisions|commit|lane|review|critique|owner|reviewer|taken|submitted|'
+  + 'closed|status'
 
 // Un campo vale hasta el próximo campo, una línea en blanco o el fin de la entrada. Mismo corte que ya
 // se arregló para los criterios y las historias, con el mismo síntoma: el valor es prosa y se envuelve a
