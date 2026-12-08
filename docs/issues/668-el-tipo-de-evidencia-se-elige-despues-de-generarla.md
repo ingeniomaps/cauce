@@ -62,7 +62,7 @@ revisa el cierre lo confirme; y el veredicto de `qa:` nombra el tipo de cada evi
   respuesta: `QA.md` es de `upgrade`.
 - **`autobuild` no lo aplica todavía.** Su subagente de QA no lee `QA.md`: el prompt no lo nombra y el preámbulo le
   dice que no vuelva a leer `PROTOCOL.md`, que es el que remite a él. Ya pasaba antes de este cambio, con todo `QA.md`;
-  sale como caso propio, el 670.
+  sale como caso propio, el 670. **Desde el 670, también en 0.125.0, sí lo aplica**: el pedido de QA nombra `QA.md`.
 - **Seis tipos en vez de cinco:** la instancia trata «que algo siga igual» dentro de su prosa; acá es fila, porque es
   el caso donde la captura más engaña.
 

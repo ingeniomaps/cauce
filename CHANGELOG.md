@@ -349,6 +349,10 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **El QA de `/autobuild` sigue `planning/QA.md`** (caso 670). Su pedido no lo nombraba y el preámbulo le dice que no
+  relea `PROTOCOL.md`, que era lo único que lo citaba, así que el tipo de evidencia por criterio y la salida entera con
+  su comando no le llegaban. Ahora el pedido lo nombra y cita sus pasos por título, y la entrada de `done/` conserva el tipo de evidencia de cada
+  criterio, lo que ya fallaba sin el cambio y los `[supuesto: …]` de QA.
 - **`ops review-read --service <servicio>`** (caso 656). El recorrido le pedía a un agente que resolviera la raíz del
   repositorio y a la vez le prohibía correr otra cosa, así que el paso que comprueba qué abrió quien revisa no corría
   cuando el servicio se declara por nombre. Ahora la raíz la resuelve el comando, y el recorrido pasa el servicio o el

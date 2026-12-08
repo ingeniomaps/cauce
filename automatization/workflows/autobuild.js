@@ -926,6 +926,20 @@ const limits = bounds.length ? ` Límites del proyecto: ${bounds.join('; ')}.` :
 // entran al preámbulo cuando esa lectura vuelve. Viajan las rutas y no el texto: el preámbulo se reenvía a cada
 // subagente que toca código, y el texto de las reglas multiplicaría su tamaño por cada uno.
 let governing = []
+// `QA.md` no está entre las reglas que lista `effectiveRules` ni lo nombra el contrato del cargo, y el preámbulo
+// le dice al subagente que no relea `PROTOCOL.md`, lo único que lo citaba: sin nombrarlo acá, no llegaba (caso 670).
+// Por título y no por número: una instancia sin `upgrade` tiene otro `QA.md`, y ahí los números son otros pasos.
+const QA_STEPS = ['Elegir el ambiente por donde entra el usuario', 'Saber qué datos se gastan',
+  'Elegir el tipo de evidencia por el criterio', 'Ir por el camino real', 'Devolver lo que se tocó',
+  'Escribir el veredicto', 'Contrastar contra la enumeración']
+const QA_GUIDE = ` Antes de probar, leé ${P}/QA.md, si existe, y aplicá sus pasos ` +
+  `${QA_STEPS.map((one) => `«${one}»`).join(', ')}. «Comprobar que el cambio está ahí» no aplica: se prueba sobre ` +
+  'este árbol, que ya trae el cambio. No escribas en el WIP ni en el INBOX: lo que devolvés llega al cierre de la ' +
+  'tarea, y de ahí lo lleva una persona. En evidence van, criterio por criterio, el tipo de evidencia, elegido antes ' +
+  'de generarla —marcado [supuesto: …] si ninguna fila de su tabla encaja—, y el comando y la salida que lo prueba, ' +
+  'sin recortar lo que el criterio afirma. Un criterio de esta aceptación que no se cumple hace fallar el QA aunque ' +
+  'ya fallara antes del cambio. Otra cosa que falle igual sin el cambio va en evidence como preexistente y no hace ' +
+  'fallar el QA; para saberlo se corre sin el cambio en una copia desechable, sin tocar donde está la entrega.'
 // Alcance de escritura: para subagentes que tocan código o ejecutan gates del producto.
 const SCOPE = () => `${BASE}\n\nProyecto ${contract.project}. workspaceRoots es el límite completo de escritura ` +
   `del producto: ${contract.workspaceRoots.join('; ')}.${limits} Este preámbulo ya trae el contrato; ` +
@@ -2746,7 +2760,7 @@ while (rounds++ < MAX_TASKS) {
         ? 'Hacé la comprobación de aceptación real más barata'
         : 'Ejercitá el comportamiento real que ve quien lo usa'} para ` +
       `${task.id}. Las pruebas unitarias solas no son QA. Levantá el mínimo runtime necesario y bajalo ` +
-      `después. Aceptación: ${checkable}.${WHERE}`
+      `después. Aceptación: ${checkable}.${WHERE}` + QA_GUIDE
       + (unrun.length ? ' El build declaró estas mutaciones y no las corrió. Corré cada una en una copia '
         + 'desechable del repositorio, nunca en el árbol de trabajo, y reportala en mutations con red=true si '
         + `la prueba que nombra se puso roja y la salida que lo muestra en output: ${JSON.stringify(unrun)}. `
@@ -2881,7 +2895,9 @@ while (rounds++ < MAX_TASKS) {
     'En done decí qué quedó entregado —qué archivos cambiaron y qué hace cada cambio, y los comandos de verify ' +
     'con su salida—, sin lo que build contaba de su momento: que no había commit, en qué fase estaba, qué pasos ' +
     'del WIP tildó o qué no tocó. En qa, el veredicto y lo observado, sin presentar al cargo ni citar su ' +
-    `contrato. En done, qa, tests y decisions las rutas van relativas, empezando en ${declared}/, nunca la ruta ` +
+    'contrato. En qa se conservan el tipo de evidencia de cada criterio, lo preexistente y cada [supuesto: …] tal ' +
+    'cual: es lo que quien revisa tiene que confirmar. ' +
+    `En done, qa, tests y decisions las rutas van relativas, empezando en ${declared}/, nunca la ruta ` +
     'absoluta de esta máquina. No agregues nada que no esté en estos hechos. ' +
     (critiqueFact ? '' : 'critique es la sección ## Crítica del WIP, copiada sin cambiarle nada; si el WIP no la '
       + 'tiene, n/a — no quedó registrada. ') +

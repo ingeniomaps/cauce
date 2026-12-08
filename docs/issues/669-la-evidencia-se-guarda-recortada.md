@@ -47,7 +47,8 @@ que se cambia es lo que hay que enmascarar, sin cortarlo.
 - **Sin puerta.** En texto libre un corte no siempre se nota, y un chequeo automático daría una seguridad que no
   tiene; la instancia de origen llegó a lo mismo. Lo sostiene quien revisa: que ninguna línea termine a mitad de un
   valor, y que el guión no corte lo que va al crudo.
-- **`autobuild` no lo aplica todavía**, por lo mismo que el 668: su QA no lee `QA.md`. Es el caso 670.
+- **`autobuild` no lo aplica todavía**, por lo mismo que el 668: su QA no lee `QA.md`. Es el caso 670, y **desde él,
+  también en 0.125.0, sí lo aplica**.
 - **Enmascarar no es cortar.** Cauce no trae una herramienta que enmascare: la regla dice qué se puede cambiar y qué
   no, y cómo se enmascara queda en manos de quien prueba.
 
