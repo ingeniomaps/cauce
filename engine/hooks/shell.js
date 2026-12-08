@@ -256,7 +256,7 @@ function destructive(input) {
     const spots = texts.map((one) => spotOf(unnamed.has(one) ? GH : kind === GH ? '' : kind))
     const items = texts.map((one, at) => AP.placed(one, spots[at].where))
     const loose = new Set(items.filter((one, at) => unnamed.has(texts[at]) || !spots[at].sure))
-    const filed = new Set(open && root ? AP.read(root) : [])
+    const filed = open && root ? AP.filedSet(root, input) : new Set()
     // La línea que se escribió antes del 451, con el comando entero, sigue aprobando ese mismo comando.
     const whole = parts ? [] : [AP.placed(String(raw).trim(), spots[0].where)]
     const asked = items.filter((one) => loose.has(one) || !(filed.has(one) || whole.some((line) => filed.has(line))))

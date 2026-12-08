@@ -409,6 +409,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/hooks/block-trail.js": {
+    "lines": 100,
+    "branches": 72,
+    "functions": 100
+  },
   "engine/hooks/chat.js": {
     "lines": 100,
     "branches": 88,

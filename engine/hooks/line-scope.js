@@ -312,7 +312,7 @@ function refusal(input, found) {
   const root = opsRoot(input)
   const shared = found.filter((one) => one.shared)
   // La ruta pegada antes del 449, o del 453 en el checkout principal, sigue aprobando su `git`: era la que se ofrecía.
-  const filed = new Set(root ? AP.read(root) : [])
+  const filed = AP.filedSet(root, input)
   const unfiled = shared.filter((one) => !filed.has(one.file) && !filed.has(one.root))
   const held = [...AP.pendingNow(root, [...new Set(found.filter((one) => !one.shared).map((one) => one.file))], input),
     ...AP.pendingNow(root, [...new Set(unfiled.map(sharedItem))], input, ordersShared)]
