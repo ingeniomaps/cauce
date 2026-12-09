@@ -126,8 +126,12 @@ tienen los dos motores por igual, como `$(` repetido sin cerrar o `(-ab` repetid
 40.000, unos ocho segundos en cada uno. La quinta comparó `FORCE_INSIDE` con la forma anterior sobre más de cinco
 millones de palabras: sólo difiere en una comilla precedida por una barra o por otra, que no fuerza.
 
-**Sin probar:** que `"x$(echo +HEAD)":feat/x` y las palabras con un literal delante de la sustitución, que ahora pasan,
-no fuercen: se dedujo de cómo parte el shell, sin git.
+- **Las palabras con un literal delante de la sustitución**, que ahora pasan, con git 2.53.0 real sobre una rama
+  reescrita y una rama `x+HEAD` para que el origen exista: `"x$(echo +HEAD)":feat/x`, `x"$(…)"`, `'x'"$(…)"`, `"x""$(…)"`
+  y ``"x`echo +HEAD`"`` dan `rejected (non-fast-forward)`; `"\$(echo +HEAD)"` y `"a$(echo b) +HEAD:feat/x"`, `src refspec
+  … no concuerda`. El control, `"$(echo +HEAD)":feat/x`, da `forced update` y el hook lo frena como force.
+
+**Sin probar:** nada.
 
 ### Lista de cierre
 
