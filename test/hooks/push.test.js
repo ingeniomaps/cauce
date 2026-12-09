@@ -251,6 +251,20 @@ test('un comentario al final del push no es otra rama', () => {
   }
 })
 
+// Caso 690: el valor de la `o` al final de banderas cortas juntas, o de una larga abreviada, no es el remoto.
+test('banderas cortas juntas o largas abreviadas no corren el remoto', () => {
+  const root = pushRoot('ops-hook-push-cortas-')
+  for (const [command, pass] of [['git push -uo ci origin feat/x', true], ['git push -uo ci origin main', false],
+    ['git push --push ci origin feat/x', true], ['git push --push ci origin main', false]]) {
+    const chat = chatSession()
+    try {
+      const call = chat.says('subí feat/x a origin')({ cwd: root, tool_input: { command } })
+      if (pass) assert.doesNotThrow(() => execute('destructive', call), command)
+      else assert.match(messageOf('destructive', call), /\n {2}push origin main @/, command)
+    } finally { chat.close() }
+  }
+})
+
 test('lo que no se puede leer detrás de una redirección no lo destraba ni allowPush ni un «dale» (caso 525)', () => {
   const root = pushRoot('ops-hook-push-ilegible-', { allowPush: true })
   for (const command of ['git push origin feat/x 2>/dev/null main', 'git push origin feat/x > log --all',

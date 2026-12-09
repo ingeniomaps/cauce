@@ -38,7 +38,22 @@ const PUSH = new RegExp(String.raw`\bgit\s+push\b(${SAME_COMMAND}*)`, 'g')
 // operador solo —también `>&` sin descriptor—, su destino es la palabra siguiente.
 const REDIRECT = /^(?:\d*|&)(?:>\||>>?|<)(&\d*-?)?(.*)$/
 // Las banderas que llevan su valor en la palabra siguiente: sin saltearlo, el valor se leía como remoto.
-const VALUED = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec'])
+// Contrastadas con `git push -h` de git 2.53.0; `--force-with-lease` y `--signed` sólo lo aceptan con `=`.
+const VALUED = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec', '--recurse-submodules'])
+// Banderas cortas juntas, como `-uo`: la primera `o` toma lo que le sigue en la palabra, o la palabra siguiente si es
+// la última letra. Es la única corta de `git push` que lleva valor.
+const SHORT_VALUED_LAST = /^-[a-np-zA-Z0-9]*o$/
+// Las opciones largas de `git push -h` en git 2.53.0, que acepta cualquier prefijo que nombre una sola. Un prefijo
+// ambiguo git lo rechaza sin publicar, y se deja como está. Las formas `no-` no llevan valor ni publican de más.
+const LONG = ['all', 'atomic', 'branches', 'delete', 'dry-run', 'exec', 'follow-tags', 'force', 'force-if-includes',
+  'force-with-lease', 'ipv4', 'ipv6', 'mirror', 'porcelain', 'progress', 'prune', 'push-option', 'quiet',
+  'receive-pack', 'recurse-submodules', 'repo', 'set-upstream', 'signed', 'tags', 'thin', 'verbose', 'verify']
+function longOption(word) {
+  const match = /^--([^=]+)(=.*)?$/.exec(word)
+  if (!match) return word
+  const named = LONG.filter((name) => name.startsWith(match[1]))
+  return named.length === 1 ? `--${named[0]}${match[2] || ''}` : word
+}
 // Publican todas las ramas, así que entre ellas la viva: no hay una rama que nombrar ni que aprobar.
 const EVERY = new Set(['--all', '--branches', '--mirror'])
 
@@ -92,7 +107,7 @@ function withoutComment(args) {
 function destinationsOf(args, dir) {
   const parsed = Array.isArray(args)
   const raw = parsed ? args : args.trim().split(/\s+/).filter(Boolean)
-  const words = parsed ? args : raw.map((word) => word.replace(/^['"]|['"]$/g, ''))
+  const words = (parsed ? args : raw.map((word) => word.replace(/^['"]|['"]$/g, ''))).map(longOption)
   const positional = []
   const found = []
   // Las redirecciones se aceptan sólo al final, que es como las escribe un agente (`… 2>&1`). Algo que no lo es detrás
@@ -106,7 +121,7 @@ function destinationsOf(args, dir) {
     } else if (redirected) return [{ unreadable: true }]
     else if (!words[at].startsWith('-')) positional.push(words[at])
     else if (EVERY.has(words[at])) found.push({ every: true })
-    else if (VALUED.has(words[at])) at += 1
+    else if (VALUED.has(words[at]) || SHORT_VALUED_LAST.test(words[at])) at += 1
     else if (words[at] === '--tags') found.push({ tags: true })
   }
   const current = git(dir, ['symbolic-ref', '--quiet', '--short', 'HEAD'])

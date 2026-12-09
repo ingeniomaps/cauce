@@ -100,6 +100,8 @@ test('sin persona que conteste, o si publica todas las ramas o borra la viva, no
       assert.match(two, /no deja saber de qué repositorio sale[\s\S]*Corré cada push por separado/)
       assert.doesNotMatch(two, /origin main de /)
       assert.match(says('git push -qd origin main'), /borra la rama viva\. Decile a la persona/)
+      // Caso 690: git acepta un nombre largo abreviado.
+      assert.match(says('git push origin --del main'), /borra la rama viva\. Decile a la persona/)
       assert.match(says('git push --all origin'), /publica todas las ramas\. Decile a la persona/)
       // Caso 689: si `--all` trajera su remoto en `remote`, el mensaje lo leería como una rama con nombre.
       assert.match(says('git push --all origin'), /en todas las ramas, la rama viva, y requiere/)

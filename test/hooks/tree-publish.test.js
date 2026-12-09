@@ -90,11 +90,16 @@ test('en sidecar, un push de la instancia a la rama del árbol frena; a su rama,
     `git -C ${ops} push origin +tasks`, "git push -o '#ci' origin tasks", "git push origin '#x' tasks",
     // Caso 689: un valor con espacio, o una redirección entre comillas, no corre el remoto ni la rama.
     "git push -o 'a b' origin tasks", "git push --push-option='a #b' origin tasks", 'git push -o ci --all origin',
-    "git push origin '2>&1' tasks"]) {
+    "git push origin '2>&1' tasks",
+    // Caso 690: el valor de `--recurse-submodules`, o el de la `o` al final de banderas cortas juntas, no es el remoto.
+    'git push --recurse-submodules check origin tasks', 'git push -uo ci origin tasks',
+    'git push -quo ci origin tasks', 'git push -ouo origin tasks', 'git push --recurse check origin tasks',
+    'git push --push ci origin tasks', 'git push --al origin', 'git push --mir origin']) {
     blocked('tree-publish', shell(ops, command), TO_KEY)
   }
   for (const command of ['git push origin main', 'git commit -m producto', 'git push otro tasks',
-    'git push https://example.com/otro.git tasks', 'git push -o ci --all otro']) passes(shell(ops, command))
+    'git push https://example.com/otro.git tasks', 'git push -o ci --all otro',
+    'git push -ou ci origin tasks', 'git push --re ci origin tasks']) passes(shell(ops, command))
 })
 
 test('sin la clave tasks, el árbol (aunque la carpeta exista) no se juzga', () => {
