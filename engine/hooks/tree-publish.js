@@ -117,9 +117,9 @@ function treePublish(input) {
         + (call.sub === 'push' ? '' : UNDO))
     }
     if (call.sub !== 'push' || !call.dir) continue
-    // `--all` y `--mirror` no dicen el remoto en el destino: es la primera palabra, o `origin` si no hay.
-    const remote = call.args.find((word) => !word.startsWith('-')) || 'origin'
-    const outward = destinationsOf(call.args.join(' '), call.dir).map((to) => (to.every ? { ...to, remote } : to))
+    // `--all` y `--mirror` sin remoto escrito publican a `origin`.
+    const outward = destinationsOf(call.args, call.dir)
+      .map((to) => (to.every ? { ...to, remote: to.pushedTo || 'origin' } : to))
       .find((to) => toKey(to, call.dir, key, root))
     if (outward) {
       block(`'git push' publica ${outward.every ? 'todas las ramas, entre ellas' : 'la rama'} ${key.branch} del árbol `

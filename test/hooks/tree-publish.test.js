@@ -87,11 +87,14 @@ test('en sidecar, un push de la instancia a la rama del árbol frena; a su rama,
   rewrite(ops, allowAll)
   // Caso 687: el argv que lee este guard ya perdió las comillas, y un `#` adentro no es un comentario.
   for (const command of ['git push origin tasks', 'git push origin main:tasks', 'git push --all origin',
-    `git -C ${ops} push origin +tasks`, "git push -o '#ci' origin tasks", "git push origin '#x' tasks"]) {
+    `git -C ${ops} push origin +tasks`, "git push -o '#ci' origin tasks", "git push origin '#x' tasks",
+    // Caso 689: un valor con espacio, o una redirección entre comillas, no corre el remoto ni la rama.
+    "git push -o 'a b' origin tasks", "git push --push-option='a #b' origin tasks", 'git push -o ci --all origin',
+    "git push origin '2>&1' tasks"]) {
     blocked('tree-publish', shell(ops, command), TO_KEY)
   }
   for (const command of ['git push origin main', 'git commit -m producto', 'git push otro tasks',
-    'git push https://example.com/otro.git tasks']) passes(shell(ops, command))
+    'git push https://example.com/otro.git tasks', 'git push -o ci --all otro']) passes(shell(ops, command))
 })
 
 test('sin la clave tasks, el árbol (aunque la carpeta exista) no se juzga', () => {

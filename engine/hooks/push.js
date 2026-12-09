@@ -87,17 +87,19 @@ function withoutComment(args) {
 
 // Los destinos de un push: `{ item, remote, branch }` con el ítem que se aprueba, `push <remoto> <rama>`.
 // El que no se puede resolver lleva por ítem el comando mismo, que no nombra ninguna rama: lo aprueba un
-// «dale» a ese bloqueo y nada en `.ops-approval`.
+// «dale» a ese bloqueo y nada en `.ops-approval`. `args` es el texto crudo, o las palabras que el shell ya leyó: ésas
+// no se vuelven a partir ni traen redirecciones, y unirlas corría el remoto con un valor con espacio (caso 689).
 function destinationsOf(args, dir) {
-  const raw = args.trim().split(/\s+/).filter(Boolean)
-  const words = raw.map((word) => word.replace(/^['"]|['"]$/g, ''))
+  const parsed = Array.isArray(args)
+  const raw = parsed ? args : args.trim().split(/\s+/).filter(Boolean)
+  const words = parsed ? args : raw.map((word) => word.replace(/^['"]|['"]$/g, ''))
   const positional = []
   const found = []
   // Las redirecciones se aceptan sólo al final, que es como las escribe un agente (`… 2>&1`). Algo que no lo es detrás
   // de una —otra rama, un `--all`, un `--force`— no se adivina: el push queda ilegible y `publish` lo frena entero.
   let redirected = false
   for (let at = 0; at < words.length; at += 1) {
-    const redirect = /^['"]/.test(raw[at]) ? null : REDIRECT.exec(words[at])
+    const redirect = parsed || /^['"]/.test(raw[at]) ? null : REDIRECT.exec(words[at])
     if (redirect) {
       redirected = true
       if (!redirect[2] && (!redirect[1] || redirect[1] === '&')) at += 1
@@ -122,7 +124,8 @@ function destinationsOf(args, dir) {
     const empty = spec.includes(':') && !spec.replace(/^\+/, '').split(':')[0].replace(/['"]/g, '')
     return deleting || empty ? { ...to, deletes: true } : to
   })
-  const rest = found.map((flag) => (flag.every ? { every: true }
+  // El remoto de `--all` va aparte: `publish` lee un `remote` como una rama con nombre.
+  const rest = found.map((flag) => (flag.every ? { every: true, ...(remote && { pushedTo: remote }) }
     : one(remote || (target && target.remote) || 'origin', '--tags')))
   if (named.length || found.length) return [...named, ...rest]
   if (remote) return [one(remote, target && target.remote === remote ? target.branch : current)]

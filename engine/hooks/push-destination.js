@@ -5,11 +5,11 @@
 // tabla y que `sync` no copie la del guard (R23). Quien llama arma los destinos con git y lee el archivo de
 // aprobación; acá sólo se decide.
 //
-// `destinations` son los de `destinationsOf` en `push.js` —`{ item, remote, branch }`, `{ every }` o `{ unreadable }`—,
-// y en `sync`, `claim` y `done` quien llama les suma `url`, la de `git remote get-url --push`, con la clave relativa ya
-// resuelta. `keyOf(to)` da cómo se anota un destino en el archivo de aprobación. Devuelve un veredicto para el push
-// entero y los destinos que lo explican: `refuse` no tiene salida, `live` es una rama viva sin nombrar, `ask` espera la
-// orden de la persona, y `allow` pasa.
+// `destinations` son los de `destinationsOf` en `push.js` —`{ item, remote, branch }`, `{ every, pushedTo }` o
+// `{ unreadable }`—, y en `sync`, `claim` y `done` quien llama les suma `url`, la de `git remote get-url --push`, con
+// la clave relativa ya resuelta. `keyOf(to)` da cómo se anota un destino en el archivo de aprobación. Devuelve un
+// veredicto para el push entero y los destinos que lo explican: `refuse` no tiene salida, `live` es una rama viva sin
+// nombrar, `ask` espera la orden de la persona, y `allow` pasa.
 //
 // En el canal `shell`, el del guard, el orden de las reglas es el que tenía `publish` y el veredicto no cambia con la
 // clave `tasks`: frenar a mano el push al árbol es de la fase 2. En `sync`, `claim` y `done` sólo pasa la pareja exacta

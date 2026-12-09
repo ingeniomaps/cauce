@@ -101,6 +101,8 @@ test('sin persona que conteste, o si publica todas las ramas o borra la viva, no
       assert.doesNotMatch(two, /origin main de /)
       assert.match(says('git push -qd origin main'), /borra la rama viva\. Decile a la persona/)
       assert.match(says('git push --all origin'), /publica todas las ramas\. Decile a la persona/)
+      // Caso 689: si `--all` trajera su remoto en `remote`, el mensaje lo leería como una rama con nombre.
+      assert.match(says('git push --all origin'), /en todas las ramas, la rama viva, y requiere/)
     })
     session((chat) => blocked('destructive', chat.says('subí main a origin')(push('git push origin main',
       { agent_id: 'sub' })), /desde un subagente/))
