@@ -1,14 +1,15 @@
 ---
 caso: 677
 titulo: una instancia no tiene ciclo mensual para sus propios cargos
-estado: abierto
+estado: resuelto
+resuelto-en: 0.125.0
 prioridad: media
 version-detectada: 0.125.0
 ---
 
 # 677 — Una instancia no tiene ciclo mensual para sus propios cargos
 
-**🔴 abierto** · detectado en 0.125.0 · prioridad **media**: es un pedido, no un defecto del motor. Lo que una empresa
+**🟢 resuelto en 0.125.0** · detectado en 0.125.0 · prioridad **media**: es un pedido, no un defecto del motor. Lo que una empresa
 recibe hoy es `ops learn` a mano. El ciclo programado que investiga, consolida y abre el pull request de la propuesta
 existe sólo para el catálogo de Cauce. La web de coordinación lo ofrece como función, y hoy no hay qué mostrarle a una
 empresa.
@@ -187,11 +188,22 @@ Probado:
   era su propia versión de B2: sobrevive, y una sonda de 54.240 combinaciones no encontró ningún contraejemplo de la
   equivalencia. B2 es equivalente: con un solo título, el primer tramo y el último son el
   mismo. Y2, Y7, A4, A5 y E1 sobrevivieron la primera vez y se les sumó un caso.
-- **`npm run ci`**, con los archivos stageados y sin configuración global de git: exit 0, 2762 pruebas.
+- **`npm run ci`**, con los archivos stageados y sin configuración global de git: exit 0, 2763 pruebas.
+- **Corrida real en GitHub Actions** (2026-12-09, corrida 48220405165), sobre `ingeniomaps/cauce-learning-sandbox`, un
+  repositorio privado y desechable. Es una instancia embedded con el motor de esta rama empaquetado en `vendor/`, el
+  cargo propio `technical-writer` y `CLAUDE_CODE_OAUTH_TOKEN` como secreto. Se lanzó con
+  `gh workflow run cauce-learning.yml -f agent=technical-writer`. Los cuatro jobs dieron `success` en 17 minutos:
+  `discover`, `research` (7 min), `propose` (10 min) y `publish`. El registro de la corrida dice `Contents: read` en
+  `research` y en `propose`, y `Contents: write` y `PullRequests: write` sólo en `publish`. Usó la suscripción, sin
+  caer a la API key. Los dos artifacts bajaron («Downloading single artifact»). `github-actions[bot]` abrió el PR #1,
+  `cauce-learning/technical-writer-2026-12`, con un solo commit suyo y dos archivos: el informe, ya sellado
+  `status: consolidated` y con 9 enlaces, y la propuesta, con `cambia: si`, «Cambio propuesto» decidido por
+  `/agent-propose` y «Aprobación humana» intacta. El cuerpo pidió la firma. Los guards de la instancia estaban
+  instalados en `.claude/settings.json` y no frenaron ningún paso.
 
-**Sin probar:** la corrida real en GitHub Actions, que es lo que el caso pide. Los artifacts entre jobs, los permisos,
-la apertura del PR por el bot y lo que hacen los guards de la instancia dentro de `claude -p` se leyeron en el código
-de las acciones y se simularon en el disco, no se midieron. Sigue abierto por eso.
+**Sin probar:** sidecar en Actions (la corrida fue embedded). El sello de corridas de evaluación en el PR: el cargo no
+tenía ninguna; lo cubre la prueba con dobles. La espera del CI del PR (caso 146): el banco no tiene `ci.yml`. Los
+estados del PR distintos de «pending», que cubre la prueba con dobles.
 
 ### Lista de cierre
 
@@ -204,8 +216,8 @@ de las acciones y se simularon en el disco, no se midieron. Sigue abierto por es
 5. no aplica: no quita ni reemplaza nada; agrega una clave apagada por defecto.
 6. hecho: los pasos corrieron sobre una instancia instalada con git real. Lo reemplazado por dobles es lo que tiene
    costo o efecto afuera: `claude`, `gh` y `npm`. El doble de `npm` alcanza también al `npm -v` del pedido.
-7. pendiente: la corrida real en GitHub Actions, con un repositorio de prueba y la credencial de Claude. Lo decide la
-   persona.
+7. hecho: corrida real en GitHub Actions (48220405165) sobre un repositorio desechable, con la credencial de Claude que
+   cargó la persona: cuatro jobs en verde y el PR #1 abierto por el bot.
 8. hecho: «Probado» enumera qué corrió y «Sin probar» lo que no.
 9. hecho: sidecar en todas las pruebas y embedded en la de instalación (G1); dos estados de cada cosa (propia y ajena,
    editada e intacta, archivada y pendiente).
@@ -220,4 +232,5 @@ de las acciones y se simularon en el disco, no se midieron. Sigue abierto por es
 13. hecho: `npm run ci` exit 0 con todo stageado.
 14. hecho: este cierre recorre las tres decisiones, el fix propuesto y los tradeoffs.
 15. hecho: lo corrido, lo no previsto y la línea «Sin probar».
-16. pendiente: el estado sigue abierto mientras el punto 7 lo esté; la entrada del CHANGELOG ya está en 0.125.0.
+16. hecho: resuelto en el frontmatter y en el encabezado, `resuelto-en: 0.125.0`, la versión abierta, y la entrada del
+    CHANGELOG en 0.125.0.
