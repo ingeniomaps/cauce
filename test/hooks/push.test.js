@@ -226,6 +226,31 @@ test('una redirección en el push no es otra rama (caso 525)', () => {
   }
 })
 
+// Caso 687.
+test('un comentario al final del push no es otra rama', () => {
+  const root = pushRoot('ops-hook-push-comentario-')
+  const commands = ['git push origin feat/x # ok', 'git push origin feat/x #main', 'git push origin feat/x 2>&1 # x']
+  for (const command of commands) {
+    const chat = chatSession()
+    try {
+      assert.doesNotThrow(() => execute('destructive',
+        chat.says('subí feat/x a origin')({ cwd: root, tool_input: { command } })), command)
+    } finally { chat.close() }
+  }
+  // Un `#` entre comillas es parte de la palabra: la rama sigue contando, y un valor con espacio no esconde la rama
+  // que se publica de verdad, que la orden de otra no aprueba.
+  for (const command of ["git push origin feat/x '#main'", 'git push -o "ci.skip #now" origin main',
+    "git push --push-option 'a #b' origin main", "git push -o $'it\\'s #x' origin main",
+    'git push -o ${v/ #/y} origin main', 'git push -o ${v:- #x} origin main', 'git push -o \\#x origin main',
+    'git push -o a\\ #b origin main', 'git push -o `echo a #b` origin main', 'git push origin feat/x\u00a0#y main']) {
+    const chat = chatSession()
+    try {
+      const call = chat.says('subí feat/x a origin')({ cwd: root, tool_input: { command } })
+      assert.match(messageOf('destructive', call), /main/, command)
+    } finally { chat.close() }
+  }
+})
+
 test('lo que no se puede leer detrás de una redirección no lo destraba ni allowPush ni un «dale» (caso 525)', () => {
   const root = pushRoot('ops-hook-push-ilegible-', { allowPush: true })
   for (const command of ['git push origin feat/x 2>/dev/null main', 'git push origin feat/x > log --all',

@@ -76,6 +76,15 @@ function pushTarget(dir, current) {
   return remote && full.startsWith(prefix) ? { remote, branch: full.slice(prefix.length) } : null
 }
 
+// Lo que sigue a un comentario no le llega a git (caso 687). Se corta sólo si antes del `#` no hay nada que lo pueda
+// esconder —comillas, `$`, backticks, barras—: leer eso como el shell es otro léxico, y un corte de más escondería la
+// rama que se publica. Si lo hay, se lee todo, y lo que no es una rama frena. Sólo sobre el texto crudo: un argv ya
+// leído y unido perdió las comillas, y ahí un `#` puede ser parte de una rama.
+function withoutComment(args) {
+  const comment = args.search(/(?:^|[ \t])#/)
+  return comment >= 0 && !/['"`$\\]/.test(args.slice(0, comment)) ? args.slice(0, comment) : args
+}
+
 // Los destinos de un push: `{ item, remote, branch }` con el ítem que se aprueba, `push <remoto> <rama>`.
 // El que no se puede resolver lleva por ítem el comando mismo, que no nombra ninguna rama: lo aprueba un
 // «dale» a ese bloqueo y nada en `.ops-approval`.
@@ -230,7 +239,7 @@ function publish(input, command) {
   const listed = new Set(Array.isArray(runner.pushToLiveBranches) ? runner.pushToLiveBranches : [])
   const filed = new Set(root ? AP.read(root) : [])
   const live = liveBranches(dir, root)
-  const destinations = pushes.flatMap((match) => destinationsOf(match[1], dir))
+  const destinations = pushes.flatMap((match) => destinationsOf(withoutComment(match[1]), dir))
   const decided = decide(destinations, { sure, live, listed, filed, allowPush: runner.allowPush === true,
     keyOf: (to) => filedAs(to, topOf()) })
   if (decided.reason === 'ilegible') block(UNREADABLE)

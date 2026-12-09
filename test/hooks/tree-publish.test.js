@@ -85,8 +85,9 @@ test('en sidecar, un push de la instancia a la rama del árbol frena; a su rama,
   const git = (...args) => spawnSync('git', ['-C', ops, ...args], { encoding: 'utf8' })
   assert.equal(git('remote', 'add', 'origin', 'https://example.com/ops.git').status, 0)
   rewrite(ops, allowAll)
+  // Caso 687: el argv que lee este guard ya perdió las comillas, y un `#` adentro no es un comentario.
   for (const command of ['git push origin tasks', 'git push origin main:tasks', 'git push --all origin',
-    `git -C ${ops} push origin +tasks`]) {
+    `git -C ${ops} push origin +tasks`, "git push -o '#ci' origin tasks", "git push origin '#x' tasks"]) {
     blocked('tree-publish', shell(ops, command), TO_KEY)
   }
   for (const command of ['git push origin main', 'git commit -m producto', 'git push otro tasks',
