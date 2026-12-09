@@ -456,6 +456,18 @@ diseño — eso vive en el commit y en el código.
   así el guard del árbol de tareas lo reconoce.
 - **Un valor entre comillas con espacios se lee como una palabra** (caso 695). `git push -o "ci.skip now" origin
   feat/x` pedía aprobar `push now origin`; ahora se confirma con la orden de la persona como cualquier push.
+- **El force de un push se lee en sus palabras** (caso 696). `git push origin '+feat/x'` y `git push -o "x;y" origin
+  +feat/x` reescribían historia publicada con `allowPush`, y el primero también con la orden de la persona de subir la
+  rama. Ahora frenan como `-f`, sin salida. Al revés, `-o "t=$(date +%s)"`, `-o "ci -f"` y `-of`, que es `-o f`, ya no se leen como
+  force. Lo que una sustitución puede producir, y el push escrito dentro de una cadena, se siguen leyendo como texto.
+- **El comentario de un push dentro de `bash -c` o `eval` se corta como lo corta su shell** (caso 697). `bash -c 'git
+  push origin feat/x # main'` frenaba por `main`. El push de afuera de la cadena se sigue leyendo aparte.
+- **Una llave o un paréntesis escapados no se leen como expansión** (caso 698). `git push origin \{a,b\}` publica una
+  rama con ese nombre, y se confirmaba como si pudiera ser la rama viva.
+- **El bloqueo de un push que expande el shell nombra la salida que lo destraba** (caso 699). Separa la rama viva
+  («main, la rama viva») de lo que puede serlo, ya no ofrece pedirlo por el chat ni un permiso permanente que no lo
+  destraban, y con `git push $c` ya no dice «en undefined». Con `--all` dice «todas las ramas, entre ellas la rama
+  viva» y ofrece publicar rama por rama, en vez de `pushToLiveBranches`, que no lo destraba.
 - **El paso 2 de `planning/QA.md` nombra las entradas una sola vez** (caso 688). La lista de arriba decía «el job» y
   la de la excepción de una biblioteca, «el comando»; un worker o un CLI caían en una y no en la otra. Ahora la de
   arriba trae las cuatro y la excepción remite a ella. Baja a cada instancia con `upgrade`.
