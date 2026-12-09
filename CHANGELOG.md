@@ -443,6 +443,19 @@ diseño — eso vive en el commit y en el código.
   tareas: el valor se leía como el remoto. Ahora se saltea el de `--recurse-submodules` y el de una `-o` al final de
   banderas cortas juntas, y una opción larga abreviada se lee como la que git entiende: con `allowPush`, `git push
   --al origin` publicaba todas las ramas sin que nada lo frenara.
+- **Un push con un nombre que el shell expande ya no pasa con `allowPush`** (caso 692). `git push origin
+  "$(git branch --show-current)"`, `$B` o un backtick publicaban lo que el shell resolviera, también la rama viva o la
+  del árbol de tareas. Ahora se confirman como la rama viva, sin línea de `.ops-approval` que los apruebe, y un destino
+  con comodín —`'refs/heads/*:refs/heads/*'`— se lee como `--all`. El origen de un refspec, las comillas simples y un
+  escape no cuentan.
+- **El force y el borrado se ven en banderas cortas juntas** (caso 693). Con `allowPush`, `git push -qf` reescribía
+  historia publicada; ahora frena como `-f`. Y `-4d` se marca como borrado, igual que `-d`.
+- **Un push armado ya no esconde la rama viva** (caso 691). Una comilla abierta antes del `git push`, un patrón
+  `extglob` o una opción después de `--` dejaban pasar `main` con `allowPush`.
+- **Un `--all` sin remoto va al remoto que git resuelve** (caso 694), con `pushRemote` o `pushDefault`, y no a `origin`:
+  así el guard del árbol de tareas lo reconoce.
+- **Un valor entre comillas con espacios se lee como una palabra** (caso 695). `git push -o "ci.skip now" origin
+  feat/x` pedía aprobar `push now origin`; ahora se confirma con la orden de la persona como cualquier push.
 - **El paso 2 de `planning/QA.md` nombra las entradas una sola vez** (caso 688). La lista de arriba decía «el job» y
   la de la excepción de una biblioteca, «el comando»; un worker o un CLI caían en una y no en la otra. Ahora la de
   arriba trae las cuatro y la excepción remite a ella. Baja a cada instancia con `upgrade`.
