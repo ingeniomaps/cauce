@@ -158,7 +158,7 @@ lo hacía un subagente, tu confirmación le llega igual; un pedido tuyo que lo n
 para el agente con el que hablás.
 
 **Sin chat, la salida de todos ellos es la misma**: escribir en `planning/.ops-approval` las rutas que
-autorizás, una por línea, con `#` para lo que no sea una ruta. En sidecar es el `planning/` de la
+autorizás, una por línea, y un comentario en su propia línea, empezando con `#`. En sidecar es el `planning/` de la
 instancia y no una carpeta al lado de tus proyectos; el bloqueo dice la ruta exacta. Es un solo archivo
 para todos los guards, porque lo que escribís son rutas y quién las mira lo decide qué guard esté
 juzgando esa ruta. Cada ruta va entera, como la nombra el bloqueo, para que valga en el repositorio que

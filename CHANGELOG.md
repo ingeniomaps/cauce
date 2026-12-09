@@ -430,6 +430,14 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **Lo que el bloqueo manda pegar en `.ops-approval` destraba también un comando con `#`** (caso 676). El archivo
+  cortaba como comentario todo lo que seguía a un `#`, y la línea pegada de un comando que lo traía —un comentario al
+  final, una URL, un argumento entre comillas— no coincidía y volvía a frenar. Ahora comentario es sólo la línea que
+  empieza con `#`. Una ruta, un push o una línea con su lugar seguidos de una nota —un ` #` con un blanco delante,
+  como en el shell— dejan de aprobar, y `check` los nombra: el comentario va en su propia línea. Un comando sin lugar escrito a mano con una nota tampoco aprueba ya el
+  comando sin ella, y ése `check` en general no lo nombra, porque no se distingue del `#` propio del comando. Por lo
+  mismo, `ops-config` ofrece ahora la línea para pegar de un valor con `#`, que antes mandaba a confirmar en el chat,
+  y editar la nota al final de una línea aprobada cuenta como escribir una línea nueva, que se confirma.
 - **El QA de `/autobuild` sigue `planning/QA.md`** (caso 670). Su pedido no lo nombraba y el preámbulo le dice que no
   relea `PROTOCOL.md`, que era lo único que lo citaba, así que el tipo de evidencia por criterio y la salida entera con
   su comando no le llegaban. Ahora el pedido lo nombra y cita sus pasos por título, y la entrada de `done/` conserva el tipo de evidencia de cada
