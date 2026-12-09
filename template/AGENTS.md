@@ -66,7 +66,7 @@ empresas, y repetir esa investigación en cada instalación produciría la misma
 una peor. `learn` sobre uno de ellos falla y te dice dónde va lo que sí es tuyo.
 
 Los cargos **propios** son otra cosa: nadie más los va a investigar. Su ciclo es el mismo y corre por
-comando, sin cron —activarlo en tu repositorio es decisión tuya—:
+comando, o cada mes en GitHub Actions si lo activás:
 
 ```bash
 node tools/ops.js agents list --own          # sólo los tuyos, sin los del catálogo
@@ -76,6 +76,16 @@ node tools/ops.js learn <slug>               # arma el informe de investigación
 /agent-promote <slug>                        # lo aplica, registra y manda a verificar
 /agent-eval <slug>                           # corre sus casos adversariales contra el contrato nuevo
 ```
+
+Para que corra solo, poné `"learningWorkflow": true` en `runner` de `ops.config.json` y reinstalá el runner:
+`automation install` escribe `.github/workflows/cauce-learning.yml`. El 24 de cada mes investiga cada cargo
+propio y abre un pull request con su informe y, si recomienda un cambio, su propuesta. El cuerpo del PR dice si hay
+algo que firmar: cuando lo hay, firmás «Aprobación humana» ahí, mergeás y corrés `/agent-promote`. Gasta la credencial de Claude que cargues en los secretos del repositorio
+(`CLAUDE_CODE_OAUTH_TOKEN` o `ANTHROPIC_API_KEY`), y sin cargos propios o sin credencial no llama a ningún
+modelo. GitHub tiene que dejar que Actions abra pull requests (Settings → Actions → General), y el CI de ese PR
+espera a que alguien lo autorice. El archivo es de Cauce y se reemplaza al reinstalar: si lo editás, deja de
+actualizarse y apagar la clave ya no lo retira; lo tuyo va en otro workflow. Que Dependabot suba la versión de una
+acción no cuenta como edición. Apagar la clave y reinstalar retira el que no tocaste.
 
 Un cargo propio puede declarar en `learning/AUTOMATION.md` qué debe investigar y con qué frecuencia.
 Si su profesión no existe fuera de tu empresa, sus fuentes son internas: lo que aprende sale de sus

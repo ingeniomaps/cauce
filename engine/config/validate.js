@@ -63,7 +63,7 @@ const CONFIG_KEYS = ['$schema', 'cauceVersion', 'project', 'mode', 'workspaceRoo
   'mcpSandbox', 'mcpReads', 'tasks']
 const RUNNER_BOOLEANS = ['humanCheckpointBetweenMilestones', 'commitPerTask', 'allowPush']
 const RUNNER_KEYS = ['maxTaskHours', 'pushToLiveBranches', 'liveBranches', 'gateTimeoutMinutes', 'gateMinFreeMb',
-  'commitToLiveBranch', 'allowAiSignature', 'milestoneReview', ...RUNNER_BOOLEANS]
+  'commitToLiveBranch', 'allowAiSignature', 'milestoneReview', 'learningWorkflow', ...RUNNER_BOOLEANS]
 
 function validateOpsConfig(config) {
   const errors = []
@@ -372,6 +372,9 @@ function validateRunner(runner, errors) {
   }
   if (runner.milestoneReview !== undefined && typeof runner.milestoneReview !== 'boolean') {
     errors.push('ops.config.json: runner.milestoneReview debe ser boolean')
+  }
+  if (runner.learningWorkflow !== undefined && typeof runner.learningWorkflow !== 'boolean') {
+    errors.push('ops.config.json: runner.learningWorkflow debe ser boolean')
   }
   if (runner.allowAiSignature !== undefined && typeof runner.allowAiSignature !== 'boolean') {
     errors.push('ops.config.json: runner.allowAiSignature debe ser boolean')

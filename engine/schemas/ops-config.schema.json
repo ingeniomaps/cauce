@@ -163,6 +163,9 @@
         "milestoneReview": {
           "type": "boolean"
         },
+        "learningWorkflow": {
+          "type": "boolean"
+        },
         "commitPerTask": {
           "type": "boolean"
         },

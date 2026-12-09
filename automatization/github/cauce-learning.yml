@@ -1,0 +1,390 @@
+name: Cauce learning
+
+# El ciclo mensual de los cargos propios de esta instancia (caso 677): cada uno investiga lo que publicaron sus
+# fuentes y abre un pull request con su informe y, si recomienda un cambio, su propuesta. Cuando hay algo que
+# firmar, el cuerpo del PR lo dice: una persona firma «Aprobación humana», mergea y corre `/agent-promote <cargo>`.
+# Los cargos del catálogo no entran: ésos los investiga Cauce y llegan con `upgrade`.
+#
+# Corre con la credencial de Claude de este repositorio —el secreto CLAUDE_CODE_OAUTH_TOKEN o ANTHROPIC_API_KEY— y
+# gasta ese presupuesto. Sin cargos propios, o sin credencial, termina sin llamar a ningún modelo. Para que el job
+# pueda abrir el PR, «Allow GitHub Actions to create and approve pull requests» tiene que estar prendido en
+# Settings → Actions → General. El CI de un PR que abre el bot espera a que alguien lo autorice.
+#
+# Ningún job que llama a un modelo puede escribir en el repositorio: investigar y proponer corren con `contents: read`
+# y sin la credencial de push en disco, porque lo que el modelo lee de la web puede traer instrucciones. Lo que
+# producen viaja como artifact al job que publica, que no llama a ningún modelo.
+
+on:
+  schedule:
+    - cron: '17 13 24 * *'
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: 'Slug de un cargo propio. Vacío corre todos.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# Dos corridas empujarían la misma rama y la segunda fallaría al publicar.
+concurrency:
+  group: cauce-learning
+  cancel-in-progress: false
+
+env:
+  # La misma versión que usa el ciclo del toolkit; una prueba de Cauce las compara.
+  CLAUDE_CODE_VERSION: 2.1.233
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      agents: ${{ steps.list.outputs.agents }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Cada cargo viaja con su carpeta, que es lo que los jobs siguientes necesitan para encontrar su informe.
+      - name: List own roles
+        id: list
+        env:
+          AGENT: ${{ inputs.agent }}
+          OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          APIKEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          agents="$(node tools/ops.js agents list . --own --json | node -e '
+            let s = ""
+            process.stdin.on("data", (d) => { s += d }).on("end", () => {
+              const wanted = process.env.AGENT
+              const own = JSON.parse(s).filter((one) => one.type === "roles")
+              if (wanted && !own.some((one) => one.slug === wanted)) {
+                const names = own.map((one) => one.slug).join(", ") || "no hay ninguno"
+                console.error(`${wanted} no es un cargo propio de esta instancia: ${names}`)
+                process.exit(1)
+              }
+              const picked = own.filter((one) => !wanted || one.slug === wanted)
+              console.log(JSON.stringify(picked.map((one) => ({ slug: one.slug, dir: one.path }))))
+            })')"
+          if [ "$agents" = "[]" ]; then
+            echo "::notice title=Sin cargos propios::No hay nada que aprender: los del catálogo los investiga Cauce."
+          elif [ -z "$OAUTH" ] && [ -z "$APIKEY" ]; then
+            echo "::warning title=Sin credencial::Cargá CLAUDE_CODE_OAUTH_TOKEN o ANTHROPIC_API_KEY en los secretos."
+            agents="[]"
+          fi
+          echo "agents=$agents" >> "$GITHUB_OUTPUT"
+
+  research:
+    needs: discover
+    if: needs.discover.outputs.agents != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        agent: ${{ fromJSON(needs.discover.outputs.agents) }}
+    steps:
+      # Historia entera: `evaluate` fecha el contrato con `git log` del SKILL.md.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Claude Code
+        run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+
+      # La ruta sale de lo que `learn` dice haber creado: recalcular la fecha después daría otro día si la corrida
+      # cruza la medianoche UTC.
+      - name: Prepare report
+        id: prepare
+        env:
+          AGENT: ${{ matrix.agent.slug }}
+        run: |
+          created="$(node tools/ops.js learn "$AGENT")"
+          printf '%s\n' "$created"
+          named="$(printf '%s\n' "$created" | sed -n 's/^[+=] //p' | head -1)"
+          if [ -z "$named" ]; then
+            echo "learn no nombró el informe de $AGENT." >&2
+            exit 1
+          fi
+          echo "report=$named" >> "$GITHUB_OUTPUT"
+
+      # La suscripción primero y la API key de respaldo, cada una exportada sola: con las dos puestas, `-p` usa la
+      # key y se pagaría por token sin que nada lo dijera.
+      - name: Research
+        env:
+          AGENT: ${{ matrix.agent.slug }}
+          OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          APIKEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          prompt="Leé el learning/AUTOMATION.md del cargo $AGENT y ejecutá exactamente lo que declara. El informe de esta corrida ya está creado y vacío: completalo. Cubrí todo lo que tus fuentes publicaron desde tu informe anterior —el más reciente de learning/reports/—, no sólo lo último. El entorno es Node $(node -v) y npm $(npm -v). Cada afirmación necesita enlace, fecha y versión; lo que no puedas corroborar va a Preguntas abiertas. Contestá el campo 'propone' del frontmatter con 'si' o con 'no' y dejá 'status: draft' como está. El único archivo que escribís es ese informe."
+          # Sin permisos declarados, `claude -p` no puede buscar ni correr nada y devuelve el informe vacío.
+          TOOLS=(--allowedTools WebSearch WebFetch Read Glob Grep Edit Write
+            'Bash(make agent-learn *)' 'Bash(make agent-evaluate *)'
+            'Bash(node tools/ops.js learn *)' 'Bash(node tools/ops.js evaluate *)')
+          if [ -n "$OAUTH" ]; then
+            echo "Credencial: suscripción (CLAUDE_CODE_OAUTH_TOKEN)."
+            if env -u ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN="$OAUTH" claude -p "$prompt" "${TOOLS[@]}"; then
+              exit 0
+            fi
+            if [ -z "$APIKEY" ]; then exit 1; fi
+            echo "La suscripción falló; reintento con ANTHROPIC_API_KEY, que se factura por token." >&2
+          fi
+          env -u CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY="$APIKEY" claude -p "$prompt" "${TOOLS[@]}"
+
+      # Lo que se publica es el informe y nada más, y vacío no sale: una propuesta construida sobre él consolidaría
+      # un insumo que no existe.
+      - name: Check report
+        env:
+          AGENT: ${{ matrix.agent.slug }}
+          REPORT: ${{ steps.prepare.outputs.report }}
+        run: |
+          others="$(git status --porcelain --untracked-files=all | sed 's/^...//' | grep -vxF "$REPORT" || true)"
+          if [ -n "$others" ]; then
+            echo "Se esperaba sólo el informe de $AGENT, y la investigación tocó además:" >&2
+            printf '%s\n' "$others" >&2
+            exit 1
+          fi
+          for section in 'Fuentes consultadas' 'Hallazgos'; do
+            lines="$(awk -v s="## $section" '
+              index($0, s) == 1 { on = 1; next } on && /^## / { exit } on && NF { print }
+            ' "$REPORT" | grep -v '^<!--' | grep -cv '^\s*$' || true)"
+            if [ "$lines" -eq 0 ]; then
+              echo "El informe de $AGENT quedó sin contenido en «$section»: mirá el paso «Research»." >&2
+              exit 1
+            fi
+          done
+          grep -qx '## Recomendación' "$REPORT" || { echo "Falta «## Recomendación» tal cual." >&2; exit 1; }
+          grep -qx 'status: draft' "$REPORT" || { echo "El informe no volvió con «status: draft»." >&2; exit 1; }
+          grep -qxE 'propone: (si|no)' "$REPORT" || { echo "«propone» no dice si ni no." >&2; exit 1; }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-${{ matrix.agent.slug }}
+          path: ${{ steps.prepare.outputs.report }}
+          retention-days: 7
+
+  propose:
+    needs: [discover, research]
+    if: ${{ !cancelled() && needs.discover.result == 'success' && needs.discover.outputs.agents != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        agent: ${{ fromJSON(needs.discover.outputs.agents) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Sin informe de este cargo —su investigación falló— no hay nada que proponer ni que publicar.
+      - id: fetch
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: report-${{ matrix.agent.slug }}
+          path: ${{ matrix.agent.dir }}/learning/reports
+      - if: steps.fetch.outcome == 'success'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.fetch.outcome == 'success'
+        run: npm ci
+
+      # El contrato del cargo tiene que estar en pie antes de proponerle un cambio.
+      - name: Validate role
+        if: steps.fetch.outcome == 'success'
+        env:
+          AGENT: ${{ matrix.agent.slug }}
+        run: node tools/ops.js evaluate "$AGENT"
+
+      - name: Compose proposal
+        id: proposal
+        if: steps.fetch.outcome == 'success'
+        env:
+          AGENT: ${{ matrix.agent.slug }}
+        run: |
+          set -o pipefail
+          node tools/ops.js learn "$AGENT" --proposal | tee "$RUNNER_TEMP/proposal.txt"
+          if grep -q 'sin cambio decidido' "$RUNNER_TEMP/proposal.txt"; then
+            echo "file=$(sed -n 's/^[+=] //p' "$RUNNER_TEMP/proposal.txt" | head -1)" >> "$GITHUB_OUTPUT"
+          fi
+
+      # El cambio concreto lo escribe `/agent-propose`, el mismo recorrido que se corre a mano, renderizado desde el
+      # paquete: lo instalado en `.claude/workflows/` lleva rutas de la máquina que lo instaló, y en sidecar ni está.
+      # Si falla, la propuesta queda «por definir» y el PR lo dice en vez de pedir una firma.
+      - name: Write the concrete change
+        if: steps.proposal.outputs.file != ''
+        continue-on-error: true
+        env:
+          AGENT: ${{ matrix.agent.slug }}
+          OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          APIKEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '1500000'
+        run: |
+          npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+          mkdir -p .claude/workflows
+          node -e '
+            const path = require("node:path"), fs = require("node:fs")
+            const engine = path.dirname(require.resolve("@ingeniomaps/cauce/engine/automation"))
+            const { render, packagedAutomation } = require(path.join(engine, "runners"))
+            const root = process.cwd(), auto = packagedAutomation(root)
+            const out = render(path.join(auto, "workflows", "agent-propose.js"), "", auto, root)
+            if (out.includes("{{INCLUDE:")) throw new Error("agent-propose: quedaron includes sin expandir")
+            fs.writeFileSync(".claude/workflows/agent-propose.js", out)
+          '
+          propose() {
+            "$@" --permission-mode acceptEdits --allowedTools 'Workflow' 'Read' 'Glob' 'Grep' 'Edit' 'Write' \
+              -p "/agent-propose $AGENT"
+          }
+          if [ -n "$OAUTH" ]; then
+            if propose env -u ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN="$OAUTH" claude; then exit 0; fi
+            if [ -z "$APIKEY" ]; then exit 1; fi
+            echo "La suscripción falló; reintento con ANTHROPIC_API_KEY, que se factura por token." >&2
+          fi
+          propose env -u CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY="$APIKEY" claude
+
+      # Una propuesta que concluye que el contrato no cambia no le pide firma a nadie: se archiva con su razón.
+      - name: Archive when nothing changes
+        if: steps.proposal.outputs.file != ''
+        env:
+          AGENT: ${{ matrix.agent.slug }}
+          FILE: ${{ steps.proposal.outputs.file }}
+          CAUCE_OWNER: agent-propose (github-actions[bot])
+        run: |
+          if awk 'NR==1 && /^---$/ {f=1; next} f && /^---$/ {exit} f' "$FILE" | grep -qx 'cambia: no'; then
+            node tools/ops.js learn "$AGENT" --archived --period "$(basename "$FILE" .md)" \
+              --reason "agent-propose concluyó que el contrato no cambia; el porqué está en «Cambio propuesto»."
+          fi
+
+      # Viajan `learning/` y el sello de las corridas de evaluación que la propuesta consumió (sin él, vuelven como
+      # hallazgos el mes siguiente). Sale aunque un paso de arriba haya fallado: el informe ya está hecho, y el PR
+      # dice en qué quedó la propuesta.
+      - if: always() && steps.fetch.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: learning-${{ matrix.agent.slug }}
+          path: |
+            ${{ matrix.agent.dir }}/learning
+            ${{ matrix.agent.dir }}/evaluations/results
+          retention-days: 7
+
+  publish:
+    needs: [discover, propose]
+    if: ${{ !cancelled() && needs.discover.result == 'success' && needs.discover.outputs.agents != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: ${{ fromJSON(needs.discover.outputs.agents) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: fetch
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: learning-${{ matrix.agent.slug }}
+          path: ${{ matrix.agent.dir }}
+      # Sin caché: éste es el job que escribe, y no restaura nada que otro job haya podido dejar.
+      - if: steps.fetch.outcome == 'success'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - if: steps.fetch.outcome == 'success'
+        run: npm ci
+
+      - name: Open pull request
+        if: steps.fetch.outcome == 'success'
+        env:
+          AGENT: ${{ matrix.agent.slug }}
+          DIR: ${{ matrix.agent.dir }}
+          BASE: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="cauce-learning/$AGENT-$(date -u +%Y-%m)"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "Ya existe $branch: resolvé su PR, o borrá la rama, antes de relanzar este mes." >&2
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add -- "$DIR/learning"
+          if [ -d "$DIR/evaluations/results" ]; then git add -- "$DIR/evaluations/results"; fi
+          others="$(git status --porcelain --untracked-files=all | grep -v '^[AM] ' || true)"
+          if [ -n "$others" ]; then
+            echo "Quedó algo fuera de $DIR/learning y $DIR/evaluations/results; no se publica:" >&2
+            printf '%s\n' "$others" >&2
+            exit 1
+          fi
+          # Qué le pide el PR a quien lo revisa, según lo que trae este diff. Más de una propuesta no se publica, ni una
+          # cuya «Aprobación humana» no quede como la escriben `learn --proposal` o `learn --archived`: la firma la
+          # escribe una persona, nunca el modelo, y buscar la forma firmada dejaría pasar cualquier variante que un
+          # modelo lea igual como firma.
+          state="$(git diff --cached --name-only -- "$DIR/learning" | node -e '
+            const fs = require("node:fs")
+            const LF = require("@ingeniomaps/cauce/engine/agents/learning-files")
+            const files = fs.readFileSync(0, "utf8").split("\n").filter(Boolean)
+            const proposals = files.filter((one) => one.includes("/learning/proposals/"))
+            const asked = files.filter((one) => one.includes("/learning/reports/"))
+              .some((one) => /^propone:[ \t]*si[ \t]*$/m.test(fs.readFileSync(one, "utf8")))
+            if (proposals.length > 1) {
+              console.error(`Se esperaba una sola propuesta en el diff, y vinieron: ${proposals.join(", ")}`)
+              process.exit(1)
+            }
+            const [file] = proposals
+            const text = file ? fs.readFileSync(file, "utf8") : ""
+            const archived = LF.proposalState(text) === "archived"
+            // El tramo que lee el sello (`LF.approval`), con un solo título que lo nombre: agent-promote es un modelo que
+            // lee «la sección», y con dos no hay forma de saber cuál toma. Cuenta la línea que la nombra con `#`, `**`
+            // o `__` delante, con las dos palabras solas, o subrayada como título setext; la prosa, no.
+            const heads = text.match(new RegExp("^[ \\t]*(?:(?:#+|\\*\\*|__)[ \\t]*aprobaci[oó]n\\s+humana"
+              + "|aprobaci[oó]n\\s+humana[ \\t*_:]*$|.*aprobaci[oó]n\\s+humana.*\\n[ \\t]*(?:=+|-+)[ \\t]*$)", "gim")) || []
+            const tail = LF.approval(text).trim()
+            const blankForm = "## Aprobación humana\n\n- Estado: pendiente\n- Responsable: por definir\n- Fecha: por definir"
+            const untouched = heads.length === 1 && (archived
+              ? tail.startsWith("## Aprobación humana\n") && /^- Estado: archivada$/m.test(tail) && !/aprobad/i.test(tail)
+              : tail === blankForm)
+            if (file && !untouched) {
+              console.error(`${file} no trae «Aprobación humana» como la deja learn: no se publica.`)
+              process.exit(1)
+            }
+            const front = (text.match(/^---\n([\s\S]*?)\n---/) || [])[1] || ""
+            console.log(!file ? (asked ? "missing" : "none")
+              : archived ? "archived"
+                : /^cambia: no$/m.test(front) ? "unarchived"
+                  : LF.blankProposal(file) ? "blank" : "pending")
+          ')"
+          case "$state" in
+            pending) ask="Trae una propuesta: firmá «Aprobación humana» en ella antes de mergear y después corré /agent-promote $AGENT." ;;
+            blank) ask="La propuesta quedó por definir —el paso que la escribe falló o no decidió nada—: no la firmes. Corré /agent-propose $AGENT a mano sobre esta rama." ;;
+            archived) ask="La propuesta concluyó que el contrato no cambia y quedó archivada: no hay nada que firmar." ;;
+            unarchived) ask="La propuesta concluyó que el contrato no cambia pero no se archivó: no la firmes; mirá el job propose." ;;
+            missing) ask="El informe recomienda un cambio y no trae propuesta: el período ya tenía una abierta, o falló el job propose. No hay nada que firmar en este PR." ;;
+            *) ask="El informe no trae recomendación: no hay propuesta ni nada que firmar." ;;
+          esac
+          # Lo que el ciclo no suele tocar —el AUTOMATION.md que guía la investigación siguiente, por ejemplo— se nombra.
+          extra="$(git diff --cached --name-only | grep -vE '/learning/(reports|proposals)/|/learning/HISTORY\.md$|/evaluations/results/' || true)"
+          if [ -n "$extra" ]; then ask="$ask Además toca, y conviene mirarlo: $(printf '%s' "$extra" | paste -sd ' ')."; fi
+          git commit -q -m "chore(learning): $AGENT research for $(date -u +%Y-%m)"
+          git push origin "$branch"
+          gh pr create --base "$BASE" --head "$branch" --title "Aprendizaje de $AGENT ($(date -u +%Y-%m))" \
+            --body "El informe de investigación de $AGENT de este mes. $ask"

@@ -18,6 +18,17 @@ diseño — eso vive en el commit y en el código.
 
 ### Agregado
 
+- **Una instancia puede correr cada mes el aprendizaje de sus cargos propios** (caso 677). Con
+  `"learningWorkflow": true` en `runner`, `automation install` escribe `.github/workflows/cauce-learning.yml` en el
+  repositorio de la instancia —también en sidecar, donde el runner se instala en la carpeta de arriba—. El 24 de cada
+  mes, cada cargo propio investiga y abre un pull request con su informe y, si recomienda un cambio, la propuesta que
+  firma una persona; los del catálogo no entran. Corre con la credencial de Claude de los secretos del repositorio, y sin cargos
+  propios o sin credencial no llama a ningún modelo. Los jobs que llaman al modelo no pueden escribir en el
+  repositorio; publica otro, que no llama a ninguno. El PR pide la firma sólo si la propuesta decide un cambio. El
+  archivo se reemplaza al reinstalar, salvo que se lo haya editado o que uno ajeno tenga ese nombre —que Dependabot
+  suba la versión de una acción no cuenta como edición—, y apagar la clave retira el generado. Prenderla pasa por el
+  guard de claves.
+
 - **Una acción humana se le puede asignar a un equipo** (caso 685). `for:` acepta el nombre de un equipo del registro,
   y quien está en él la ve en `ops context` como «para vos, como <equipo>». Sin `for`, la que vive en el `human/` de un
   equipo es de ese equipo, y `context --json` la trae con ese `for`; la de `global/human/` sigue sin asignado. `check`
