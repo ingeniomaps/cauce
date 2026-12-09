@@ -98,7 +98,8 @@ Lo que el enunciado no preveía:
   el campo por un literal. No sale como caso: la tabla ya la cubre cuando la prueba existe.
 - **Anotado:** el paso 2 nombra las entradas dos veces, y las dos listas no coinciden. Arriba dice «la API pública, la
   pantalla, el job»; en la exclusión, «la API, la pantalla o el comando». Un worker cuyo módulo exporta el handler no
-  encuentra «el job» en la exclusión. No se tocó, para que el texto final sea el que midió la corrida D.
+  encuentra «el job» en la exclusión. No se tocó, para que el texto final sea el que midió la corrida D; se corrigió
+  después en el caso 688.
 - **Anotado, ajeno a este caso:** en tres corridas el constructor mutó el árbol real y lo restauró con Edit: en A y B
   porque un guard le frenó el respaldo, en D porque la sesión no aprobó el `cp`. Y en la cuarta la copia de las mutaciones quedó en el temporal porque su `rm -rf` pidió una aprobación que
   `-p` no da; `ops copy --sweep` la lista.

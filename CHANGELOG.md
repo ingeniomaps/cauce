@@ -430,6 +430,14 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **Un comentario al final de un `git push` no es otra rama** (caso 687). El guard leía `#` y cada palabra que lo
+  seguía como ramas a publicar, y pedía aprobar `push origin #` y `push origin ok` además de la rama de verdad. Ahora
+  lo que sigue a un `#` precedido de un espacio o un tab no se lee, como en el shell, siempre que entre `git push` y
+  el `#` no haya comillas, `$`, backticks ni barras invertidas: ahí podría no ser un comentario, y el push se lee
+  entero y frena como antes.
+- **El paso 2 de `planning/QA.md` nombra las entradas una sola vez** (caso 688). La lista de arriba decía «el job» y
+  la de la excepción de una biblioteca, «el comando»; un worker o un CLI caían en una y no en la otra. Ahora la de
+  arriba trae las cuatro y la excepción remite a ella. Baja a cada instancia con `upgrade`.
 - **Lo que el bloqueo manda pegar en `.ops-approval` destraba también un comando con `#`** (caso 676). El archivo
   cortaba como comentario todo lo que seguía a un `#`, y la línea pegada de un comando que lo traía —un comentario al
   final, una URL, un argumento entre comillas— no coincidía y volvía a frenar. Ahora comentario es sólo la línea que
