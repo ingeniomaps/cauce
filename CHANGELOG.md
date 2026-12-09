@@ -435,6 +435,9 @@ diseño — eso vive en el commit y en el código.
   lo que sigue a un `#` precedido de un espacio o un tab no se lee, como en el shell, siempre que entre `git push` y
   el `#` no haya comillas, `$`, backticks ni barras invertidas: ahí podría no ser un comentario, y el push se lee
   entero y frena como antes.
+- **Un valor con espacio ya no esconde un push al árbol de tareas** (caso 689). Con `allowPush`, `git push -o 'a b'
+  origin tasks` publicaba a mano la rama del árbol: el guard unía las palabras que el shell ya había leído y las volvía
+  a partir, y `b` salía como el remoto. Ahora las lee como están, y el remoto de un `--all` salta el valor de `-o`.
 - **El paso 2 de `planning/QA.md` nombra las entradas una sola vez** (caso 688). La lista de arriba decía «el job» y
   la de la excepción de una biblioteca, «el comando»; un worker o un CLI caían en una y no en la otra. Ahora la de
   arriba trae las cuatro y la excepción remite a ella. Baja a cada instancia con `upgrade`.
