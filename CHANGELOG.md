@@ -438,6 +438,11 @@ diseño — eso vive en el commit y en el código.
 - **Un valor con espacio ya no esconde un push al árbol de tareas** (caso 689). Con `allowPush`, `git push -o 'a b'
   origin tasks` publicaba a mano la rama del árbol: el guard unía las palabras que el shell ya había leído y las volvía
   a partir, y `b` salía como el remoto. Ahora las lee como están, y el remoto de un `--all` salta el valor de `-o`.
+- **Dos banderas con valor ya no corren el remoto de un push** (caso 690). Con `allowPush`, `git push
+  --recurse-submodules check origin tasks` y `git push -uo ci origin tasks` publicaban a mano la rama del árbol de
+  tareas: el valor se leía como el remoto. Ahora se saltea el de `--recurse-submodules` y el de una `-o` al final de
+  banderas cortas juntas, y una opción larga abreviada se lee como la que git entiende: con `allowPush`, `git push
+  --al origin` publicaba todas las ramas sin que nada lo frenara.
 - **El paso 2 de `planning/QA.md` nombra las entradas una sola vez** (caso 688). La lista de arriba decía «el job» y
   la de la excepción de una biblioteca, «el comando»; un worker o un CLI caían en una y no en la otra. Ahora la de
   arriba trae las cuatro y la excepción remite a ella. Baja a cada instancia con `upgrade`.
