@@ -15,8 +15,10 @@ persona como «subí feat/x a origin», frena y pide aprobar `push now origin` y
 ## Resumen
 
 `destinationsOf` (`engine/hooks/push.js`) parte el texto crudo por espacios. Un valor entre comillas con espacios
-queda en dos palabras: `-o` salta `"ci.skip` y `now"` sale como el remoto. Frena siempre, así que no publica nada que no
-debía: es un freno falso, y ofrece ítems sin sentido.
+queda en dos palabras: `-o` salta `"ci.skip` y `now"` sale como el remoto. Sin `allowPush` frena y ofrece ítems sin
+sentido: es un freno falso. Con `allowPush` pasa, leyendo `now` como el remoto, y no publica nada que no debía: git
+recibe `feat/x`, y una rama viva sigue apareciendo como palabra y frena (`-o "ci.skip now" origin main` frenaba
+nombrando `now main`).
 
 Es la mitad del caso 689 que quedó afuera: ahí se arregló el argv ya leído de `tree-publish`; el texto crudo de
 `publish` se sigue partiendo por espacios.
@@ -46,6 +48,9 @@ Lo que el enunciado no preveía: `-o "merge_request.title=merge into main"` fren
 (tercera revisión).
 
 Probado:
+
+- **El enunciado, contrastado al revisarlo:** con `allowPush`, `-o "ci.skip now" origin feat/x` pasa con los dos
+  motores, y `-o "ci.skip now" origin main` frena en los dos, nombrando `now main` antes y `origin main` ahora.
 
 - **Por la entrada real del hook** (`run.js pre-shell`, banco `sidecar` con `allowPush`, desde `app` en `feat/x`),
   motor `a30266da` contra final, sobre dieciséis comandos: los diez de los casos 691 a 693 pasaban con exit 0 y ahora
