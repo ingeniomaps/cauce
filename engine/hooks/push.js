@@ -91,16 +91,70 @@ function pushTarget(dir, current) {
   return remote && full.startsWith(prefix) ? { remote, branch: full.slice(prefix.length) } : null
 }
 
+// Los pushes de un comando con sus argumentos crudos. Los de afuera de las comillas se buscan con lo entrecomillado
+// tapado: un `;` en un valor no los corta, y un `git push` escrito en una cadena no se come al que sigue a la cadena
+// (casos 696 y 697). Los de adentro de una cadena —`bash -c '…'`, `eval "…"`— los parte otro shell, y llevan `quoted`.
+function pushesOf(command) {
+  const hidden = masked(command)
+  const outer = [...hidden.matchAll(PUSH)].map((match) => {
+    const end = match.index + match[0].length
+    return { index: match.index, args: command.slice(end - match[1].length, end) }
+  })
+  const inner = [...command.matchAll(PUSH)].filter((match) => hidden[match.index] === '\u0000')
+    .map((match) => ({ index: match.index, args: match[1], quoted: true }))
+  return [...outer, ...inner].sort((one, other) => one.index - other.index)
+}
+
 // Lo que sigue a un comentario no le llega a git (caso 687). Se corta sólo si antes del `#` no hay nada que lo pueda
 // esconder —comillas, `$`, backticks, barras—: leer eso como el shell es otro léxico, y un corte de más escondería la
-// rama que se publica. Si lo hay, se lee todo, y lo que no es una rama frena. Tampoco se corta un `git push` escrito
-// dentro de una cadena: el push de verdad puede estar detrás del `#` (caso 691). Sólo sobre el texto crudo: un argv ya
-// leído y unido perdió las comillas, y ahí un `#` puede ser parte de una rama.
-function withoutComment(command, match) {
-  const args = match[1]
+// rama que se publica. Si lo hay, se lee todo, y lo que no es una rama frena. Vale igual para un push escrito en una
+// cadena, cuyo shell corta el `#` de adentro (caso 697), salvo que después del `#` haya un `$` o un backtick: el shell
+// de afuera puede meter ahí un salto de línea, y detrás, otro push. Sólo sobre el texto crudo: un argv ya leído y
+// unido perdió las comillas, y ahí un `#` puede ser parte de una rama.
+function withoutComment({ args, quoted }) {
   const comment = args.search(/(?:^|[ \t])#/)
-  if (comment < 0 || masked(command)[match.index] === '\u0000') return args
+  if (comment < 0 || (quoted && /[$`]/.test(args.slice(comment)))) return args
   return /['"`$\\]/.test(args.slice(0, comment)) ? args : args.slice(0, comment)
+}
+
+// Si un push reescribe historia (R8), leído como git lee sus palabras: un refspec con `+` —también entre comillas—,
+// `--force` en cualquiera de sus formas, o una `f` en banderas cortas juntas antes de la `o`, que toma el resto como
+// valor. Lo que es valor de una opción no fuerza nada: `-o "t=$(date +%s)"` y `-of` (caso 696). Un push que no se lee
+// por palabras —en una cadena, en `"$(…)"`, en el valor de otro— se lee como texto, como antes. Y como texto también
+// la palabra que una sustitución puede partir o empezar —sin comillas, o con sólo comillas vacías o variables delante—,
+// porque lo que produce no está escrito: `$(echo +HEAD):x`, `$P"$(echo +HEAD)":x`.
+const FORCED = String.raw`(?:(?:-[a-zA-Z0-9]*f[a-zA-Z0-9]*|--force(?:-with-lease|-if-includes)?)\b|(?:\\?['"])*\+\S)`
+const FORCE_TEXT = new RegExp(String.raw`^git\s+push\b${SAME_COMMAND}*\s${FORCED}`)
+// Lo mismo dentro de una palabra, que puede ser larga: un tramo de comillas se lee desde su comienzo, y uno de letras,
+// entero y sin retroceder. Con `FORCED` cada intento retrocedía sobre el tramo, y era cuadrático.
+const FORCE_INSIDE = new RegExp(String.raw`(?:^|[\s($\`'"])(?:-(?=[a-zA-Z0-9]*f)(?=([a-zA-Z0-9]*))\1\b`
+  + String.raw`|--force(?:-with-lease|-if-includes)?\b)|(?:^|[\s($\`]|(?<![\\'"])['"])(?:\\?['"])*\+\S`)
+const substituted = (raw) => /[`]|\$\(/.test(masked(raw))
+  || /^(?:''|"|\$\w+|\$\{[^}]*\})*(?:\$\(|`)/.test(raw)
+function forces(command) {
+  const outer = pushesOf(command).filter((push) => !push.quoted)
+  const starts = new Set(outer.map((push) => push.index))
+  const nested = [...command.matchAll(/\bgit\s+push\b/g)]
+    .some((match) => !starts.has(match.index) && FORCE_TEXT.test(command.slice(match.index)))
+  return nested || outer.some((push) => {
+    const raw = push.args.match(WORD) || []
+    return raw.some((word) => substituted(word) && FORCE_INSIDE.test(word)) || forcedWords(raw.map(shellWord))
+  })
+}
+function forcedWords(words) {
+  let ended = false
+  for (let at = 0; at < words.length; at += 1) {
+    const word = words[at]
+    if (ended || !word.startsWith('-')) {
+      if (word.startsWith('+')) return true
+    } else if (word === '--') ended = true
+    else {
+      const long = longOption(word)
+      if (/^--force(?:-with-lease|-if-includes)?(?:=|$)/.test(long) || /^-[a-np-zA-Z0-9]*f/.test(word)) return true
+      if (VALUED.has(long) || SHORT_VALUED_LAST.test(word)) at += 1
+    }
+  }
+  return false
 }
 
 // Las palabras de un push como las parte el shell: una cadena entre comillas con espacios es una sola (caso 695).
@@ -116,11 +170,13 @@ const PATTERN = new RegExp(String.raw`\(|${BRACES.source}`)
 // El `:` que separa origen y destino de un refspec: el último que no está dentro de `${…}` ni de `$(…)`, donde
 // `${B:-main}` lleva el suyo.
 const colonOf = (spec) => spec.replace(/\$\{[^}]*\}|\$\([^)]*\)/g, (inner) => '_'.repeat(inner.length)).lastIndexOf(':')
-// Lo que el shell expande de una palabra cruda: entre comillas simples o tras una barra, nada. De un refspec cuenta
-// sólo el destino: `$c:refs/x` publica a un nombre que está escrito.
+// Lo que el shell expande de una palabra cruda: entre comillas, o tras una barra, ni una llave ni un paréntesis
+// (caso 698); entre comillas simples, tampoco un `$`. De un refspec cuenta sólo el destino: `$c:refs/x` publica a un
+// nombre que está escrito.
 const expanded = (word) => {
   const destination = word.slice(colonOf(word) + 1)
-  return EXPANDS.test(destination.replace(/'[^']*'|\\./g, '')) || PATTERN.test(unquoted(destination))
+  return EXPANDS.test(destination.replace(/'[^']*'|\\./g, ''))
+    || PATTERN.test(unquoted(destination).replace(/\\[\s\S]/g, '__'))
 }
 // Un comodín en el destino de un refspec publica varias ramas, y git no admite `*`, `?` ni `[` en una rama (caso 692).
 const WILDCARD = /[*?[]/
@@ -230,31 +286,45 @@ function stranded(unlisted, input, sure) {
   return why && `${why}. Decile a la persona qué se frenó y esperá.`
 }
 
+// Lo que es la rama viva y lo que puede serlo, nombrados aparte: «main» lo es, y lo que expande el shell, quizá
+// (caso 699).
+const liveNames = (fixed, shifting, every) => [fixed.length && `${fixed.join(', ')}, la rama viva`,
+  every && 'todas las ramas, entre ellas la rama viva',
+  shifting.length && `${shifting.join(', ')}, que expande el shell y puede ser la rama viva`]
+  .filter(Boolean).join(', y ')
+// La salida de lo que expande el shell: no tiene línea que aprobar ni nombre que declarar.
+const WRITTEN = 'escribiendo el remoto y la rama tal cual —`git push origin <rama>`—'
+const AGAIN = ', y ahí se decide como cualquier push'
+
 function liveMessage(live, input, top, sure, why) {
   const lines = sure ? live.filter((to) => to.remote && !to.deletes && !to.expands).map((to) => filedAs(to, top)) : []
-  const names = [...new Set(live.map((to) => (to.every ? 'todas las ramas'
-    : to.expands ? `${to.remote} ${to.branch}, que expande el shell` : to.branch)))].join(', ')
-  const where = sure ? live.filter((to) => to.remote).map((to) => shown(filedAs(to, top))) : []
+  const fixed = [...new Set(live.filter((to) => !to.expands && !to.every).map((to) => to.branch))]
+  const every = live.some((to) => to.every)
+  const shifting = [...new Set(live.filter((to) => to.expands)
+    .map((to) => [to.remote, to.branch].filter(Boolean).join(' ') || 'un destino que el comando no nombra'))]
+  const where = sure ? [...live.filter((to) => !to.expands), ...live.filter((to) => to.expands)]
+    .filter((to) => to.remote).map((to) => shown(filedAs(to, top))) : []
   // Le habla al agente y deja el permiso como cosa de la persona, por lo mismo que `AP.HOW`: medido en
   // una sesión real, con «pegando tal cual» a secas el agente se ofreció a escribirse la aprobación.
   const which = where.length ? ` —${where.join(', ')}—` : ''
-  const maybe = live.some((to) => to.expands) ? 'que puede ser ' : ''
-  // Nombrar en la lista lo que expande el shell no lo habilita: la salida es escribir la rama.
-  const also = live.every((to) => to.expands) ? 'También sale escribiendo el remoto y la rama tal cual —`git push '
-    + 'origin <rama>`—'
-    : 'También lo da ella nombrando la rama en runner.pushToLiveBranches de ops.config.json, que la deja como una '
-      + 'rama de trabajo'
-  return `'git push' publica cambios en ${names}, ${maybe}la rama viva${which}, y requiere una acción humana que acá `
-    + `no se confirma por el chat ni con un clic: ${why} ${also}`
+  // Todas las ramas no se declaran en pushToLiveBranches (`push-destination.js`): cada una sale con su push.
+  const also = fixed.length ? ' También lo da ella nombrando la rama en runner.pushToLiveBranches de ops.config.json, '
+    + 'que la deja como una rama de trabajo'
+    : why.includes('`git push origin <rama>`') ? ''
+      : ` También se puede reintentar ${every ? 'rama por rama, ' : ''}${WRITTEN}${AGAIN}`
+  const rewrite = [fixed.length && every && `Todas las ramas se reintentan rama por rama, ${WRITTEN}${AGAIN}.`,
+    fixed.length && shifting.length && `Lo que expande el shell se reintenta ${WRITTEN}${AGAIN}.`]
+    .filter(Boolean).join(' ')
+  return `'git push' publica cambios en ${liveNames(fixed, shifting, every)}${which}, y requiere una acción humana `
+    + `que acá no se confirma por el chat ni con un clic: ${why}${also}`
     + (lines.length ? `, o pegando ella tal cual en ${AP.where(input)} estas líneas:\n`
-      + lines.map((line) => `  ${line}\n`).join('') : '.')
+      + lines.map((line) => `  ${line}\n`).join('') + rewrite : `${also && '.'}${rewrite && ` ${rewrite}`}`)
 }
 
-// La rama de un ítem `push <remoto> <rama> @ <lugar>`; si algo lo expande el shell, con su remoto, que puede ser lo que
-// expande.
-const nameOf = (item, expanded) => (expanded.has(item)
-  ? `${item.replace(/^push /, '').replace(/ @ .*$/, '')}, que expande el shell`
-  : item.replace(/^push \S+ /, '').replace(/ @ .*$/, ''))
+// La rama de un ítem `push <remoto> <rama> @ <lugar>`, y con su remoto, que puede ser lo que expande, si algo lo
+// expande el shell.
+const nameOf = (item) => item.replace(/^push \S+ /, '').replace(/ @ .*$/, '')
+const fullNameOf = (item) => item.replace(/^push /, '').replace(/ @ .*$/, '')
 
 function workMessage(items, input, sure, lives, expanded = new Set()) {
   // Lo que el shell expande no se aprueba pegando una línea: la línea aprobaría cualquier valor que tome.
@@ -265,24 +335,32 @@ function workMessage(items, input, sure, lives, expanded = new Set()) {
   const held = native ? false : CHAT.hold(input, items)
   const dropped = held ? held.dropped : []
   const chat = held && dropped.length < items.length
+  // Pedirlo por el chat destraba sólo una rama de trabajo con nombre: la viva y lo que expande el shell piden el sí.
+  const orderable = items.some((item) => !lives.has(item))
   const how = (dropped.length ? AP.REFUSED(dropped, input) : '') + (native ? CF.LEAD : chat
     ? 'Decile a la persona qué se frenó y pedile que lo confirme con sus palabras: si lo que contesta es un '
-      + 'sí, reintentá el mismo push y pasa; si duda, pregunta o dice que no, no reintentes. '
-      + 'A una rama de trabajo también pasa si lo pide nombrando el remoto y la rama, como «subí feat/x a origin».'
+      + 'sí, reintentá el mismo push y pasa; si duda, pregunta o dice que no, no reintentes.'
+      + (orderable ? ' A una rama de trabajo también pasa si lo pide nombrando el remoto y la rama, como «subí '
+        + 'feat/x a origin».' : '')
     : 'Lo destraba una persona en el chat: a una rama de trabajo, pidiéndolo con el remoto y la rama.')
+  const rewrite = expanded.size
+    ? ` Lo que expande el shell no tiene línea que aprobar: sale con su sí, o se reintenta ${WRITTEN}.\n` : ''
   const paste = lines.length
     ? `\nSi prefiere aprobarlo a mano, que pegue ella tal cual en ${AP.where(input)} estas líneas:\n`
-      + lines.map((line) => `  ${line}\n`).join('')
-    : sure ? ' Sin remoto y rama que se puedan leer del comando no hay línea que aprobar: nombralos.\n'
-      : ' El comando no deja saber de qué repositorio sale —dos destinos distintos, o uno que el shell expande—, '
+      + lines.map((line) => `  ${line}\n`).join('') + rewrite.trimStart()
+    : !sure ? ' El comando no deja saber de qué repositorio sale —dos destinos distintos, o uno que el shell expande—, '
         + 'así que no hay línea que aprobar: corré cada push por separado, con la ruta escrita.\n'
-  const what = live.length ? ` en ${live.map((item) => nameOf(item, expanded)).join(', ')}, `
-    + `${live.some((item) => expanded.has(item)) ? 'que puede ser ' : ''}la rama viva `
-    + `—${live.map(shown).join(', ')}—,` : ''
-  return `'git push' publica cambios${what} y requiere una acción humana. ${how}${paste}`
-    + (live.length ? 'El permiso permanente para la rama viva es nombrarla en runner.pushToLiveBranches de '
-      + 'ops.config.json' : 'El permiso permanente es runner.allowPush en ops.config.json')
-    + ', y lo decide una persona.'
+      : rewrite || ' Sin remoto y rama que se puedan leer del comando no hay línea que aprobar: nombralos.\n'
+  const fixed = live.filter((item) => !expanded.has(item)).map(nameOf)
+  const shifting = live.filter((item) => expanded.has(item)).map(fullNameOf)
+  const ordered = [...live.filter((item) => !expanded.has(item)), ...live.filter((item) => expanded.has(item))]
+  const what = live.length ? ` en ${liveNames(fixed, shifting)} —${ordered.map(shown).join(', ')}—,` : ''
+  // El permiso permanente que corresponde a lo que se frenó; lo que expande el shell no tiene ninguno.
+  const lasting = fixed.length ? 'El permiso permanente para la rama viva es nombrarla en runner.pushToLiveBranches de '
+    + 'ops.config.json, y lo decide una persona.'
+    : items.every((item) => expanded.has(item)) ? ''
+      : 'El permiso permanente es runner.allowPush en ops.config.json, y lo decide una persona.'
+  return `'git push' publica cambios${what} y requiere una acción humana. ${how}${paste}${lasting}`.trimEnd()
 }
 
 // El rastro de las aprobaciones que publicaron: una línea por push que pasó porque alguien lo autorizó.
@@ -305,7 +383,7 @@ function trail(root, session, entries) {
 const entryOf = (to, via) => ({ remote: to.remote || null, branch: to.branch || null, via })
 
 function publish(input, command) {
-  const pushes = [...command.matchAll(PUSH)]
+  const pushes = pushesOf(command)
   if (!pushes.length) return
   if (input.agent_id) block(SUBAGENT)
   // El repositorio sale del comando como llegó: `command` ya no trae el `-C` —lo saca `withoutGitGlobals`—, y sin
@@ -318,7 +396,7 @@ function publish(input, command) {
   const listed = new Set(Array.isArray(runner.pushToLiveBranches) ? runner.pushToLiveBranches : [])
   const filed = new Set(root ? AP.read(root) : [])
   const live = liveBranches(dir, root)
-  const destinations = pushes.flatMap((match) => destinationsOf(withoutComment(command, match), dir))
+  const destinations = pushes.flatMap((push) => destinationsOf(withoutComment(push), dir))
   const decided = decide(destinations, { sure, live, listed, filed, allowPush: runner.allowPush === true,
     keyOf: (to) => filedAs(to, topOf()) })
   if (decided.reason === 'ilegible') block(UNREADABLE)
@@ -351,4 +429,4 @@ function publish(input, command) {
   ])
 }
 
-module.exports = { publish, liveBranches, destinationsOf }
+module.exports = { publish, liveBranches, destinationsOf, forces }
