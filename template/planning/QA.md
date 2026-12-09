@@ -5,10 +5,10 @@ cómo, paso por paso. El método general —riesgos, oráculos, niveles de prueb
 `qa-engineer`; acá va lo que se olvida en la práctica.
 
 1. **Leer los criterios de la tarea**, uno por uno. El veredicto se da por criterio, no por la tarea entera.
-2. **Elegir el ambiente por donde entra el usuario** del criterio: la API pública, la pantalla, el job. Un
+2. **Elegir el ambiente por donde entra el usuario** del criterio: la API pública, la pantalla, el comando, el job. Un
    atajo interno —llamar a la función, escribir la fila a mano— no prueba lo que el usuario vive. En una biblioteca,
    un paquete cuyo usuario es código que lo importa, la función exportada sí es la entrada. El módulo de un servicio no
-   lo es aunque exporte: su usuario entra por la API, la pantalla o el comando. Si entrar pide
+   lo es aunque exporte: su usuario entra por una de esas entradas. Si entrar pide
    una credencial que no se tiene, se pide o queda como acción humana: fabricarla —firmar un token, sembrar un
    usuario con más permisos— prueba un camino que ningún usuario tiene y deja credenciales sueltas.
 3. **Comprobar que el cambio está ahí.** Antes de probar, que el commit de la entrega esté en lo que corre ese
