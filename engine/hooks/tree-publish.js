@@ -69,9 +69,11 @@ function gitCall({ rest, base, env }) {
 
 // Si un destino de push es el de la clave: su remoto lleva al repositorio de `tasks.repo` y su rama es la de la clave,
 // o son todas. Un remoto que no se resuelve no lo es: desde afuera del árbol, lo que no se sabe sigue al guard de push.
+// Lo que el shell expande puede ser la rama de la clave, o su remoto (caso 692).
 function toKey(to, dir, key, instance) {
-  if (!to.every && to.branch !== key.branch) return false
+  if (!to.every && !to.expands && to.branch !== key.branch) return false
   if (!to.remote) return false
+  if (/[$`]/.test(to.remote)) return true
   const named = spawnSync('git', ['-C', dir, 'remote', 'get-url', '--push', to.remote], { encoding: 'utf8' })
   const url = named.status === 0 ? named.stdout.trim() : to.remote
   return local(url) && local(key.repo) ? realOf(path.resolve(dir, url)) === realOf(path.resolve(instance, key.repo))
@@ -117,10 +119,16 @@ function treePublish(input) {
         + (call.sub === 'push' ? '' : UNDO))
     }
     if (call.sub !== 'push' || !call.dir) continue
-    // `--all` y `--mirror` sin remoto escrito publican a `origin`.
+    // `--all` y `--mirror` sin remoto de publicación resuelto publican a `origin`.
     const outward = destinationsOf(call.args, call.dir)
       .map((to) => (to.every ? { ...to, remote: to.pushedTo || 'origin' } : to))
       .find((to) => toKey(to, call.dir, key, root))
+    // Lo que expande el shell puede no ser la clave: el agente lo sale escribiendo la rama (caso 692).
+    if (outward && outward.expands) {
+      block(`'git push' nombra la rama o el remoto con algo que el shell expande, y puede ser ${key.branch} del árbol `
+        + `de tareas. Escribí la rama tal cual —\`git push origin <rama>\`— y reintentá; si es ${key.branch}, `
+        + 'lo publica ops tasks sync --now.')
+    }
     if (outward) {
       block(`'git push' publica ${outward.every ? 'todas las ramas, entre ellas' : 'la rama'} ${key.branch} del árbol `
         + `de tareas, aunque salga de ${call.dir}. ${TO_SYNC}`)

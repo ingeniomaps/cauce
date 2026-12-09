@@ -94,12 +94,30 @@ test('en sidecar, un push de la instancia a la rama del árbol frena; a su rama,
     // Caso 690: el valor de `--recurse-submodules`, o el de la `o` al final de banderas cortas juntas, no es el remoto.
     'git push --recurse-submodules check origin tasks', 'git push -uo ci origin tasks',
     'git push -quo ci origin tasks', 'git push -ouo origin tasks', 'git push --recurse check origin tasks',
-    'git push --push ci origin tasks', 'git push --al origin', 'git push --mir origin']) {
+    'git push --push ci origin tasks', 'git push --al origin', 'git push --mir origin', 'git push --all $R']) {
     blocked('tree-publish', shell(ops, command), TO_KEY)
+  }
+  // Caso 692: lo que el shell expande puede ser la rama o el remoto del árbol, y se sale escribiendo la rama.
+  for (const command of ['git push origin $B', 'git push -u origin "$(git branch --show-current)"', 'git push $R tasks',
+    'git push origin ${B:-tasks}', 'git push origin {feat/x,tasks}']) {
+    blocked('tree-publish', shell(ops, command), /Escribí la rama tal cual/)
   }
   for (const command of ['git push origin main', 'git commit -m producto', 'git push otro tasks',
     'git push https://example.com/otro.git tasks', 'git push -o ci --all otro',
-    'git push -ou ci origin tasks', 'git push --re ci origin tasks']) passes(shell(ops, command))
+    'git push -ou ci origin tasks', 'git push --re ci origin tasks', 'git push otro $B',
+    'git push origin $c:refs/heads/feat']) passes(shell(ops, command))
+})
+
+// Caso 694: sin remoto escrito, `--all` va al remoto de publicación que git resuelve, no a `origin`.
+test('en sidecar, un --all sin remoto frena si git lo publica al árbol', () => {
+  const { ops } = sidecar(true, 'tree-publish-push-default')
+  const git = (...args) => spawnSync('git', ['-C', ops, ...args], { encoding: 'utf8' })
+  assert.equal(git('remote', 'add', 'origin', 'https://example.com/otro.git').status, 0)
+  assert.equal(git('remote', 'add', 'tree', 'https://example.com/ops.git').status, 0)
+  assert.equal(git('config', 'remote.pushDefault', 'tree').status, 0)
+  rewrite(ops, allowAll)
+  blocked('tree-publish', shell(ops, 'git push --all'), TO_KEY)
+  passes(shell(ops, 'git push --all origin'))
 })
 
 test('sin la clave tasks, el árbol (aunque la carpeta exista) no se juzga', () => {

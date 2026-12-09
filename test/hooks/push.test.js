@@ -238,7 +238,7 @@ test('un comentario al final del push no es otra rama', () => {
     } finally { chat.close() }
   }
   // Un `#` entre comillas es parte de la palabra: la rama sigue contando, y un valor con espacio no esconde la rama
-  // que se publica de verdad, que la orden de otra no aprueba.
+  // que se publica de verdad, que la orden de otra no aprueba: frena nombrándola, o por lo que el shell expande.
   for (const command of ["git push origin feat/x '#main'", 'git push -o "ci.skip #now" origin main',
     "git push --push-option 'a #b' origin main", "git push -o $'it\\'s #x' origin main",
     'git push -o ${v/ #/y} origin main', 'git push -o ${v:- #x} origin main', 'git push -o \\#x origin main',
@@ -246,7 +246,7 @@ test('un comentario al final del push no es otra rama', () => {
     const chat = chatSession()
     try {
       const call = chat.says('subí feat/x a origin')({ cwd: root, tool_input: { command } })
-      assert.match(messageOf('destructive', call), /main/, command)
+      assert.match(messageOf('destructive', call), /main|expande el shell/, command)
     } finally { chat.close() }
   }
 })

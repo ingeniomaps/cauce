@@ -1251,6 +1251,7 @@ reference
 references
 refresh
 refs
+refspec
 refspecs
 refuse
 refused

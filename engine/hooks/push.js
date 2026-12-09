@@ -25,7 +25,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { block, commandOf, opsRoot, configOf, toplevel } = require('./input')
 const AP = require('./approval')
-const { SAME_COMMAND } = require('./quoting')
+const { SAME_COMMAND, masked, shellWord, unquoted } = require('./quoting')
 const CHAT = require('./chat')
 const { ordersPush } = require('./orders')
 const CF = require('./confirm')
@@ -93,12 +93,37 @@ function pushTarget(dir, current) {
 
 // Lo que sigue a un comentario no le llega a git (caso 687). Se corta sólo si antes del `#` no hay nada que lo pueda
 // esconder —comillas, `$`, backticks, barras—: leer eso como el shell es otro léxico, y un corte de más escondería la
-// rama que se publica. Si lo hay, se lee todo, y lo que no es una rama frena. Sólo sobre el texto crudo: un argv ya
+// rama que se publica. Si lo hay, se lee todo, y lo que no es una rama frena. Tampoco se corta un `git push` escrito
+// dentro de una cadena: el push de verdad puede estar detrás del `#` (caso 691). Sólo sobre el texto crudo: un argv ya
 // leído y unido perdió las comillas, y ahí un `#` puede ser parte de una rama.
-function withoutComment(args) {
+function withoutComment(command, match) {
+  const args = match[1]
   const comment = args.search(/(?:^|[ \t])#/)
-  return comment >= 0 && !/['"`$\\]/.test(args.slice(0, comment)) ? args.slice(0, comment) : args
+  if (comment < 0 || masked(command)[match.index] === '\u0000') return args
+  return /['"`$\\]/.test(args.slice(0, comment)) ? args : args.slice(0, comment)
 }
+
+// Las palabras de un push como las parte el shell: una cadena entre comillas con espacios es una sola (caso 695).
+// Un `$(…)` sin comillas también, aunque lleve espacios.
+const WORD = /(?:\$\([^)]*\)|[^\s'"\\$]+|\$|\\.|'[^']*'|"(?:[^"\\]|\\.)*")+/g
+// Lo que el shell expande antes de que git lo vea: el nombre que llega no es el que está escrito (caso 692). Un
+// paréntesis sin comillas es un patrón (`@(x|y)`, con `extglob`) o un error de sintaxis, y el `|` de adentro además
+// corta el comando antes de la rama que sigue (caso 691).
+// Las llaves con coma o `..` son la expansión de llaves: `{feat/x,main}` publica las dos.
+const EXPANDS = /[$`]/
+const BRACES = /\{[^}]*(?:,|\.\.)/
+const PATTERN = new RegExp(String.raw`\(|${BRACES.source}`)
+// El `:` que separa origen y destino de un refspec: el último que no está dentro de `${…}` ni de `$(…)`, donde
+// `${B:-main}` lleva el suyo.
+const colonOf = (spec) => spec.replace(/\$\{[^}]*\}|\$\([^)]*\)/g, (inner) => '_'.repeat(inner.length)).lastIndexOf(':')
+// Lo que el shell expande de una palabra cruda: entre comillas simples o tras una barra, nada. De un refspec cuenta
+// sólo el destino: `$c:refs/x` publica a un nombre que está escrito.
+const expanded = (word) => {
+  const destination = word.slice(colonOf(word) + 1)
+  return EXPANDS.test(destination.replace(/'[^']*'|\\./g, '')) || PATTERN.test(unquoted(destination))
+}
+// Un comodín en el destino de un refspec publica varias ramas, y git no admite `*`, `?` ni `[` en una rama (caso 692).
+const WILDCARD = /[*?[]/
 
 // Los destinos de un push: `{ item, remote, branch }` con el ítem que se aprueba, `push <remoto> <rama>`.
 // El que no se puede resolver lleva por ítem el comando mismo, que no nombra ninguna rama: lo aprueba un
@@ -106,10 +131,14 @@ function withoutComment(args) {
 // no se vuelven a partir ni traen redirecciones, y unirlas corría el remoto con un valor con espacio (caso 689).
 function destinationsOf(args, dir) {
   const parsed = Array.isArray(args)
-  const raw = parsed ? args : args.trim().split(/\s+/).filter(Boolean)
-  const words = (parsed ? args : raw.map((word) => word.replace(/^['"]|['"]$/g, ''))).map(longOption)
+  const raw = parsed ? args : args.match(WORD) || []
+  const words = parsed ? args : raw.map(shellWord)
   const positional = []
   const found = []
+  const options = []
+  // Después de `--` no hay opciones: todo es remoto o rama, aunque empiece con guion (caso 691).
+  let ended = false
+  const expands = []
   // Las redirecciones se aceptan sólo al final, que es como las escribe un agente (`… 2>&1`). Algo que no lo es detrás
   // de una —otra rama, un `--all`, un `--force`— no se adivina: el push queda ilegible y `publish` lo frena entero.
   let redirected = false
@@ -119,10 +148,19 @@ function destinationsOf(args, dir) {
       redirected = true
       if (!redirect[2] && (!redirect[1] || redirect[1] === '&')) at += 1
     } else if (redirected) return [{ unreadable: true }]
-    else if (!words[at].startsWith('-')) positional.push(words[at])
-    else if (EVERY.has(words[at])) found.push({ every: true })
-    else if (VALUED.has(words[at]) || SHORT_VALUED_LAST.test(words[at])) at += 1
-    else if (words[at] === '--tags') found.push({ tags: true })
+    else if (ended || !words[at].startsWith('-')) {
+      const destination = words[at].slice(colonOf(words[at]) + 1)
+      expands.push(parsed ? EXPANDS.test(destination) || BRACES.test(destination) : expanded(raw[at]))
+      positional.push(words[at])
+    }
+    else if (words[at] === '--') ended = true
+    else {
+      const word = longOption(words[at])
+      options.push(word)
+      if (EVERY.has(word)) found.push({ every: true })
+      else if (VALUED.has(word) || SHORT_VALUED_LAST.test(word)) at += 1
+      else if (word === '--tags') found.push({ tags: true })
+    }
   }
   const current = git(dir, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
   const target = pushTarget(dir, current)
@@ -131,19 +169,28 @@ function destinationsOf(args, dir) {
   const one = (to, branch) => (branch ? { item: `push ${to} ${branch}`, remote: to, branch } : unknown)
   // Borrar una rama en el remoto —`:main`, `--delete main`, `-qd`— se marca: borrar la rama viva sin declarar no se
   // confirma por el chat.
-  const deleting = words.some((word) => word === '--delete' || /^-[a-z]*d[a-z]*$/i.test(word))
-  const named = refspecs.map((spec) => {
-    const destination = spec.replace(/^\+/, '').split(':').pop().replace(/^refs\/heads\//, '')
+  const deleting = options.some((word) => word === '--delete' || /^-[a-z0-9]*d[a-z0-9]*$/i.test(word))
+  // Lo que el shell expande puede ser la rama viva: se marca, y la decide la persona (caso 692).
+  const mark = (to, at) => (!to.every && (expands[0] || expands[at]) ? { ...to, expands: true } : to)
+  const named = refspecs.map((spec, at) => mark(refspecOf(spec), at + 1))
+  function refspecOf(spec) {
+    const bare = spec.replace(/^\+/, '')
+    const destination = bare.slice(colonOf(bare) + 1).replace(/^refs\/heads\//, '')
+    if (WILDCARD.test(destination)) return { every: true, ...(remote && { pushedTo: remote }) }
     const to = one(remote, destination === 'HEAD' ? current : destination)
     // El origen vacío borra aunque venga entre comillas: el shell entrega `"":main` como `:main`.
-    const empty = spec.includes(':') && !spec.replace(/^\+/, '').split(':')[0].replace(/['"]/g, '')
+    const empty = colonOf(bare) >= 0 && !bare.slice(0, colonOf(bare)).replace(/['"]/g, '')
     return deleting || empty ? { ...to, deletes: true } : to
-  })
+  }
   // El remoto de `--all` va aparte: `publish` lee un `remote` como una rama con nombre.
-  const rest = found.map((flag) => (flag.every ? { every: true, ...(remote && { pushedTo: remote }) }
+  // Sin remoto escrito, `--all` publica al remoto de publicación de la rama actual, que git resuelve con
+  // `branch.<rama>.pushRemote` y `remote.pushDefault` aunque la rama no tenga upstream (caso 694).
+  const to = remote || (current && found.some((flag) => flag.every)
+    && git(dir, ['for-each-ref', '--format=%(push:remotename)', `refs/heads/${current}`]))
+  const rest = found.map((flag) => (flag.every ? { every: true, ...(to && { pushedTo: to }) }
     : one(remote || (target && target.remote) || 'origin', '--tags')))
-  if (named.length || found.length) return [...named, ...rest]
-  if (remote) return [one(remote, target && target.remote === remote ? target.branch : current)]
+  if (named.length || found.length) return [...named, ...rest.map((to) => mark(to, 0))]
+  if (remote) return [mark(one(remote, target && target.remote === remote ? target.branch : current), 0)]
   return [target ? one(target.remote, target.branch) : unknown]
 }
 
@@ -184,21 +231,34 @@ function stranded(unlisted, input, sure) {
 }
 
 function liveMessage(live, input, top, sure, why) {
-  const lines = sure ? live.filter((to) => to.remote && !to.deletes).map((to) => filedAs(to, top)) : []
-  const names = [...new Set(live.map((to) => (to.every ? 'todas las ramas' : to.branch)))].join(', ')
+  const lines = sure ? live.filter((to) => to.remote && !to.deletes && !to.expands).map((to) => filedAs(to, top)) : []
+  const names = [...new Set(live.map((to) => (to.every ? 'todas las ramas'
+    : to.expands ? `${to.remote} ${to.branch}, que expande el shell` : to.branch)))].join(', ')
   const where = sure ? live.filter((to) => to.remote).map((to) => shown(filedAs(to, top))) : []
   // Le habla al agente y deja el permiso como cosa de la persona, por lo mismo que `AP.HOW`: medido en
   // una sesión real, con «pegando tal cual» a secas el agente se ofreció a escribirse la aprobación.
   const which = where.length ? ` —${where.join(', ')}—` : ''
-  return `'git push' publica cambios en ${names}, la rama viva${which}, y requiere una acción humana que acá no se `
-    + `confirma por el chat ni con un clic: ${why} También lo da ella nombrando la rama en runner.pushToLiveBranches `
-    + 'de ops.config.json, que la deja como una rama de trabajo'
+  const maybe = live.some((to) => to.expands) ? 'que puede ser ' : ''
+  // Nombrar en la lista lo que expande el shell no lo habilita: la salida es escribir la rama.
+  const also = live.every((to) => to.expands) ? 'También sale escribiendo el remoto y la rama tal cual —`git push '
+    + 'origin <rama>`—'
+    : 'También lo da ella nombrando la rama en runner.pushToLiveBranches de ops.config.json, que la deja como una '
+      + 'rama de trabajo'
+  return `'git push' publica cambios en ${names}, ${maybe}la rama viva${which}, y requiere una acción humana que acá `
+    + `no se confirma por el chat ni con un clic: ${why} ${also}`
     + (lines.length ? `, o pegando ella tal cual en ${AP.where(input)} estas líneas:\n`
       + lines.map((line) => `  ${line}\n`).join('') : '.')
 }
 
-function workMessage(items, input, sure, lives) {
-  const lines = sure ? items.filter((item) => item.startsWith('push ')) : []
+// La rama de un ítem `push <remoto> <rama> @ <lugar>`; si algo lo expande el shell, con su remoto, que puede ser lo que
+// expande.
+const nameOf = (item, expanded) => (expanded.has(item)
+  ? `${item.replace(/^push /, '').replace(/ @ .*$/, '')}, que expande el shell`
+  : item.replace(/^push \S+ /, '').replace(/ @ .*$/, ''))
+
+function workMessage(items, input, sure, lives, expanded = new Set()) {
+  // Lo que el shell expande no se aprueba pegando una línea: la línea aprobaría cualquier valor que tome.
+  const lines = sure ? items.filter((item) => item.startsWith('push ') && !expanded.has(item)) : []
   const live = items.filter((item) => lives.has(item))
   const native = CF.native(input)
   if (native) CF.askPerson(input)
@@ -216,7 +276,8 @@ function workMessage(items, input, sure, lives) {
     : sure ? ' Sin remoto y rama que se puedan leer del comando no hay línea que aprobar: nombralos.\n'
       : ' El comando no deja saber de qué repositorio sale —dos destinos distintos, o uno que el shell expande—, '
         + 'así que no hay línea que aprobar: corré cada push por separado, con la ruta escrita.\n'
-  const what = live.length ? ` en ${live.map((item) => item.split(' ')[2]).join(', ')}, la rama viva `
+  const what = live.length ? ` en ${live.map((item) => nameOf(item, expanded)).join(', ')}, `
+    + `${live.some((item) => expanded.has(item)) ? 'que puede ser ' : ''}la rama viva `
     + `—${live.map(shown).join(', ')}—,` : ''
   return `'git push' publica cambios${what} y requiere una acción humana. ${how}${paste}`
     + (live.length ? 'El permiso permanente para la rama viva es nombrarla en runner.pushToLiveBranches de '
@@ -257,7 +318,7 @@ function publish(input, command) {
   const listed = new Set(Array.isArray(runner.pushToLiveBranches) ? runner.pushToLiveBranches : [])
   const filed = new Set(root ? AP.read(root) : [])
   const live = liveBranches(dir, root)
-  const destinations = pushes.flatMap((match) => destinationsOf(withoutComment(match[1]), dir))
+  const destinations = pushes.flatMap((match) => destinationsOf(withoutComment(command, match), dir))
   const decided = decide(destinations, { sure, live, listed, filed, allowPush: runner.allowPush === true,
     keyOf: (to) => filedAs(to, topOf()) })
   if (decided.reason === 'ilegible') block(UNREADABLE)
@@ -275,13 +336,14 @@ function publish(input, command) {
   // operación y no para el mensaje siguiente (R10).
   // Una rama viva habilitada sigue siendo la que otros usan, y «main está detrás de origin» la nombra igual que un
   // pedido (caso 522): se confirma.
-  const lives = new Set(left.filter((to) => live.has(to.branch)).map((to) => filedAs(to, topOf())))
+  const lives = new Set(left.filter((to) => live.has(to.branch) || to.expands).map((to) => filedAs(to, topOf())))
+  const expanded = new Set(left.filter((to) => to.expands).map((to) => filedAs(to, topOf())))
   // Con la llave puesta, lo que no es la rama viva pasa sin preguntar también cuando el push lleva la viva.
   const free = new Set(runner.allowPush === true ? items.filter((item) => !lives.has(item)) : [])
   const asked = (text, item) => !lives.has(item) && ordersPush(text, item)
   const cleared = CHAT.authorized(input, items.filter((item) => !free.has(item)), { asked })
   const unordered = items.filter((item) => !free.has(item) && !cleared.some((one) => one.item === item))
-  if (unordered.length) block(workMessage(unordered, input, sure, lives))
+  if (unordered.length) block(workMessage(unordered, input, sure, lives, expanded))
   const destination = new Map(destinations.map((to) => [filedAs(to, topOf()), to]))
   trail(root, input.session_id, [
     ...new Map(byFile.map((to) => [filedAs(to, topOf()), entryOf(to, AP.APPROVAL)])).values(),

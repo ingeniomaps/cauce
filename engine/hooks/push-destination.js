@@ -29,9 +29,11 @@ function decide(destinations, { channel = 'shell', subagent = false, sure = fals
   }
   if (subagent) return { verdict: 'refuse', reason: 'subagente' }
   if (destinations.some((to) => to.unreadable)) return { verdict: 'refuse', reason: 'ilegible' }
-  const byFile = sure ? destinations.filter((to) => to.item && to.item.startsWith('push ') && filed.has(keyOf(to))) : []
+  const byFile = sure ? destinations.filter((to) => to.item && to.item.startsWith('push ') && !to.expands
+    && filed.has(keyOf(to))) : []
   const left = destinations.filter((to) => !byFile.includes(to))
-  const unlisted = left.filter((to) => to.every || (live.has(to.branch) && !listed.has(to.branch)))
+  // Lo que el shell expande puede ser la viva: `allowPush` no lo cubre, y lo confirma la persona.
+  const unlisted = left.filter((to) => to.every || to.expands || (live.has(to.branch) && !listed.has(to.branch)))
   if (unlisted.length) return { verdict: 'live', reason: 'viva', unlisted, byFile, left }
   if (allowPush) return { verdict: 'allow', reason: 'allowPush', byFile, left }
   return left.length ? { verdict: 'ask', reason: 'orden', byFile, left }
