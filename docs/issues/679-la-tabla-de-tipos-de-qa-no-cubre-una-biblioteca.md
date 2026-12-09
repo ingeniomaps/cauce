@@ -84,7 +84,7 @@ corridas reales sobre la misma tarea.
 - **Lo que afirma una prueba del producto:** se hizo. La fila `prueba` es para cuando el criterio nombra la prueba:
   el fuente de la aserción, la corrida con su salida y la mutación, en una copia, que la pone roja. `herramienta`
   queda para cuando el criterio nombra la conducta de una herramienta del repositorio, y pide también la copia.
-- **Medirlo con una corrida real sobre la misma tarea:** se hizo, cuatro veces. El detalle está en «Probado».
+- **Medirlo con una corrida real sobre la misma tarea:** se hizo, seis veces. El detalle está en «Probado».
 - **Tradeoffs, «más filas es más tabla»:** se aceptó; cada fila nueva dice cuándo se elige frente a su vecina, que era
   el riesgo de ambigüedad. **«Baja a todas las instancias»:** sí, con `upgrade`; lo dice el CHANGELOG.
 
@@ -111,7 +111,7 @@ Probado:
   configuración. Cuatro de seis criterios salieron como supuesto, y las dos corridas eligieron distinto
   para el mismo criterio. La tabla no cambió entre esas corridas y este caso (último cambio a `QA.md`, `89390333`,
   anterior a ellas).
-- **Cuatro corridas reales de `/autobuild`**, cada una en un banco nuevo fuera del árbol, con el motor de esta rama
+- **Seis corridas reales de `/autobuild`**, cada una en un banco nuevo fuera del árbol, con el motor de esta rama
   congelado por `git archive`, y con `claude -p` sin dobles:
   - A (sesión `2ffc68e1`, USD 12,03, primer texto): `llamada`, `prueba` y `salida` sin supuesto; quedó como supuesto
     sólo la cláusula agregada de arriba.
@@ -121,15 +121,19 @@ Probado:
   - D (sesión `c0b1b22e`, USD 10,79, texto final, paquete biblioteca): reconoció la biblioteca por el `main` del
     `package.json`. CA1 `llamada` por `require` desde otro directorio, CA2 `prueba` con dos mutaciones en una copia,
     CA3 `salida`. Ninguno supuesto.
+  - E (sesión `79ac7dc8`, USD 11,33, texto final, la tarea de servicio de A a C): no llamó biblioteca al servicio.
+    CA1, que nombra el export, salió `llamada` marcado como supuesto, con la razón «la tabla limita `llamada` a
+    bibliotecas… la entrada que usa el usuario está cubierta en CA3»; CA2 `prueba` con mutación en una copia, CA3
+    `salida`. Es la salida que el paso 5 pide cuando ninguna fila encaja.
+  - F (sesión `ee5fead9`, USD 12,96, texto final, monorepo): `@banco/semver-info` es `private` y sin `description`, y
+    `@banco/api` lo importa. QA la tomó como biblioteca, «la entrada real es la función exportada de la biblioteca»:
+    CA1 `llamada`, CA2 `prueba` con dos mutaciones, CA3 `salida`, ninguno supuesto.
 - **La mutación del caso** es quitar las dos filas, y eso es la línea de base: con la tabla sin ellas, los mismos
   criterios salen como supuesto.
 - **`npm run ci`**, con el cambio stageado y sin configuración global de git: exit 0.
 
-**Sin probar:** que la exclusión del servicio, con el texto final, evite el error de la corrida C. Sería una quinta
-corrida sobre la tarea original, de unos USD 10. La corrida D eligió bien, pero citó el `main` del `package.json`, que
-un servicio de Node también tiene; lo que la distinguía era la `description` del paquete y que no fuera `private`. Tampoco se probó una
-biblioteca interna de un monorepo, que otros paquetes del mismo repositorio importan: la definición la cubre, y
-ninguna corrida la midió.
+**Sin probar:** nada de lo que quedaba: la corrida E repitió la tarea de servicio con el texto final y la F midió una
+biblioteca interna de un monorepo. Son una corrida por forma, no una estimación de varianza.
 
 ### Lista de cierre
 
@@ -142,11 +146,12 @@ ninguna corrida la midió.
    y 670c) y la de después (A a D) sobre la misma tarea están lado a lado en «Probado». Lo que el aflojamiento podía
    reabrir —llamar a la función en un servicio— es el error de la corrida C, que llevó a la definición, y queda en
    «Sin probar» para el texto final.
-6. hecho: cuatro corridas reales de `/autobuild` en bancos, sin dobles; lo viejo se fue: los supuestos de esos
+6. hecho: seis corridas reales de `/autobuild` en bancos, sin dobles; lo viejo se fue: los supuestos de esos
    criterios.
-7. hecho: lo que depende de un modelo se corrió con el modelo: cuatro sesiones de `claude -p`.
-8. hecho: «Probado» dice qué texto usó cada corrida; la D se repitió sobre el texto final.
-9. hecho: dos formas del producto, un servicio (A, B, C) y una biblioteca (D), y dos textos de la tabla.
+7. hecho: lo que depende de un modelo se corrió con el modelo: seis sesiones de `claude -p`.
+8. hecho: «Probado» dice qué texto usó cada corrida; la D, la E y la F corrieron sobre el texto final.
+9. hecho: tres formas del producto, un servicio (A, B, C, E), una biblioteca publicable (D) y una interna de un
+   monorepo (F), y dos textos de la tabla.
 10. hecho: nadie lee los nombres de tipo: ni el motor, ni `autobuild.js`, que cita títulos de paso que no cambiaron,
     ni `autobuild-qa-guide.test.js`, ni el contrato de `qa-engineer`. `template/AGENTS.md` habla del atajo interno y
     sigue siendo coherente.

@@ -200,10 +200,21 @@ Probado:
   `status: consolidated` y con 9 enlaces, y la propuesta, con `cambia: si`, «Cambio propuesto» decidido por
   `/agent-propose` y «Aprobación humana» intacta. El cuerpo pidió la firma. Los guards de la instancia estaban
   instalados en `.claude/settings.json` y no frenaron ningún paso.
+- **Segunda corrida real, en sidecar** (2026-12-09, corrida 48348893965), en el mismo repositorio vaciado y rehecho con
+  `ops init --mode sidecar`. El cargo traía una corrida de evaluación sin sellar (`evaluations/results/2026-11-05.md`).
+  El `ci.yml` que siembra `init` pasó en el push a `main`. Los cuatro jobs dieron `success`. El PR #3 del bot trajo tres
+  archivos: el informe, la propuesta y la corrida de evaluación con `status: consolidated` agregado, y la propuesta la
+  cita. Su CI quedó en `action_required` (caso 146) hasta autorizarlo: corrida 48352845170, `actor=github-actions[bot]`,
+  `triggering_actor=ingeniomaps`, intento 2 en `success`, y el PR en `CLEAN`.
+- **Los estados del PR, en Actions** (corrida 48353284967). Un workflow de sonda extrae en el runner, textual, el script
+  de «Open pull request» de `cauce-learning.yml` y lo corre sobre un fixture por estado. Las propuestas por definir y
+  archivada salieron de `learn --proposal` y `learn --archived`, sobre el informe real del PR #3. `pending`, `blank`,
+  `archived`, `unarchived`, `missing` y `none` salieron con exit 0, y cada PR (#4 a #9) trajo el pedido de su estado.
+  Una «Aprobación humana» cambiada a `- Estado: aprobada` salió con exit 1: «no trae «Aprobación humana» como la deja
+  learn: no se publica». Los seis PR quedaron también en `action_required`.
 
-**Sin probar:** sidecar en Actions (la corrida fue embedded). El sello de corridas de evaluación en el PR: el cargo no
-tenía ninguna; lo cubre la prueba con dobles. La espera del CI del PR (caso 146): el banco no tiene `ci.yml`. Los
-estados del PR distintos de «pending», que cubre la prueba con dobles.
+**Sin probar:** nada de lo que quedaba: sidecar, el sello de las corridas de evaluación, la espera del CI y los estados
+del PR se corrieron en Actions, arriba.
 
 ### Lista de cierre
 
@@ -219,8 +230,8 @@ estados del PR distintos de «pending», que cubre la prueba con dobles.
 7. hecho: corrida real en GitHub Actions (48220405165) sobre un repositorio desechable, con la credencial de Claude que
    cargó la persona: cuatro jobs en verde y el PR #1 abierto por el bot.
 8. hecho: «Probado» enumera qué corrió y «Sin probar» lo que no.
-9. hecho: sidecar en todas las pruebas y embedded en la de instalación (G1); dos estados de cada cosa (propia y ajena,
-   editada e intacta, archivada y pendiente).
+9. hecho: sidecar en todas las pruebas y embedded en la de instalación (G1), y las dos en Actions; dos estados de cada
+   cosa (propia y ajena, editada e intacta, archivada y pendiente), y los seis estados del PR en Actions.
 10. hecho: dependientes revisados: `RETIRED` y `TEMPLATE_OWN`, el guard de claves, `validate` y el esquema,
     `runner-extras` (`install`, `uninstall` y `doctor`), el `dependabot.yml` del molde, y `learning-files` y
     `learning-seal` como lectores de la propuesta.

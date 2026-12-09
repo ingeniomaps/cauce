@@ -49,8 +49,8 @@ en `template/` no devuelve nada; `test/workflows/autobuild-qa-guide.test.js`, qu
 `QA.md`, pasa, y el título del paso 2 no cambió; `npm run ci`, con todo stageado y sin configuración global de git,
 exit 0.
 
-**Sin probar:** una corrida de `/autobuild` con el texto nuevo. El cambio no toca la tabla que midió el 679, sólo la
-lista de entradas, y una corrida de unos USD 10 no distinguiría entre las dos redacciones.
+**Sin probar:** nada. Las corridas E y F del 679 corrieron con este texto (el `QA.md` de su motor es el de `8ddb861f`):
+el paso 2 llevó a QA a la entrada del usuario en el servicio y a la función exportada en la biblioteca.
 
 ### Lista de cierre
 
@@ -60,7 +60,7 @@ lista de entradas, y una corrida de unos USD 10 no distinguiría entre las dos r
 4. no aplica: no hay prueba que mutar.
 5. hecho: quita la segunda lista; `grep` de su texto no devuelve nada.
 6. hecho: el archivo que baja a las instancias, leído después del cambio.
-7. no aplica: el texto lo lee un modelo, pero el cambio no toca lo que el 679 midió; queda en «Sin probar».
+7. hecho: el texto lo lee un modelo, y lo leyeron las corridas E y F del 679, con `claude -p` y sin dobles.
 8. hecho: «Probado» dice qué se corrió y qué no.
 9. no aplica: no coordina nada.
 10. hecho: `autobuild.js` cita el paso 2 por su título, que no cambió; el cierre del 679 remite a este caso.

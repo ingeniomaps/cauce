@@ -65,7 +65,8 @@ La revisión lo confirmó con git 2.53.0 real: las dos formas publican `tasks`.
 - **Tradeoffs:** el primero se cumplió y una prueba de `push.test.js` lo fija. El segundo, a medias y a propósito: las
   cortas no necesitan lista, porque es una sola; las largas sí son una lista, `LONG`, y no hay prueba que la contraste
   con `git push -h`, porque la versión de git del CI no es la de esta máquina y la prueba fallaría por eso. El
-  comentario dice de qué versión sale.
+  comentario dice de qué versión sale. Se contrastó a mano con la del CI: el runner `ubuntu-26.04` trae git 2.56.1, y
+  su `git push -h`, impreso desde un workflow del sandbox (corrida 48353284967), tiene las mismas opciones que 2.53.0.
 
 Lo que el enunciado no preveía:
 
