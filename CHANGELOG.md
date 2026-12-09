@@ -370,6 +370,13 @@ diseño — eso vive en el commit y en el código.
 
 ### Cambiado
 
+- **La tabla de tipos de evidencia de `planning/QA.md` cubre una biblioteca** (caso 679). Dos filas nuevas: `llamada`,
+  para lo que devuelve una función exportada de una biblioteca —un paquete cuyo usuario es código que lo importa—, y
+  `prueba`, para lo que afirma una prueba que el criterio nombra. Antes esos criterios no encajaban en ninguna fila y
+  la mayoría salía como supuesto. El paso 2 dice que en una biblioteca la función exportada es la entrada, y que el módulo de un
+  servicio no lo es aunque exporte. `herramienta` queda para cuando el criterio nombra la conducta de una herramienta
+  del repositorio, no su prueba, y su mutación también va en una copia.
+
 - **Un pedido en el chat ya no tiene que traer un verbo de una lista, y lo irreversible se confirma** (caso 658). Los
   guards leían un pedido sólo si la frase traía una de unas 150 formas, así que «dale con terraform apply» o «necesito
   notas.md corregido» no pedían y «mirá git clean -fd y decime qué hace» sí. Ahora nombrar el ítem entero, en una frase
