@@ -1,14 +1,15 @@
 ---
 caso: 700
 titulo: la suite del CI corre entera en un solo job
-estado: abierto
+estado: resuelto
+resuelto-en: 0.125.0
 prioridad: media
 version-detectada: 0.125.0
 ---
 
 # 700 — La suite del CI corre entera en un solo job
 
-**🔴 abierto** · detectado en 0.125.0 · prioridad **media**: cada PR con código espera entre 9 y 13 minutos a que
+**🟢 resuelto en 0.125.0** · detectado en 0.125.0 · prioridad **media**: cada PR con código espera entre 9 y 13 minutos a que
 `ci (24)` y `ci (current)` corran la suite entera, cada uno en un solo runner. Partida en tres, la misma suite tarda
 un tercio.
 
@@ -101,84 +102,124 @@ El fix se recorre punto por punto:
   alcance no salió bien o, con la suite entera, si algún shard no terminó en verde. Después corre `npm run ci:merge`:
   `check`, `automation:check`, `integration:check` y `dead-code` una vez, y `coverage.sh --merge parts/*`.
 - **Unir los lcov: se decidió que no, y se hizo de otra forma.** Node numera las ramas de cada archivo por proceso, así
-  que el mismo número es otra rama en otro shard. En la medición del 2026-12-10, la unión de los lcov de tres shards dio
-  28 426 ramas contra 14 480 de la suite entera. La mejor aproximación por línea dejaba 75 archivos debajo de su piso.
-  Lo que se hizo es que Node junte la cobertura cruda con su propio algoritmo. `coverage.sh --merge` corre
-  `node --test --experimental-test-coverage` con una sola prueba, `test/tools/coverage-gather.js`, que copia la
-  cobertura de los shards al directorio donde Node junta la de sus procesos. Node lee sólo archivos con la forma
-  `coverage-<pid>-<13 dígitos>-<n>.json`: con otro nombre los saltea sin avisar, y así pasó en la primera vuelta.
+  que el mismo número es otra rama en otro shard. Sobre los lcov de la medición del 2026-12-10, la unión de tres shards
+  dio 28 426 ramas contra 14 480 de la suite entera, y la mejor aproximación por línea dejaba 75 archivos debajo de su
+  piso. Esas dos cifras salieron de un análisis en la sesión que no quedó guardado. Lo que se hizo es que Node junte la
+  cobertura cruda con su propio algoritmo. `coverage.sh --merge` corre `node --test --experimental-test-coverage` con
+  una sola prueba, `test/tools/coverage-gather.js`, que copia la cobertura de los shards al directorio donde Node junta
+  la de sus procesos. Node lee sólo archivos con la forma `coverage-<pid>-<13 dígitos>-<n>.json`: con otro nombre los
+  saltea sin avisar, y así pasó en la primera vuelta, donde lo frenó `coverage-files.js`.
 - **El alcance se decide una vez: se hizo.** El job `scope` corre el mismo paso. El atajo por un push de casos exige
   ahora que el push anterior esté en verde en `ci (24)` y en `ci (current)`, no en un solo check; sin versiones que
   mirar, corre todo.
 - **Local, nada cambia: se hizo.** Sin argumentos, y con `--update`, `coverage.sh` corre la suite entera con las mismas
   banderas, y `npm run ci` sigue igual.
+- **Cuatro shards no conviene: se hizo con tres.** La medición lo sostiene: con cuatro, el shard más lento tarda lo
+  mismo o más.
 - **Tradeoff del ruleset: se hizo.** Lo prueba `test/repo/ci-scope.test.js`, que ejecuta el paso de la compuerta con
-  cada combinación de resultados. En Actions, una prueba rota dejó las dos compuertas en `failure`.
-- **Tradeoff del atajo por nombre: se hizo.** Busca `ci (<node>)`, que es el nombre que conserva la compuerta.
-- **Tradeoff de los minutos de runner: se aceptó.** Son siete jobs de suite y compuerta por versión en vez de uno.
-- **La cobertura lado a lado: se hizo.** Sobre el mismo árbol, la suite entera y la mezcla de los tres shards dieron
-  99,15/92,37/99,39 y 99,14/92,34/99,39. Coincidieron en 198 de 203 archivos. Los 5 restantes difieren en una o dos
-  ramas, o en 5 líneas de `tasks-sync.js`, dentro de la holgura que ya tiene `coverage-files.js`.
+  cada combinación de resultados. En Actions, la compuerta corrió y terminó en `failure` con una prueba rota y con
+  todos los shards cortados por su tope de tiempo.
+- **Tradeoff del atajo por nombre: se hizo, probado con dobles.** Busca `ci (<node>)`, que es el nombre que conserva
+  la compuerta. `ci-scope.test.js` lo ejerce con un `gh` falso; contra un push anterior real no corrió (ver «Sin
+  probar»).
+- **Tradeoff de los minutos de runner: se aceptó.** Por cada corrida con código corren 9 jobs en vez de 2: `scope`, y
+  por versión tres shards y la compuerta.
+- **Tradeoff de la cobertura lado a lado: se hizo, y no es idéntica.** Con el código final, sobre los mismos tres
+  shards de `coverage.sh --shard`, el lcov de la mezcla comparado con el de una suite entera del mismo árbol:
+  - Coinciden en 195 de 203 archivos.
+  - En los 8 restantes las ramas cubiertas son las mismas, y el total de ramas cambia en una a tres.
+  - En dos de ellos la mezcla cubre menos líneas: `lines-join.js` 2 y `tasks-sync.js` 5, que ya había aparecido en la
+    comparación del prototipo.
+  - Dos suites enteras del mismo árbol, comparadas entre sí, difieren en 1 archivo.
+  - Todo queda dentro de los pisos, en local y en el CI. Pero la mezcla puede leer un punto menos que la suite entera
+    en algún archivo, y uno pegado a su piso podría quedar en rojo sólo en el CI. Si pasa, el piso se registra como
+    siempre y se le da a ese archivo su holgura en `coverage-files.js`.
 - **`ci.yml` es un workflow: queda para quien aprueba.** El merge lo hace a mano.
 - **`AGENTS.md` y `verify.test.js`: se revisaron, sin cambios.** `AGENTS.md` dice que `ci (current)` exporta
-  `CAUCE_SKIP_READ_TRACE`, y sigue siendo cierto. `verify.test.js` cita una salida del 2026-12-07 con su fecha.
+  `CAUCE_SKIP_READ_TRACE`, y sigue siendo cierto en su paso de mezcla. `verify.test.js` cita una salida del 2026-12-07
+  con su fecha.
 
 Lo que el enunciado no preveía:
 
 - **La cobertura cruda pesa.** Son entre 870 y 1003 MB por shard, la mitad en módulos internos de Node. Filtrada
-  queda entre 474 y 560 MB, y comprimida unos 59 MB.
+  queda entre 474 y 560 MB, y los artifacts del CI pesan entre 52 y 69 MB.
 - **La compuerta con `always()` quedaba en rojo cuando otro push cancelaba la corrida.** Lo vio la revisión
-  independiente. Con `!cancelled()`, la corrida 48472785339, relanzada y cancelada a mitad, dejó la compuerta en
-  `cancelled`.
+  independiente, y lo muestran las corridas 48470735710 y 48470735844 del repositorio de prueba. Con `!cancelled()`, la
+  corrida 48472785339, relanzada y cancelada a mitad, dejó la compuerta en `cancelled`.
+- **Baja a algo más de la mitad, no a un tercio.** En el CI del PR #1113 (corrida 48475128046, en el runner de 4
+  núcleos), la corrida tardó 6 min 35 s de punta a punta, contra los 12 min del PR #1112. El shard más lento fue
+  `suite (24, 2/3)`: 345 s de job y 302 s de suite, contra 253 s de suite en la medición. Las compuertas tardaron 32 y
+  36 s. El fix estimaba 4 o 5 minutos, y lo que no se reparte por tiempo es justo el shard más lento.
 - **`leer las opciones de git cuesta lineal` falla en un runner de 2 núcleos.** Tardó entre 1328 y 1710 ms contra un
-  tope de 1000, también en la corrida sin shards. En el runner de 4 núcleos de Cauce pasa. No es de este cambio y queda
-  anotado acá.
+  tope de 1000. Pasó también en la corrida sin shards de la medición en el repositorio de prueba. En el runner de 4
+  núcleos de Cauce pasa. No es de este cambio y queda anotado acá.
 
 Probado:
 
-- **Local, con 16 núcleos.** Los tres shards con `coverage.sh --shard` sumaron 842 + 1035 + 896 = 2773 pruebas, las
-  mismas que la suite entera. `--merge` tardó 27 s y pasó los umbrales, los 202 pisos y el rastreo. `npm run ci`, con
-  todo stageado y sin la configuración global de git, dio exit 0: 2776 pruebas y 0 fallas.
-- **En el repositorio de prueba, con 2 núcleos, con este `ci.yml` y un disparador por push que sólo vivió ahí.**
+- **Local, con 16 núcleos y el código final** (`917839d7`):
+  - Los tres shards de `coverage.sh --shard` sumaron 892 + 1003 + 881 = 2776 pruebas, las mismas que la suite entera, y
+    0 fallas.
+  - `coverage.sh --merge` tardó 28 s y pasó los umbrales (99,13/92,32/99,39) y los 202 pisos.
+  - `npm run ci`, sin la configuración global de git, dio exit 0: 2776 pruebas y 0 fallas.
+- **En el repositorio de prueba, con 2 núcleos, con el `ci.yml` final y un disparador por push que sólo vivió ahí.**
   - En la rama verde (corrida 48472785339), los seis shards y las dos compuertas terminaron en `success`. Cada
     compuerta bajó sus tres artifacts y mezcló: 99,17/92,42/99,39 en Node 24, con el rastreo, y 99,15/92,40/99,39 en
-    current. Pasó los 202 pisos en 47 a 50 s. En esa rama el tope de la prueba de tiempo de arriba se subió, sólo allá.
-  - En la rama roja, con una prueba rota a propósito (corrida 48471352301), cayeron los shards que la traían, y las
-    dos compuertas corrieron y terminaron en `failure` con `alcance: success (full), shards: failure`.
-- **Mutaciones.** Trece, cada una sobre una copia de respaldo, restaurada y comparada con `diff`. Las trece pusieron
-  su prueba en rojo:
+    current. Pasó los 202 pisos en 47 a 50 s. En esa rama se subió, sólo allá, el tope de la prueba de tiempo de
+    arriba.
+  - En la rama roja, con una prueba rota a propósito (corrida 48471352301), cayeron cuatro shards: los dos `1/3` por
+    esa prueba y los dos `2/3` por la prueba de tiempo. Las dos compuertas corrieron y terminaron en `failure`, con
+    `alcance: success (full), shards: failure`.
+  - Con un tope de un minuto en los shards (corrida 48477232933), los seis quedaron `cancelled`, y las dos compuertas
+    corrieron y terminaron en `failure`, con `shards: cancelled`. Con un shard cancelado, la compuerta no queda
+    salteada.
+- **En el CI del PR #1113**, todo en `success` y `mergeStateStatus=CLEAN`.
+- **Mutaciones.** Trece, cada una sobre una copia de respaldo, restaurada y comparada con `diff`. Doce están en
+  `mut700.py` y la decimotercera, sin `if-no-files-found: error`, se corrió aparte. Las trece pusieron su prueba en
+  rojo:
   - `coverage-gather.js`: un nombre fuera de la forma, sólo el primer shard, y aceptar un shard vacío.
   - `coverage-slim.js`: no filtrar, y no frenar sin cobertura.
   - `ci.yml`: la compuerta que ignora los shards, la compuerta sin `!cancelled()`, el alcance que hereda el verde con
     una versión en rojo, el artifact sin `overwrite`, y sin `if-no-files-found: error`.
   - `coverage.sh`: el shard que ignora el rojo, la mezcla sin umbrales, y la mezcla sin el rastreo de los shards.
 
-**Sin probar:** que se repita un shard solo y la compuerta use el artifact nuevo. `overwrite: true` lo permite según
-el README de `actions/download-artifact`, pero no se corrió.
+**Sin probar:** tres caminos, ninguno en la dirección que deja pasar un merge.
+
+- Que se repita un shard solo y la compuerta use el artifact nuevo. `overwrite: true` lo permite según el README de
+  `actions/upload-artifact`, pero no se corrió.
+- El atajo del alcance contra el check-run real `ci (<node>)` de un push anterior. Está probado con un `gh` falso; en
+  Actions, todas las corridas fueron pushes nuevos o el PR recién abierto.
+- Una corrida cancelada a mano deja la compuerta como un solo `ci` sin expandir. Los checks requeridos quedan
+  esperando y el merge se frena, que es la dirección segura.
 
 ### Lista de cierre
 
-1. hecho: la línea de base es la suite entera en un job, 481 s en `ci (24)` y 12 min 10 s en `ci (current)` en el
-   PR #1112, y 774 y 538 s en la medición del 2026-12-10, más el `npm run ci` local en verde antes del cambio.
+1. hecho: la línea de base es la suite entera en un job: 481 s en `ci (24)` y 12 min 10 s en `ci (current)` en el
+   PR #1112, y 752 y 526 s de suite en la medición del 2026-12-10, más el `npm run ci` local en verde antes del cambio.
 2. hecho: en `chore/drop-gh-pat-example`, que es la rama de trabajo.
 3. hecho: `coverage-shards.test.js` se vio en rojo mientras la mezcla no leía los archivos renombrados, y después en
    verde; la prueba de la compuerta, en rojo con la extracción rota y después en verde.
-4. hecho: trece mutaciones en copias de respaldo, todas en rojo y restauradas con `diff`. La única que sobrevivió,
-   `overwrite`, sumó su aserción.
-5. hecho: lo que cambia de manos es quién juzga la cobertura en el CI. Lado a lado sobre el mismo árbol, la mezcla y la
-   suite entera coinciden en 198 de 203 archivos, y los 5 restantes quedan dentro de la holgura.
-6. hecho: corrió en Actions sin dobles, en dos ramas. En la verde, la compuerta juzgó la mezcla; en la roja, cayó.
-7. pendiente: medir el tiempo con este `ci.yml` en el runner de 4 núcleos de Cauce, en el CI de su propio PR.
-8. hecho: «Probado» enumera los caminos que corrieron, y «Sin probar», el que no.
-9. hecho: dos versiones de Node, tres shards, y dos ramas con un resultado distinto.
+4. hecho: trece mutaciones en copias de respaldo, todas en rojo y restauradas con `diff`. En la primera tanda, quitar
+   `overwrite` sobrevivió; se sumó su aserción y después quedó en rojo.
+5. hecho: lo que cambia de manos es quién juzga la cobertura en el CI. Con el código final, lado a lado sobre el
+   mismo árbol, la mezcla coincide con la suite entera en 195 de 203 archivos, y la diferencia, con su riesgo, está
+   arriba.
+6. hecho: corrió en Actions sin dobles en el repositorio de prueba, con resultado verde, rojo, cancelado y cortado por
+   tope, y en el CI del PR #1113.
+7. hecho: el CI del PR #1113 (corrida 48475128046) corrió este `ci.yml` en el runner de 4 núcleos de Cauce, y tardó
+   6 min 35 s de punta a punta contra los 12 min que esperó el PR #1112.
+8. hecho: «Probado» enumera los caminos que corrieron, y «Sin probar», los que no.
+9. hecho: dos versiones de Node, tres shards, y cuatro ramas con resultados distintos.
 10. hecho: `ci-scope.test.js`, `coverage-floors.test.js`, `package.json`, `AGENTS.md`, `verify.test.js` y el
-    comentario de `.github/scripts/ci-scope.js`; los dos últimos siguen ciertos sin cambios.
-11. hecho: una revisión independiente no encontró ningún camino a verde. Encontró un comentario ajeno que el cambio
-    borraba, y se devolvió. De sus mejoras se tomaron `!cancelled()` y `overwrite: true`, cada una con su prueba. El
-    mensaje heredado «hay pruebas en rojo» cuando falla un umbral queda como estaba.
+    comentario de `.github/scripts/ci-scope.js`; los tres últimos siguen ciertos sin cambios.
+11. hecho: la primera revisión independiente no encontró ningún camino a verde. Encontró un comentario ajeno que el
+    cambio borraba, y se devolvió. De sus mejoras se tomaron `!cancelled()` y `overwrite: true`, cada una con su prueba;
+    el mensaje heredado «hay pruebas en rojo» cuando falla un umbral queda como estaba. Una segunda revisión, sobre
+    esos tres cambios, no encontró nada que impida entregar. Dejó una pregunta, la de un shard cancelado solo, y se
+    contestó corriéndola.
 12. hecho: se recorrieron uno por uno los comentarios que agrega el diff; se corrigieron dos.
-13. hecho: `npm run ci` pasa con los archivos stageados.
+13. hecho: `npm run ci` pasa sobre `917839d7`, sin la configuración global de git.
 14. hecho: este cierre recorre el fix y los tradeoffs con su destino.
-15. hecho: nombra qué se corrió y qué devolvió, lo que el enunciado no preveía, y la línea «Sin probar».
-16. no aplica todavía: el estado se cambia al último. No lleva entrada en el CHANGELOG, porque nada de esto viaja en el
-    paquete: es el CI y las herramientas de prueba de este repositorio.
+15. hecho: nombra qué se corrió y qué devolvió, lo que el enunciado no preveía, y la sección «Sin probar».
+16. hecho: `resuelto` con `resuelto-en: 0.125.0` en el frontmatter y en el encabezado, cambiado después del contraste.
+    No lleva entrada en el CHANGELOG. Lo único que viaja en el paquete es el script `ci:merge` de `package.json`, que
+    no cambia nada de lo que recibe una instancia; lo demás es el CI de este repositorio.
