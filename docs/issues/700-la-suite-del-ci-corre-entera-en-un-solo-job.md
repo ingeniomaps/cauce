@@ -87,3 +87,98 @@ persona preguntó qué haría falta para bajar el tiempo partiendo en tareas má
 ## Relacionados
 
 Ninguno.
+
+## Cierre
+
+El fix se recorre punto por punto:
+
+- **Tres shards por versión de Node: se hizo distinto.** El job `suite` corre `coverage.sh --shard i/3 part` con las
+  banderas de siempre y sin umbrales. Lo que sube no es su lcov sino su cobertura cruda de V8, filtrada a `engine/` y
+  `automatization/` por `test/tools/coverage-slim.js`, y su rastreo. Pasó así porque el lcov no se puede unir; lo dice
+  el punto de abajo.
+- **El job de mezcla con el nombre del ruleset: se hizo.** Es el mismo job `ci` con su matriz, así que los checks
+  siguen llamándose `ci (24)` y `ci (current)`. Corre con `${{ !cancelled() }}`. Su primer paso termina en rojo si el
+  alcance no salió bien o, con la suite entera, si algún shard no terminó en verde. Después corre `npm run ci:merge`:
+  `check`, `automation:check`, `integration:check` y `dead-code` una vez, y `coverage.sh --merge parts/*`.
+- **Unir los lcov: se decidió que no, y se hizo de otra forma.** Node numera las ramas de cada archivo por proceso, así
+  que el mismo número es otra rama en otro shard. En la medición del 2026-12-10, la unión de los lcov de tres shards dio
+  28 426 ramas contra 14 480 de la suite entera. La mejor aproximación por línea dejaba 75 archivos debajo de su piso.
+  Lo que se hizo es que Node junte la cobertura cruda con su propio algoritmo. `coverage.sh --merge` corre
+  `node --test --experimental-test-coverage` con una sola prueba, `test/tools/coverage-gather.js`, que copia la
+  cobertura de los shards al directorio donde Node junta la de sus procesos. Node lee sólo archivos con la forma
+  `coverage-<pid>-<13 dígitos>-<n>.json`: con otro nombre los saltea sin avisar, y así pasó en la primera vuelta.
+- **El alcance se decide una vez: se hizo.** El job `scope` corre el mismo paso. El atajo por un push de casos exige
+  ahora que el push anterior esté en verde en `ci (24)` y en `ci (current)`, no en un solo check; sin versiones que
+  mirar, corre todo.
+- **Local, nada cambia: se hizo.** Sin argumentos, y con `--update`, `coverage.sh` corre la suite entera con las mismas
+  banderas, y `npm run ci` sigue igual.
+- **Tradeoff del ruleset: se hizo.** Lo prueba `test/repo/ci-scope.test.js`, que ejecuta el paso de la compuerta con
+  cada combinación de resultados. En Actions, una prueba rota dejó las dos compuertas en `failure`.
+- **Tradeoff del atajo por nombre: se hizo.** Busca `ci (<node>)`, que es el nombre que conserva la compuerta.
+- **Tradeoff de los minutos de runner: se aceptó.** Son siete jobs de suite y compuerta por versión en vez de uno.
+- **La cobertura lado a lado: se hizo.** Sobre el mismo árbol, la suite entera y la mezcla de los tres shards dieron
+  99,15/92,37/99,39 y 99,14/92,34/99,39. Coincidieron en 198 de 203 archivos. Los 5 restantes difieren en una o dos
+  ramas, o en 5 líneas de `tasks-sync.js`, dentro de la holgura que ya tiene `coverage-files.js`.
+- **`ci.yml` es un workflow: queda para quien aprueba.** El merge lo hace a mano.
+- **`AGENTS.md` y `verify.test.js`: se revisaron, sin cambios.** `AGENTS.md` dice que `ci (current)` exporta
+  `CAUCE_SKIP_READ_TRACE`, y sigue siendo cierto. `verify.test.js` cita una salida del 2026-12-07 con su fecha.
+
+Lo que el enunciado no preveía:
+
+- **La cobertura cruda pesa.** Son entre 870 y 1003 MB por shard, la mitad en módulos internos de Node. Filtrada
+  queda entre 474 y 560 MB, y comprimida unos 59 MB.
+- **La compuerta con `always()` quedaba en rojo cuando otro push cancelaba la corrida.** Lo vio la revisión
+  independiente. Con `!cancelled()`, la corrida 48472785339, relanzada y cancelada a mitad, dejó la compuerta en
+  `cancelled`.
+- **`leer las opciones de git cuesta lineal` falla en un runner de 2 núcleos.** Tardó entre 1328 y 1710 ms contra un
+  tope de 1000, también en la corrida sin shards. En el runner de 4 núcleos de Cauce pasa. No es de este cambio y queda
+  anotado acá.
+
+Probado:
+
+- **Local, con 16 núcleos.** Los tres shards con `coverage.sh --shard` sumaron 842 + 1035 + 896 = 2773 pruebas, las
+  mismas que la suite entera. `--merge` tardó 27 s y pasó los umbrales, los 202 pisos y el rastreo. `npm run ci`, con
+  todo stageado y sin la configuración global de git, dio exit 0: 2776 pruebas y 0 fallas.
+- **En el repositorio de prueba, con 2 núcleos, con este `ci.yml` y un disparador por push que sólo vivió ahí.**
+  - En la rama verde (corrida 48472785339), los seis shards y las dos compuertas terminaron en `success`. Cada
+    compuerta bajó sus tres artifacts y mezcló: 99,17/92,42/99,39 en Node 24, con el rastreo, y 99,15/92,40/99,39 en
+    current. Pasó los 202 pisos en 47 a 50 s. En esa rama el tope de la prueba de tiempo de arriba se subió, sólo allá.
+  - En la rama roja, con una prueba rota a propósito (corrida 48471352301), cayeron los shards que la traían, y las
+    dos compuertas corrieron y terminaron en `failure` con `alcance: success (full), shards: failure`.
+- **Mutaciones.** Trece, cada una sobre una copia de respaldo, restaurada y comparada con `diff`. Las trece pusieron
+  su prueba en rojo:
+  - `coverage-gather.js`: un nombre fuera de la forma, sólo el primer shard, y aceptar un shard vacío.
+  - `coverage-slim.js`: no filtrar, y no frenar sin cobertura.
+  - `ci.yml`: la compuerta que ignora los shards, la compuerta sin `!cancelled()`, el alcance que hereda el verde con
+    una versión en rojo, el artifact sin `overwrite`, y sin `if-no-files-found: error`.
+  - `coverage.sh`: el shard que ignora el rojo, la mezcla sin umbrales, y la mezcla sin el rastreo de los shards.
+
+**Sin probar:** que se repita un shard solo y la compuerta use el artifact nuevo. `overwrite: true` lo permite según
+el README de `actions/download-artifact`, pero no se corrió.
+
+### Lista de cierre
+
+1. hecho: la línea de base es la suite entera en un job, 481 s en `ci (24)` y 12 min 10 s en `ci (current)` en el
+   PR #1112, y 774 y 538 s en la medición del 2026-12-10, más el `npm run ci` local en verde antes del cambio.
+2. hecho: en `chore/drop-gh-pat-example`, que es la rama de trabajo.
+3. hecho: `coverage-shards.test.js` se vio en rojo mientras la mezcla no leía los archivos renombrados, y después en
+   verde; la prueba de la compuerta, en rojo con la extracción rota y después en verde.
+4. hecho: trece mutaciones en copias de respaldo, todas en rojo y restauradas con `diff`. La única que sobrevivió,
+   `overwrite`, sumó su aserción.
+5. hecho: lo que cambia de manos es quién juzga la cobertura en el CI. Lado a lado sobre el mismo árbol, la mezcla y la
+   suite entera coinciden en 198 de 203 archivos, y los 5 restantes quedan dentro de la holgura.
+6. hecho: corrió en Actions sin dobles, en dos ramas. En la verde, la compuerta juzgó la mezcla; en la roja, cayó.
+7. pendiente: medir el tiempo con este `ci.yml` en el runner de 4 núcleos de Cauce, en el CI de su propio PR.
+8. hecho: «Probado» enumera los caminos que corrieron, y «Sin probar», el que no.
+9. hecho: dos versiones de Node, tres shards, y dos ramas con un resultado distinto.
+10. hecho: `ci-scope.test.js`, `coverage-floors.test.js`, `package.json`, `AGENTS.md`, `verify.test.js` y el
+    comentario de `.github/scripts/ci-scope.js`; los dos últimos siguen ciertos sin cambios.
+11. hecho: una revisión independiente no encontró ningún camino a verde. Encontró un comentario ajeno que el cambio
+    borraba, y se devolvió. De sus mejoras se tomaron `!cancelled()` y `overwrite: true`, cada una con su prueba. El
+    mensaje heredado «hay pruebas en rojo» cuando falla un umbral queda como estaba.
+12. hecho: se recorrieron uno por uno los comentarios que agrega el diff; se corrigieron dos.
+13. hecho: `npm run ci` pasa con los archivos stageados.
+14. hecho: este cierre recorre el fix y los tradeoffs con su destino.
+15. hecho: nombra qué se corrió y qué devolvió, lo que el enunciado no preveía, y la línea «Sin probar».
+16. no aplica todavía: el estado se cambia al último. No lleva entrada en el CHANGELOG, porque nada de esto viaja en el
+    paquete: es el CI y las herramientas de prueba de este repositorio.
