@@ -1,8 +1,8 @@
 'use strict'
 
-// El guard que exige credencial en cada `gh`. Vive en `.claude/` y no en `engine/` —es la credencial
-// de este repositorio, y en el motor bajaría a toda empresa en su próximo `upgrade`— así que no lo
-// cubre nada del paquete; esta prueba existe para que igual tenga una.
+// El guard que frena un cambio de identidad de `gh`. Vive en `.claude/` y no en `engine/` —es de este repositorio, y
+// en el motor bajaría a toda empresa en su próximo `upgrade`— así que no lo cubre nada del paquete; esta prueba existe
+// para que igual tenga una.
 //
 // Se lo ejecuta como lo ejecuta el harness, con el JSON del PreToolUse por stdin y mirando el código
 // de salida: lo que decide es `exit 2`, y afirmar sobre el fuente daría por buena una condición mal
@@ -22,57 +22,29 @@ function run(command) {
   return { blocked: done.status === 2, exitCode: done.status, stderr: done.stderr }
 }
 
-test('un `gh` sin credencial se bloquea', () => {
+// Desde el 2026-12-09 la máquina resuelve la cuenta por el dueño del remoto: `gh` a secas y el push por SSH operan
+// como `ingeniomaps`, y exigir el token o frenar el SSH ya no cuida nada.
+test('un `gh` sin credencial y el push por SSH pasan', () => {
   for (const command of [
     'gh pr list',
     'gh api user -q .login',
     'cd /tmp && gh run list',
-    'echo hola; gh pr merge 1',
-    'GH_TOKEN2=x gh pr list',
+    'git push -u origin fix/x',
+    'git remote set-url origin git@github.com:ingeniomaps/cauce.git',
+    'git push git@github.com:ingeniomaps/cauce.git fix/x',
   ]) {
-    assert.equal(run(command).blocked, true, `debería bloquear: ${command}`)
+    const done = run(command)
+    assert.equal(done.blocked, false, `no debería bloquear: ${command}\n${done.stderr}`)
   }
 })
 
-test('un `gh` con la credencial en la misma línea pasa', () => {
+// Un separador dentro de comillas no separa nada: un `gh auth` que es texto de búsqueda no es un comando. Bloqueó una
+// lectura inocua el 2026-08-31, y un guard que salta cuando no debe es el que se termina desactivando.
+test('un `gh auth` que es texto de búsqueda, y no un comando, no se bloquea', () => {
   for (const command of [
-    'set -a; . ./.env; set +a; GH_TOKEN="$GITHUB_PAT_CAUCE" gh api user',
-    'source .env && GH_TOKEN="${GITHUB_PAT_CAUCE}" gh pr list',
-    'set -a; . .env; set +a; export GH_TOKEN="$GITHUB_PAT_CAUCE"; gh pr list',
-    'GH_TOKEN=x gh run list',
-    // R14 pide poder comprobar una versión sin ceremonia.
-    'gh --version',
-    'gh --help',
-  ]) {
-    assert.equal(run(command).blocked, false, `no debería bloquear: ${command}`)
-  }
-})
-
-// Una asignación escrita no es una credencial que llega (caso 461). El porqué, en `carriesToken`.
-test('un `GH_TOKEN` vacío, sin el `.env` cargado antes, o un `GITHUB_TOKEN` se bloquean', () => {
-  for (const command of [
-    'GH_TOKEN="$GITHUB_PAT_CAUCE" gh pr create --repo ingeniomaps/cauce',
-    'GH_TOKEN=${GITHUB_PAT_CAUCE} gh api user',
-    'GH_TOKEN= gh pr list',
-    'GH_TOKEN="" gh pr list',
-    "set -a; . ./.env; set +a; GH_TOKEN='$GITHUB_PAT_CAUCE' gh pr list",
-    'GH_TOKEN="$GITHUB_PAT_CAUCE" gh pr list; set -a; . ./.env; set +a',
-    'cat .env.example; GH_TOKEN="$GITHUB_PAT_CAUCE" gh pr list',
-    'GITHUB_TOKEN=x gh run list',
-    'set -a; . ./.env; set +a; GITHUB_TOKEN="$GITHUB_PAT_CAUCE" gh api user',
-  ]) {
-    assert.equal(run(command).blocked, true, `debería bloquear: ${command}`)
-  }
-})
-
-// El caso que lo hizo fallar: un separador dentro de comillas no separa nada, y el guard leía el `|`
-// de un patrón de grep como si fuera un pipe. Bloqueó una lectura inocua el 2026-08-31, y un guard
-// que salta cuando no debe es el que se termina desactivando.
-test('un `gh` que es texto de búsqueda, y no un comando, no se bloquea', () => {
-  for (const command of [
-    'grep -n "push\\|gh pr\\|force" .github/workflows/agent-learning.yml',
-    "grep -E 'gh pr create|git push' Makefile",
-    'echo "usá: gh api user"',
+    'grep -n "push\\|gh auth login\\|force" AGENTS.md',
+    "grep -E 'gh auth refresh|git push' Makefile",
+    'echo "nunca: gh auth refresh -s workflow"',
     'rg "gh auth login" docs/',
   ]) {
     const done = run(command)
@@ -82,11 +54,11 @@ test('un `gh` que es texto de búsqueda, y no un comando, no se bloquea', () => 
 
 // El hueco que deja vaciar las comillas: un ejecutor recibe su comando como cadena, así que ahí se
 // analiza la línea entera y se prefiere el falso positivo al agujero.
-test('un `gh` escondido dentro de un ejecutor sigue bloqueándose', () => {
+test('un `gh auth` escondido dentro de un ejecutor sigue bloqueándose', () => {
   for (const command of [
-    'bash -c "gh pr list"',
-    "sh -c 'gh api user'",
-    'eval "gh run list"',
+    'bash -c "gh auth login"',
+    "sh -c 'gh auth refresh -s workflow'",
+    'eval "gh auth switch -u otra"',
   ]) {
     assert.equal(run(command).blocked, true, `debería bloquear: ${command}`)
   }
@@ -107,7 +79,7 @@ test('un comando citado dentro de un heredoc es texto, no una invocación', () =
     'fix(hooks): the guard reads commands',
     '',
     'That leaves a hole where a runner takes its command as a string,',
-    'so bash -c "gh pr list" gets the whole line analysed instead.',
+    'so bash -c "gh auth login" gets the whole line analysed instead.',
     'EOF',
     'git commit -F msg.txt',
   ].join('\n')
@@ -118,9 +90,9 @@ test('un comando citado dentro de un heredoc es texto, no una invocación', () =
 // sí se ejecuta. Lo decide la línea que abre el heredoc, no el heredoc.
 test('un heredoc que alimenta un shell sí es un comando', () => {
   for (const command of [
-    "bash <<'EOF'\ngh pr list\nEOF",
-    'sh <<EOF\ngh api user\nEOF',
-    "bash -s <<'EOF'\ncd /tmp\ngh run list\nEOF",
+    "bash <<'EOF'\ngh auth login\nEOF",
+    'sh <<EOF\ngh auth refresh -s workflow\nEOF',
+    "bash -s <<'EOF'\ncd /tmp\ngh auth setup-git\nEOF",
   ]) {
     const done = run(command)
     assert.equal(done.blocked, true, `debería bloquear:\n${command}`)
@@ -130,7 +102,7 @@ test('un heredoc que alimenta un shell sí es un comando', () => {
 // El control del caso de arriba: si la regla se afinara de más, esto empezaría a fallar y avisaría
 // que lo ganado en precisión se pagó frenando el uso normal.
 test('el mismo cuerpo escrito a un archivo sigue siendo texto', () => {
-  const done = run("cat > script.sh <<'EOF'\ngh pr list\nEOF")
+  const done = run("cat > script.sh <<'EOF'\ngh auth login\nEOF")
   assert.equal(done.blocked, false, `no debería bloquear:\n${done.stderr}`)
 })
 // Un `.sh` en un nombre de archivo no es un shell. Con la excepción del ejecutor buscando la palabra
@@ -138,7 +110,7 @@ test('el mismo cuerpo escrito a un archivo sigue siendo texto', () => {
 // guard ya lo hacía antes de tocar los heredocs, y ninguna prueba lo miraba.
 test('un archivo .sh nombrado no convierte el texto en un comando', () => {
   for (const command of [
-    'cat deploy.sh | grep "gh pr create"',
+    'cat deploy.sh | grep "gh auth login"',
     'grep -n "gh auth" scripts/release.sh',
   ]) {
     const done = run(command)
@@ -146,50 +118,24 @@ test('un archivo .sh nombrado no convierte el texto en un comando', () => {
   }
 })
 
-// Subir por SSH es subir como otra cuenta, que no tiene permiso acá: el push se rechaza y lo que sigue es
-// buscar otra vía. Pasó con el caso 425, porque la regla global de los workflows manda SSH.
-test('cambiar el remoto a SSH o empujar a una URL SSH se bloquea', () => {
-  for (const command of [
-    'git remote set-url origin git@github.com:ingeniomaps/cauce.git',
-    'git remote add ssh ssh://git@github.com/ingeniomaps/cauce.git',
-    'git push git@github.com:ingeniomaps/cauce.git fix/x',
-    'cd /tmp && git -C repo push "git@github.com:ingeniomaps/cauce.git" main',
-    'bash -c "git remote set-url origin git@github.com:ingeniomaps/cauce.git"',
-  ]) {
-    assert.equal(run(command).blocked, true, `debería bloquear: ${command}`)
-  }
-})
-
-test('empujar por el remoto de siempre, o nombrar una URL SSH en un texto, pasa', () => {
-  for (const command of [
-    'git push -u origin fix/x',
-    'git remote get-url origin',
-    'git remote set-url origin https://github.com/ingeniomaps/cauce.git',
-    'git commit -m "docs: ssh is git@github.com:ingeniomaps/cauce.git" && git push origin fix/x',
-    'grep -n "git@github.com" docs/README.md',
-  ]) {
-    const done = run(command)
-    assert.equal(done.blocked, false, `no debería bloquear: ${command}\n${done.stderr}`)
-  }
-})
-
-// Cambiar la cuenta de `gh` o su helper es cambiar de identidad, y el scope `workflow` no se consigue nunca: la
-// credencial va en `GH_TOKEN`, también para estos.
-test('cambiar la identidad o la credencial de gh se bloquea aunque lleve GH_TOKEN', () => {
+// Cambiar la cuenta de `gh` o su helper es cambiar de identidad, y el scope `workflow` no se consigue nunca.
+test('cambiar la identidad o la credencial de gh se bloquea, lleve o no GH_TOKEN', () => {
   for (const command of [
     'GH_TOKEN="$GITHUB_PAT_CAUCE" gh auth refresh -s workflow',
     'GH_TOKEN=x gh auth login --web',
     'GH_TOKEN=x gh auth switch -u otra',
     'GH_TOKEN=x gh auth setup-git',
     'GH_TOKEN=x gh auth logout',
+    'gh auth refresh -s workflow',
+    'gh auth login',
   ]) {
     assert.equal(run(command).blocked, true, `debería bloquear: ${command}`)
   }
-  assert.equal(run('set -a; . ./.env; set +a; GH_TOKEN="$GITHUB_PAT_CAUCE" gh api user -q .login').blocked, false)
+  assert.equal(run('gh auth status').blocked, false)
 })
 
-// Aprobar una corrida o una review es la API con la credencial del proyecto, nunca un botón: el navegador abre la
-// sesión de quien esté logueado ahí. Lo sostiene el permiso, no este guard, y se comprueba que siga declarado.
+// Aprobar una corrida o una review es la API, nunca un botón: el navegador abre la sesión de quien esté logueado ahí.
+// Lo sostiene el permiso, no este guard, y se comprueba que siga declarado.
 test('el navegador está negado en este repositorio', () => {
   const settings = JSON.parse(require('node:fs').readFileSync(
     path.resolve(__dirname, '..', '..', '.claude', 'settings.json'), 'utf8'))
