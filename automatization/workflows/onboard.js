@@ -159,7 +159,7 @@ phase('Draft')
 
 const drafted = await agent(
   `${BASE}\n\n${EVIDENCE}\n\nEscribí de una sola pasada el contexto de esta instancia, reemplazando el ` +
-  `molde en vez de comentarlo:\n` +
+  `molde en vez de comentarlo, salvo lo que el punto 2 dice de las excepciones de autonomía:\n` +
   `1. ${ORG}/company.md, ${ORG}/product.md y ${ORG}/domains.md: lo que la persona contó y los nombres ` +
   `del repositorio ` +
   `permiten afirmar. Lo que nada sostiene queda "Por definir" y su pregunta va a openQuestions. Una ` +
@@ -174,9 +174,11 @@ const drafted = await agent(
   `comandos **tal como los declara**, diciendo de qué archivo salió cada uno. No afirmes que ` +
   `funcionan: nadie los corrió. Un servicio sin comandos declarados se escribe así, que es ` +
   `información. En "## Integraciones y ambientes", las credenciales que cada una necesita, porque ` +
-  `\`check\` cruza ese archivo para avisar de las que nadie carga. Y "## Excepciones de autonomía" ` +
-  `sólo si el proyecto declaró alguna: lo que nada sostiene queda "Por definir" con su pregunta en ` +
-  `openQuestions.\n` +
+  `\`check\` cruza ese archivo para avisar de las que nadie carga. "## Excepciones de autonomía" no se ` +
+  `reescribe: su prosa queda como viene del molde, porque \`check\` lee como límite perdido todo párrafo ` +
+  `que no sea del molde. Cada excepción que el proyecto declaró se agrega como viñeta bajo "### Límites"; ` +
+  `si no declaró ninguna, no se escribe nada, tampoco que no hay. Una excepción que sólo deducís no es ` +
+  `una viñeta, porque llegaría como límite a cada agente: la pregunta de si existe va a openQuestions.\n` +
   `3. ${ROOT}/ops.config.json: dejá en workspaceRoots las raíces de código reales, que es lo que un guard ` +
   `usa para bloquear una escritura fuera de lugar. Una raíz de más lo apaga.\n` +
   `${services.length ? '' : 'Sin servicios, el mapa queda declarado como pendiente, diciendo qué lo ' +
