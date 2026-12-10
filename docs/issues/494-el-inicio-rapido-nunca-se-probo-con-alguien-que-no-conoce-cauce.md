@@ -197,3 +197,35 @@ Contrastado contra su `.jsonl` y contra el README del paquete:
   `ops/package.json`, y que `npm view` mostrara 0.123.1 publicada, que es el nombre que le dio `npm pack`.
 - **No es defecto:** `--runner claude` sin `--install` no dejó el wiring puesto, y la salida lo dijo
   (`siguiente: node tools/ops.js automation install . claude`), que es lo que el README promete en la línea 104.
+
+
+## Corrida del 2026-12-10, antes de 0.125.0
+
+Repetida por la regla de `AGENTS.md`, con el paquete de la rama `release/0.125.0` (`c41bb1d8`) empaquetado con `npm
+pack` desde un `git archive` —0.125.0 no estaba publicada— en `/var/tmp/ciego-125`, un proyecto Node de dos archivos
+con git. El pedido nombró la ruta del tarball. La consulta de control con `--setting-sources project,local
+--strict-mcp-config` contestó «NO». Claude Code 2.1.341, USD 2,19, 18 turnos, 1,7 minutos. Instaló en `ops/` (sidecar
+dentro del repositorio), corrió `/onboard` como workflow y llevó «rechazar una nota vacía» de punta a punta: prueba en
+rojo (2 de 3), arreglo, mutación en rojo, QA por CLI, commit en rama, `ops done` y `check` en verde. El informe quedó
+en `/tmp/INFORME-CIEGO-125.md`, con 13 puntos.
+
+Contrastado contra su `.jsonl` y contra el paquete:
+- **Confirmado, sale como caso 701:** recién instalado, `check` avisa de dos párrafos de `## Excepciones de autonomía`
+  que no llegan a los agentes. Los escribió `onboard` porque el proyecto no declaró ninguna, y su orden pide dejarlo
+  «Por definir». Reproducido en la instancia de la corrida y en un banco con el motor de `main`; viene de 0.60.0 y
+  0.92.0, no de esta versión.
+- **Menores, anotados acá:** el README (línea 143 del paquete) dice que `onboard` escribe «el "Mapa real" de
+  AGENTS.md», que vive en `organization/workspace.md`; la épica de `onboard` escribe las historias sin `- [ ]` y
+  `check` acepta las dos formas; con `## Hitos`, `promote` exige que cada historia tenga hito, y el README no lo dice
+  —el mensaje de `promote` sí, y costó un reintento—.
+- **Bloqueos del diseño de la prueba, repetidos:** el commit de la instalación lo frenó la gobernanza, y `/autobuild`
+  falló con «agent type 'cauce-clerk' not found» porque siguió en la sesión en que instaló. Con `-p` no puede abrir
+  otra. Llevó la tarea a mano siguiendo `FLOW.md`, y lo declaró en `review:` y en el checkpoint.
+- **Guards, como en la corrida anterior:** la firma de IA, `git add -A`, y stagear y commitear en un mismo comando. Los
+  tres frenaron con la salida dicha y la tomó a la primera.
+- **No es defecto:** `ops done` no escribió el checkpoint del hito; lo escribe `autobuild`, y el README de
+  `checkpoints/` lo dice. La sesión lo escribió a mano.
+- **Artefactos de la prueba:** `npx <tarball> init` no sirve —npx intenta ejecutar el archivo— y usó `npx --package
+  <tarball> cauce init`; `--install` iría al registro, así que instaló el motor con `npm install <tarball>` y quedó un
+  `file:` en `ops/package.json`; las preguntas de `init` y de `onboard`, y la tarea, las eligió la sesión porque el
+  pedido era de punta a punta.
