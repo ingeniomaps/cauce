@@ -1,14 +1,15 @@
 ---
 caso: 701
 titulo: onboard deja un aviso de check en una instancia recién instalada
-estado: abierto
+estado: resuelto
+resuelto-en: 0.125.1
 prioridad: baja
 version-detectada: 0.125.0
 ---
 
 # 701 — `onboard` deja un aviso de `check` en una instancia recién instalada
 
-**🔴 abierto** · detectado en 0.125.0 · prioridad **baja**: cuando el proyecto no declaró excepciones de autonomía,
+**🟢 resuelto en 0.125.1** · detectado en 0.125.0 · prioridad **baja**: cuando el proyecto no declaró excepciones de autonomía,
 `onboard` escribe en esa sección dos párrafos de relleno y `check` los cuenta como límites que no llegan a los
 agentes. Es lo primero que ve quien acaba de instalar, y es un aviso falso.
 
@@ -87,3 +88,87 @@ todo proyecto nuevo sin excepciones pasa por ahí.
 - 157: la forma declarada de un límite (`### Límites`) y el aviso de los que se pierden.
 - 159: el aviso contaba entera una lista declarada; el mismo aviso, otra causa.
 - 494: la corrida a ciegas que lo encontró.
+
+## Cierre
+
+El fix se recorre punto por punto:
+
+- **Cambiar la orden de `onboard`: se hizo, más amplio.** La revisión independiente vio que dejar la sección «como
+  viene del molde» sólo cuando no hay excepciones no alcanzaba. Con una, el modelo podía reescribir la prosa del molde
+  para presentarla, y el aviso volvía: un párrafo reescrito ya no es del molde. La orden dice ahora que la prosa no se
+  reescribe en ningún caso, que cada excepción declarada se agrega como viñeta bajo `### Límites`, y que sin ninguna no
+  se escribe nada. El comienzo de la fase, «reemplazando el molde en vez de comentarlo», nombra esta salvedad.
+- **Lo deducido: se hizo, y el enunciado no lo preveía.** Antes iba a «Por definir». Escrito como viñeta, un supuesto
+  llegaría como límite al preámbulo de cada agente, así que la orden lo manda a `openQuestions`.
+- **El aviso de `check` queda como está: se hizo.** `engine/cli/contract.js` no cambia.
+- **La alternativa de reconocer frases en `check`: se decidió que no**, por lo que dice «Fix propuesto».
+- **Tradeoff de la prueba con `onboard` real: se hizo** (ver «Probado»).
+- **Tradeoff de que el modelo igual escriba relleno: queda como estaba.** Si pasa, el aviso sale, que es la dirección
+  segura.
+
+Lo que el enunciado no preveía:
+
+- Una instancia que ya tiene el aviso no se arregla con `upgrade`, porque `upgrade` no toca `organization/`. Lo apaga
+  borrar esos párrafos, y la entrada del CHANGELOG lo dice.
+
+Probado:
+
+- **Prueba en proceso.** `test/workflows/workflows-onboard.test.js` normaliza los cortes del texto y asevera dentro de
+  la cláusula de las excepciones. Con la orden vieja quedó en rojo, y con la nueva en verde.
+- **Mutaciones.** Cinco, en el archivo con respaldo, restaurado con `diff`, y las cinco en rojo:
+  - la orden vieja;
+  - «Por definir» de vuelta dentro de la cláusula;
+  - sin la salvedad del comienzo de la fase;
+  - «su prosa se adapta al proyecto»;
+  - «una excepción deducida es una viñeta».
+
+  Un cambio de corte de línea, que no cambia la conducta, la dejó verde. En la primera versión de la prueba, la
+  aserción de ausencia también se vio en rojo sola, devolviendo la frase vieja.
+- **`onboard` real, con el código final.** Dos bancos instalados en `/var/tmp` desde un tarball de esta rama, con
+  `claude -p` y el mismo pedido, cambiando sólo el contexto (unos USD 1,8 cada uno):
+  - **Sin excepciones:** la sección quedó idéntica a la del molde (`diff` vacío), y `check` sin el aviso.
+  - **Con una excepción declarada:** el único cambio de la sección es la viñeta bajo `### Límites`, y `check` tampoco
+    avisa. `ops contract . --json` la lista entre los 4 límites; el banco sin excepciones tiene los 3 por defecto.
+  - Hubo un primer par de corridas con la orden de antes de la revisión, y su resumen decía lo mismo. Esos bancos se
+    borraron y el resumen no trae ni el `diff` ni `check`, así que no cuentan como prueba.
+- **Antes y después sobre el mismo caso.** El mismo pedido sin excepciones, en un banco con la 0.125.0 publicada en
+  npm, escribió «La persona declaró que no hay excepciones: rigen los límites por defecto de `AGENTS.md`.» y «Sin
+  límites propios.». `check` avisó: «2 párrafo(s) de "## Excepciones de autonomía" no llegan a los agentes».
+
+**Sin probar:** una excepción que el modelo deduce del repositorio sin que nadie la declare. Ningún banco tenía de
+dónde deducirla, y la orden la manda a `openQuestions`.
+
+### Lista de cierre
+
+1. hecho: la línea de base es el aviso de la corrida a ciegas del caso 494, reproducido en «Síntoma» con el motor de
+   `main`, y el banco de control con la 0.125.0 publicada, que es la de `main`, sobre el mismo pedido de las corridas
+   nuevas.
+2. hecho: en `fix/701-onboard-leaves-exceptions-alone`, cortada de `main` después de publicar la 0.125.0.
+3. hecho: la prueba nueva, en rojo con la orden vieja y en verde con la nueva.
+4. hecho: cinco mutaciones en rojo y restauradas con `diff`; el cambio de corte, que no cambia la conducta, en verde.
+5. hecho: quita «Por definir» de la cláusula; la aserción de ausencia se vio en rojo devolviéndolo, y el antes y el
+   después están lado a lado en «Probado».
+6. hecho: `onboard` real en bancos instalados, sin dobles; se midió que el relleno no aparece y que `check` no avisa,
+   no sólo que la viñeta llega.
+7. hecho: lo que depende del modelo corrió con `claude -p` en esos bancos.
+8. hecho: «Probado» enumera las corridas, que se repitieron con el código final después de la revisión, y «Sin
+   probar», lo que quedó afuera.
+9. hecho: dos bancos con contextos distintos, sin y con excepción, y un tercero con el motor anterior.
+10. hecho: busqué quién escribe o lee la sección. Sólo `onboard.js` la escribe, y `contract.js` la lee sin cambios.
+    `autobuild.js` sólo prohíbe releer `workspace.md`. Las pruebas de `contract.test.js` siguen en verde. Hay un
+    consejo en `engine/cli/upgrade-report.js`: manda a mover las excepciones de un `AGENTS.md` viejo a esa sección.
+    Si se mueven en prosa, el aviso sale, y ahí es correcto, porque son límites reales que no llegarían a los
+    agentes. No cambia.
+11. hecho: la primera revisión independiente encontró el choque con «reemplazando el molde» y la prosa reescrita con
+    una excepción. También dos mejoras: lo deducido y la prueba atada a los cortes. Se tomaron las tres. La segunda
+    pasada, sobre esos cambios, no encontró nada que impida entregar. Sus opinables, como acortar el comentario de la
+    prueba o precisar la razón para el modelo, quedan como están.
+12. hecho: el diff agrega un comentario, en la prueba, y dice qué defecto cuida; la razón dentro de la orden va
+    dirigida al modelo.
+13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` pasa con el código final stageado: 2777
+    pruebas, 0 fallas y 202 pisos de cobertura.
+14. hecho: este cierre recorre el fix, la alternativa y los tradeoffs con su destino.
+15. hecho: nombra qué se corrió y qué devolvió, lo que el enunciado no preveía, y la línea «Sin probar».
+16. hecho: `resuelto` con `resuelto-en: 0.125.1` en el frontmatter y en el encabezado, y la entrada en 0.125.1 del
+    CHANGELOG.
+
