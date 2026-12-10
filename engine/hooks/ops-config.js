@@ -181,11 +181,11 @@ const asked = (input, file) => !CHAT.unauthorizedNow(input, [file]).length
 // juzgaba (tercera revisión del 373).
 const hits = (file, at) => real(at) === real(file)
 
-// Un ítem con `#` o un salto de línea no se ofrece para pegar: el archivo de aprobación corta en el `#` y lee cada
-// línea aparte, así que la línea pegada abriría otro valor (caso 586).
-const pasteable = (item) => !/[#\r\n]/.test(item)
-const UNPASTEABLE = { turn: true, unpasteable: 'el valor trae «#» o un salto de línea, que el archivo de aprobación no '
-  + 'lee entero; se confirma en el chat, o sin chat lo escribe una persona a mano en ops.config.json.' }
+// Un ítem con un salto de línea no se ofrece para pegar: el archivo de aprobación lee cada línea aparte, así que la
+// línea pegada abriría otro valor (caso 586). Un `#` dentro de la línea ya no la corta (caso 676).
+const pasteable = (item) => !/[\r\n]/.test(item)
+const UNPASTEABLE = { turn: true, unpasteable: 'el valor trae un salto de línea, que el archivo de aprobación lee como '
+  + 'otra línea; se confirma en el chat, o sin chat lo escribe una persona a mano en ops.config.json.' }
 
 function judgeWrite(input, root, file) {
   if (!filesOf(input).some((raw) => hits(file, path.resolve(cwdOf(input), raw)))) return

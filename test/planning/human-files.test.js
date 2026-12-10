@@ -108,6 +108,9 @@ test('lo que en human/ no se lee como una acción no pasa en silencio', () => {
   fs.writeFileSync(file('crlf'), '---\ntask: t-uno\nstatus: resuelta\nstatus: pendiente\norigin: x\n---\n\nd\n')
   assert.deepEqual(pending(), ['t-uno'], 'dos status no resuelven')
   assert.match(check().errors.join('\n'), /human\/crlf\.md: `status` está dos veces/)
+  fs.writeFileSync(file('crlf'), '---\ntask: t-uno\nstatus: pendiente\nfor: ana\nfor: pagos\norigin: x\n---\n\nd\n')
+  assert.match(check().errors.join('\n'), /human\/crlf\.md: `for` está dos veces/,
+    'dos for: cuál es el asignado (caso 685)')
   fs.writeFileSync(file('crlf'), ' ---\n task: t-uno\n---\n')
   assert.match(check().errors.join('\n'), /human\/crlf\.md: no arranca con un frontmatter que el motor pueda leer/)
 })

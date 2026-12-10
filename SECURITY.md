@@ -19,7 +19,7 @@ se escribe.
 
 ## Qué esperar
 
-Lo mantiene una sola persona. **No hay compromiso de plazo**, y decirlo es más útil que prometer
+Lo responde el equipo de Cauce. **No hay compromiso de plazo**, y decirlo es más útil que prometer
 cuarenta y ocho horas que no se van a cumplir siempre. Lo que sí:
 
 - Se responde que llegó, aunque todavía no haya diagnóstico.

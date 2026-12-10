@@ -1251,6 +1251,7 @@ reference
 references
 refresh
 refs
+refspec
 refspecs
 refuse
 refused
@@ -1668,6 +1669,7 @@ validate
 validated
 validation
 value
+valued
 values
 var
 variable
@@ -1744,6 +1746,7 @@ writers
 writes
 writing
 wrong
+xargs
 yaml
 yes
 yet

@@ -97,3 +97,11 @@ test('check frena un registro roto o ilegible y no dice nada sin registro', () =
   assert.equal(unreadable.status, 1)
   assert.match(unreadable.stderr, /✗ organization\/people\.json: JSON inválido/)
 })
+
+// Caso 685.
+test('un equipo no se llama igual que un rol ni que una persona', () => {
+  const found = PE.errors({ people: { ana: { teams: ['pagos', 'beto'] }, beto: {} }, roles: { pagos: ['ana'] } })
+  assert.ok(found.some((one) => one.includes('el equipo «pagos» se llama igual que un rol')), found.join('\n'))
+  assert.ok(found.some((one) => one.includes('el equipo «beto» se llama igual que una persona')), found.join('\n'))
+  assert.deepEqual(PE.errors({ people: { ana: { teams: ['pagos'] } }, roles: { aprueba: ['ana'] } }), [])
+})

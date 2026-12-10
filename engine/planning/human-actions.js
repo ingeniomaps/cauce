@@ -39,7 +39,7 @@ function parse(name, raw) {
     const quoted = bare.length > 1 && QUOTES.includes(bare[0]) && bare[bare.length - 1] === bare[0]
     return quoted ? bare.slice(1, -1).trim() : bare
   }
-  const repeated = ['task', 'status', 'origin'].filter((key) => all(key).length > 1)
+  const repeated = ['task', 'status', 'origin', 'for'].filter((key) => all(key).length > 1)
   const state = field('status')
   const known = repeated.includes('status') ? '' : (state.match(STATE) || [])[1] || ''
   // `for` y `urgent` los escribe una acción para otra persona en el árbol de tareas (caso 611); sin la clave `tasks`

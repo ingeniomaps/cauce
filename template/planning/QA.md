@@ -5,8 +5,10 @@ cómo, paso por paso. El método general —riesgos, oráculos, niveles de prueb
 `qa-engineer`; acá va lo que se olvida en la práctica.
 
 1. **Leer los criterios de la tarea**, uno por uno. El veredicto se da por criterio, no por la tarea entera.
-2. **Elegir el ambiente por donde entra el usuario** del criterio: la API pública, la pantalla, el job. Un
-   atajo interno —llamar a la función, escribir la fila a mano— no prueba lo que el usuario vive. Si entrar pide
+2. **Elegir el ambiente por donde entra el usuario** del criterio: la API pública, la pantalla, el comando, el job. Un
+   atajo interno —llamar a la función, escribir la fila a mano— no prueba lo que el usuario vive. En una biblioteca,
+   un paquete cuyo usuario es código que lo importa, la función exportada sí es la entrada. El módulo de un servicio no
+   lo es aunque exporte: su usuario entra por una de esas entradas. Si entrar pide
    una credencial que no se tiene, se pide o queda como acción humana: fabricarla —firmar un token, sembrar un
    usuario con más permisos— prueba un camino que ningún usuario tiene y deja credenciales sueltas.
 3. **Comprobar que el cambio está ahí.** Antes de probar, que el commit de la entrega esté en lo que corre ese
@@ -25,7 +27,9 @@ cómo, paso por paso. El método general —riesgos, oráculos, niveles de prueb
    | Algo que se ve: una pantalla, un correo | la captura; el video sólo si lo que vale es la transición | `visual` |
    | Una versión, un aviso cerrado, una cota | la salida leída del ambiente desplegado, no del repositorio, con su fecha | `version` |
    | Que algo siga igual: una subida de dependencias, un refactor | la misma salida antes y después, lado a lado, diciendo qué caminos se recorrieron y cuáles no; y la evidencia de lo que se rompería en silencio, si lo hay | `sin-cambio` |
-   | La conducta de una herramienta del repositorio: un hook, el CI, un guard | la prueba con su mutación en rojo | `herramienta` |
+   | Qué devuelve una función exportada, cuando esa función es la entrada de quien usa el producto: una biblioteca | la llamada por la interfaz pública —módulo, función y argumentos— y el valor devuelto tal cual | `llamada` |
+   | Qué afirma una prueba que el criterio nombra: que existe y que cuida un valor o una conducta | el fuente de la aserción, la corrida con su salida y la mutación, en una copia, que la pone roja | `prueba` |
+   | La conducta de una herramienta del repositorio, cuando el criterio nombra la conducta y no la prueba: un hook, el CI, un guard | la prueba con su mutación, en una copia, en rojo | `herramienta` |
 
    El tipo va en el WIP de la tarea, en una sección propia, una línea por criterio con su porqué: `CA2: salida — es
    un encabezado, no un cuerpo`. Un criterio que prueba dos cosas de clase distinta lleva una línea por cada una, y

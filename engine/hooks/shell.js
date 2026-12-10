@@ -26,7 +26,7 @@ const LS = require('./line-scope')
 const GI = require('./git-internals')
 const AP = require('./approval')
 const CHAT = require('./chat')
-const { publish } = require('./push')
+const { publish, forces } = require('./push')
 const { selfApprovalShell } = require('./self-approval')
 const { deliveryRules, namesRepo, GH, DIR } = require('./delivery')
 
@@ -227,9 +227,9 @@ function destructive(input) {
   // configurable, así que esta rama va antes del permiso y no lo consulta.
   //
   // El `+` delante de una rama es el mismo force escrito en el refspec —`git push origin +main`—, y
-  // pasaba como un push normal: la regla miraba sólo las banderas (caso 103).
-  const force = String.raw`\s(?:(?:-f|--force(?:-with-lease|-if-includes)?)\b|\+\S)`
-  if (new RegExp(String.raw`\bgit\s+push\b${SAME_COMMAND}*${force}`).test(command)) {
+  // pasaba como un push normal: la regla miraba sólo las banderas (caso 103). Y la `f` dentro de banderas cortas
+  // juntas, `-qf`, es el mismo force (caso 693). Cómo se lee, en `forces`.
+  if (forces(command)) {
     block("'git push --force' reescribe historia ya publicada. R8 lo prohíbe y runner.allowPush no lo "
       + 'habilita: publicá con un push normal, o registrá una acción humana.')
   }

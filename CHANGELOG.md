@@ -18,6 +18,25 @@ diseño — eso vive en el commit y en el código.
 
 ### Agregado
 
+- **Una instancia puede correr cada mes el aprendizaje de sus cargos propios** (caso 677). Con
+  `"learningWorkflow": true` en `runner`, `automation install` escribe `.github/workflows/cauce-learning.yml` en el
+  repositorio de la instancia —también en sidecar, donde el runner se instala en la carpeta de arriba—. El 24 de cada
+  mes, cada cargo propio investiga y abre un pull request con su informe y, si recomienda un cambio, la propuesta que
+  firma una persona; los del catálogo no entran. Corre con la credencial de Claude de los secretos del repositorio, y sin cargos
+  propios o sin credencial no llama a ningún modelo. Los jobs que llaman al modelo no pueden escribir en el
+  repositorio; publica otro, que no llama a ninguno. El PR pide la firma sólo si la propuesta decide un cambio. El
+  archivo se reemplaza al reinstalar, salvo que se lo haya editado o que uno ajeno tenga ese nombre —que Dependabot
+  suba la versión de una acción no cuenta como edición—, y apagar la clave retira el generado. Prenderla pasa por el
+  guard de claves.
+
+- **Una acción humana se le puede asignar a un equipo** (caso 685). `for:` acepta el nombre de un equipo del registro,
+  y quien está en él la ve en `ops context` como «para vos, como <equipo>». Sin `for`, la que vive en el `human/` de un
+  equipo es de ese equipo, y `context --json` la trae con ese `for`; la de `global/human/` sigue sin asignado. `check`
+  deja de avisar un `for` de equipo, y rechaza un registro donde un equipo se llama igual que un rol o que una
+  persona: una instancia que lo tenga renombra uno de los dos en `organization/people.json`. Quien está en el equipo puede publicar el cambio de `status`
+  de esa acción, igual que la persona o el rol de su `for`. Un `for` escrito dos veces pasa a ser error de `check`,
+  como ya lo era un `status` repetido.
+
 - **`/autobuild` revisa juntos los commits del hito antes de su checkpoint** (caso 680). Con `runner.milestoneReview`,
   al cerrar un hito, hasta tres revisores —código productivo, pruebas, infraestructura— leen juntos los commits de
   las tareas que la corrida cerró y buscan lo que una rompe de otra. Lo que encuentran queda en una sección «Revisión
@@ -351,6 +370,13 @@ diseño — eso vive en el commit y en el código.
 
 ### Cambiado
 
+- **La tabla de tipos de evidencia de `planning/QA.md` cubre una biblioteca** (caso 679). Dos filas nuevas: `llamada`,
+  para lo que devuelve una función exportada de una biblioteca —un paquete cuyo usuario es código que lo importa—, y
+  `prueba`, para lo que afirma una prueba que el criterio nombra. Antes esos criterios no encajaban en ninguna fila y
+  la mayoría salía como supuesto. El paso 2 dice que en una biblioteca la función exportada es la entrada, y que el módulo de un
+  servicio no lo es aunque exporte. `herramienta` queda para cuando el criterio nombra la conducta de una herramienta
+  del repositorio, no su prueba, y su mutación también va en una copia.
+
 - **Un pedido en el chat ya no tiene que traer un verbo de una lista, y lo irreversible se confirma** (caso 658). Los
   guards leían un pedido sólo si la frase traía una de unas 150 formas, así que «dale con terraform apply» o «necesito
   notas.md corregido» no pedían y «mirá git clean -fd y decime qué hace» sí. Ahora nombrar el ítem entero, en una frase
@@ -404,6 +430,55 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **Un comentario al final de un `git push` no es otra rama** (caso 687). El guard leía `#` y cada palabra que lo
+  seguía como ramas a publicar, y pedía aprobar `push origin #` y `push origin ok` además de la rama de verdad. Ahora
+  lo que sigue a un `#` precedido de un espacio o un tab no se lee, como en el shell, siempre que entre `git push` y
+  el `#` no haya comillas, `$`, backticks ni barras invertidas: ahí podría no ser un comentario, y el push se lee
+  entero y frena como antes.
+- **Un valor con espacio ya no esconde un push al árbol de tareas** (caso 689). Con `allowPush`, `git push -o 'a b'
+  origin tasks` publicaba a mano la rama del árbol: el guard unía las palabras que el shell ya había leído y las volvía
+  a partir, y `b` salía como el remoto. Ahora las lee como están, y el remoto de un `--all` salta el valor de `-o`.
+- **Dos banderas con valor ya no corren el remoto de un push** (caso 690). Con `allowPush`, `git push
+  --recurse-submodules check origin tasks` y `git push -uo ci origin tasks` publicaban a mano la rama del árbol de
+  tareas: el valor se leía como el remoto. Ahora se saltea el de `--recurse-submodules` y el de una `-o` al final de
+  banderas cortas juntas, y una opción larga abreviada se lee como la que git entiende: con `allowPush`, `git push
+  --al origin` publicaba todas las ramas sin que nada lo frenara.
+- **Un push con un nombre que el shell expande ya no pasa con `allowPush`** (caso 692). `git push origin
+  "$(git branch --show-current)"`, `$B` o un backtick publicaban lo que el shell resolviera, también la rama viva o la
+  del árbol de tareas. Ahora se confirman como la rama viva, sin línea de `.ops-approval` que los apruebe, y un destino
+  con comodín —`'refs/heads/*:refs/heads/*'`— se lee como `--all`. El origen de un refspec, las comillas simples y un
+  escape no cuentan.
+- **El force y el borrado se ven en banderas cortas juntas** (caso 693). Con `allowPush`, `git push -qf` reescribía
+  historia publicada; ahora frena como `-f`. Y `-4d` se marca como borrado, igual que `-d`.
+- **Un push armado ya no esconde la rama viva** (caso 691). Una comilla abierta antes del `git push`, un patrón
+  `extglob` o una opción después de `--` dejaban pasar `main` con `allowPush`.
+- **Un `--all` sin remoto va al remoto que git resuelve** (caso 694), con `pushRemote` o `pushDefault`, y no a `origin`:
+  así el guard del árbol de tareas lo reconoce.
+- **Un valor entre comillas con espacios se lee como una palabra** (caso 695). `git push -o "ci.skip now" origin
+  feat/x` pedía aprobar `push now origin`; ahora se confirma con la orden de la persona como cualquier push.
+- **El force de un push se lee en sus palabras** (caso 696). `git push origin '+feat/x'` y `git push -o "x;y" origin
+  +feat/x` reescribían historia publicada con `allowPush`, y el primero también con la orden de la persona de subir la
+  rama. Ahora frenan como `-f`, sin salida. Al revés, `-o "t=$(date +%s)"`, `-o "ci -f"` y `-of`, que es `-o f`, ya no se leen como
+  force. Lo que una sustitución puede producir, y el push escrito dentro de una cadena, se siguen leyendo como texto.
+- **El comentario de un push dentro de `bash -c` o `eval` se corta como lo corta su shell** (caso 697). `bash -c 'git
+  push origin feat/x # main'` frenaba por `main`. El push de afuera de la cadena se sigue leyendo aparte.
+- **Una llave o un paréntesis escapados no se leen como expansión** (caso 698). `git push origin \{a,b\}` publica una
+  rama con ese nombre, y se confirmaba como si pudiera ser la rama viva.
+- **El bloqueo de un push que expande el shell nombra la salida que lo destraba** (caso 699). Separa la rama viva
+  («main, la rama viva») de lo que puede serlo, ya no ofrece pedirlo por el chat ni un permiso permanente que no lo
+  destraban, y con `git push $c` ya no dice «en undefined». Con `--all` dice «todas las ramas, entre ellas la rama
+  viva» y ofrece publicar rama por rama, en vez de `pushToLiveBranches`, que no lo destraba.
+- **El paso 2 de `planning/QA.md` nombra las entradas una sola vez** (caso 688). La lista de arriba decía «el job» y
+  la de la excepción de una biblioteca, «el comando»; un worker o un CLI caían en una y no en la otra. Ahora la de
+  arriba trae las cuatro y la excepción remite a ella. Baja a cada instancia con `upgrade`.
+- **Lo que el bloqueo manda pegar en `.ops-approval` destraba también un comando con `#`** (caso 676). El archivo
+  cortaba como comentario todo lo que seguía a un `#`, y la línea pegada de un comando que lo traía —un comentario al
+  final, una URL, un argumento entre comillas— no coincidía y volvía a frenar. Ahora comentario es sólo la línea que
+  empieza con `#`. Una ruta, un push o una línea con su lugar seguidos de una nota —un ` #` con un blanco delante,
+  como en el shell— dejan de aprobar, y `check` los nombra: el comentario va en su propia línea. Un comando sin lugar escrito a mano con una nota tampoco aprueba ya el
+  comando sin ella, y ése `check` en general no lo nombra, porque no se distingue del `#` propio del comando. Por lo
+  mismo, `ops-config` ofrece ahora la línea para pegar de un valor con `#`, que antes mandaba a confirmar en el chat,
+  y editar la nota al final de una línea aprobada cuenta como escribir una línea nueva, que se confirma.
 - **El QA de `/autobuild` sigue `planning/QA.md`** (caso 670). Su pedido no lo nombraba y el preámbulo le dice que no
   relea `PROTOCOL.md`, que era lo único que lo citaba, así que el tipo de evidencia por criterio y la salida entera con
   su comando no le llegaban. Ahora el pedido lo nombra y cita sus pasos por título, y la entrada de `done/` conserva el tipo de evidencia de cada

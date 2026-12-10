@@ -58,13 +58,14 @@ function inRepo(dir) {
   return (file) => path.join(top || (top = toplevel(dir)), file)
 }
 
-// Una ruta por línea, `#` para lo demás. El archivo ausente y el vacío son lo mismo: no hay nada
-// aprobado, que es el estado normal. Un push se aprueba igual, con la línea `push <remoto> <rama> @ <repo>`
+// Una ruta por línea, y la que empieza con `#` es un comentario: un `#` más adentro es parte de la línea, porque el
+// bloqueo ofrece comandos enteros y uno puede traerlo (caso 676). El archivo ausente y el vacío son lo mismo: no hay
+// nada aprobado, que es el estado normal. Un push se aprueba igual, con la línea `push <remoto> <rama> @ <repo>`
 // tal cual y sin patrones: `feat/*` convertiría una aprobación puntual en un permiso (caso 103).
 //
 // El texto se lee aparte del archivo porque `self-approval` compara lo que se está por escribir contra lo
 // que ya está en disco: con dos parsers, una línea podría contar de un lado y no del otro (caso 119).
-const lines = (text) => text.split('\n').map((line) => line.replace(/#.*$/, '').trim()).filter(Boolean)
+const lines = (text) => text.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#'))
 
 function read(root) {
   try { return lines(fs.readFileSync(path.join(root, 'planning', APPROVAL), 'utf8')) } catch { return [] }
@@ -307,7 +308,21 @@ function KEEP(input, lines) {
 function warnings(root) {
   const out = []
   const { credential } = require('./files')
-  const approved = read(root)
+  const all = read(root)
+  // Una nota es un `#` después de un blanco, como en el shell: `c#/`, `feat#1` o `nuevo#1.txt` son nombres. Mata la
+  // línea detrás del lugar, o sin lugar cuando lo que queda antes es una ruta, una palabra o un push. Un comando de
+  // varias palabras puede traer su propio `#`, el que ofreció el bloqueo, y no se marca.
+  const noted = (line) => {
+    const at = line.lastIndexOf(' @ ')
+    if (at >= 0 && path.isAbsolute(line.slice(at + 3))) return /\s#/.test(line.slice(at + 3))
+    const head = line.match(/^(.*?)\s#/)
+    if (!head) return false
+    const before = head[1].trim()
+    return !/\s/.test(before) || path.isAbsolute(before.replace(/^(?:read|escribe|declara) /, ''))
+      || /^push \S+ \S+$/.test(before)
+  }
+  const commented = all.filter(noted)
+  const approved = all.filter((line) => !commented.includes(line))
   // Una ruta relativa es la forma de antes del 445: ya no aprueba nada, y sin nombrarla se leía como una aprobación
   // vigente. Una línea de una palabra puede ser también el comando que `workers` aprueba —`vitest`, `./vitest`—, que
   // sigue valiendo: ésas las reconoce el propio guard.
@@ -326,6 +341,11 @@ function warnings(root) {
   const old = [...stale, ...placeless, ...reshaped]
   const secret = approved.filter((line) => !old.includes(line) && credential({ cwd: root }, bare(line)))
   const rest = approved.filter((line) => !old.includes(line) && !secret.includes(line))
+  if (commented.length) {
+    out.push(`planning/${APPROVAL}: ${commented.length} línea(s) con un comentario al final, que ya no aprueban nada: `
+      + `${commented.join(', ')}. El comentario va en su propia línea, empezando con \`#\`, y la línea como la `
+      + 'nombra el bloqueo')
+  }
   if (stale.length) {
     out.push(`planning/${APPROVAL}: ${stale.length} línea(s) con una ruta relativa, que ya no aprueba nada: `
       + `${stale.join(', ')}. Una ruta se aprueba entera, como la nombra el bloqueo; si todavía hace falta, que `

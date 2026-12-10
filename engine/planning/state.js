@@ -29,15 +29,19 @@ function snapshot(root) {
 function pendingHumanActions(root) {
   const view = V.of(root)
   const tree = Boolean(view.tree)
+  // Sin `for`, la del `human/` de un equipo es de ese equipo (caso 685); la de global no es de nadie en particular.
+  const assignee = (row) => row.for || (/^teams\//.test(row.scope || '') ? row.scope.slice('teams/'.length) : '')
   return V.human(view).filter((row) => !row.resolved)
     .map((row) => ({ task: row.task, state: row.state, action: row.action,
-      ...(tree && row.for ? { for: row.for } : {}), ...(tree && row.urgent === 'true' ? { urgent: true } : {}) }))
+      ...(tree && assignee(row) ? { for: assignee(row) } : {}),
+      ...(tree && row.urgent === 'true' ? { urgent: true } : {}) }))
 }
 
-// La línea `HUMAN` de `context`. La que es para quien lee, por su clave o por un rol suyo, lo dice (caso 611).
+// La línea `HUMAN` de `context`. La que es para quien lee, por su clave, un rol o un equipo suyo, lo dice (casos 611
+// y 685).
 function humanLine(action, me) {
   const to = !me || !action.for ? '' : action.for === me.key ? 'vos'
-    : me.roles.includes(action.for) ? `vos, como ${action.for}` : ''
+    : me.roles.includes(action.for) || (me.teams || []).includes(action.for) ? `vos, como ${action.for}` : ''
   return `HUMAN  ${action.task}: ${action.action}${to ? ` (para ${to}${action.urgent ? ', urgente' : ''})` : ''}`
 }
 

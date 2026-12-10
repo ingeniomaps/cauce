@@ -90,6 +90,13 @@ function errors(registry) {
     if (people[role]) found.push(`${FILE}: el rol «${role}» se llama igual que una persona`)
     known(`roles.${role}`, list)
   }
+  // Un `for` nombra una persona, un rol o un equipo (caso 685): con dos de ellos iguales, cuál gana sería adivinar.
+  for (const team of teams) {
+    if (isObject(registry.roles) && Object.hasOwn(registry.roles, team)) {
+      found.push(`${FILE}: el equipo «${team}» se llama igual que un rol`)
+    }
+    if (people[team]) found.push(`${FILE}: el equipo «${team}» se llama igual que una persona`)
+  }
   return found
 }
 

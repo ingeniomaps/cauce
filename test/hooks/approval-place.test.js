@@ -300,3 +300,24 @@ test('lo que rodea al comando no cambia lo que se aprueba: un cd adelante o un e
     ws.restore()
   }
 })
+
+// Caso 676.
+test('lo que se pega de un comando con numeral destraba ese comando', () => {
+  const ws = sidecar('ops-approval-place-hash-')
+  const file = path.join(ws.ops, 'planning', '.ops-approval')
+  const reset = runs(ws.repos.api, 'git reset --hard HEAD~1 # token=x')
+  try {
+    const [line] = pasteApproval(ws.ops, messageOf('destructive', reset))
+    assert.equal(line, `git reset --hard HEAD~1 # token=x @ ${ws.repos.api}`)
+    assert.doesNotThrow(() => execute('destructive', reset))
+
+    const plain = runs(ws.repos.api, 'git reset --hard HEAD~1')
+    const [own] = pasteApproval(ws.ops, messageOf('destructive', runs(ws.repos.web, 'git reset --hard HEAD~1')))
+    fs.writeFileSync(file, `# ${own.replace(ws.repos.web, ws.repos.api)}\n`)
+    blocked('destructive', plain, /reset --hard/)
+    fs.writeFileSync(file, `  ${own.replace(ws.repos.web, ws.repos.api)} # nota\n`)
+    blocked('destructive', plain, /reset --hard/)
+    fs.writeFileSync(file, `  ${own.replace(ws.repos.web, ws.repos.api)}\n`)
+    assert.doesNotThrow(() => execute('destructive', plain))
+  } finally { ws.restore() }
+})

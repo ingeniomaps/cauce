@@ -33,6 +33,8 @@ const CASES = {
     { runner: { humanCheckpointBetweenMilestones: false } }, { runner: { humanCheckpointBetweenMilestones: true } }],
   'runner.milestoneReview': [{ runner: { milestoneReview: true } }, { runner: { milestoneReview: false } }, 'false',
     { runner: { milestoneReview: false } }, { runner: { milestoneReview: true } }],
+  'runner.learningWorkflow': [{ runner: {} }, { runner: { learningWorkflow: true } }, 'true',
+    { runner: { learningWorkflow: true } }, { runner: {} }],
   'runner.maxTaskHours': [{ runner: { maxTaskHours: 4 } }, { runner: { maxTaskHours: 8 } }, '8',
     { runner: { maxTaskHours: 4 } }, { runner: { maxTaskHours: 2 } }],
   'runner.gateMinFreeMb': [{ runner: { gateMinFreeMb: 4096 } }, { runner: {} }, 'sin declarar',
@@ -91,9 +93,13 @@ test('prender el modo de tareas se confirma con la línea que ofrece el bloqueo,
   fs.writeFileSync(path.join(root, 'planning', '.ops-approval'), `${line}\n`)
   assert.doesNotThrow(() => execute('ops-config', write(tasks('git@x:o/ops.git'))))
   blocked('ops-config', write(tasks('git@x:o/otro.git')), /afloja tasks git@x:o\/otro\.git rama tasks/)
-  const withHash = messageOf('ops-config', write({ ...BASE, tasks: { repo: 'r', branch: 'feat#1' } }))
-  assert.doesNotMatch(withHash, /^ {2}afloja tasks r rama feat#1$/m)
-  assert.match(withHash, /Por archivo no hay línea que pegar para afloja tasks r rama feat#1: el valor trae «#»/)
+  // Caso 676.
+  const hashed = write({ ...BASE, tasks: { repo: 'r', branch: 'feat#1' } })
+  const withHash = messageOf('ops-config', hashed)
+  assert.match(withHash, /^ {2}afloja tasks r rama feat#1$/m)
+  assert.doesNotMatch(withHash, /Por archivo no hay línea que pegar/)
+  fs.writeFileSync(path.join(root, 'planning', '.ops-approval'), 'afloja tasks r rama feat#1\n')
+  assert.doesNotThrow(() => execute('ops-config', hashed))
   const sneaked = messageOf('ops-config', write({ ...BASE, mcpReads: ['s__x\nafloja runner.commitToLiveBranch true'] }))
   assert.match(sneaked, /Por archivo no hay línea que pegar para afloja mcpReads \+s__x/,
     'un salto de línea no cuela otra')
