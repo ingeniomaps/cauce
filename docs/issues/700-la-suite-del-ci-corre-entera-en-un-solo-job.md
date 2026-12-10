@@ -119,9 +119,8 @@ El fix se recorre punto por punto:
 - **Tradeoff del ruleset: se hizo.** Lo prueba `test/repo/ci-scope.test.js`, que ejecuta el paso de la compuerta con
   cada combinación de resultados. En Actions, la compuerta corrió y terminó en `failure` con una prueba rota y con
   todos los shards cortados por su tope de tiempo.
-- **Tradeoff del atajo por nombre: se hizo, probado con dobles.** Busca `ci (<node>)`, que es el nombre que conserva
-  la compuerta. `ci-scope.test.js` lo ejerce con un `gh` falso; contra un push anterior real no corrió (ver «Sin
-  probar»).
+- **Tradeoff del atajo por nombre: se hizo.** Busca `ci (<node>)`, que es el nombre que conserva la compuerta.
+  `ci-scope.test.js` lo ejerce con un `gh` falso, y el push del cierre lo ejerció de verdad (ver «Probado»).
 - **Tradeoff de los minutos de runner: se aceptó.** Por cada corrida con código corren 9 jobs en vez de 2: `scope`, y
   por versión tres shards y la compuerta.
 - **Tradeoff de la cobertura lado a lado: se hizo, y no es idéntica.** Con el código final, sobre los mismos tres
@@ -172,7 +171,9 @@ Probado:
   - Con un tope de un minuto en los shards (corrida 48477232933), los seis quedaron `cancelled`, y las dos compuertas
     corrieron y terminaron en `failure`, con `shards: cancelled`. Con un shard cancelado, la compuerta no queda
     salteada.
-- **En el CI del PR #1113**, todo en `success` y `mergeStateStatus=CLEAN`.
+- **En el CI del PR #1113**, todo en `success` y `mergeStateStatus=CLEAN`. El push que cerró este caso, que trae
+  sólo el `.md` (corrida 48479130527), leyó los checks del push anterior: `ci (24): success` y `ci (current):
+  success`. Tomó el alcance `docs`, salteó los shards, y las dos compuertas corrieron `ci:docs` en verde.
 - **Mutaciones.** Trece, cada una sobre una copia de respaldo, restaurada y comparada con `diff`. Doce están en
   `mut700.py` y la decimotercera, sin `if-no-files-found: error`, se corrió aparte. Las trece pusieron su prueba en
   rojo:
@@ -182,12 +183,10 @@ Probado:
     una versión en rojo, el artifact sin `overwrite`, y sin `if-no-files-found: error`.
   - `coverage.sh`: el shard que ignora el rojo, la mezcla sin umbrales, y la mezcla sin el rastreo de los shards.
 
-**Sin probar:** tres caminos, ninguno en la dirección que deja pasar un merge.
+**Sin probar:** dos caminos, ninguno en la dirección que deja pasar un merge.
 
 - Que se repita un shard solo y la compuerta use el artifact nuevo. `overwrite: true` lo permite según el README de
   `actions/upload-artifact`, pero no se corrió.
-- El atajo del alcance contra el check-run real `ci (<node>)` de un push anterior. Está probado con un `gh` falso; en
-  Actions, todas las corridas fueron pushes nuevos o el PR recién abierto.
 - Una corrida cancelada a mano deja la compuerta como un solo `ci` sin expandir. Los checks requeridos quedan
   esperando y el merge se frena, que es la dirección segura.
 
