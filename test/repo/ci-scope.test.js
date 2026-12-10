@@ -16,6 +16,15 @@ const { scopeOf, versionOnly, CLASSES } = require(SCRIPT)
 const { strays } = require('../tools/read-scope')
 const CASE = 'docs/issues/645-un-caso.md'
 const REPORT = 'agents/roles/system/qa-engineer/learning/reports/2026-12-01.md'
+const WORKFLOW = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
+const stepOf = (name) => WORKFLOW.split(/\n      - /).find((one) => one.startsWith(`name: ${name}\n`)) || ''
+const jobOf = (name) => WORKFLOW.split(/\n  (?=[a-z-]+:\n)/).find((one) => one.startsWith(`${name}:\n`)) || ''
+// El `run: |` de un paso, sin su sangría. Termina donde la sangría baja, que puede ser el job siguiente.
+const scriptOf = (name) => {
+  const lines = stepOf(name).split('        run: |\n')[1].split('\n')
+  const end = lines.findIndex((line) => line && !line.startsWith(' '.repeat(10)))
+  return lines.slice(0, end === -1 ? lines.length : end).join('\n').replace(/^ {10}/gm, '')
+}
 const DATA = [REPORT, 'agents/roles/system/qa-engineer/learning/proposals/2026-12.md',
   'flows/system/intake/learning/HISTORY.md', 'flows/system/intake/evaluations/results/2026-12-01.md']
 
@@ -111,18 +120,24 @@ function bench() {
     'package.json': '{\n  "name": "banco",\n  "version": "0.124.0",\n  "scripts": {}\n}\n',
     'engine/a.js': '1\n', [CASE]: 'caso\n', [REPORT]: 'informe\n',
   })
-  const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
-  const body = workflow.split('\n      - ').find((one) => one.startsWith('name: Decide what this change needs\n'))
-    .split('        run: |\n')[1].replace(/^ {10}/gm, '')
-  // El PATH lleva delante el `gh` falso.
+  const body = scriptOf('Decide what this change needs')
+  // El PATH lleva delante el `gh` falso. Contesta lo mismo por cada versión de Node, salvo la 24 si trae `FAKE_24`.
   const bin = path.join(repo, '..', `${path.basename(repo)}-bin`)
-  fakeCommand(bin, 'gh', '#!/bin/sh\n[ -n "$FAKE_PREVIOUS" ] || exit 1\necho "$FAKE_PREVIOUS"\n')
+  fakeCommand(bin, 'gh', [
+    '#!/bin/sh',
+    'answer="$FAKE_PREVIOUS"',
+    'case "$*" in *"ci (24)"*) answer="${FAKE_24:-$FAKE_PREVIOUS}" ;; esac',
+    '[ -n "$answer" ] || exit 1',
+    'echo "$answer"',
+    '',
+  ].join('\n'))
   const step = (env) => {
     const output = path.join(bin, 'output')
     fs.writeFileSync(output, '')
     const done = spawnSync('bash', ['-e', '-c', body], { cwd: repo, encoding: 'utf8', env: {
       ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, GITHUB_OUTPUT: output,
-      GITHUB_REPOSITORY: 'una/otra', EVENT: '', ACTION: '', BEFORE: '', HEAD_SHA: '', FAKE_PREVIOUS: '', ...env,
+      GITHUB_REPOSITORY: 'una/otra', EVENT: '', ACTION: '', BEFORE: '', HEAD_SHA: '', FAKE_PREVIOUS: '', FAKE_24: '',
+      NODES: '24 current', ...env,
     } })
     assert.equal(done.status, 0, done.stderr)
     return fs.readFileSync(output, 'utf8').trim()
@@ -159,6 +174,10 @@ test('un PR con código corre menos por un push de casos sólo si el push anteri
   for (const previous of ['cancelled', 'failure', 'null', '']) {
     assert.equal(pushed({ FAKE_PREVIOUS: previous }), 'scope=full', previous)
   }
+  // El verde que se hereda es el de las dos versiones: con una en rojo, o sin versiones que mirar, corre todo.
+  assert.equal(pushed({ FAKE_PREVIOUS: 'success', FAKE_24: 'failure' }), 'scope=full')
+  assert.equal(pushed({ FAKE_PREVIOUS: 'failure', FAKE_24: 'success' }), 'scope=full')
+  assert.equal(pushed({ FAKE_PREVIOUS: 'success', NODES: '' }), 'scope=full')
   assert.equal(pushed({ FAKE_PREVIOUS: 'success', ACTION: 'opened' }), 'scope=full')
   assert.equal(pushed({ FAKE_PREVIOUS: 'success', BEFORE: '0'.repeat(40) }), 'scope=full')
   // Un push forzado: el anterior no es ancestro de lo que hay.
@@ -192,24 +211,50 @@ test('un push a main corre el alcance de lo que entró, y una corrida a mano cor
 })
 
 test('el workflow corre todo salvo que el alcance sea uno de los menores, y cada uno corre sus carpetas', () => {
-  const workflow = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
-  const step = (name) => workflow.split(/\n      - /).find((one) => one.startsWith(`name: ${name}\n`)) || ''
-  assert.match(step('Validate and test'),
-    /if: steps\.scope\.outputs\.scope != 'docs' && steps\.scope\.outputs\.scope != 'data'\n[^]*\n\s+run: npm run ci$/)
-  // El rastreo de lecturas se apaga sólo fuera del job de Node 24, que tiene que seguir en la matriz.
+  const full = "needs\\.scope\\.outputs\\.scope != 'docs' && needs\\.scope\\.outputs\\.scope != 'data'"
+  assert.match(jobOf('suite'), new RegExp(`\\n    if: ${full}\\n`))
+  assert.match(stepOf('Download the shards'), new RegExp(`^name: Download the shards\\n\\s+if: ${full}\\n`))
+  assert.match(stepOf('Validate and test'), new RegExp(`if: ${full}\\n[^]*\\n\\s+run: npm run ci:merge$`))
+  // El rastreo de lecturas se apaga sólo fuera de Node 24, que tiene que seguir en la matriz: en el shard que lo
+  // anota y en la compuerta que lo juzga.
   const off = /\n\s+CAUCE_SKIP_READ_TRACE: \$\{\{ matrix\.node != '24' && '1' \|\| '' \}\}\n/
-  assert.match(step('Validate and test'), off)
-  assert.match(workflow, /\n\s+node: \["24", current\]\n/)
-  assert.equal(workflow.match(/CAUCE_SKIP_READ_TRACE/g).length, 1)
-  assert.match(step('Validate the documents only'),
-    /if: steps\.scope\.outputs\.scope == 'docs'\n\s+run: npm run ci:docs$/)
-  assert.match(step('Validate the catalog data only'),
-    /if: steps\.scope\.outputs\.scope == 'data'\n\s+run: npm run ci:data\n/)
+  assert.match(stepOf('Run this shard of the suite'), off)
+  assert.match(stepOf('Validate and test'), off)
+  assert.equal(WORKFLOW.match(/CAUCE_SKIP_READ_TRACE/g).length, 2)
+  for (const name of ['suite', 'ci']) assert.match(jobOf(name), /\n\s+node: \["24", current\]\n/, name)
+  assert.match(jobOf('suite'), /\n\s+shard: \[1, 2, 3\]\n/)
+  // Un shard sin salida frena en vez de subir nada, y uno que se repite vuelve a subir la suya.
+  assert.match(jobOf('suite'), /\n\s+if-no-files-found: error\n[^]*\n\s+overwrite: true\n/)
+  assert.match(stepOf('Run this shard of the suite'),
+    /\n\s+run: bash test\/tools\/coverage\.sh --shard "\$SHARD\/3" part(\n|$)/)
+  assert.match(stepOf('Validate the documents only'),
+    /if: needs\.scope\.outputs\.scope == 'docs'\n\s+run: npm run ci:docs$/)
+  assert.match(stepOf('Validate the catalog data only'),
+    /if: needs\.scope\.outputs\.scope == 'data'\n\s+run: npm run ci:data\n/)
   const scripts = require(path.join(ROOT, 'package.json')).scripts
+  const merge = 'bash test/tools/coverage.sh --merge parts/*'
+  assert.equal(scripts['ci:merge'], scripts.ci.replace('npm run coverage', merge))
   for (const { scope, tests } of CLASSES) {
     const suite = `node --test ${tests.map((dir) => `"${dir}/*.test.js"`).join(' ')}`
     assert.equal(scripts[`ci:${scope}`], scripts.ci.replace('npm run coverage', suite), scope)
   }
+})
+
+// El ruleset exige `ci (24)` y `ci (current)` por nombre, y un check salteado no frena un merge: la compuerta
+// tiene que correr aunque falle un shard y quedar en rojo si el alcance o algún shard no salió bien. Se ejecuta el
+// paso que lo decide.
+test('la compuerta corre aunque falle un shard, y frena si el alcance o un shard no salió bien', () => {
+  assert.match(jobOf('ci'), /\n    needs: \[scope, suite\]\n    if: \$\{\{ !cancelled\(\) \}\}\n/)
+  assert.match(jobOf('ci'), /\n      - name: Stop if the scope or a shard failed\n/)
+  const body = scriptOf('Stop if the scope or a shard failed')
+  const stop = (DECIDED, SCOPE, SUITE) => spawnSync('bash', ['-e', '-c', body], {
+    encoding: 'utf8', env: { ...process.env, DECIDED, SCOPE, SUITE },
+  }).status
+  assert.equal(stop('success', 'full', 'success'), 0)
+  for (const suite of ['failure', 'cancelled', 'skipped', '']) assert.equal(stop('success', 'full', suite), 1, suite)
+  assert.equal(stop('success', '', 'failure'), 1, 'un alcance vacío es la suite entera')
+  for (const scope of ['docs', 'data']) assert.equal(stop('success', scope, 'skipped'), 0, scope)
+  for (const decided of ['failure', 'cancelled', '']) assert.equal(stop(decided, 'docs', 'skipped'), 1, decided)
 })
 
 // Las clases valen mientras cada zona la lean sólo las carpetas que su alcance corre. Eso lo mide la corrida de

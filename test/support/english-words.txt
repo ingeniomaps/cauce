@@ -1404,6 +1404,7 @@ several
 sha
 shallow
 shape
+shard
 share
 shared
 shares
@@ -1755,3 +1756,4 @@ you
 your
 zero
 zone
+zones

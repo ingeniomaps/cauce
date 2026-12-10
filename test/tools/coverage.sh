@@ -1,18 +1,39 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Tres modos. Sin argumentos (o con `--update`) corre la suite entera y la juzga: es lo que corre `npm run ci`. En el
+# CI la suite va partida (caso 700): `--shard i/n <dir>` corre una parte y deja en `<dir>` su cobertura cruda y su
+# rastreo de lecturas, sin juzgar nada, y `--merge <dir>...` junta lo que dejaron los shards y lo juzga igual que una
+# corrida entera.
+mode=check
+case "${1:-}" in
+  --update) mode=update ;;
+  --shard) mode=shard; shard=${2:?falta el shard, como 1/3}; part=${3:?falta el directorio de salida} ;;
+  --merge)
+    mode=merge; shift; parts=("$@")
+    [ "${#parts[@]}" -gt 0 ] || { echo "falta al menos un shard" >&2; exit 2; } ;;
+esac
+
+# Lo que se mide, una sola vez: los shards guardan la cobertura de estas carpetas y la mezcla la filtra con lo mismo.
+zones=(engine automatization)
+measured=()
+for zone in "${zones[@]}"; do measured+=(--test-coverage-include="$zone/**/*.js"); done
+measured+=(--test-coverage-exclude='**/.ops/**')
+
 # Los pisos van unos puntos debajo de lo real: suficiente para que el trabajo normal no los toque, y
 # para absorber el ~0.1 que varía entre corridas. El de ramas es la excepción y va pegado a lo medido,
 # porque ahí el margen ya se lo come la varianza entre corridas. Se suben cuando lo real se despega, no
 # se bajan cuando algo no llega — quedaron en 45 de ramas mientras lo real rondaba 62, y un piso así no
 # protege de nada.
-bash test/tools/hooks-smoke.sh
+floors=(--test-coverage-lines=88 --test-coverage-functions=92 --test-coverage-branches=62)
+
+[ "$mode" = shard ] || bash test/tools/hooks-smoke.sh
 # Al registrar un piso se mide tres veces y se toma el mínimo: una sola corrida deja subir el piso por
 # suerte —hay archivos que se mueven varios puntos según cómo caigan los tests en paralelo— y el gate
 # queda fallando al azar. Comprobar sí necesita una sola.
 runs=1
 recording=''
-[ "${1:-}" = "--update" ] && { runs=3; recording=1; }
+[ "$mode" = update ] && { runs=3; recording=1; }
 
 lcovs=()
 # Qué pruebas abren lo que el CI deja pasar con un alcance menor que la suite: se anota acá y se juzga al final.
@@ -32,6 +53,32 @@ trap cleanup 0
 # Node, que ya es mayor.
 parallel=$(node -e 'console.log(Math.max(8, require("node:os").availableParallelism() - 1))')
 
+if [ "$mode" = shard ]; then
+  mkdir -p "$part"
+  part=$(cd "$part" && pwd)
+  # Vacío y presente aunque ninguna prueba lea una zona: en la mezcla, que falte quiere decir que el shard no llegó.
+  : > "$part/reads"
+  raw=$(mktemp -d)
+  # Sin umbrales: una parte de la suite no alcanza la cobertura de la entera. Con `NODE_V8_COVERAGE` puesto, Node
+  # deja ahí la cobertura cruda de cada proceso además de su resumen.
+  status=0
+  NODE_V8_COVERAGE="$raw" CAUCE_READ_TRACE="$part/reads" NODE_OPTIONS="${NODE_OPTIONS:-} $preload" node --test \
+    --test-shard="$shard" \
+    --test-concurrency="$parallel" \
+    --experimental-test-coverage \
+    "${measured[@]}" \
+    --test-reporter=spec --test-reporter-destination=stdout \
+    "test/**/*.test.js" || status=$?
+  if [ "$status" -ne 0 ]; then
+    rm -rf "${raw:?}"
+    echo "✗ el shard $shard terminó en $status: hay pruebas en rojo." >&2
+    exit "$status"
+  fi
+  node test/tools/coverage-slim.js "$raw" "$part/coverage" "${zones[@]}" || status=$?
+  rm -rf "${raw:?}"
+  exit "$status"
+fi
+
 for _ in $(seq "$runs"); do
   lcov=$(mktemp)
   lcovs+=("$lcov")
@@ -48,18 +95,25 @@ for _ in $(seq "$runs"); do
   # no arrancó —un error de sintaxis— con un lcov vacío detrás, y un lcov vacío no se distingue de uno
   # sano mirando el código de salida: hay que mirar si trajo algo.
   status=0
-  NODE_OPTIONS="${NODE_OPTIONS:-} $preload" node --test \
-    --test-concurrency="$parallel" \
-    --experimental-test-coverage \
-    --test-coverage-include='engine/**/*.js' \
-    --test-coverage-include='automatization/**/*.js' \
-    --test-coverage-exclude='**/.ops/**' \
-    --test-coverage-lines=88 \
-    --test-coverage-functions=92 \
-    --test-coverage-branches=62 \
-    --test-reporter=spec --test-reporter-destination=stdout \
-    --test-reporter=lcov --test-reporter-destination="$lcov" \
-    "test/**/*.test.js" || status=$?
+  if [ "$mode" = merge ]; then
+    joined=$(printf '%s/coverage:' "${parts[@]}")
+    CAUCE_COVERAGE_PARTS="${joined%:}" node --test \
+      --experimental-test-coverage \
+      "${measured[@]}" \
+      "${floors[@]}" \
+      --test-reporter=spec --test-reporter-destination=stdout \
+      --test-reporter=lcov --test-reporter-destination="$lcov" \
+      test/tools/coverage-gather.js || status=$?
+  else
+    NODE_OPTIONS="${NODE_OPTIONS:-} $preload" node --test \
+      --test-concurrency="$parallel" \
+      --experimental-test-coverage \
+      "${measured[@]}" \
+      "${floors[@]}" \
+      --test-reporter=spec --test-reporter-destination=stdout \
+      --test-reporter=lcov --test-reporter-destination="$lcov" \
+      "test/**/*.test.js" || status=$?
+  fi
   if [ ! -s "$lcov" ]; then
     echo "✗ la corrida no dejó cobertura en $lcov: la suite no llegó a arrancar." >&2
     exit 1
@@ -71,10 +125,11 @@ for _ in $(seq "$runs"); do
 done
 
 if [ -n "$preload" ]; then
+  [ "$mode" = merge ] && for dir in "${parts[@]}"; do cat "$dir/reads" >> "$reads"; done
   node test/tools/read-scope.js "$reads"
 else
   echo "rastreo de lecturas apagado por CAUCE_SKIP_READ_TRACE: esta corrida no mira qué prueba lee cada zona"
 fi
 
 # El total de arriba no ve el reparto: un módulo al 100% tapa a uno flojo. Éste pide que ninguno baje.
-node test/tools/coverage-files.js "${lcovs[@]}" ${1:+"$1"}
+node test/tools/coverage-files.js "${lcovs[@]}" ${recording:+--update}
