@@ -9,7 +9,7 @@ on:
 
 permissions:
   contents: read
-  # El paso que decide el alcance lee cómo terminó este mismo job en el push anterior.
+  # El paso que decide el alcance lee cómo terminaron los jobs `ci` en el push anterior.
   checks: read
 
 # Un grupo por commit en `main`, y por rama en todo lo demás. Agrupar `main` por rama deja a cada push
@@ -37,25 +37,20 @@ concurrency:
 # se repite, sin este comentario, en agent-learning.yml, open-pr.yml, prune-branches.yml, release-pr.yml,
 # release.yml y sign-proposal.yml.
 jobs:
-  ci:
+  # El alcance se decide una vez, antes de los shards: si el cambio es sólo de casos o de datos, la suite no corre.
+  scope:
     runs-on: ubuntu-26.04
-    # La suite tarda entre 9 y 10 minutos en este runner: con el tope en 10 se cortaba una corrida sana de cada dos
-    # (2026-12-04, tres corridas seguidas de la misma rama). El tope cuida un job colgado, no mide la suite.
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        # Los dos extremos de lo que promete `engines`.
-        node: ["24", current]
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # `verdicts.test.js` compara la fecha de cada veredicto con el último cambio de su caso y de su
-          # contrato, y en un clon de un solo commit todo cambió el día del checkout.
+          # El alcance compara commits, y en un clon de un solo commit no hay contra qué.
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: "24"
           # v7 enciende el caché de npm solo si `packageManager` está en package.json, y ese
           # caché exige un lock file. Acá no hay dependencias —ni una— así que no hay lock que
           # cachear y el paso fallaba entero. Se apaga: el input no existía en v4.
@@ -66,9 +61,9 @@ jobs:
       # entera cuatro veces. El alcance sale de lo que cambió; qué deja pasar cada uno está en `ci-scope.js`.
       #
       # En un PR se mira primero todo lo que trae contra su base. Si eso pide la suite, se mira además el último push:
-      # un PR con código no la repite por un cierre de caso, siempre que este mismo job haya terminado en verde sobre
-      # el push anterior, que es lo que deja al verde de este commit diciendo lo mismo. En `main` se mira lo que entró
-      # con el push. Un push forzado, una corrida a mano y un commit que no se puede leer corren todo.
+      # un PR con código no la repite por un cierre de caso, siempre que los dos jobs `ci` hayan terminado en verde
+      # sobre el push anterior, que es lo que deja al verde de este commit diciendo lo mismo. En `main` se mira lo que
+      # entró con el push. Un push forzado, una corrida a mano y un commit que no se puede leer corren todo.
       - name: Decide what this change needs
         id: scope
         env:
@@ -77,7 +72,8 @@ jobs:
           ACTION: ${{ github.event.action }}
           BEFORE: ${{ github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          CHECK: ci (${{ matrix.node }})
+          # Las versiones de la matriz de `ci`, cuyos checks se miran en el push anterior.
+          NODES: 24 current
         run: |
           scope=full
           known() { git cat-file -e "$1^{commit}" 2>/dev/null; }
@@ -86,11 +82,16 @@ jobs:
             scope=$(between HEAD^1 HEAD)
             if [ "$scope" = full ] && [ "$ACTION" = synchronize ] && known "$BEFORE" \
               && git merge-base --is-ancestor "$BEFORE" "$HEAD_SHA"; then
-              previous=$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs" \
-                -f check_name="$CHECK" \
-                --jq '[.check_runs[] | select(.status == "completed")] | sort_by(.completed_at) | last | .conclusion' \
-                || echo unknown)
-              echo "push anterior $BEFORE: $previous"
+              # Sin versiones que mirar no hay verde que heredar.
+              previous=${NODES:+success}
+              for node in $NODES; do
+                one=$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$BEFORE/check-runs" \
+                  -f check_name="ci ($node)" \
+                  --jq '[.check_runs[] | select(.status == "completed")] | sort_by(.completed_at) | last | .conclusion' \
+                  || echo unknown)
+                echo "push anterior $BEFORE, ci ($node): $one"
+                [ "$one" = success ] || previous=$one
+              done
               [ "$previous" = success ] && scope=$(between "$BEFORE" "$HEAD_SHA")
             fi
           elif [ "$EVENT" = push ] && known "$BEFORE" && git merge-base --is-ancestor "$BEFORE" "$GITHUB_SHA"; then
@@ -98,18 +99,94 @@ jobs:
           fi
           echo "alcance: $scope"
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
-      # La condición es la negativa a propósito: una salida vacía o rara corre la suite entera.
-      - name: Validate and test
-        if: steps.scope.outputs.scope != 'docs' && steps.scope.outputs.scope != 'data'
+
+  # La suite partida en tres por versión de Node: entera tardaba entre 9 y 13 minutos en un solo runner, y en tres
+  # tarda un tercio (caso 700). Cada shard deja su cobertura cruda y su rastreo, y los juzga `ci`.
+  suite:
+    needs: scope
+    # La condición es la negativa a propósito: una salida vacía o rara corre la suite entera.
+    if: needs.scope.outputs.scope != 'docs' && needs.scope.outputs.scope != 'data'
+    name: suite (${{ matrix.node }}, ${{ matrix.shard }}/3)
+    runs-on: ubuntu-26.04
+    # Un shard tarda entre 3 y 5 minutos. El tope cuida un job colgado, no mide la suite.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Los dos extremos de lo que promete `engines`.
+        node: ["24", current]
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # `verdicts.test.js` compara la fecha de cada veredicto con el último cambio de su caso y de su
+          # contrato, y en un clon de un solo commit todo cambió el día del checkout.
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Run this shard of the suite
         env:
           # Qué prueba lee cada zona se rastrea sólo con Node 24; por qué, en `test/tools/coverage.sh`.
           CAUCE_SKIP_READ_TRACE: ${{ matrix.node != '24' && '1' || '' }}
-        run: npm run ci
+          SHARD: ${{ matrix.shard }}
+        run: bash test/tools/coverage.sh --shard "$SHARD/3" part
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-${{ matrix.node }}-${{ matrix.shard }}
+          path: part
+          if-no-files-found: error
+          # Un shard que se repite vuelve a subir el suyo con el mismo nombre.
+          overwrite: true
+          retention-days: 1
+
+  # El ruleset de `main` exige `ci (24)` y `ci (current)` por nombre, así que la compuerta conserva este job y su
+  # matriz. Corre aunque un shard falle —salvo que se cancele la corrida—, para que un shard en rojo, o el alcance
+  # roto, lo deje en rojo y no salteado: un check salteado no frena un merge.
+  ci:
+    needs: [scope, suite]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["24", current]
+    steps:
+      - name: Stop if the scope or a shard failed
+        env:
+          DECIDED: ${{ needs.scope.result }}
+          SCOPE: ${{ needs.scope.outputs.scope }}
+          SUITE: ${{ needs.suite.result }}
+        run: |
+          echo "alcance: $DECIDED ($SCOPE), shards: $SUITE"
+          [ "$DECIDED" = success ] || exit 1
+          case "$SCOPE" in docs|data) ;; *) [ "$SUITE" = success ] || exit 1 ;; esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # `ci:docs` y `ci:data` corren `verdicts.test.js`, que necesita la historia.
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Download the shards
+        if: needs.scope.outputs.scope != 'docs' && needs.scope.outputs.scope != 'data'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: part-${{ matrix.node }}-*
+          path: parts
+      - name: Validate and test
+        if: needs.scope.outputs.scope != 'docs' && needs.scope.outputs.scope != 'data'
+        env:
+          CAUCE_SKIP_READ_TRACE: ${{ matrix.node != '24' && '1' || '' }}
+        run: npm run ci:merge
       - name: Validate the documents only
-        if: steps.scope.outputs.scope == 'docs'
+        if: needs.scope.outputs.scope == 'docs'
         run: npm run ci:docs
       - name: Validate the catalog data only
-        if: steps.scope.outputs.scope == 'data'
+        if: needs.scope.outputs.scope == 'data'
         run: npm run ci:data
 
   # Una propuesta pendiente se firma aprobando el PR que la lleva, y GitHub no deja aprobar el propio. Si

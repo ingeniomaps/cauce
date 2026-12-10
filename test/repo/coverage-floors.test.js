@@ -333,8 +333,11 @@ test('una prueba en rojo frena la puerta, y al registrar un piso no', { skip: pr
   { encoding: 'utf8' })
   assert.equal(copied.status, 0, `no se pudo copiar el árbol trackeado: ${copied.stderr}`)
   // El job que no rastrea trae la variable puesta: se limpia para que cada corrida de acá declare la suya.
+  // `NODE_OPTIONS` se vacía por lo mismo que en `stray`, más abajo.
   const run = (output, ...args) => spawnSync('bash', ['test/tools/coverage.sh', ...args], {
-    cwd: repo, encoding: 'utf8', env: { ...process.env, CAUCE_SKIP_READ_TRACE: '', PATH: withSuite(repo, output) },
+    cwd: repo,
+    encoding: 'utf8',
+    env: { ...process.env, NODE_OPTIONS: '', CAUCE_SKIP_READ_TRACE: '', PATH: withSuite(repo, output) },
   })
   const output = (done) => `${done.stdout || ''}${done.stderr || ''}`
 
@@ -376,6 +379,27 @@ test('una prueba en rojo frena la puerta, y al registrar un piso no', { skip: pr
   const recording = run(1, '--update')
   assert.equal(recording.status, 0, `registrar un piso con la suite en rojo: ${output(recording)}`)
   assert.match(output(recording), /piso registrado/, 'y el registro ocurre de verdad')
+
+  // Partida en shards (caso 700). Un shard corre su parte sin umbrales y frena si tiene pruebas en rojo.
+  const shard = run(1, '--shard', '2/3', 'part')
+  assert.notEqual(shard.status, 0)
+  assert.match(output(shard), /el shard 2\/3 terminó en 1: hay pruebas en rojo/)
+  assert.match(launched()[0], /--test-shard=2\/3 /)
+  assert.match(launched()[1], /read-trace/)
+  assert.doesNotMatch(launched()[0], /--test-coverage-lines/)
+  // En verde, sin cobertura que mandar también frena: el `node` falso no deja ninguna.
+  const bare = run(0, '--shard', '1/3', 'part')
+  assert.notEqual(bare.status, 0)
+  assert.match(output(bare), /no trae cobertura de engine, automatization/)
+  // La mezcla juzga con los umbrales, sobre la cobertura de los shards y no sobre la suite, y suma su rastreo.
+  const merged = run(0, '--merge', 'part')
+  assert.equal(merged.status, 0, output(merged))
+  assert.match(launched()[0], /--test-coverage-lines=88 .*test\/tools\/coverage-gather\.js$/)
+  assert.doesNotMatch(launched()[0], /test\/\*\*/)
+  assert.doesNotMatch(launched()[1], /read-trace/)
+  assert.match(output(merged), /cobertura por archivo/)
+  assert.match(output(run(1, '--merge', 'part')), /pruebas en rojo/)
+  assert.notEqual(run(0, '--merge', 'missing').status, 0, 'un shard que no llegó frena la mezcla')
   discard(repo)
 })
 
