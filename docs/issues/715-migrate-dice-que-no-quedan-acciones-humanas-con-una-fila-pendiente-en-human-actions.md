@@ -1,14 +1,15 @@
 ---
 caso: 715
 titulo: migrate dice que no quedan acciones humanas pendientes con una fila pendiente en HUMAN_ACTIONS.md
-estado: abierto
+estado: resuelto
 prioridad: baja
 version-detectada: 0.125.1
+resuelto-en: 0.126.0
 ---
 
 # 715 — `migrate` dice que no quedan acciones humanas pendientes con una fila pendiente en `HUMAN_ACTIONS.md`
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **baja**: la fila sigue bloqueando su tarea y `ops human` y `ops context`
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **baja**: la fila sigue bloqueando su tarea y `ops human` y `ops context`
 la muestran, así que no se pierde trabajo ni se destraba nada que no debía. Lo que falla es lo que se le dice a quien migra.
 Sube a **media** si una instancia que prende el árbol llega con filas pendientes en la tabla y alguien las da por migradas.
 
@@ -147,3 +148,88 @@ viñeta sin nombre en `INBOX.md`, que también se quedan; esas sí las nombra `s
 - 717: la entrada del CHANGELOG del 638 («`check` las cuenta mientras queden») se lee como si contara esto.
 - 611: el `for:` de una acción en el árbol, que una fila de la tabla no tiene.
 - 351: el paso de la tabla a un archivo por acción.
+## Cierre
+
+- **Decisión, `migrate` no convierte las filas:** se cumplió. `HUMAN_ACTIONS.md` no se toca: la prueba comprueba que la
+  fila sigue en la tabla después del `--apply`.
+- **Fix 1, contar las filas pendientes de la tabla:** se hizo distinto, por fuera de `notes`. `planned`
+  (`engine/cli/tasks-migrate.js`) cuenta `HA.read(root)` filtrado por `!row.file && !row.resolved` y lo
+  devuelve como `table`. `MG.plan` no lo recibe. Es lo que el tradeoff del caso anticipaba: `notes` alimenta a `plan`,
+  que es puro, y el conteo no es de lo que se mueve. Una fila con un estado fuera del vocabulario cuenta, porque
+  bloquea igual (ver «Revisión independiente»).
+- **Fix 2, la línea de `stays`:** se hizo, con el texto del caso: «N fila(s) pendiente(s) de HUMAN_ACTIONS.md quedan en
+  ops: siguen bloqueando y se resuelven ahí, por PR». Sale en las tres salidas: la vista previa, el `--apply` y la que
+  ya no tiene nada que mover.
+- **Fix 3, el mensaje sin movimientos:** se hizo. Dice «= no hay nada que migrar del planning/ de ops» y después
+  `stays`. `test/cli/tasks-migrate.test.js:136` fijaba el texto viejo: se actualizó, diciendo por qué.
+- **Fix 4, la guía `tasks.md:75-76`:** se hizo. «Mientras quede algo que `migrate` llevaría, `check` lo avisa. Lo que se
+  queda en ops a propósito lo dice `migrate`: las filas pendientes de `HUMAN_ACTIONS.md` siguen bloqueando y se
+  resuelven ahí, por PR.» Baja a las instancias con `upgrade` (`SYSTEM_FILES`).
+- **Fix 5, `check` no cambia:** no cambió. Con la fila pendiente, después de migrar sigue en «✓ planning válido».
+- **Mutación declarada en el caso:** se corrió. Sin la línea nueva de `stays`, la prueba de `tasks-migrate-notes.test.js`
+  se pone roja (`mut-715-1.txt`).
+- **Tradeoff, una línea más en la salida:** se cumplió. Las pruebas de `tasks-migrate-notes.test.js` siguieron verdes,
+  como anticipaba el caso, que no las había corrido. La única que fijaba un texto es la de `tasks-migrate.test.js`, que
+  no era de las que nombraba.
+- **Tradeoff, `MG.plan` puro:** no se tocó.
+- **Tradeoff, `tasks.md` baja con `upgrade`:** sí, y es el texto de arriba.
+
+Lo que el enunciado no preveía: `tasks-migrate.test.js:136` fijaba la frase que el caso corrige. No estaba entre los
+dependientes que nombraba.
+
+Probado:
+
+- **Línea de base** (`base-715.txt` del scratchpad), con el motor de `1bec2843` en una instancia sidecar con la clave
+  `tasks`: una fila `pendiente` en `HUMAN_ACTIONS.md` y una acción en `human/`. La vista previa y el `--apply` no nombran
+  la fila. Después, `migrate` dice «no tiene hitos en cola, entradas de inbox ni acciones humanas pendientes», `check`
+  pasa limpio, y `ops human` y `context` siguen mostrando la fila. Al final, las dos pruebas en rojo contra ese motor.
+- **Después** (`real-715.txt`), y **repetido después del último cambio al código** (`real-715-final.txt`, 2026-12-11
+  15:30 a 15:31, idéntico normalizando hashes y horas): las tres salidas de `migrate` traen «1 fila(s) pendiente(s) de
+  HUMAN_ACTIONS.md quedan en ops: siguen bloqueando y se resuelven ahí, por PR». La última empieza por «= no hay nada
+  que migrar del planning/ de ops». `check` sigue limpio, la fila sigue en `ops human` y en `context`, y la guía de la
+  instancia lleva el texto nuevo.
+- **Rojo y verde:** «migrate nombra las filas pendientes de HUMAN_ACTIONS.md que se quedan en ops, sin afirmar que no
+  hay» (`test/cli/tasks-migrate-notes.test.js`) y «sin cola en ops no hay nada que migrar…»
+  (`test/cli/tasks-migrate.test.js`). Las dos, rojas con el motor anterior y verdes con el nuevo.
+- **Mutaciones**, en la copia verde, restauradas con respaldo y `diff`, todas en rojo (`mut-715-1.txt` a
+  `mut-715-3.txt`): sin la línea de `stays`, que es la declarada; contando también las filas resueltas; y el mensaje
+  viejo sin movimientos.
+
+**Revisión independiente** (2026-12-11), lo que tocaba a este caso:
+
+- **El conteo dejaba afuera una fila con un estado fuera del vocabulario**, que `pendingHumanActions` y `contracts.js`
+  tratan como bloqueante. Ahora cuenta `!row.file && !row.resolved`. La prueba «migrate cuenta también la fila de
+  HUMAN_ACTIONS.md con un estado fuera del vocabulario» (tabla con `pendiente`, `en espera` y `resuelta`, da 2) es roja
+  con el motor anterior (`base-715.txt`, al final) y con la versión anterior de este arreglo (`rev715-rojo.txt`), y verde
+  con el nuevo. La mutación 715-4, que vuelve a exigir `row.valid`, la pone roja. La 715-2 pasó a contar también las
+  resueltas, y sigue roja.
+- **Repetido después del último cambio al código:** `real-715-final.txt`, 2026-12-11 15:30, idéntico a `real-715.txt`
+  normalizando hashes y horas.
+
+**Sin probar:** nada de lo que el caso nombra.
+
+### Lista de cierre
+
+1. hecho: `base-715.txt`, el banco con el motor de `1bec2843`, con el rojo de las dos pruebas al final.
+2. hecho: rama `fix/0.125-e2e-cases`.
+3. hecho: las tres pruebas, rojas con el motor anterior y verdes con el nuevo.
+4. hecho: cuatro mutaciones en una copia verde, la declarada incluida, todas en rojo y restauradas con respaldo y `diff`.
+5. hecho: quita la afirmación «ni acciones humanas pendientes». La aserción de ausencia (`doesNotMatch(after.stdout, /ni
+   acciones humanas pendientes/)`) se vio en rojo con la mutación 715-3. Y el banco de antes y de después, lado a lado.
+6. hecho: el banco con el CLI y git reales, sin dobles. Se midió que la afirmación vieja se fue y que la fila sigue
+   donde estaba.
+7. no aplica: no depende de un modelo, de un runner ni de un sistema externo.
+8. hecho: «Probado» dice qué corrió. La prueba real se repitió después del último cambio al código
+   (`real-715-final.txt`).
+9. no aplica: no coordina entre runners, raíces ni ramas. Es una instancia y su árbol.
+10. hecho: `tasks-migrate.test.js:136` se actualizó. `tasks-migrate-notes.test.js` sigue verde. `MG.plan` no cambia.
+    `validate.js` → `unmigrated` no cambia, como dice el punto 5. `human/README.md:51` sigue siendo cierto.
+11. hecho: dos pasadas de revisión independiente; la primera halló un retroceso en 712 (borraba el aviso de ritmo de
+    una urgent publicada) y cuatro menores, arreglados; la segunda, nada que impida entregar.
+    Sondas: la primera, `p712.js`; la segunda, `p712b.js` y `rev-g4/` del scratchpad.
+12. hecho: la pasada de comentarios, uno por uno: el del conteo en `planned` y los de las dos pruebas.
+13. hecho: GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci pasa con todo stageado, después de la última
+    edición.
+14. hecho: este cierre recorre la decisión, los cinco puntos del fix, la mutación declarada y los tres tradeoffs.
+15. hecho: nombra lo que se corrió y lo que devolvió, lo que el enunciado no preveía y la línea `**Sin probar:**`.
+16. hecho: resuelto en el frontmatter y el encabezado, `resuelto-en: 0.126.0`, y entrada en el CHANGELOG de 0.126.0.

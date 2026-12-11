@@ -119,6 +119,31 @@ test('una urgent despegada que no salió se nombra en context como lo que otra p
     return undefined
   })
 
+// Caso 712: antes de la hora de cierre, para que no sea el cierre perdido del caso 642 el que habla.
+test('sin red, una urgent despegada que no salió se dice en context, y deja de decirse cuando ya no espera', () => {
+  const C = require('../../engine/cli/tasks-closing')
+  const at = bench('urgent-offline')
+  const file = path.join(at.a, 'teams/pagos/human/ana.permiso.md')
+  write(at.a, 'teams/pagos/human/ana.permiso.md', action())
+  const morning = new Date()
+  morning.setHours(9, 0, 0, 0)
+  const settle = () => inProcess(ANA, () => C.closing(at.one, { background: true, now: morning, sleep: () => {} }))
+  const lines = () => as(ANA, at.one, ['context', path.join(at.one, 'planning')]).stdout
+    .split('\n').filter((one) => /^SYNC/.test(one)).join('\n')
+  fs.renameSync(at.remote, `${at.remote}.off`)
+  try {
+    const closed = settle()
+    assert.equal(closed.integrated.outcome, 'offline', JSON.stringify(closed).slice(0, 300))
+    assert.equal(closed.missed, false, 'antes de la hora de cierre')
+    assert.match(lines(), /^SYNC {3}lo que otra persona espera de las \d{2}:\d{2} no se publicó: sin red/)
+    assert.doesNotMatch(lines(), /SYNC {3}el cierre/)
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('status: pendiente', 'status: resuelta 2026-12-11'))
+    settle()
+    assert.equal(lines(), '', 'ya no espera ninguna: el aviso de antes se fue')
+  } finally { fs.renameSync(`${at.remote}.off`, at.remote) }
+  return undefined
+})
+
 test('una urgent sin for ajeno es error y no dispara nada', () => {
   const ST = require('../../engine/cli/tasks-state')
   const at = bench('urgent-self')
@@ -133,6 +158,8 @@ test('una urgent sin for ajeno es error y no dispara nada', () => {
     assert.match(checked.stderr, new RegExp(`✗ ${rel}: urgent: true sin un for de otra persona, rol o equipo`), rel)
   }
   assert.match(checked.stderr, /✗ people\/ana\/human\/propia\.md: urgent: true en una carpeta personal/)
+  // Caso 713: el equipo es el de quien la recibe; «de su equipo» se leía también como el de quien la escribe.
+  assert.match(checked.stderr, /va en el human\/ de un equipo de quien la recibe o en global\/human\/, con for/)
   assert.match(checked.stderr, /✗ teams\/pagos\/human\/ana\.raro\.md: urgent «si» no es true ni false/)
   assert.match(said(checked), /⚠ teams\/pagos\/human\/ana\.raro\.md: for «nadie» no es una persona/)
   // El fin de turno no la ve como pendiente, y un sync antes de la hora no publica.

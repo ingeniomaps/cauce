@@ -33,9 +33,12 @@ test('con árbol, las acciones humanas, el inbox, la cola y el cierre van a dond
   assert.match(closing, new RegExp('ops done publica solo el cierre que otra persona espera; si avisa que no se '
     + 'publicó o sugiere ops tasks sync --now, no lo corras ni lo arregles desde acá: decilo\\.'))
   assert.doesNotMatch(later, /planning\/human\/|planning\/inbox\//, 'nada al planning de ops')
-  // Caso 611: una acción para otra persona va al alcance compartido, con for, y urgent sólo si la bloquea.
-  const shared = '/w/acme-ops-tasks/teams/<tu equipo>/human/ o en /w/acme-ops-tasks/global/human/, '
-  assert.ok(later.includes(`va en ${shared}`), 'el human/ del equipo o lo global')
+  // Caso 611: una acción para otra persona va al alcance compartido, con for, y urgent sólo si la bloquea. Caso 713: el
+  // equipo es uno de quien la recibe; el texto de antes decía el propio.
+  const shared = '/w/acme-ops-tasks/teams/<un equipo de quien la recibe>/human/ —cada persona lee sólo los de sus '
+    + 'equipos— o en /w/acme-ops-tasks/global/human/, '
+  assert.ok(later.includes(`va en ${shared}`), 'el human/ de un equipo de quien la recibe o lo global')
+  assert.doesNotMatch(later, /teams\/<tu equipo>\/human/, 'ya no el equipo de quien la escribe')
   assert.match(later, /\(ana\.<nombre>\.md\), y suma "for:" con la clave de esa persona o el nombre del rol/)
   assert.match(later, /Agregá "urgent: true" sólo si la acción bloquea a esa persona/)
   // El arnés no aplica el esquema; una corrida real sí, y un campo sin declarar no llega (`additionalProperties`).

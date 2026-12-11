@@ -72,8 +72,9 @@ archivar en la carpeta del día siguiente.
 `--apply` sólo lista lo que movería. Con `--apply` publica en el árbol los hitos de `BACKLOG.md` y `backlog/`, las
 entradas del inbox y las acciones humanas pendientes, y recién entonces los saca de `planning/`, que commiteás vos. En
 un alcance compartido les pone tu prefijo; a una acción sin `for:` le pone el tuyo. Se niega mientras una tarea de ops
-esté tomada o en un WIP: lo que está en curso termina con la mecánica con que empezó. Mientras quede algo, `check` lo
-avisa.
+esté tomada o en un WIP: lo que está en curso termina con la mecánica con que empezó. Mientras quede algo que `migrate`
+llevaría, `check` lo avisa. Lo que se queda en ops a propósito lo dice `migrate`: las filas pendientes de
+`HUMAN_ACTIONS.md` siguen bloqueando y se resuelven ahí, por PR.
 
 ## Las carpetas y quién escribe qué
 
@@ -234,8 +235,8 @@ revisión se abre con `CAUCE_RUNNER=<otro id>`—, y la tarea propia queda donde
 
 ## Pedirle algo a otra persona
 
-Una acción humana en el `human/` de un equipo de quien la recibe o en `global/human/`, con tu prefijo y `for:` con la clave de la persona o
-de un rol del registro. En `people/<otro>/` no se escribe.
+Una acción humana en el `human/` de un equipo de quien la recibe o en `global/human/`, con tu prefijo y `for:` con la
+clave de la persona o de un rol del registro. En `people/<otro>/` no se escribe.
 
 `for:` también puede nombrar un equipo, y entonces es de cualquiera que esté en él. Sin `for`, la que vive en el `human/`
 de un equipo es de ese equipo, y la de `global/human/` no es de nadie en particular. Por eso el registro no deja que un
@@ -252,7 +253,7 @@ Dar de alta la cuenta del proveedor de cobros.
 ```
 
 Cada persona lee sólo los `human/` de sus equipos y el global: una acción en otro equipo se publica igual y quien la
-recibe no la ve.
+recibe no la ve. `check` lo avisa cuando nadie a quien va dirigida lee ese `human/`, y dice dónde va.
 
 Sale con el cierre del día. Con `urgent: true` —sólo si de verdad la bloquea— no espera la hora de cierre: el fin de
 turno lanza el sync aunque no hayan pasado 30 minutos (en Codex, que no tiene fin de turno, sale al fin de sesión o con

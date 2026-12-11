@@ -197,7 +197,7 @@ function usage() {
   ops release <planning-dir> <tarea>|<hito> [--line <nombre>]
   ops done <planning-dir> <tarea> --fields <archivo> [--line <nombre>] [--skip-roots] [--reviewer]
   ops review <planning-dir> <tarea> --pr <url> [--branch <rama>]
-  ops review-take <planning-dir> <tarea> [--json]
+  ops review-take <planning-dir> <tarea> [--line <nombre>] [--json]
   ops metrics <planning-dir> <hito> [--json]
   ops mask [archivo]
   ops governed <planning-dir> <archivo>... [--service <dir>] [--json]

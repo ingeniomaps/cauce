@@ -58,6 +58,32 @@ diseño — eso vive en el commit y en el código.
   <quien lo tiene>: esta entrada la cerraría también ahí», y si tenés un hito con ese nombre, que renombres la tuya en
   su hito y en `done/`. Qué se publica no cambia.
 
+- **La orden para cerrar una revisión tomada con `--line` lleva la línea** (caso 709). `review-take --line`, la línea
+  `CLAIM` de `context --line` y el mensaje de una rama que no está en origin decían `ops done … --reviewer` sin
+  `--line`. Seguida tal cual, `done` cerraba la tarea con el runner principal y dejaba el WIP de la línea en `phase:
+  Review` y el árbol de la revisión sin retirar. Ahora dicen `ops done <planning> <tarea> --fields <archivo> --line
+  <línea> --reviewer`, y `ops help` lista `--line` en `review-take`.
+
+- **Sin red, `context` dice que una `urgent` no salió** (caso 712). El sync despegado que no integraba antes de la hora
+  de cierre no dejaba nada anotado, y la línea `SYNC` que promete la guía no salía: quien había escrito la acción no
+  sabía que la otra persona seguía sin recibirla. Ahora sale «`SYNC   lo que otra persona espera de las HH:MM no se
+  publicó: sin red; corré ops tasks sync --now`», también desde el fin de turno, y se va cuando ya no queda ninguna
+  `urgent` esperando, aunque siga sin red. Si además se perdió el cierre del día, la línea nombra el cierre.
+
+- **Una acción para otra persona se dicta en el `human/` de un equipo de quien la recibe** (caso 713). `autobuild` y
+  `flow` le decían al agente que la escribiera en el `human/` de su propio equipo, y cada persona lee sólo los de sus
+  equipos: la acción se publicaba y quien la tenía que hacer no la veía nunca. Ahora dictan «un equipo de quien la
+  recibe» o `global/human/`, como la guía, y el error de una `urgent` en la carpeta personal dice lo mismo. Además,
+  `check` avisa cuando nadie a quien va dirigida una acción pendiente lee ese `human/` —una persona de otro equipo, un
+  rol o un equipo sin ningún miembro ahí— y dice dónde va: «carla no lee teams/pagos/human/: va en teams/envios/human/ o
+  en global/human/». Las acciones ya escritas con la forma vieja no se mueven solas: el aviso las muestra.
+
+- **`ops tasks migrate` nombra las filas pendientes de `HUMAN_ACTIONS.md` que se quedan en ops** (caso 715). No las
+  lleva al árbol, como decidió el caso 638, pero sin nada más que mover contestaba que no quedaban «acciones humanas
+  pendientes» sin haber mirado la tabla. Ahora dice «no hay nada que migrar del planning/ de ops» y, en las tres
+  salidas, «N fila(s) pendiente(s) de HUMAN_ACTIONS.md quedan en ops: siguen bloqueando y se resuelven ahí, por PR». La
+  guía de tareas aclara que `check` avisa de lo que `migrate` llevaría, no de esas filas.
+
 ## [0.125.1] - 2026-12-11
 
 ### Corregido

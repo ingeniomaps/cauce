@@ -396,7 +396,7 @@ function context(dir, cli) {
   if (milestoneSkipped) console.log(`HITO   ${milestoneSkipped}`)
   lines()
   console.log(reviewed ? `CLAIM  en Review de ${reviewed.owner}: cerrala con ops done <planning> ${task.slug} `
-    + '--fields <archivo> --reviewer' : report.claimed
+    + `--fields <archivo>${asked.id ? ` --line ${asked.id}` : ''} --reviewer` : report.claimed
     ? `CLAIM  tuya desde el reclamo (${report.owner})`
     : `CLAIM  libre — tomala con \`ops claim <planning> ${report.task.slug}\``
       + `${report.task.claimsMilestone ? `: reclama el hito ${report.task.claimsMilestone} entero` : ''}`)

@@ -150,7 +150,7 @@ function human(scope, context) {
 // `for` y `urgent` (caso 611; plan, secciones 3, 5 y 8). Una `urgent` publica en el momento, así que sólo vale la que
 // bloquea a otra persona o rol desde un alcance compartido: en la carpeta propia o para uno mismo, dispararía un commit
 // que nadie espera. Un `for` que el registro local no conoce es aviso, como un `owner`: el registro llega por PR.
-function forAndUrgent(scope, row, { known }) {
+function forAndUrgent(scope, row, { known, recipients }) {
   const name = row.file.slice(`${HA.DIR}/`.length)
   const owner = ownerOf(scope, name)
   const at = `${scope.rel}/${row.file}`
@@ -159,11 +159,21 @@ function forAndUrgent(scope, row, { known }) {
   if (row.for && !known.has(row.for)) {
     add('warning', `for «${row.for}» no es una persona, un rol ni un equipo de ${PE.FILE}`)
   }
+  // Cada persona lee sólo los `human/` de sus equipos (`view.js` → `scopes`): la acción se publica y nadie a quien va
+  // dirigida la ve (caso 713). Quien lidera un equipo sin estar en él tampoco lo lee, así que no cuenta.
+  const team = scope.owner === null && scope.rel.startsWith('teams/') ? scope.rel.slice('teams/'.length) : ''
+  const sent = team && row.for && known.has(row.for) && row.valid && !row.resolved ? recipients(row.for) : null
+  if (sent && !sent.some((one) => one.teams.includes(team))) {
+    const theirs = [...new Set(sent.flatMap((one) => one.teams))].map((one) => `teams/${one}/${HA.DIR}/`)
+    const who = sent.length === 1 && sent[0].key === row.for ? `${row.for} no lee` : `nadie de «${row.for}» lee`
+    add('warning', `${who} ${scope.rel}/${HA.DIR}/: va en ${[...theirs, `${PE.GLOBAL}/${HA.DIR}/`]
+      .join(', ').replace(/, ([^,]*)$/, ' o en $1')}`)
+  }
   if (!['', 'true', 'false'].includes(row.urgent)) add('error', `urgent «${row.urgent}» no es true ni false`)
   if (row.urgent !== 'true') return found
   if (scope.owner !== null) {
     add('error', 'urgent: true en una carpeta personal no le llega a nadie más; una acción para otra persona va en '
-      + `el ${HA.DIR}/ de su equipo o en ${PE.GLOBAL}/${HA.DIR}/, con for`)
+      + `el ${HA.DIR}/ de un equipo de quien la recibe o en ${PE.GLOBAL}/${HA.DIR}/, con for`)
   } else if (!row.for || row.for === owner) {
     add('error', 'urgent: true sin un for de otra persona, rol o equipo no bloquea a nadie y publicaría en el '
       + 'momento: poné en for a quien la tiene que hacer, o sacá urgent')
@@ -279,7 +289,13 @@ function findings(dir, { epics = [], roles = new Set(), registry = {}, done, rem
   const named = registry && typeof registry.roles === 'object' && registry.roles ? registry.roles : {}
   const teams = Object.values(people).flatMap((one) => (one && Array.isArray(one.teams) ? one.teams : []))
   const known = new Set([...Object.keys(people), ...Object.keys(named), ...teams])
-  const context = { epics, roles, closed, tree, consolidated, reused, claimed, known, departed: PE.departed(registry) }
+  // Las personas a las que llega un `for`, con sus equipos: la persona, los miembros del rol o los del equipo.
+  const everyone = Object.entries(people).map(([key, one]) => ({ key,
+    teams: one && Array.isArray(one.teams) ? one.teams : [] }))
+  const recipients = (name) => everyone.filter((one) => (people[name] ? one.key === name
+    : Object.hasOwn(named, name) ? [].concat(named[name] || []).includes(one.key) : one.teams.includes(name)))
+  const context = { epics, roles, closed, tree, consolidated, reused, claimed, known, recipients,
+    departed: PE.departed(registry) }
   const all = scopes(dir)
   const read = all.map((scope) => ({ scope, milestones: BK.readBacklog(scope.base) }))
   const found = [...aggregates(dir), ...root(dir, context), ...unique(read, context),

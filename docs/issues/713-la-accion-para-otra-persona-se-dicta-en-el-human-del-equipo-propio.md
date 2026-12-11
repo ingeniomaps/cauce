@@ -146,3 +146,109 @@ se reprodujo de nuevo en un banco propio, con el mismo paquete.
 - 569: `autobuild` y `flow` escriben las acciones humanas en el árbol.
 - 685: una acción asignada a un equipo; el asignado sin `for` sale del `human/` donde vive.
 - 625: el guard de límites. Ya deja escribir en el `human/` de otro equipo con el prefijo propio.
+## Cierre
+
+- **Fix 1, `forOthers`:** se hizo, en `automatization/shared/human.js`. Ahora dice «va en
+  `<árbol>/teams/<un equipo de quien la recibe>/human/` —cada persona lee sólo los de sus equipos— o en
+  `<árbol>/global/human/`». La cola agrega el porqué, para que el agente no elija el suyo. `autobuild`
+  (`HUMAN_FORM = humanForm(read.writeTo, true)`) y `flow` (cuatro lugares, `humanForm(NOTES, SHARED)`) incluyen esa
+  función, así que los dos cambian juntos. `onboard` llama a `humanForm(P)` sin el modo de tareas y no cambia.
+  `test/workflows/autobuild-tree.test.js:37` fijaba el texto viejo: se actualizó y suma la aserción de ausencia de
+  `teams/<tu equipo>/human`, con el porqué en el comentario. `test/flows/flow.test.js` («con árbol de tareas, la acción
+  humana…») también lo fijaba, con `equipo>/human/`. No salió al buscar dependientes, y lo encontró la puerta. Se
+  actualizó para pedir el texto nuevo en el lugar del viejo.
+- **Fix 2, el error de `tree-check.js:157`:** se hizo. Dice «en el `human/` de un equipo de quien la recibe». Ninguna
+  prueba fijaba ese texto, así que se sumó una aserción a «una urgent sin for ajeno es error…».
+- **Fix 3, el aviso de `check`:** se hizo, en `engine/planning/tree-check.js` → `forAndUrgent`. `findings` arma
+  `recipients`: la persona del `for`, los miembros del rol o los del equipo, cada uno con sus equipos. Una acción
+  pendiente en `teams/<t>/human/` con un `for` conocido avisa, con dueño, cuando ninguno de esos destinatarios está en
+  `<t>`. El aviso nombra dónde sí la verían: «carla no lee teams/pagos/human/: va en teams/envios/human/ o en
+  global/human/», o «nadie de «aprueba» lee teams/envios/human/: va en teams/pagos/human/ o en global/human/». En
+  `global/` y en `people/` no avisa. Una acción resuelta tampoco: ya no hay nada que alguien tenga que ver.
+- **Tradeoff, el rol repartido:** avisa sólo si **ninguno** de los miembros lee ese `human/`. Lo prueba `despacha` (beto
+  en pagos y carla en envios) en `teams/envios`, que no avisa.
+- **Tradeoff, quien lidera sin ser miembro:** se lo trata como fuera del equipo, como `scopes`. Está en el comentario
+  del aviso. No sale otro caso: el enunciado deja esa decisión para cuando alguien la pida.
+- **Tradeoff, las acciones ya escritas:** no se mueven. El aviso las muestra en el `check` de quien las escribió, y
+  también en el de las demás, con el prefijo del dueño («⚠ ana: …»), como cualquier aviso con dueño.
+- **Sin probar del caso, el `for` hacia un rol o un equipo:** se corrió en el banco y en la prueba (`aprueba`,
+  `despacha`, `pagos` y `envios`, en los dos `teams/`). **Ningún agente real escribió con la forma nueva:** sigue sin
+  probar, y la razón está en «Sin probar».
+- **La guía** (`tasks.md:237`) ya decía lo correcto. Se sumó en `:256` que `check` lo avisa y dice dónde va.
+- **Lo que reciben los agentes:** cambia el texto que `autobuild` y `flow` dictan en modo de tareas. Ningún cargo ni
+  caso de eval lo nombra: `grep` de `global/human`, `teams/<` y `for: ` en `agents/` y `flows/` (sin `results/`) no
+  encontró nada, y `flow-eval` no tiene casos con árbol. Ningún veredicto vence por esto.
+- **Citas:** con `f0ef7a5a` coinciden. En `1bec2843`, `forAndUrgent` está en `tree-check.js:144` y el texto del error en
+  `:156-157`, igual. `docs/plans/large-teams.md:801` («el `human/` del equipo») y la entrada de 0.125.0 no se tocaron:
+  el plan es un registro de decisiones, y el CHANGELOG publicado no se reescribe.
+
+Lo que el enunciado no preveía: `flow.test.js` fijaba el texto de `flow` y el caso no lo nombraba. Y la primera
+redacción del aviso decía «nadie de «x» no lee», una doble negación que mostró la prueba. Se corrigió antes de
+entregar.
+
+Probado:
+
+- **Línea de base** (`base-713.txt` del scratchpad), con el motor de `1bec2843` y tres máquinas. `ana` y `beto` están en
+  `pagos`; `carla` y `dora`, en `envios`. El texto dictado dice `teams/<tu equipo>/human/`. `ana` escribe `for: carla`
+  en `teams/pagos/human/`, y `check` pasa limpio. Se publica, y `carla` no la ve en `context` ni en `ops human`. El
+  control en `teams/envios/human/` sí le llega («(para vos)»). Las variantes de rol y equipo dan `check` limpio. Al
+  final, las cuatro pruebas en rojo contra ese motor: el aviso, el texto dictado de `autobuild` y de `flow`, y el texto
+  del error.
+- **Después** (`real-713.txt`), y **repetido después del último cambio al código** (`real-713-final.txt`, 2026-12-11
+  15:01, idéntico normalizando hashes y horas): el texto dictado dice «un equipo de quien la recibe». `check` de `ana`
+  avisa «carla no lee teams/pagos/human/: va en teams/envios/human/ o en global/human/», con exit 0. Con rol y equipo
+  avisa `aprueba` y `pagos` en `teams/envios`, y `envios` en `teams/pagos`. No avisa `despacha`, `envios` en
+  `teams/envios`, `aprueba` en `teams/pagos` ni lo global.
+- **Rojo y verde:** «check avisa una acción en el human/ de un equipo que no lee nadie a quien va dirigida»
+  (`test/cli/tasks-human-team.test.js`); «con árbol, las acciones humanas…» (`test/workflows/autobuild-tree.test.js`);
+  «con árbol de tareas, la acción humana y la lección…» (`test/flows/flow.test.js`); y la aserción nueva de «una urgent
+  sin for ajeno es error…» (`test/cli/tasks-urgent.test.js`). Las cuatro, rojas con el motor anterior y verdes con el
+  nuevo.
+- **Mutaciones**, en la copia verde, restauradas con respaldo y `diff`, todas en rojo (`mut-713-1.txt` a
+  `mut-713-8.txt`): el texto viejo en `forOthers`, contra la prueba de `autobuild` (1) y la de `flow` (8); sin el aviso; el rol leído como equipo; avisar también lo resuelto; el
+  texto viejo del error; `every` en vez de `some`, que avisaría el rol repartido; y el `for` a un equipo sin miembros.
+
+**Revisión independiente** (2026-12-11), lo que tocaba a este caso: la línea de la guía con la que empieza «Pedirle
+algo a otra persona» (`tasks.md`, alrededor de la 238) pasaba de 120 caracteres desde antes. Se envolvió. El código del
+713 no cambió con la revisión, así que `real-713-final.txt` (15:01) sigue siendo la corrida del código actual.
+
+**Sin probar:** ningún agente real escribió una acción con el texto nuevo. Lo que se midió es que la forma dictada ahora
+nombra el equipo de quien la recibe y que `check` avisa la otra, no qué elige un modelo al leerla. Medirlo pide un
+`autobuild` real con una acción para otra persona, que gasta modelo, y no se corrió.
+
+### Lista de cierre
+
+1. hecho: `base-713.txt`, el banco de tres máquinas con el motor de `1bec2843`, con el rojo de las cuatro pruebas al
+   final.
+2. hecho: rama `fix/0.125-e2e-cases`.
+3. hecho: las cuatro pruebas, rojas con el motor anterior y verdes con el nuevo.
+4. hecho: ocho mutaciones en una copia verde, todas en rojo y restauradas con respaldo y `diff`.
+5. hecho: reemplaza el texto dictado. La aserción de ausencia `doesNotMatch(later, /teams\/<tu equipo>\/human/)` se vio
+   en rojo con una sonda que deja el texto nuevo y agrega `teams/<tu equipo>/human/` al final de `forOthers`: falla
+   «ya no el equipo de quien la escribe» (`mut-713-ausencia.txt`). Con 713-1 falla antes la aserción positiva. Y el
+   texto dictado de antes y de después, lado a lado (`base-713.txt` y `real-713.txt`).
+6. hecho: el banco con el CLI y git reales, sin dobles, con tres personas en tres máquinas. Se midió que el `check`
+   limpio de antes ahora avisa, y que lo que sí llega no avisa.
+7. pendiente: lo que depende de un modelo, que un agente elija bien con el texto nuevo, no se corrió. Está en «Sin
+   probar» con lo que costaría. La persona decide si se corre o si el caso se cierra sin eso.
+8. hecho: «Probado» dice qué corrió y «Sin probar» lo que no. La prueba real se repitió después del último cambio al
+   código (`real-713-final.txt`).
+9. hecho: tres personas en dos equipos y tres máquinas, dos `teams/` con el mismo `for` cruzado, y un rol con miembros
+   en los dos.
+10. hecho: lo que dependía del texto o del contexto de `forAndUrgent`. `autobuild-tree.test.js:37` y
+    `flow.test.js` se actualizaron. El segundo lo encontró la puerta, no la búsqueda.
+    `tasks-human-team.test.js` (caso 685) sigue verde: sus acciones las lee alguien a quien van dirigidas. `onboard` no
+    cambia. Ningún cargo ni caso de eval nombra el texto. El plan y el CHANGELOG de 0.125.0 se dejaron, con la razón
+    arriba.
+11. hecho: dos pasadas de revisión independiente; la primera no halló nada propio de este caso (sí el retroceso del
+    712 y menores de los otros, arreglados) y sólo pidió envolver la guía; la segunda, nada que impida entregar.
+    Sondas: la primera, `p712.js`; la segunda, `p712b.js` y `rev-g4/` del scratchpad.
+12. hecho: la pasada de comentarios, uno por uno: el de `human.js`, el del aviso en `forAndUrgent`, el de `recipients`
+    y los de las pruebas.
+13. hecho: GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci pasa con todo stageado, después de la última
+    edición.
+14. hecho: este cierre recorre los tres puntos del fix, los cuatro tradeoffs, el «Sin probar» del caso, la guía y lo
+    que reciben los agentes.
+15. hecho: nombra lo que se corrió y lo que devolvió, lo que el enunciado no preveía y la línea `**Sin probar:**`.
+16. pendiente: el estado sigue `abierto` en los dos lugares mientras el punto 7 espera la decisión del dueño. La
+    entrada del CHANGELOG ya está en 0.126.0.
