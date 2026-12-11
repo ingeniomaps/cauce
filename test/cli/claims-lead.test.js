@@ -27,7 +27,6 @@ const milestone = (id, tasks) => `---\norder: 1\nowner: ana\n---\n\n## Hito ${id
   .map((one) => `- [ ] **${one}** [lite] — Hace ${one}. _Aceptación: anda._ (service: api)\n`).join('')}`
 const subject = (at) => git(at.remote, 'log', '-1', '--format=%s', 'tasks').stdout.trim()
 const shown = (at, rel) => git(at.remote, 'show', `tasks:${rel}`)
-const midnight = () => { const now = new Date(); return now.getHours() * 60 + now.getMinutes() === 0 }
 
 // El banco del caso: ana reclama ana.cobros tomando cobrar; con `old`, el reclamo y la reserva publicados dicen que
 // son de enero.
@@ -254,8 +253,7 @@ const plan = (at) => {
   return fs.statSync(file).mtime.toISOString().slice(0, 10)
 }
 
-test('una tarea trabajada hoy sale con seen: <hoy> en el cierre, aunque no haya otra cosa que publicar', (t) => {
-  if (midnight()) return t.skip('dentro del minuto de medianoche')
+test('una tarea trabajada hoy sale con seen: <hoy> en el cierre, aunque no haya otra cosa que publicar', () => {
   for (const mode of ['sidecar', 'embedded']) {
     const at = bench(`lead-seen-${mode}`, { mode })
     closingNow(at)
@@ -272,8 +270,7 @@ test('una tarea trabajada hoy sale con seen: <hoy> en el cierre, aunque no haya 
   }
 })
 
-test('una urgent pasada la hora sale con waits y lleva igual la reserva renovada', (t) => {
-  if (midnight()) return t.skip('dentro del minuto de medianoche')
+test('una urgent pasada la hora sale con waits y lleva igual la reserva renovada', () => {
   const at = bench('lead-seen-urgent')
   closingNow(at)
   assert.equal(as(ANA, at.one, ['tasks', 'sync', at.one]).status, 0)

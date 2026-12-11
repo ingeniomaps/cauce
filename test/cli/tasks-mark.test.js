@@ -65,9 +65,7 @@ test('después del merge, el sync de ana marca y archiva lo que ops tiene, con e
   })
 
 // Caso 610, revisión 1: si el mismo sync que marca publica el cierre del día, lo marcado ya salió con él.
-test('cuando el sync que marca publica el cierre del día, no promete que lo marcado sale después', (t) => {
-  const now = new Date()
-  if (now.getHours() * 60 + now.getMinutes() === 0) return t.skip('minuto de medianoche')
+test('cuando el sync que marca publica el cierre del día, no promete que lo marcado sale después', () => {
   const at = bench('mark-closing')
   at.close('sumar')
   at.close('contar')

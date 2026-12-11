@@ -52,9 +52,6 @@ const state = (at) => JSON.parse(fs.readFileSync(stateFile(at), 'utf8'))
 const dayOf = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
   .map((part) => String(part).padStart(2, '0')).join('-')
 const daysAgo = (n) => { const date = new Date(); date.setDate(date.getDate() - n); return date }
-// Dentro del minuto de medianoche `00:00` y `23:59` dejan de ser «siempre pasada» y «siempre futura».
-const midnight = () => { const now = new Date(); return now.getHours() * 60 + now.getMinutes() === 0
-  || now.getHours() * 60 + now.getMinutes() === 23 * 60 + 59 }
 
 // `closing` corre en este proceso, con la identidad del entorno, como el CLI.
 function inProcess(who, fn) {
@@ -88,8 +85,7 @@ test('la espera al azar: uniforme hasta 5 s por persona, con tope de 600 s', () 
   assert.equal(ST.jitter({ people: 0, random: () => 0.5 }), 2500, 'sin registro cuenta una persona')
 })
 
-test('antes del cierre y sin nada de un día anterior, sync no publica, y anota desde cuándo está pendiente', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('antes del cierre y sin nada de un día anterior, sync no publica, y anota desde cuándo está pendiente', () => {
   const at = bench('closing-before', '23:59')
   write(at.a, 'people/ana/notes/m1.md', 'nota\n')
   const before = rev(at.remote, 'tasks')
@@ -100,8 +96,7 @@ test('antes del cierre y sin nada de un día anterior, sync no publica, y anota 
   return undefined
 })
 
-test('pasado el cierre, el primer sync publica lo pendiente con (day close) y el segundo del mismo día no', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('pasado el cierre, el primer sync publica lo pendiente con (day close) y el segundo del mismo día no', () => {
   for (const mode of ['sidecar', 'embedded']) {
     const at = bench(`closing-after-${mode}`, '00:00', mode)
     write(at.a, 'people/ana/notes/m1.md', 'nota\n')
@@ -121,8 +116,7 @@ test('pasado el cierre, el primer sync publica lo pendiente con (day close) y el
   return undefined
 })
 
-test('pasado el cierre y sin nada, el bare no se mueve, y lo que se escribe después sale en el sync siguiente', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('pasado el cierre y sin nada, el bare no se mueve, y lo que se escribe después sale en el sync siguiente', () => {
   const at = bench('closing-empty', '00:00')
   const before = rev(at.remote, 'tasks')
   const empty = sync(at)
@@ -148,8 +142,7 @@ test('publishOwn con closing y nada propio no commitea', () => {
   assert.equal(rev(at.remote, 'tasks'), before)
 })
 
-test('con algo de ayer en el registro, el sync de la mañana publica', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('con algo de ayer en el registro, el sync de la mañana publica', () => {
   const at = bench('closing-yesterday', '23:59')
   write(at.a, 'people/ana/notes/ayer.md', 'de ayer\n')
   fs.writeFileSync(stateFile(at), JSON.stringify({ pending: { 'people/ana/notes/ayer.md': dayOf(daysAgo(1)) },
@@ -160,8 +153,7 @@ test('con algo de ayer en el registro, el sync de la mañana publica', (t) => {
   return undefined
 })
 
-test('lo escrito ayer sin ningún sync que lo viera sale a la mañana', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('lo escrito ayer sin ningún sync que lo viera sale a la mañana', () => {
   const at = bench('closing-mtime', '23:59')
   write(at.a, 'people/ana/notes/ayer.md', 'de ayer\n')
   fs.utimesSync(path.join(at.a, 'people/ana/notes/ayer.md'), daysAgo(1), daysAgo(1))
@@ -172,8 +164,7 @@ test('lo escrito ayer sin ningún sync que lo viera sale a la mañana', (t) => {
   return undefined
 })
 
-test('un commit local sin empujar cuenta con su fecha', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('un commit local sin empujar cuenta con su fecha', () => {
   const at = bench('closing-commit', '23:59')
   write(at.a, 'people/ana/notes/c.md', 'commiteada ayer\n')
   ok(at.a, 'add', 'people/ana/notes/c.md')
@@ -187,8 +178,7 @@ test('un commit local sin empujar cuenta con su fecha', (t) => {
   return undefined
 })
 
-test('lo que un secreto deja afuera no dispara el cierre (decisión 4)', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('lo que un secreto deja afuera no dispara el cierre (decisión 4)', () => {
   const at = bench('closing-secret', '23:59')
   const [token] = fakeSecrets().github
   write(at.a, 'people/ana/notes/s.md', `con ${token}\n`)
@@ -201,8 +191,7 @@ test('lo que un secreto deja afuera no dispara el cierre (decisión 4)', (t) => 
   return undefined
 })
 
-test('un ops tasks sync a mano pasado el cierre publica sin esperar', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('un ops tasks sync a mano pasado el cierre publica sin esperar', () => {
   const at = bench('closing-manual', '00:00')
   write(at.a, 'people/ana/notes/m1.md', 'nota\n')
   const synced = sync(at)
@@ -212,8 +201,7 @@ test('un ops tasks sync a mano pasado el cierre publica sin esperar', (t) => {
   return undefined
 })
 
-test('un reclamo y un cierre que otro espera no esperan aunque sea pasado el cierre', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('un reclamo y un cierre que otro espera no esperan aunque sea pasado el cierre', () => {
   const at = bench('closing-immediate', '00:00')
   assert.equal(as(ANA, at.one, ['claim', at.p1, 'sumar']).status, 0)
   const closed = as(ANA, at.one, ['done', at.p1, 'sumar', '--fields', at.fields])
@@ -226,8 +214,7 @@ test('un reclamo y un cierre que otro espera no esperan aunque sea pasado el cie
   return undefined
 })
 
-test('con --background el cierre espera fuera del candado, lo dice en context, y otro sync integra mientras', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('con --background el cierre espera fuera del candado, lo dice en context, y otro sync integra mientras', () => {
   const C = require('../../engine/cli/tasks-closing')
   const at = bench('closing-background', '00:00')
   write(at.a, 'people/ana/notes/m1.md', 'nota\n')
@@ -281,8 +268,7 @@ test('el aviso de más de 3 commits manda lo que nadie espera al cierre del día
     /cierre del día —el primer ops tasks sync desde mañana a la hora de cierre, que lanzan el fin de sesión /)
 })
 
-test('si hoy ya salió el cierre, done y claim dicen que lo que queda sale mañana', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('si hoy ya salió el cierre, done y claim dicen que lo que queda sale mañana', () => {
   const at = bench('closing-tomorrow', '00:00')
   write(at.a, 'people/ana/notes/m1.md', 'nota\n')
   assert.equal(sync(at).status, 0)
@@ -328,8 +314,7 @@ test('un cierre earlier de la mañana no impide el de la tarde', () => {
   assert.equal(subjects(at).filter((one) => one.endsWith('(day close)')).length, 2)
 })
 
-test('con un commit local que no puede salir, el cierre no se intenta y context igual dice LOCAL', (t) => {
-  if (midnight()) return t.skip('minuto de medianoche')
+test('con un commit local que no puede salir, el cierre no se intenta y context igual dice LOCAL', () => {
   const at = bench('closing-blocked', '00:00')
   write(at.a, 'people/beto/backlog/suyo.md', milestone('suyo', [['facturar', 'sumar'], ['ajena']]))
   ok(at.a, 'add', 'people/beto/backlog/suyo.md')
