@@ -18,6 +18,16 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **Un blanco escapado antes de un `#` ya no esconde el resto del comando** (caso 703). Los guards tomaban `a\ #b`
+  como el comienzo de un comentario, y se perdía lo que seguía: `git status a\ #b; git push origin tasks` publicaba
+  la rama del árbol de tareas y `ls a\ #b; rm -rf <fuera de las raíces>` borraba afuera, sin freno. Lo mismo pasaba
+  en la lectura de lo entrecomillado: con una cadena entre comillas que sigue en la línea de abajo,
+  `ls a\ #b 'x…' ; cat .env` leía una credencial y `… ; echo k > ops.config.json` escribía la configuración sin
+  que `secrets-shell` ni `ops-config-shell` lo vieran.
+  Ahora un blanco con una cantidad impar de barras delante no abre comentario, como en bash, y frenan `tree-publish`,
+  `shell-boundary`, `secrets-shell`, `ops-config-shell` y los demás que leen el comando por tramos o entre comillas.
+  `a\\ #b` sigue siendo un comentario.
+
 - **Una bandera con valor que llega sin valor falla nombrándola** (caso 710). Al final de la línea, vacía —`--commit
   "$SHA"` con la variable sin definir— o seguida de otra bandera, se leía como si no se hubiera pasado, y el comando
   hacía otra cosa sin avisar: `ops copy --commit` copiaba el árbol vivo, `--line` resolvía el runner principal y

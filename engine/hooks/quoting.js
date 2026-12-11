@@ -16,7 +16,15 @@
 // Un comentario tampoco abre cadenas, y queda a la vista entero: una comilla suelta en uno escondía el
 // renglón siguiente. Se deja en vez de sacarlo porque `#` también aparece en `${x/ #/y}`, y ahí sacarlo
 // escondería lo que sigue. Lo que esta lectura todavía no conoce está en el caso 328.
-const QUOTED = /\\.|'[^']*'|"(?:[^"\\]|\\[\s\S])*"|(?<![^\s;&|()<>])#[^\n]*/g
+//
+// Un `#` abre comentario al principio o detrás de un blanco o un separador no escapados; escapado es con una cantidad
+// impar de barras delante, y `a\ #b` es para bash una sola palabra, `a #b`, que no esconde lo que sigue (caso 703).
+// Detrás de un salto lo abre siempre, como antes: una barra antes del salto no escapa un blanco —continúa la línea,
+// y eso lo une `withoutContinuations`, o está dentro de un comentario, que en bash no continúa—, y leerla como escape
+// dejaba que una comilla de ese renglón se tragara los siguientes.
+const UNESCAPED = String.raw`(?<!(?:^|[^\\])(?:\\\\)*\\)`
+const COMMENT = String.raw`(?<=^|\n|${UNESCAPED}[^\S\n]|${UNESCAPED}[;&|()<>])#[^\n]*`
+const QUOTED = new RegExp(String.raw`\\.|'[^']*'|"(?:[^"\\]|\\[\s\S])*"|${COMMENT}`, 'g')
 const eachQuoted = (text, replace) => text.replace(QUOTED,
   (found, offset) => (found[0] === '\\' || found[0] === '#' ? found : replace(found, offset)))
 const unquoted = (command) => eachQuoted(String(command), () => '\u0000')
@@ -31,7 +39,7 @@ const shellWord = (word) => word.replace(/"((?:[^"\\]|\\[\s\S])*)"|'([^']*)'|\\\
 
 // Con cada línea continuada ya unida, como la une el shell: `git \<salto> push -f` es un `git push -f`, y sin esto no
 // lo veía ninguna regla (caso 478). No une en un comentario, que termina en su línea, ni en comillas simples.
-const ESCAPED_OR_QUOTED = /\\[\s\S]|'[^']*'|"(?:[^"\\]|\\[\s\S])*"|(?<![^\s;&|()<>])#[^\n]*/g
+const ESCAPED_OR_QUOTED = new RegExp(String.raw`\\[\s\S]|'[^']*'|"(?:[^"\\]|\\[\s\S])*"|${COMMENT}`, 'g')
 const withoutContinuations = (command) => command.replace(ESCAPED_OR_QUOTED, (found) => {
   if (found === '\\\n') return ''
   return found[0] === '"' ? found.replace(/\\[\s\S]/g, (one) => (one === '\\\n' ? '' : one)) : found
@@ -83,6 +91,10 @@ function heredocLine(command, at, opened) {
   return { text: `${opening}${runs.length ? ` ${runs.join(' ')}` : ''}`, end }
 }
 
+// Sin `)`, `<` ni `>`, aunque para bash los tres abren comentario: detrás de `<` y `>` el comando no corre, porque es
+// un error de sintaxis, y detrás de `)` queda un hueco conocido, el caso 718.
+const COMMENT_AT = new RegExp(String.raw`(?<=^|\n|${UNESCAPED}[^\S\n]|${UNESCAPED}[;&|(])#`, 'y')
+
 // Un solo recorrido hacia adelante: un `<<` en una cadena o un comentario no abre nada, salvo dentro de un `$(`, que
 // vuelve a ser comando. Y las comillas de un comentario o de un cuerpo no cuentan.
 function withoutHeredocBodies(command) {
@@ -107,7 +119,7 @@ function withoutHeredocBodies(command) {
     } else if (top !== '"') {
       if (char === "'") open.push("'")
       else if (char === ')' && top === '(') open.pop()
-      else if (char === '#' && (at === 0 || /[\s;&|(]/.test(command[at - 1]))) {
+      else if (char === '#' && ((COMMENT_AT.lastIndex = at), COMMENT_AT.test(command))) {
         const end = command.indexOf('\n', at)
         at = end < 0 ? command.length : end
       } else if (char === '<' && command[at + 1] === '<' && command[at + 2] !== '<' && command[at - 1] !== '<') {
@@ -143,4 +155,4 @@ const SAME_COMMAND = String.raw`(?:[<>]&\d*-?(?![\d-])|(?<![<>])&>>?(?!>)|>\||[^
 const PROGRAM_PATH = String.raw`(?:[^\s;&|()<>'"\`]*\/)?`
 
 module.exports = { eachQuoted, heredocRuns, masked, PROGRAM_PATH, SAME_COMMAND, segments, shellWord, unquoted,
-  withoutContinuations, withoutHeredocBodies }
+  UNESCAPED, withoutContinuations, withoutHeredocBodies }
