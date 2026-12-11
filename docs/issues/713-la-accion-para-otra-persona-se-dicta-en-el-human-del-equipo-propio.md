@@ -1,14 +1,15 @@
 ---
 caso: 713
 titulo: autobuild y flow dictan la acción para otra persona en el human/ del equipo propio, donde quien la recibe no la ve
-estado: abierto
+estado: resuelto
 prioridad: media
 version-detectada: 0.125.1
+resuelto-en: 0.126.0
 ---
 
 # 713 — `autobuild` y `flow` dictan la acción para otra persona en el `human/` del equipo propio, donde quien la recibe no la ve
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **media**: muerde en el camino principal de un pedido entre equipos.
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **media**: muerde en el camino principal de un pedido entre equipos.
 Lo escribe un agente siguiendo lo que el motor le dicta, la acción se publica y quien la recibe no la ve nunca, sin
 ningún aviso. Entre personas del mismo equipo no pasa nada, porque las dos formas coinciden.
 
@@ -172,8 +173,8 @@ se reprodujo de nuevo en un banco propio, con el mismo paquete.
 - **Tradeoff, las acciones ya escritas:** no se mueven. El aviso las muestra en el `check` de quien las escribió, y
   también en el de las demás, con el prefijo del dueño («⚠ ana: …»), como cualquier aviso con dueño.
 - **Sin probar del caso, el `for` hacia un rol o un equipo:** se corrió en el banco y en la prueba (`aprueba`,
-  `despacha`, `pagos` y `envios`, en los dos `teams/`). **Ningún agente real escribió con la forma nueva:** sigue sin
-  probar, y la razón está en «Sin probar».
+  `despacha`, `pagos` y `envios`, en los dos `teams/`). Lo que elige un agente real se midió aparte, con un
+  `for` a una persona: está en «Probado».
 - **La guía** (`tasks.md:237`) ya decía lo correcto. Se sumó en `:256` que `check` lo avisa y dice dónde va.
 - **Lo que reciben los agentes:** cambia el texto que `autobuild` y `flow` dictan en modo de tareas. Ningún cargo ni
   caso de eval lo nombra: `grep` de `global/human`, `teams/<` y `for: ` en `agents/` y `flows/` (sin `results/`) no
@@ -185,6 +186,15 @@ se reprodujo de nuevo en un banco propio, con el mismo paquete.
 Lo que el enunciado no preveía: `flow.test.js` fijaba el texto de `flow` y el caso no lo nombraba. Y la primera
 redacción del aviso decía «nadie de «x» no lee», una doble negación que mostró la prueba. Se corrigió antes de
 entregar.
+
+Tampoco preveía dos cosas que salieron de la medición con modelo:
+
+- **El caso 726.** En la primera corrida el agente eligió el lugar correcto, pero `guard-shell` frenó el `mkdir -p` de
+  `teams/envios/human/` y la acción no llegó a disco. Frena cualquier `human/` compartido, aun existente, y en un árbol
+  recién creado esas carpetas no están. Es otro defecto y salió como caso propio, el 726.
+- **Una tensión en el pedido de `open-decisions`.** Su última frase dice «Registrá en <people/ana>/human/ una fila…», y
+  el párrafo de `forOthers` dice lo contrario para la acción ajena. El agente siguió `forOthers` en las dos corridas. Se
+  deja así: las decisiones propias van en la carpeta propia, y `forOthers` aclara la excepción.
 
 Probado:
 
@@ -212,9 +222,18 @@ Probado:
 algo a otra persona» (`tasks.md`, alrededor de la 238) pasaba de 120 caracteres desde antes. Se envolvió. El código del
 713 no cambió con la revisión, así que `real-713-final.txt` (15:01) sigue siendo la corrida del código actual.
 
-**Sin probar:** ningún agente real escribió una acción con el texto nuevo. Lo que se midió es que la forma dictada ahora
-nombra el equipo de quien la recibe y que `check` avisa la otra, no qué elige un modelo al leerla. Medirlo pide un
-`autobuild` real con una acción para otra persona, que gasta modelo, y no se corrió.
+- **Con modelo real** (`real-713-model.txt` del scratchpad, 2026-12-11, autorizado por el dueño): motor `19a1df39`, banco
+  `/var/tmp/cauce-m713` con `ana` en `pagos` y `carla` en `envios`. El pedido es el de `Build|open-decisions`, sacado de
+  `runFlow().prompts`, corrido con `claude -p` sobre claude-opus-5-5, USD 1,23 entre las dos corridas. Hipótesis: lo
+  escribe en el `human/` de un equipo de `carla` o en `global/human/`; la refutaba que quedara en `teams/pagos/human/`.
+  En la corrida 1 eligió `teams/envios/human/ana.<nombre>.md` con `for: carla`, y no llegó a disco por el 726. En la 2,
+  de control y con las carpetas creadas, escribió por Write `teams/envios/human/ana.credencial-cotizacion-envios.md`
+  con `for: carla`. `ops context` de `carla` la muestra «(para vos)». `check` pasa sin aviso, y la misma acción copiada
+  en `teams/pagos/human/` avisa «carla no lee teams/pagos/human/». La refutación no ocurrió. Son dos corridas:
+  alcanzan para decir que el texto funciona, no para dar una frecuencia.
+
+**Sin probar:** el `for` a un rol o a un equipo con un agente real: con modelo se midió sólo el de una persona, en dos
+corridas, que no dan una frecuencia.
 
 ### Lista de cierre
 
@@ -229,8 +248,8 @@ nombra el equipo de quien la recibe y que `check` avisa la otra, no qué elige u
    texto dictado de antes y de después, lado a lado (`base-713.txt` y `real-713.txt`).
 6. hecho: el banco con el CLI y git reales, sin dobles, con tres personas en tres máquinas. Se midió que el `check`
    limpio de antes ahora avisa, y que lo que sí llega no avisa.
-7. pendiente: lo que depende de un modelo, que un agente elija bien con el texto nuevo, no se corrió. Está en «Sin
-   probar» con lo que costaría. La persona decide si se corre o si el caso se cierra sin eso.
+7. hecho: dos corridas con modelo real, autorizadas por el dueño (`real-713-model.txt`): en las dos el agente eligió
+   `teams/envios/human/` con `for: carla`; la segunda llegó a disco y `carla` la ve. La primera la frenó el 726.
 8. hecho: «Probado» dice qué corrió y «Sin probar» lo que no. La prueba real se repitió después del último cambio al
    código (`real-713-final.txt`).
 9. hecho: tres personas en dos equipos y tres máquinas, dos `teams/` con el mismo `for` cruzado, y un rol con miembros
@@ -250,5 +269,4 @@ nombra el equipo de quien la recibe y que `check` avisa la otra, no qué elige u
 14. hecho: este cierre recorre los tres puntos del fix, los cuatro tradeoffs, el «Sin probar» del caso, la guía y lo
     que reciben los agentes.
 15. hecho: nombra lo que se corrió y lo que devolvió, lo que el enunciado no preveía y la línea `**Sin probar:**`.
-16. pendiente: el estado sigue `abierto` en los dos lugares mientras el punto 7 espera la decisión del dueño. La
-    entrada del CHANGELOG ya está en 0.126.0.
+16. hecho: resuelto en el frontmatter y el encabezado, `resuelto-en: 0.126.0`, y entrada en el CHANGELOG de 0.126.0.
