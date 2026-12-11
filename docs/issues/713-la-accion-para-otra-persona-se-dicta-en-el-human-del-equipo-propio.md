@@ -130,6 +130,10 @@ Abierto en `f0ef7a5a`:
   no se ejerció con un agente»). Lo que se midió es que la forma dictada deja la acción invisible, no cuántas veces un
   agente la elige.
 
+## Decisión
+
+Decidido el 2026-12-11 por el dueño del producto: se corrigen los textos que se dictan y además `check` avisa cuando ningún miembro del equipo de ese `human/` es el destinatario del `for`.
+
 ## Contexto de descubrimiento
 
 La prueba de punta a punta del paquete publicado 0.125.1 (2026-12-11), área `tareas-ciclo`, casos 611 y 569: se leyó lo

@@ -138,7 +138,11 @@ marcadores (`grep -c '{{'` da 0). El de `git show c8927438:template/planning/QA.
 de la instancia del banco. En `git log`, `template/planning/QA.md` no cambió entre `c8927438` (v0.100.0) y
 `0da4403a` (v0.125.0). Que una instancia tenga esos bytes quiere decir que nadie lo editó.
 
-## Decisión pendiente
+## Decisión
+
+Decidido el 2026-12-11 por el dueño del producto: la salida C. `upgrade` reemplaza `planning/QA.md` sólo si su contenido es uno que Cauce ya entregó, y avisa si difiere; nunca pisa lo que el proyecto editó.
+
+Lo que se planteaba:
 
 **¿Qué hace `upgrade` con un `QA.md` que ya existe?** Cambia lo que baja a cada instancia, así que se pregunta.
 

@@ -120,7 +120,11 @@ siembra una fila pendiente en la tabla y busca la línea en la salida de las dos
 - `tasks.md` es de `SYSTEM_FILES` (`engine/core/ownership.js:45`), así que la corrección baja a todas las instancias con
   `upgrade`.
 
-## Decisión pendiente
+## Decisión
+
+Decidido el 2026-12-11 con la recomendación del caso: `migrate` no convierte las filas de `HUMAN_ACTIONS.md` en archivos del árbol; las nombra en lo que queda en ops, y se corrige la guía.
+
+Lo que se planteaba:
 
 **¿`migrate` convierte las filas pendientes de la tabla en archivos del árbol?** Reabre el punto 2 del caso 638, que las
 dejó en ops porque son un agregado. Llevarlas daría un `for:` y un alcance, que es lo único que de verdad se pierde. A

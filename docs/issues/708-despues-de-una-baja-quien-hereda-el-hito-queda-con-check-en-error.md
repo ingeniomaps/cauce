@@ -141,6 +141,10 @@ mantiene la decisión 4 del 616 para el reuso real de otra persona.
 - Instancias que ya hicieron una baja con 0.125.x no tienen la marca. Quien heredó sigue en error hasta que saque la
   línea a mano. El CHANGELOG lo dice con esa salida.
 
+## Decisión
+
+Decidido el 2026-12-11 por el dueño del producto: la baja deja `from: <persona>` en el frontmatter del hito, y `check` y `consolidate` cuentan a esa persona como dueña anterior. Cambia el formato del hito y baja a las instancias.
+
 ## Contexto de descubrimiento
 
 La prueba de punta a punta del paquete publicado 0.125.1 (área `tareas-personas`, caso 619, camino «otro»): se miró qué

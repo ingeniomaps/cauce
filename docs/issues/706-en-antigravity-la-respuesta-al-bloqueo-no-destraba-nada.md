@@ -140,6 +140,10 @@ solo.
 - Corregir la entrada de 0.125.0 en el lugar cambiaría una versión ya publicada. La corrección va en la versión
   abierta.
 
+## Decisión
+
+Decidido el 2026-12-11 por el dueño del producto: la salida B. El puente de Antigravity registra `lastUserInput` como mensaje de la persona, igual que Gemini, y en el mismo cambio se corrigen los textos (CHANGELOG, R10 y el mensaje de `push.js`). Antes de construir se mide con `agy` real que el campo llega.
+
 ## Contexto de descubrimiento
 
 La prueba de punta a punta del paquete publicado 0.125.1 (área `chat`, caso 666): la frase del CHANGELOG se probó por
