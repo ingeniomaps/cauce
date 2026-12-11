@@ -75,6 +75,19 @@ test('onboard escribe borradores y deja a una persona lo que es suyo', () => {
   assert.match(onboardWorkflow, /promoted: false/)
 })
 
+// Caso 701: el relleno que `onboard` escribía en una sección sin excepciones era el aviso de `check` en una instancia
+// recién instalada.
+test('onboard no reescribe las excepciones de autonomía y agrega sólo viñetas', () => {
+  const prose = onboardWorkflow.replace(/` \+\n\s*`/g, '')
+  const clause = prose.slice(prose.indexOf('"## Excepciones de autonomía"'), prose.indexOf('3. ${ROOT}'))
+  assert.match(clause, /su prosa queda como viene del molde/)
+  assert.match(clause, /como viñeta bajo "### Límites"/)
+  assert.match(clause, /si no declaró ninguna, no se escribe nada, tampoco que no hay/)
+  assert.match(clause, /Una excepción que sólo deducís no es una viñeta/)
+  assert.match(prose, /reemplazando el molde en vez de comentarlo, salvo lo que el punto 2 dice de las excepciones/)
+  assert.doesNotMatch(clause, /Por definir/)
+})
+
 test('workflows de integración usan el registro general y no escriben remoto', () => {
   for (const name of ['sync.js', 'promote.js']) {
     const file = path.resolve(__dirname, '..', '..', 'automatization', 'workflows', 'integrations', name)

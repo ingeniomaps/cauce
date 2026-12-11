@@ -14,6 +14,16 @@ desde este repositorio no va, porque el que lee no puede actuar sobre eso. Cuand
 unas pocas líneas casi siempre es porque cuenta cómo se descubrió el problema o por qué se eligió el
 diseño — eso vive en el commit y en el código.
 
+## [0.125.1] - 2026-12-10
+
+### Corregido
+
+- **`check` ya no avisa de límites perdidos en una instancia recién instalada** (caso 701). Cuando el proyecto no
+  declaraba excepciones de autonomía, `onboard` escribía en esa sección de `organization/workspace.md` una frase como
+  «no hay excepciones», y `check` la contaba como un límite que no llega a los agentes. Ahora `onboard` deja la prosa
+  de la sección como viene del molde, agrega cada excepción declarada como viñeta bajo `### Límites` y manda a las
+  preguntas abiertas la que sólo dedujo. Una instancia que ya tiene el aviso lo apaga borrando esos párrafos.
+
 ## [0.125.0] - 2026-12-10
 
 ### Agregado
