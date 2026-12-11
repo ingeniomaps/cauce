@@ -36,6 +36,28 @@ diseño — eso vive en el commit y en el código.
   bandera que la sigue. Un valor que empiece con `--` deja de aceptarse, y quien tipeaba una bandera vacía para que
   tomara su valor por defecto —`--max-mb`, `--mode`— la saca.
 
+- **`ops tasks consolidate` consolida un hito personal que nunca se publicó** (caso 707). `claim` y `done` de un hito
+  personal salen con el cierre del día, así que el hito creado y cerrado el mismo día no estaba en el árbol publicado.
+  `consolidate` pedía publicar su borrado junto con la copia archivada, `sync` lo rechazaba con «no cambió» y el hito
+  volvía a su lugar con exit 1. Ahora del hito movido salen sólo las rutas que estaban publicadas o siguen en disco: el
+  original sin publicar no tiene borrado que publicar. El de un hito publicado sigue saliendo con su copia o no sale
+  ninguno.
+
+- **Quien recibe un hito por una baja ya no queda con `check` en error ni sin poder consolidarlo** (caso 708). Lo que
+  cerró quien se fue en ese hito, ya consolidado en ops a su nombre, se leía como otra tarea con el mismo nombre: error
+  «nace hecha; renombrala» en `check`, el `done` siguiente salía en 1 y `consolidate` se negaba. Ahora `ops offboard`
+  deja `from: <persona>` en el frontmatter del hito que pasa, y `check` y `consolidate` cuentan a esa persona como
+  dueña anterior: se ve «cerrada, pendiente de archivar» y `consolidate` lo saltea si ops ya lo tiene, o lo lleva con
+  su `owner` si el PR de la baja todavía no se mergeó. El reuso del nombre por otra persona sigue en error. Un hito que
+  pasó con una baja de antes de esta versión no tiene la marca: agregale `from: <persona>` a mano, con la clave de
+  quien se fue, y el error se va. Un nombre en `from` que no tiene `left` en `people.json` lo avisa `check`.
+
+- **`sync` dice por qué deja afuera una entrada propia con el nombre de una tarea de otra persona** (caso 714). Cuando
+  el árbol publicado tiene ese slug en el hito de otra persona, la entrada de `done/` no sale, porque la cerraría
+  también ahí; el motivo decía «es de <vos>: no se publica desde esta máquina». Ahora dice «<slug> está en un hito de
+  <quien lo tiene>: esta entrada la cerraría también ahí», y si tenés un hito con ese nombre, que renombres la tuya en
+  su hito y en `done/`. Qué se publica no cambia.
+
 ## [0.125.1] - 2026-12-11
 
 ### Corregido

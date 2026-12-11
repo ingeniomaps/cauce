@@ -1,14 +1,15 @@
 ---
 caso: 714
 titulo: sync deja afuera un done por un nombre repetido en el hito de otra persona y dice que es de quien lo cerró
-estado: abierto
+estado: resuelto
 prioridad: baja
 version-detectada: 0.125.1
+resuelto-en: 0.126.0
 ---
 
 # 714 — `sync` deja afuera un `done/` por un nombre repetido en el hito de otra persona, y dice que es de quien lo cerró
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **baja**: dejarlo afuera es correcto, y `check` ya avisó el nombre
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **baja**: dejarlo afuera es correcto, y `check` ya avisó el nombre
 repetido dos veces. Lo único que está mal es el motivo, que le dice a quien cerró la tarea, en su máquina, que la
 entrada «es de» él y «no se publica desde esta máquina». No hay salida que leer ahí.
 
@@ -130,3 +131,87 @@ propio, con el mismo paquete.
 - 604: el nombre repetido, y la decisión de avisar en `check` y frenar en `sync`.
 - 601: quien se pone de `owner` no vuelve propia la tarea de otra persona (`publishable.js:69-72`).
 - 598: `sync --now` y la lista de lo que deja afuera con su motivo.
+
+## Cierre
+
+- **Fix, el motivo nombra a quien tiene el hito y la salida:** se hizo, en `engine/planning/publishable.js` →
+  `closesWhy`, que `whyForeign` (`engine/cli/tasks-publish.js`) consulta antes de `milestoneRefused` y `foreignWhy`. Para
+  una entrada nueva de `done/` a mi nombre cuyo slug el árbol integrado tiene en el hito de otra persona, dice «<slug>
+  está en un hito de <quien>: esta entrada la cerraría también ahí»; y si tengo en disco un hito con ese slug, suma «Si
+  es otra tarea con el mismo nombre, renombrá la tuya en su hito y en done/». Un hito compartido sin reclamar sale como
+  «un hito compartido que nadie reclamó».
+- **Fix, «no cambia qué se publica»:** se cumplió: `closesWhy` sólo arma el texto de lo que `classify` ya dejó
+  `foreign`. En el banco el árbol publicado queda igual que antes (sin `done/restar.md`).
+- **Tradeoff, `holders` guarda la clave y no la ruta del hito:** se aceptó; el motivo nombra a la persona.
+- **Tradeoff, `done-waits.test.js:121` y `:176`:** siguen verdes sin cambios; son rutas de `people/`, que no pasan por
+  `closesWhy`.
+- **Anotado, `done` dice «sale con tu cierre del día»:** sigue anotado, como el caso dice, sin arreglar.
+- **Anotado, `claim` reservó con el nombre repetido:** sigue anotado, coherente con la decisión 2 del 604.
+- **Sin probar en el caso, los dos hitos ya publicados y un hito compartido en `teams/`:** los dos se corrieron. El de
+  `teams/` es la prueba: un hito de equipo reclamado por beto, que ana lee entre sus alcances, y el motivo nombra a
+  beto. El de los dos publicados se armó en un banco aparte (`real-714b.txt`), empujando a mano el hito de beto para
+  simular la carrera: `holders` se queda con el último en orden de ruta, que es el de beto, así que su entrada es
+  `own` y **sale** —«✓ publicado en el árbol de tareas: …, 1 ruta(s)»—, y desde ahí `ana claim restar` da «restar ya
+  está cerrada en el árbol de tareas», exit 1. Es otro defecto, no el motivo de este caso: una entrada de beto cierra
+  la tarea de ana. Salió como el caso 719.
+
+Lo que el enunciado no preveía: los slugs de «mis hitos» no salen del árbol publicado, donde el hito propio todavía no
+está, sino de disco: `V.taskSlugsOf`, nuevo en `engine/planning/view.js`, lee los hitos que tengo —mi carpeta y los
+compartidos que reclamé—. Sin el filtro por dueño, un hito de equipo reclamado por otra persona contaba como mío
+(mutación 3).
+
+Y la variante de los dos hitos publicados mostró un defecto aparte, que este caso no arregla: con el mismo slug en dos
+hitos publicados, el `done/` de quien tiene el último en orden de ruta sale y cierra también la tarea del otro. Sólo se
+llega por una carrera —`sync` integra antes de publicar y frena el repetido—, y salió como el caso 719, con la
+reproducción y la causa.
+
+**Revisión independiente** (2026-12-11): no encontró nada que impida entregar en este caso. Sus cinco opinables
+eran del 708, y lo que se hizo con cada uno está en su cierre.
+
+Probado:
+
+- **Línea de base** (`base-714.txt` del scratchpad), con el motor de `9c4b787e` en `/var/tmp/cauce-build-714/`, ana en
+  m1 y beto en m2: `beto tasks sync --now` da «done/restar.md (es de beto: no se publica desde esta máquina)»; con la
+  entrada de beto de una tarea que sólo está en el hito de ana, lo mismo.
+- **Después** (`real-714.txt`), el mismo guion con el motor de este árbol, corrido antes de los ajustes de la
+  revisión: «done/restar.md (restar está en un hito de ana: esta entrada la cerraría también ahí. Si es otra tarea con el
+  mismo nombre, renombrá la tuya en su hito y en done/)»; sin hito propio, sólo la primera mitad. El árbol publicado no
+  cambia.
+- **Repetido con el motor final** (`ctr-g2/bench-714-idx.txt` del scratchpad, la corrida del contraste con el motor del
+  índice, después del último cambio al código): idéntica a `real-714.txt` y a `real-714b.txt`, que también cubre,
+  normalizando hashes y rutas.
+- **Rojo y verde:** «la entrada propia con el slug del hito de otra persona nombra ese hito, no «es de» quien la
+  cerró» (`test/cli/tasks-publish.test.js`) da rojo con el motor anterior —«done/restar.md (es de ana: no se publica
+  desde esta máquina)»— y verde con el nuevo, con la aserción de ausencia de «es de».
+- **Mutaciones**, en una copia verde, restauradas con respaldo y `diff` (`mut-714-1.txt` a `mut-714-3.txt`), todas en
+  rojo: `closesWhy` siempre vacío; sin los slugs propios; y `taskSlugsOf` sin filtrar por dueño (sobrevivía con un hito
+  de `people/beto/`, que ana no lee, y la prueba pasó a un hito de equipo reclamado por beto).
+
+**Sin probar:** nada de lo que el caso nombra.
+
+### Lista de cierre
+
+1. hecho: `base-714.txt`, el guion de dos máquinas con el motor de `9c4b787e`, con el rojo de la prueba nueva al final.
+2. hecho: rama `fix/0.125-e2e-cases`.
+3. hecho: la prueba del caso, roja con el motor anterior y verde con el nuevo.
+4. hecho: tres mutaciones en una copia verde, todas en rojo; la tercera sobrevivía y la prueba cambió de hito.
+5. hecho: reemplaza el «es de <vos>»; la aserción de ausencia (`doesNotMatch(/done\/restar\.md \(es de/)`) vista en
+   rojo con el motor anterior, y las salidas del banco de antes y después lado a lado.
+6. hecho: el banco con el CLI y git reales, sin dobles; se midió que el motivo viejo se fue.
+7. no aplica: no depende de un modelo ni de un sistema externo.
+8. hecho: «Probado» dice qué corrió, y «Sin probar» lo que no. `real-714.txt` y `real-714b.txt` son de antes de los
+   ajustes de la revisión; la repetición con el motor final es `ctr-g2/bench-714-idx.txt`, idéntica normalizando hashes
+   y rutas.
+9. hecho: dos personas en dos máquinas con `CAUCE_OWNER` y `CAUCE_RUNNER` propios sobre el mismo remoto.
+10. hecho: `done-waits.test.js` (sin cambios), `ahead()`, que usa el mismo `whyForeign`, y el `view` que `select` ahora
+    arma antes para los dos usos.
+11. hecho: dos pasadas de revisión independiente; la primera, nada que impida entregar en 707 y 714 y cuatro ajustes
+    en 708, aplicados; la segunda, nada que impida entregar sobre esos ajustes.
+12. hecho: los comentarios de `closesWhy`, del encabezado de `publishable.js` (`own`), de `taskSlugsOf` y de la prueba,
+    uno por uno.
+13. hecho: GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci pasa con todo stageado, después del último
+    cambio.
+14. hecho: este cierre recorre el fix, los dos tradeoffs, los dos anotados y las dos variantes sin probar del caso; el
+    defecto que encontró la segunda salió como el caso 719.
+15. hecho: lo corrido, lo que el enunciado no preveía y la línea «Sin probar».
+16. hecho: resuelto en el frontmatter y el encabezado, `resuelto-en: 0.126.0`, y entrada en el CHANGELOG de 0.126.0.

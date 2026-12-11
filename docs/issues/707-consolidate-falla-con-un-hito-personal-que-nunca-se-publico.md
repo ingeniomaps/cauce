@@ -1,14 +1,15 @@
 ---
 caso: 707
 titulo: ops tasks consolidate falla con un hito personal que nunca se publicó
-estado: abierto
+estado: resuelto
 prioridad: media
 version-detectada: 0.125.1
+resuelto-en: 0.126.0
 ---
 
 # 707 — `ops tasks consolidate` falla con un hito personal que nunca se publicó
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **media**: falla en un camino habitual, el de un hito personal que se
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **media**: falla en un camino habitual, el de un hito personal que se
 crea y se cierra antes del cierre del día. El disco vuelve a como estaba y la salida es un comando, `ops tasks sync
 --now`, pero el error no lo nombra y dice «no cambió» sobre un archivo que sí cambió. La guía promete lo contrario:
 «publica lo que falte».
@@ -138,3 +139,80 @@ un hito personal recién creado, sin publicar, que es el estado en que `claim` y
 - 616: `ops tasks consolidate`, que prometió «publica lo que falte».
 - 641 y 593: `claim` y `done` de un hito personal que no publican y salen con el cierre del día.
 - 708: otro rechazo de `consolidate`, sobre un hito heredado por una baja. Es un defecto distinto.
+
+## Cierre
+
+- **Fix, que `atomic` lleve de lo movido sólo lo publicado o lo que sigue en disco:** se hizo, en
+  `engine/cli/tasks-consolidate.js` → `archiveAndPublish`. La copia archivada existe en disco y entra; el original y el
+  reclamo entran sólo si `HEAD` del árbol los tiene (`git cat-file -e HEAD:<ruta>`). La restauración de `moved` no
+  cambió: si la publicación falla, el original sin publicar vuelve a disco igual (probado abajo).
+- **Fix, que el mensaje nombre `ops tasks sync --now` cuando la ruta que «no cambió» está sin trackear:** se decidió que
+  no. Con el filtro, `consolidate` ya no pide publicar una ruta sin trackear, y `offboard`, el otro que arma un
+  `atomic` con borrados, planea desde `HEAD` (`headFiles` en `engine/cli/offboard.js`), así que todo lo que borra está
+  publicado. No queda un camino que llegue a ese mensaje con una ruta sin trackear.
+- **Tradeoff, una pregunta a git por ruta movida:** se aceptó; son dos como mucho, hito y reclamo.
+- **Tradeoff, el caso mixto (reclamo publicado y hito sin publicar, o al revés):** se corrió en el banco. En un hito
+  personal no hay reclamo de hito (`found.claim` es `''`). En uno compartido el caso no se arma: `ops claim` de un hito
+  de equipo recién creado publica el reclamo y el hito juntos («hito ana.eq reclamado entero y publicado»), y
+  `consolidate` lo archiva y publica entero. Además se corrió un hito personal publicado con su entrada sin publicar,
+  que ya funcionaba y sigue igual.
+- **Tradeoff, `offboard.js:74` arma su `atomic` igual:** se revisó leyendo y no hizo falta una prueba propia. El plan
+  sale de `headFiles` (`ls-tree -r HEAD`), así que cada borrado que lleva está en `HEAD`, y lo que cambió en disco frena
+  antes (la prueba «con un cambio local sin publicar en lo que toca, se niega y no lo pisa» de `test/cli/offboard.test.js`). Un hito
+  de quien se fue que nunca se publicó no está en la máquina de quien lidera: está en la de quien se fue.
+
+Lo que el enunciado no preveía: el filtro abría una regresión que ninguna prueba veía. Si se filtra sólo por «existe
+en disco», el borrado de un hito publicado deja de ser atómico, y con el hito retenido por `sync` la copia archivada
+sale sola: el árbol queda con el hito vivo y archivado a la vez. La mutación sobrevivió a la suite, y se sumó la prueba
+«un hito publicado que sync retiene no se archiva a medias», verde con el motor anterior y con el nuevo.
+
+**Revisión independiente** (2026-12-11): no encontró nada que impida entregar en este caso. Sus cinco opinables
+eran del 708, y lo que se hizo con cada uno está en su cierre.
+
+Probado:
+
+- **Línea de base** (`base-707.txt` del scratchpad), con el motor de `9c4b787e` (un `git archive`) en
+  `/var/tmp/cauce-build-707/`: `claim` y `done` de `sola` dejan `?? done/` y `?? people/ana/backlog/`, y
+  `ops tasks consolidate . solo` da «no se publicó el hito archivado ni sus entradas, y no se armó la rama: no sale
+  people/ana/backlog/solo.md: no cambió. El hito volvió a su lugar», exit 1, sin rama `consolidate/*` en el remoto.
+- **Después** (`real-707.txt`), el mismo guion con el motor de este árbol, corrido antes de los ajustes de la
+  revisión: «✓ hito solo archivado en archive/2026-12-11/people/ana/backlog/solo.md y publicado en el árbol de tareas»,
+  «✓ rama consolidate/ana/solo armada sobre origin/main (…): 1 entrada de done/», exit 0. El árbol publicado tiene
+  `archive/…/solo.md` y `done/sola.md`, no tiene `people/ana/backlog/solo.md`, y `git status` del árbol queda vacío. En
+  el mismo banco, el hito publicado con su entrada sin publicar (`mixto`) y el hito de equipo `ana.eq` se consolidan
+  con exit 0.
+- **Repetido con el motor final** (`ctr-g2/bench-707-idx.txt` del scratchpad, la corrida del contraste con el motor del
+  índice, después del último cambio al código): idéntica a `real-707.txt` normalizando hashes y rutas.
+- **Rojo y verde:** «un hito personal que nunca se publicó se consolida, y si la publicación falla vuelve a su lugar»
+  (`test/cli/tasks-consolidate.test.js`) da rojo con el motor anterior —«no sale people/ana/backlog/solo.md: no
+  cambió»— y verde con el nuevo. Su primera mitad, con el push rechazado, comprueba que el original sin trackear vuelve
+  a disco con el mismo texto.
+- **Mutaciones**, en una copia verde de este árbol hecha con `ops copy`, restauradas con respaldo y `diff`
+  (`mut-707-1.txt` y `mut-707-2.txt`): volver a pedir todas las rutas movidas pone roja la prueba del caso; filtrar
+  sólo por disco, sin `HEAD`, pone roja la de la retención (la que se sumó por esta mutación).
+
+**Sin probar:** nada.
+
+### Lista de cierre
+
+1. hecho: `base-707.txt`, el guion del banco con el motor de `9c4b787e`, con el rojo de la prueba nueva al final.
+2. hecho: rama `fix/0.125-e2e-cases`.
+3. hecho: la prueba del caso, roja con el motor anterior y verde con el nuevo.
+4. hecho: dos mutaciones en una copia verde, las dos en rojo; la segunda sobrevivía y sumó la prueba de la retención.
+5. hecho: quita la ruta sin trackear del conjunto atómico; la aserción de ausencia (el original no está en el remoto)
+   y las salidas de antes y después del banco, lado a lado arriba.
+6. hecho: el banco con el CLI y git reales, sin dobles; se midió que el error se fue y que el original no quedó.
+7. no aplica: no depende de un modelo ni de un sistema externo.
+8. hecho: «Probado» dice qué corrió; `real-707.txt` es de antes de los ajustes de la revisión, y la repetición con el
+   motor final es `ctr-g2/bench-707-idx.txt`, idéntica normalizando hashes y rutas.
+9. no aplica: el hito personal lo consolida una sola persona en una sola máquina; el banco usa el remoto real.
+10. hecho: `offboard`, el otro `atomic` con borrados, y la restauración de `moved`; la atomicidad del hito publicado
+    quedó con su prueba.
+11. hecho: dos pasadas de revisión independiente; la primera, nada que impida entregar en 707 y 714 y cuatro ajustes
+    en 708, aplicados; la segunda, nada que impida entregar sobre esos ajustes.
+12. hecho: los comentarios del filtro y de las dos pruebas nuevas, uno por uno.
+13. hecho: GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci pasa con todo stageado, después del último
+    cambio.
+14. hecho: este cierre recorre el fix en sus dos puntos y los tres tradeoffs.
+15. hecho: lo corrido, lo que el enunciado no preveía y la línea «Sin probar».
+16. hecho: resuelto en el frontmatter y el encabezado, `resuelto-en: 0.126.0`, y entrada en el CHANGELOG de 0.126.0.

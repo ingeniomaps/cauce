@@ -332,14 +332,21 @@ archivado es moverlo de vuelta a mano.
 
 **La baja de una persona.** Se le agrega `"left": "AAAA-MM-DD"` en `people.json` por PR —la clave queda reservada—, y
 después de bajar ese merge, quien lidera uno de sus equipos o lo global corre `ops offboard <ops-root> <persona> --to
-<persona>`. Pasa a `--to` sus hitos personales, con `owner` nuevo, su inbox y sus acciones humanas abiertas, con los
-mismos nombres —en un alcance compartido, con el prefijo de `--to`—; suelta sus reclamos sin esperar la edad; reasigna
-las acciones con `for:` a ella —y les quita `urgent` si quedan dirigidas a quien las abrió—; archiva su carpeta, y lo
-publica en el momento. De lo de quien se fue, quien lidera sólo borra o mueve: editarlo o crearle algo no sale. `ops offboard` se niega sin `left` en el registro local, si quien lo corre no lidera, si algo choca con lo de
-`--to` o si hay cambios sin publicar en lo que toca. Los hitos de equipo que creó se quedan, y los edita quien los
-reclame. Lo que dejó cerrado sin consolidar va a `consolidate/<quien lidera>/offboard-<persona>` sobre el `main` de ops,
-sin empujar: el push y el PR los hace quien lidera, y después del merge sus entradas del árbol las marca
-`consolidated` el sync de quien lidera.
+<persona>`. Pasa a `--to` sus hitos personales, con `owner` nuevo y `from: <persona>` en el frontmatter, su inbox y sus
+acciones humanas abiertas, con los mismos nombres —en un alcance compartido, con el prefijo de `--to`—; suelta sus
+reclamos sin esperar la edad; reasigna las acciones con `for:` a ella —y les quita `urgent` si quedan dirigidas a quien
+las abrió—; archiva su carpeta, y lo publica en el momento. De lo de quien se fue, quien lidera sólo borra o mueve:
+editarlo o crearle algo no sale. `ops offboard` se niega sin `left` en el registro local, si quien lo corre no lidera,
+si algo choca con lo de `--to` o si hay cambios sin publicar en lo que toca. Los hitos de equipo que creó se quedan, y
+los edita quien los reclame. Lo que dejó cerrado sin consolidar va a `consolidate/<quien lidera>/offboard-<persona>`
+sobre el `main` de ops, sin empujar: el push y el PR los hace quien lidera, y después del merge sus entradas del árbol
+las marca `consolidated` el sync de quien lidera.
+
+Lo que cerró quien se fue en un hito que pasó, `check` y `consolidate` lo cuentan como cerrado por una dueña anterior
+del hito, porque el hito dice `from`: se ve «cerrada, pendiente de archivar», y `consolidate` lo lleva a ops con el
+`owner` de quien lo cerró, o lo saltea si ops ya lo tiene. Un hito que pasó con una baja de antes de 0.126.0 no lo dice:
+agregale `from: <persona>` al frontmatter, con la clave de alguien que tenga `left` en `people.json`; otro nombre ahí lo
+avisa `check`.
 
 ## El CI y el modelo de amenaza
 

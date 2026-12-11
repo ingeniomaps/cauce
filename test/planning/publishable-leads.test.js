@@ -120,3 +120,15 @@ test('la copia que llega a otra persona vale lo que vale mover el original de qu
   assert.equal(classify(rows.map((one) => (one.after === 'hito' ? { ...one, after: 'otro' } : one)),
     { me: LEAD, tree: tree() }).get('people/beto/backlog/propio.md'), 'foreign', 'con otro contenido no es la copia')
 })
+
+// Caso 708: el hito que pasa lleva `from` con quien se fue, y sólo con quien se fue: otro nombre ahí haría contar como
+// del hito lo que cerró una persona que nunca lo tuvo.
+test('la copia del hito vale con el from que escribe la baja, y no con otro', () => {
+  const plain = '---\norder: 1\n---\n\n## Hito propio\n'
+  const moved = (after) => classify([{ path: 'people/ana/backlog/propio.md', before: plain, after: null },
+    { path: 'people/beto/backlog/propio.md', before: null, after }], { me: LEAD, tree: tree() })
+    .get('people/beto/backlog/propio.md')
+  assert.equal(moved(plain.replace('order: 1\n', 'order: 1\nfrom: ana\n')), 'exception:offboard')
+  assert.equal(moved(plain.replace('order: 1\n', 'order: 1\nfrom: carla\n')), 'foreign', 'otro dueño anterior')
+  assert.equal(moved(plain.replace('order: 1\n', 'order: 1\nfrom: carla, ana\n')), 'foreign', 'uno de más')
+})

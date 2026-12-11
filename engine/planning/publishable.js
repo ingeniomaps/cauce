@@ -8,13 +8,15 @@
 // `before` y `after` son el texto de la ruta en el último sync y en disco, null si no está. `tree` sale del árbol
 // integrado: `claims` (hito → owner del reclamo), `holders` (tarea → quien tiene su hito) y `reviews`
 // (`<persona>/<tarea>` de las reservas en `phase: review`); y, si hacen falta, `activity` (lo que juzga la edad de un
-// reclamo, de `claim-age.js`) con `today`, y `departed` (quien se fue → sus equipos, de `people.js`). `edited` son los
-// hitos que esta misma publicación lleva, con su texto nuevo.
+// reclamo, de `claim-age.js`) con `today`, `departed` (quien se fue → sus equipos, de `people.js`) y `own` (una función
+// que da los slugs de mis hitos en disco, para un motivo). `edited` son los hitos que esta misma publicación lleva, con
+// su texto nuevo.
 
 const P = require('./parser')
 const HA = require('./human-actions')
 const PE = require('./people')
 const CA = require('./claim-age')
+const OB = require('./offboard')
 const { SHAPE } = require('../config/machine')
 
 const EMPTY = { claims: new Map(), holders: new Map(), reviews: new Set() }
@@ -194,10 +196,16 @@ function offboard(at, { me, before, after, tree }) {
 }
 
 // Si los dos textos son iguales sin las líneas `fields` del frontmatter: lo único que la baja cambia al reasignar —a
-// quién va una acción, y el `owner` del hito que pasa a otra carpeta—.
+// quién va una acción, y el `owner` del hito que pasa a otra carpeta—. El `from` que suma al hito no entra acá: se
+// compara entero con `handedOver`, para que nadie más que quien se fue quede como dueño anterior.
 const without = (text, fields) => text.replace(/^(---\n[\s\S]*?^---\n)/m, (head) => head
   .replace(new RegExp(`^(${fields.join('|')}):.*\\n`, 'gm'), ''))
 const sameBut = (before, after, fields) => without(before, fields) === without(after, fields)
+// El hito personal de `from` tal como la baja lo escribe en `to` (caso 708), o null si no es uno.
+const handedOver = (from, to, before) => {
+  const [, person] = from.match(/^people\/([^/]+)\/backlog\/[^/]+\.md$/) || []
+  return person ? OB.handOver(before, person, to.split('/')[1]) : null
+}
 // Si `to` es la ruta `from` pasada a otra persona: la misma ruta en otra carpeta de `people/`, o el mismo nombre con
 // otro prefijo en la misma carpeta de un alcance compartido.
 function reassigned(from, to) {
@@ -219,6 +227,21 @@ function missingReview(rel, { me, before = null, after = null, tree = EMPTY } = 
   const owner = doneField(after, 'owner')
   return slug && before === null && me && doneField(after, 'reviewer') === me.key && owner && owner !== me.key
     && tree.holders.get(slug) === owner && !(tree.reviews || EMPTY.reviews).has(`${owner}/${slug}`) ? owner : ''
+}
+
+// La entrada nueva y a mi nombre de una tarea que el árbol integrado tiene en el hito de otra persona: `done/` se
+// nombra por slug, así que publicarla la cerraría también ahí (caso 714). Devuelve por qué no sale, o ''; sirve para
+// decirlo en vez de un «es de» que nombra a quien la escribió. La salida de renombrar va sólo si `tree.own()`, los
+// slugs de mis hitos en disco, tiene éste: si no, la tarea es ajena y no hay nada mío que renombrar.
+function closesWhy(rel, { me, before = null, after = null, tree = EMPTY } = {}) {
+  const slug = (rel.match(/^done\/([^/]+)\.md$/) || [])[1]
+  if (!slug || before !== null || !me || doneField(after, 'owner') !== me.key) return ''
+  const holder = tree.holders.get(slug)
+  if (holder === undefined || holder === me.key) return ''
+  const own = tree.own ? tree.own() : new Set()
+  return `${slug} está en ${holder ? `un hito de ${holder}` : 'un hito compartido que nadie reclamó'}: esta entrada `
+    + `la cerraría también ahí${own.has(slug) ? '. Si es otra tarea con el mismo nombre, renombrá la tuya en su hito '
+      + 'y en done/' : ''}`
 }
 
 // De quién es una ruta, para decir a quién le toca lo que no se publica: la carpeta, la clave del nombre o el `owner`.
@@ -255,11 +278,12 @@ function classify(rows, options) {
   for (const row of rows.filter((one) => one.before === null && verdict.get(one.path) === 'foreign')) {
     const from = rows.find((one) => one.after === null && reassigned(one.path, row.path)
       && offboard(one.path, { ...options, ...one, tree: options.tree || EMPTY })
-      && sameBut(one.before, row.after, ['for', 'urgent', 'owner']))
+      && (handedOver(one.path, row.path, one.before) === row.after
+        || sameBut(one.before, row.after, ['for', 'urgent', 'owner'])))
     if (from) verdict.set(row.path, 'exception:offboard')
   }
   return verdict
 }
 
-module.exports = { publishable, classify, ownerOfPath, missingReview, consolidated, byHand, milestoneRefused,
-  createsIn }
+module.exports = { publishable, classify, ownerOfPath, missingReview, closesWhy, consolidated, byHand,
+  milestoneRefused, createsIn }
