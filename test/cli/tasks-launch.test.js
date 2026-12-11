@@ -205,9 +205,7 @@ test('una urgent que salió, se resolvió y se reabre igual vuelve a saltear los
   assert.equal(launches(at), 3, 'reabierta con el mismo contenido, lanzó')
 })
 
-test('un sync despegado que falla deja su error, y context lo muestra hasta que algo propio sale', (t) => {
-  const now = new Date()
-  if (now.getHours() * 60 + now.getMinutes() === 0) return t.skip('minuto de medianoche')
+test('un sync despegado que falla deja su error, y context lo muestra hasta que algo propio sale', () => {
   const at = bench('launch-fails', PEOPLE)
   const file = path.join(at.one, 'ops.config.json')
   const config = JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -373,9 +371,7 @@ test('launch dice qué hizo: evento desconocido, sin árbol, fin de turno recien
 
 // Sesiones reales del 2026-11-30: con `-p`, Claude Code y Gemini lanzan `turn-end` y `session-end` con 300 ms de
 // diferencia. El primer sync publica; el segundo, que esperaba al azar, encuentra el día cerrado y no hace nada.
-test('un segundo sync despegado que no publica no pisa lo que dejó el que publicó', (t) => {
-  const now = new Date()
-  if (now.getHours() * 60 + now.getMinutes() === 0) return t.skip('minuto de medianoche')
+test('un segundo sync despegado que no publica no pisa lo que dejó el que publicó', () => {
   const C = require('../../engine/cli/tasks-closing')
   const at = bench('launch-twice', PEOPLE)
   const file = path.join(at.one, 'ops.config.json')
@@ -432,9 +428,7 @@ test('un sync despegado sano borra el error de uno anterior', () => {
   assert.doesNotMatch(context(), /^SYNC/m)
 })
 
-test('un cierre despegado que no pudo integrar lo dice context cuando vuelve la red, y uno sano lo borra', (t) => {
-  const now = new Date()
-  if (now.getHours() * 60 + now.getMinutes() === 0) return t.skip('minuto de medianoche')
+test('un cierre despegado que no pudo integrar lo dice context cuando vuelve la red, y uno sano lo borra', () => {
   const at = bench('launch-offline', PEOPLE)
   const file = path.join(at.one, 'ops.config.json')
   const config = JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -460,9 +454,7 @@ test('un cierre despegado que no pudo integrar lo dice context cuando vuelve la 
   assert.doesNotMatch(context(), /^SYNC/m)
 })
 
-test('antes de la hora de cierre, un sync despegado sin red no deja ningún aviso de cierre', (t) => {
-  const now = new Date()
-  if (now.getHours() * 60 + now.getMinutes() >= 23 * 60 + 58) return t.skip('pasadas las 23:58')
+test('antes de la hora de cierre, un sync despegado sin red no deja ningún aviso de cierre', () => {
   const at = bench('launch-offline-early', PEOPLE)
   const file = path.join(at.one, 'ops.config.json')
   const config = JSON.parse(fs.readFileSync(file, 'utf8'))

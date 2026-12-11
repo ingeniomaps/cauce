@@ -20,7 +20,6 @@ const said = (result) => `${result.stdout}\n${result.stderr}`
 const milestone = (id, tasks) => `---\norder: 1\n---\n\n## Hito ${id} — ${id}\n\n${tasks
   .map((one) => `- [ ] **${one}** [lite] — Hace ${one}. _Aceptación: anda._ (service: api)\n`).join('')}`
 const human = (status) => `---\ntask: firmar\nstatus: ${status}\norigin: manual\n---\nFirmar.\n`
-const midnight = () => { const now = new Date(); return now.getHours() * 60 + now.getMinutes() === 0 }
 const OLD = {
   'people/ana/backlog/viejo.md': milestone('viejo', ['olvidada']),
   'people/ana/backlog/cerrado.md': milestone('cerrado', ['hecha']),
@@ -54,8 +53,7 @@ function bench(label, mode = 'sidecar') {
 }
 const onOrigin = (at) => git(at.remote, 'ls-tree', '-r', '--name-only', 'tasks').stdout.trim().split('\n')
 
-test('un --now no archiva nada; el cierre del día sí, sólo lo de ana y sólo lo que se archiva solo', (t) => {
-  if (midnight()) return t.skip('dentro del minuto de medianoche')
+test('un --now no archiva nada; el cierre del día sí, sólo lo de ana y sólo lo que se archiva solo', () => {
   for (const mode of ['sidecar', 'embedded']) {
     const at = bench(`upkeep-${mode}`, mode)
     const now = as(at.one, ['tasks', 'sync', at.one, '--now'])
@@ -83,8 +81,7 @@ test('un --now no archiva nada; el cierre del día sí, sólo lo de ana y sólo 
   }
 })
 
-test('viejo, con olvidada abierta, queda en backlog/ y context lo avisa; lo archivado ya no se lee', (t) => {
-  if (midnight()) return t.skip('dentro del minuto de medianoche')
+test('viejo, con olvidada abierta, queda en backlog/ y context lo avisa; lo archivado ya no se lee', () => {
   const at = bench('upkeep-context')
   assert.ok(as(at.one, ['inbox', at.p1]).stdout.includes('idea-vieja'), 'antes del cierre, la idea se lista')
   assert.match(as(at.one, ['tree', at.p1, '--no-color']).stdout, /Hito cerrado/)
@@ -104,8 +101,7 @@ test('viejo, con olvidada abierta, queda en backlog/ y context lo avisa; lo arch
   assert.doesNotMatch(said(again), /archivadas/, 'una vez por día')
 })
 
-test('un archivo creado hoy con el nombre de uno borrado hace meses no se archiva', (t) => {
-  if (midnight()) return t.skip('dentro del minuto de medianoche')
+test('un archivo creado hoy con el nombre de uno borrado hace meses no se archiva', () => {
   const at = bench('upkeep-recreated')
   commitAt(at.a, { 'people/ana/notes/todo.md': 'de enero\n' }, '2026-01-06T12:00:00Z', 'nota de enero')
   ok(at.a, 'rm', '-q', 'people/ana/notes/todo.md')
@@ -121,8 +117,7 @@ test('un archivo creado hoy con el nombre de uno borrado hace meses no se archiv
   assert.ok(!onOrigin(at).some((rel) => /^archive\/[^/]+\/people\/ana\/notes\/todo\.md$/.test(rel)))
 })
 
-test('una ruta vieja modificada en disco y sin commitear no se archiva: se tocó', (t) => {
-  if (midnight()) return t.skip('dentro del minuto de medianoche')
+test('una ruta vieja modificada en disco y sin commitear no se archiva: se tocó', () => {
   const at = bench('upkeep-dirty')
   const file = path.join(at.a, 'people/ana/inbox/ideas/idea-vieja.md')
   fs.writeFileSync(file, '- **idea-vieja** — Retomada hoy.\n')

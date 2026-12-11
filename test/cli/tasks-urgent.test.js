@@ -25,8 +25,6 @@ const said = (result) => `${result.stdout}\n${result.stderr}`
 const subjects = (at) => git(at.remote, 'log', '--format=%s', 'tasks').stdout.trim().split('\n')
 const stateFile = (at) => git(at.a, 'rev-parse', '--path-format=absolute', '--git-path', 'cauce-sync.pending')
   .stdout.trim()
-// Dentro del minuto 23:59, la hora de cierre del banco deja de ser futura y cualquier sync publicaría.
-const atBenchClosing = () => { const now = new Date(); return now.getHours() === 23 && now.getMinutes() === 59 }
 const bench = (label, mode = 'sidecar') => machines(label, mode, { people: TEAM })
 
 // La identidad de `tasks-closing.test.js`, puesta en el entorno de este proceso mientras corre `fn`.
@@ -45,8 +43,7 @@ test('due: una urgent pendiente publica antes de la hora de cierre, y sin nada p
   assert.equal(ST.due({ ...base, urgent: true, pendingSince: '' }), '', 'sin nada pendiente, nada')
 })
 
-test('un ops tasks sync a mano antes del cierre publica la urgent pendiente', (t) => {
-  if (atBenchClosing()) return t.skip('minuto de la hora de cierre del banco')
+test('un ops tasks sync a mano antes del cierre publica la urgent pendiente', () => {
   for (const mode of ['sidecar', 'embedded']) {
     const at = bench(`urgent-sync-${mode}`, mode)
     // Para otra persona y sin urgent: espera al cierre del día.
@@ -91,8 +88,7 @@ test('pasada la hora de cierre, la urgent se lleva todo, cierra el día, y el sy
   assert.equal(rev(at.remote, 'tasks'), before, 'no salió otro cierre hoy')
 })
 
-test('el sync despegado no espera al azar cuando la causa es una urgent', (t) => {
-  if (atBenchClosing()) return t.skip('minuto de la hora de cierre del banco')
+test('el sync despegado no espera al azar cuando la causa es una urgent', () => {
   const C = require('../../engine/cli/tasks-closing')
   const at = bench('urgent-background')
   write(at.a, 'teams/pagos/human/ana.permiso.md', action())
@@ -108,8 +104,7 @@ test('el sync despegado no espera al azar cuando la causa es una urgent', (t) =>
 })
 
 test('una urgent despegada que no salió se nombra en context como lo que otra persona espera, no como el cierre',
-  (t) => {
-    if (atBenchClosing()) return t.skip('minuto de la hora de cierre del banco')
+  () => {
     const C = require('../../engine/cli/tasks-closing')
     const at = bench('urgent-refused')
     write(at.a, 'teams/pagos/human/ana.permiso.md', action())
@@ -124,8 +119,7 @@ test('una urgent despegada que no salió se nombra en context como lo que otra p
     return undefined
   })
 
-test('una urgent sin for ajeno es error y no dispara nada', (t) => {
-  if (atBenchClosing()) return t.skip('minuto de la hora de cierre del banco')
+test('una urgent sin for ajeno es error y no dispara nada', () => {
   const ST = require('../../engine/cli/tasks-state')
   const at = bench('urgent-self')
   const wrong = { 'teams/pagos/human/ana.yo.md': action({ to: 'ana' }),

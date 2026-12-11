@@ -5,6 +5,8 @@
 
 const { outsideTempRoot, run } = require('./environment')
 const { fakeCommand } = require('./fakes')
+// La espera de medianoche (caso 702).
+require('./midnight')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
