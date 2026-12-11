@@ -304,6 +304,15 @@ const TEMPLATE_OWN = {
   'planning/reports/README.md': 'init',
 }
 
+// Lo del proyecto que Cauce entrega con texto sólo suyo, y la huella de cada versión publicada que no es la del molde
+// actual (caso 711). Mientras la instancia tenga una de ellas, o la que su manifiesto anotó, `upgrade` lo reemplaza:
+// no lleva nada del proyecto. Si difiere, lo deja y avisa. Las huellas salen de los tags, no de memoria, porque una
+// equivocada pisaría un archivo del proyecto; `upgrade-renew.test.js` las recalcula.
+const RENEWABLE = {
+  // El de 0.100.0 a 0.124.x.
+  'planning/QA.md': ['93137fa53d836dbe'],
+}
+
 // Lo que `upgrade` crea si falta, derivado de la declaración de arriba para que no haya dos listas que
 // puedan decir cosas distintas.
 function addedPaths() {
@@ -439,6 +448,7 @@ module.exports = {
   effectiveRules,
   shippedFiles,
   RETIRED_SHARED,
+  RENEWABLE,
   TEMPLATE_OWN,
   TEMPLATE_PREFIXES,
   addedPaths,

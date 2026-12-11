@@ -1,14 +1,15 @@
 ---
 caso: 711
 titulo: el QA.md nuevo no llega a una instancia que actualiza, aunque el CHANGELOG dice que baja con upgrade
-estado: abierto
+estado: resuelto
 prioridad: media
 version-detectada: 0.125.1
+resuelto-en: 0.126.0
 ---
 
 # 711 — El `QA.md` nuevo no llega a una instancia que actualiza
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **media**: lo sufre toda instancia creada antes de 0.125.0 que
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **media**: lo sufre toda instancia creada antes de 0.125.0 que
 actualiza por el camino del README. Se queda sin lo de seis casos y nada se lo dice. Encima, `autobuild` le pide
 aplicar un paso que su `QA.md` no tiene. No pierde trabajo ni frena nada, por eso no es alta.
 
@@ -214,3 +215,176 @@ propio (`/var/tmp/cauce-case-711`), junto con las frases de R10, R15 y R16.
 - 237: el `QA.md` del molde, del proyecto por diseño. Lo decidido ahí es lo que este caso pregunta si se cambia.
 - 683, 669, 672, 679, 688 y 662: los cambios que no bajan. Del 662 bajan las cuatro reglas y no la oración de `QA.md`. 670: el pedido de `autobuild` que cita los pasos.
 - 128: la misma familia (el `.gitignore` que una versión no puede tocar). Ahí se decidió avisar y no escribir.
+- 725: los demás archivos que `upgrade` crea si faltan y no renueva; `planning/backlog/README.md` ya quedó viejo.
+
+## Cierre
+
+- **Decisión C:** se hizo. `upgrade` reemplaza `planning/QA.md` si es exactamente uno que Cauce publicó, o el que su
+  manifiesto anotó; si difiere, lo conserva y avisa en cada corrida. Lo editado no se pisa, tampoco con `--force`.
+- **Fix 1, la lista de huellas y la prueba que la recalcula:** se hizo distinto, con la razón. Antes de escribir una
+  lista se buscó si `upgrade` ya tenía un mecanismo así, y lo tiene: `.cauce/manifest.json` anota la huella de lo que
+  Cauce entregó (`manifest.js` → `recordPaths`, `editedPaths`), y es lo que separa una edición de una entrega en
+  `SYSTEM_FILES`. Se reusa: `init` (`instance.js` → `scaffold`) y `upgrade` anotan ahora `QA.md`, así que desde
+  0.126.0 decide el manifiesto. La lista hace falta sólo para la instancia anterior, que no lo tiene anotado:
+  `RENEWABLE` en `ownership.js`, por ruta, con huellas en el formato del manifiesto (sha256 truncado a 16, no el sha1
+  de git que nombraba el caso). Las versiones publicadas son las de los tags: los 40 de `v0.100.0` a `v0.124.0` traen el
+  mismo `QA.md` (blob `83218cfa`, huella `93137fa53d836dbe`) y `v0.125.0` y `v0.125.1` el actual. La lista tiene sólo la
+  primera, porque la actual se reconoce por igual al molde. La prueba sale de los tags y no de `git log`: los commits
+  intermedios entre `v0.124.0` y `v0.125.0` nunca se publicaron. Exige las dos inclusiones: ninguna huella publicada
+  falta, salvo la del molde actual, y ninguna listada deja de ser publicada. Si falta un tag en el clon, falla en vez de
+  pasar vacía. Necesita un `.git` con los tags: en una copia de `ops copy`, que no lleva `.git`, hay que hacer
+  `git init` y traerlos, como hace `hotfix-return.test.js`. El CI clona con `fetch-depth: 0`, que trae los tags. Está documentado en el README de `actions/checkout` en
+  `v7.0.1`, la versión fijada: «Set `fetch-depth: 0` to fetch all history for all branches and tags». No se corrió en
+  el CI: es documentado, no verificado, y se verá en la corrida del PR.
+- **Fix 2, reemplazar y anotar, o avisar:** se hizo. La decisión vive en `plannedAdditions` (`instance.js`), que no
+  escribe; `upgrade` la aplica y `upgrade --check` la informa. Lo que difiere se queda
+  con la huella que tenía, igual que un archivo conservado. Si anotara la del disco, la corrida siguiente lo pisaría.
+- **Fix 3, el aviso dice qué cambió:** se hizo. Nombra el `QA.md` del paquete para compararlo y lista el título y el
+  caso de cada entrada del CHANGELOG, entre las dos versiones, que nombra `planning/QA.md` o `` `QA.md` ``. Ahí entra
+  también la del 670, que habla del pedido de `autobuild` y no del archivo, y por eso el encabezado dice «las notas que
+  lo nombran» y no «lo que le cambia».
+- **Fix 4, el comentario de `autobuild.js` y las dos entradas del CHANGELOG:** se hizo. El comentario de `QA_STEPS`
+  dice ahora que el `QA.md` distinto es el editado, que se conserva al actualizar. La entrada del 662 dice que las cuatro reglas
+  bajan y que `QA.md` baja desde 0.126.0 y sólo si no se editó; la del 688, lo mismo. Hay una entrada nueva en
+  `[0.126.0]` → «Corregido». La frase final de `upgrade` también cambió: con un renovado dice «…intactos, salvo
+  planning/QA.md, que no tenía nada tuyo», y con uno conservado «…intactos; planning/QA.md no recibió lo nuevo
+  (arriba)». Los cierres de 683, 669, 679 y 688 no se reescribieron, como decía el caso.
+- **Los otros archivos `'upgrade'` de `TEMPLATE_OWN`:** se miró. Para cada uno se contaron las versiones distintas
+  publicadas en los tags y se leyó el molde:
+  - `planning/backlog/README.md`: tres versiones (`v0.100.0`, `v0.108.0`, `v0.111.0`) y sólo texto de Cauce. Tiene el
+    mismo hueco: una instancia de 0.100.0 sigue con la primera.
+  - `.gitattributes`: dos versiones (`v0.70.0`, `v0.106.0`). Es texto de Cauce, pero un proyecto le suma líneas suyas.
+  - `planning/inbox/README.md` y `planning/LESSONS.md`: una sola versión, así que todavía no hay hueco.
+  - `organization/workspace.md` y `planning/RECURRING.md`: son para que el proyecto los complete, y `RECURRING.md`
+    lleva un marcador con la fecha.
+
+  Sumar cualquiera de ellos cambia lo que baja a las instancias, así que salió como caso propio: el **725**, con
+  estos datos por tag, la reproducción del `backlog/README.md` viejo (instancia de 0.110.0 actualizada a 0.125.1) y la
+  salida propuesta, sumarlos a `RENEWABLE`.
+- **Tradeoff 1, la lista no puede incluir algo que escribió un proyecto:** se cumple. Sale de los tags, y la prueba
+  falla con una huella que no sea de una versión publicada (mutación K11).
+- **Tradeoff 2, una copia con un carácter cambiado queda del lado del aviso:** se cumple. La variante «editado» del
+  banco agrega un párrafo, y la prueba 2 del archivo nuevo hace lo mismo.
+- **Tradeoff 3, el pedido de `autobuild` nombra pasos que un `QA.md` editado puede no tener:** se decidió que no se
+  cambia (decisión del dueño del producto, 2026-12-11). Un `QA.md` editado es elección del proyecto, y el aviso de
+  `upgrade` ya le nombra las notas que no recibió. El dato medido: con el `QA.md` editado, `autobuild.js` cita el paso
+  y el archivo no lo tiene (1 / 0 en el banco), y el aviso lista la nota del 683, que es la que lo trae.
+- **Resumen, «planning, organization y todo lo propio quedaron intactos» después de las notas:** se hizo. Es la
+  frase final de arriba.
+
+Lo que el enunciado no preveía:
+
+- `upgrade --check` no anticipaba ni el reemplazo ni el aviso. Como ya nombra lo que `upgrade` conservaría —lo
+  editado localmente, lo que choca con uno propio—, se hizo que también nombre esto: «se renovaría planning/QA.md…» y
+  «planning/QA.md: tiene cambios tuyos y no recibiría lo nuevo», sin escribir y sin cambiar el código de salida. Prueba
+  7, roja antes del cambio (`base-711.txt`) y verde después, y mutaciones K12 y K13.
+- **CRLF** (lo encontró la revisión): con `core.autocrlf`, un `QA.md` sin tocar trae otros bytes y se informaba en
+  cada corrida como «tiene cambios tuyos», que es falso. Ahora la comparación contra el molde y contra las versiones
+  publicadas se hace con CRLF pasado a LF. La huella que se anota en el manifiesto sigue siendo la de los bytes del
+  disco, y contra ella se acepta tanto el disco como el texto sin CRLF, para que una huella anotada con otros fines de
+  línea no dé «conservado». Pruebas 8 y 9, rojas antes de su cambio (`base-711.txt`) y verdes después, y mutaciones
+  K15 y K17. El README lo dice: «salvo los fines de línea».
+- **Huella anotada en CRLF con el disco en LF** (opinable de la tercera revisión, sin arreglo): si el manifiesto
+  anotó los bytes con CRLF y el disco tiene la misma entrega en LF, no coincide ninguna de las dos comparaciones y el
+  archivo se conserva con aviso. Es el lado seguro, y sólo pasa con una versión que no está en `RENEWABLE`: las
+  publicadas se reconocen igual por la lista.
+- `check` no avisa de un `QA.md` que difiere: se decidió que no (dueño del producto, 2026-12-11). Editarlo es
+  legítimo, y `upgrade` ya avisa.
+- `init --force`, cuando conserva un `QA.md` propio, lo anota con la huella del molde. Así lo ve como editado, igual
+  que a los archivos del sistema que conserva (prueba 5).
+- Un `npm pack` de esta rama sale como 0.125.1, que es la versión de `package.json`.
+
+Probado:
+
+- **Línea de base** (`base-711.txt` del scratchpad), con tres fuentes:
+  - la prueba 7, de `--check`, y las 8 y 9, de CRLF, rojas sobre el árbol antes de tocar ese código;
+  - las seis primeras pruebas de `test/instance/upgrade-renew.test.js`, corridas sobre una copia de `HEAD` 19a1df39 hecha con
+    `ops copy --commit HEAD`, con los tags traídos aparte: las seis en rojo;
+  - el banco real con el motor publicado 0.125.1, sobre una instancia de 0.124.0 sin editar: el `QA.md` sigue en
+    `ba3c95236db6`, sin «Elegir el tipo de evidencia por el criterio», sin anotar en el manifiesto, y la salida dice
+    «todo lo propio quedaron intactos».
+- **Después**, en el árbol: las nueve en verde, y `test/instance/` y `test/repo/` enteros en verde.
+- **Banco real** (`/var/tmp/cauce-build-711/real`), repetido después del último cambio al código, a las 16:41
+  (`real-711-final.txt`). Cada variante sale de una instancia creada con el paquete publicado 0.124.0
+  (`init --runner claude --install`, con su commit) y se actualiza por el camino del README: `npm install --save-exact`
+  de un `npm pack` de este árbol y `node tools/ops.js upgrade .`.
+  - **sin editar:** `↻ planning/QA.md…`, y el archivo queda en `2620ddb91804`, igual al molde. El manifiesto anota
+    `20650e9e8d99511a`. Después de `automation install`, el paso está en `autobuild.js` y en `QA.md` (1 / 1). La segunda
+    corrida no lo nombra.
+  - **sin editar con CRLF:** el mismo `QA.md` de 0.124.0 pasado a CRLF. `--check` dice «se renovaría» y `upgrade` lo
+    reemplaza (`↻`), igual que sin CRLF.
+  - **editado:** `= conservado planning/QA.md: tiene cambios tuyos…`, con la ruta
+    `node_modules/@ingeniomaps/cauce/template/planning/QA.md` y siete notas (662, 683, 669, 672, 679, 688 y 670). El
+    archivo queda con «Paso propio» y sin anotar en el manifiesto, y la segunda corrida repite el aviso.
+  - **ausente:** `+ planning/QA.md: lo agrega esta versión`, anotado en el manifiesto.
+  - **`upgrade . --check`**, antes de cada `upgrade`: «se renovaría planning/QA.md…» en «sin editar» y «planning/QA.md:
+    tiene cambios tuyos y no recibiría lo nuevo» en «editado», con el archivo igual después. En «ausente» no dice
+    nada, igual que con cualquier archivo que `upgrade` crearía: `--check` no informa lo que se crea.
+  - **control con el 0.125.1 publicado:** el `QA.md` se queda en `ba3c95236db6`. Es la salida de antes al lado de las
+    de después.
+- **Mutaciones**, diecisiete, corridas sobre el código final en una copia verde (9 de 9), cada una restaurada con respaldo y
+  confirmada con `diff` contra el árbol. La salida está en `mut-711-1.txt` a `mut-711-17.txt` del scratchpad, y todas
+  quedaron en rojo:
+  - K1, volver a «si existe, se saltea», que es lo de antes y por eso la aserción de ausencia de la quita: 7 rojas.
+  - K2, reemplazar siempre: 4.
+  - K3, ignorar lo anotado en el manifiesto: 2.
+  - K4, anotar también lo que difiere: 2.
+  - K5, que `init` no anote `QA.md`: 1.
+  - K6, vaciar la lista: 4.
+  - K7, la frase final vieja con el `QA.md` renovado, que es la otra aserción de ausencia: 1.
+  - K8, el aviso sin notas: 1.
+  - K9, la frase final sin mención del conservado: 1.
+  - K10, no informar el reemplazo: 2.
+  - K11, una huella que no es de ninguna versión publicada: 1.
+  - K12 y K13, que `--check` no nombre el renovado o el conservado: 1 cada una.
+  - K14, que `upgrade` escriba también lo que difiere: 3.
+  - K15, comparar sin pasar CRLF a LF: 2.
+  - K16, que el `QA.md` de `v0.124.0` llegue vacío a la prueba (un clon sin el tag): 4. Antes, la prueba del editado
+    pasaba igual con el texto vacío.
+  - K17, comparar la huella anotada sólo con los bytes del disco: 1.
+- **`npm run ci`**: ver la lista de cierre, punto 13.
+
+**Sin probar:** tres caminos, en el banco.
+- Una instancia embebida: el banco es sidecar, aunque el camino de `QA.md` es el mismo en las dos.
+- Un salto desde una versión anterior a 0.100.0, que no tenía `QA.md` y cae en «ausente».
+- El aviso sobre un `QA.md` cuyo manifiesto anota una huella vieja y que además se editó. Lo cubre la prueba 3, pero
+  no el banco.
+
+### Lista de cierre
+
+1. hecho: `base-711.txt` del scratchpad, con las seis pruebas rojas contra la copia de `HEAD`, la de `--check` roja
+   y las de CRLF rojas antes de su cambio, y el control real con 0.125.1.
+2. hecho: rama `fix/0.125-e2e-cases`, sin commit.
+3. hecho: nueve pruebas rojas antes (seis con `HEAD`, las de `--check` y CRLF antes de su cambio) y verdes con el árbol
+   nuevo.
+4. hecho: diecisiete mutaciones sobre el código final en una copia verde, todas en rojo y restauradas con `diff`.
+5. hecho: quita «si existe, se saltea» y la frase final sin salvedad. Las aserciones de ausencia (K1 y K7) se vieron en
+   rojo devolviendo lo quitado, y el banco trae la salida de antes y la de después lado a lado.
+6. hecho: banco instalado con el paquete publicado 0.124.0 y un `npm pack` de este árbol, sin dobles. Se midió que el
+   `QA.md` viejo se fue, no sólo que el nuevo llegó.
+7. no aplica: no depende de un modelo ni de un sistema externo. npm sólo se usó para instalar.
+8. hecho: «Probado» dice qué corrió con cada motor, después del último cambio al código, y «Sin probar» dice lo que no.
+9. no aplica: no coordina runners, raíces ni ramas.
+10. hecho: se buscó quién lee el manifiesto: `hooks/runtime.js` sólo protege `automatization/hooks/`,
+    `session-load.js` y `shared-record.js` filtran por `SYSTEM_FILES`, y `localChanges` y `check` no miran claves de
+    `TEMPLATE_OWN`. Tampoco leen la clave nueva `destroy`, `contract`, `roles`, `machine-bound`,
+    `automation/index`, `hooks.js` ni `fork`. Además se revisaron:
+    - quién llama a `reportUpgrade`: `upgrade-report.test.js` no pasa los campos nuevos, que valen `[]` por defecto;
+    - las pruebas de la frase «intactos», que siguen en verde;
+    - el comentario de `instance.js` que decía «nunca se pisa», corregido;
+    - el README, que ahora lo dice;
+    - las entradas del CHANGELOG del 662 y del 688, corregidas.
+11. hecho: tres pasadas de revisión independiente; la primera, nada que impida entregar y cuatro opinables aplicados
+    (CRLF, R11, OLD vacío, tags); la segunda, nada que impida entregar y dos opinables aplicados (huella del manifiesto
+    sin CRLF, README); la tercera, nada que impida entregar; dejó un opinable sin arreglo: una huella anotada en CRLF
+    con el disco en LF se conserva y avisa, lado seguro, sólo con una versión fuera de RENEWABLE.
+12. hecho: se pasaron uno por uno los comentarios de `RENEWABLE`, de `plannedAdditions`, del CRLF, de la prueba de `--check`, de la huella que se
+    conserva (que remite a `delivered` en vez de repetir la razón), de `notesNaming`, de `QA_STEPS` y del archivo de
+    pruebas. La razón de que las huellas salgan de los tags quedaba en `RENEWABLE` y en la prueba; ahora está sólo en
+    `RENEWABLE`.
+13. hecho: GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci pasa con todo stageado, después de la última
+    edición.
+14. hecho: el cierre recorre la decisión, los cuatro puntos del fix, los otros archivos `'upgrade'` (salen en el
+    725), los tres tradeoffs (el tercero, decidido que no, con su razón) y el resumen.
+15. hecho: lo corrido, lo que el enunciado no preveía y la línea «Sin probar».
+16. hecho: resuelto en el frontmatter y el encabezado, `resuelto-en: 0.126.0`, y entrada en el CHANGELOG de 0.126.0.

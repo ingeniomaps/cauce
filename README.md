@@ -281,7 +281,9 @@ empresa: el protocolo, la metodología, el flujo, los moldes, la guía de entreg
 y los README de cada directorio. Se reemplazan enteros para que las mejoras lleguen, y lo que un
 proyecto decide distinto va donde sí es suyo —una ADR propia, una regla propia,
 `planning/delivery/project.md`—. Lo que lleva tu contenido no se toca: roadmap, backlog, WIP, done,
-inbox, acciones humanas, informes y `organization/`.
+inbox, acciones humanas, informes y `organization/`. `planning/QA.md` es tuyo, y por eso queda en medio: mientras
+sea exactamente uno que entregó Cauce, salvo los fines de línea, `upgrade` lo reemplaza por el nuevo; si lo editaste,
+lo conserva y te dice con qué compararlo.
 
 `automatization/hooks/` no tiene `system/`: es runtime que se reemplaza entero. Un guard propio convive
 y sobrevive, y se declara en `guards` de `ops.config.json` para que el motor lo corra en todos los runners;

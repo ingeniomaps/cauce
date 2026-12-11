@@ -118,7 +118,7 @@ function scaffold(root, { name, mode, force = false, quiet = false }) {
       deliveredPaths = M.record(root, relative, O.deliveredFiles(root, relative), deliveredPaths)
     }
   }
-  deliveredPaths = M.recordPaths(root, O.SYSTEM_FILES, deliveredPaths)
+  deliveredPaths = M.recordPaths(root, [...O.SYSTEM_FILES, ...Object.keys(O.RENEWABLE)], deliveredPaths)
   // Adoptar Cauce en un repositorio con contenido es `init --force`, y lo que se conserva ahí lo
   // escribió la empresa. Registrarlo hasheando el disco lo declaraba entregado por Cauce con contenido
   // que Cauce nunca entregó, así que `localChanges` no veía ninguna edición y el `upgrade` siguiente lo
@@ -184,6 +184,40 @@ function renameTeamsToFlows(root) {
   return moved
 }
 
+// Lo que una versión agrega y es del proyecto: se crea si falta y no se pisa, salvo lo de `RENEWABLE` mientras tenga
+// el texto que Cauce entregó (caso 711). `systemPaths` no lo incluye a propósito —lo reemplazaría en cada
+// actualización, que es lo que un archivo del proyecto no debe sufrir— así que sin este paso no llega por ninguna
+// vía, y la instancia queda leyendo una instrucción que apunta a un archivo que no tiene. Decide sin escribir, para
+// que `--check` diga lo mismo que va a pasar.
+function plannedAdditions(root) {
+  const config = JSON.parse(fs.readFileSync(path.join(root, 'ops.config.json'), 'utf8'))
+  const plan = []
+  for (const relative of O.addedPaths()) {
+    const target = path.join(root, relative)
+    const origin = path.join(PROJECT_ROOT, O.sourceOf(relative))
+    if (!fs.existsSync(origin)) continue
+    let content = fs.readFileSync(origin, 'utf8')
+    for (const [key, value] of Object.entries({
+      '{{PROJECT_NAME}}': config.project || path.basename(root),
+      '{{MODE}}': O.mode(root),
+      '{{WORKSPACE_PATH}}': O.mode(root) === 'embedded' ? '.' : '..',
+      ...RC.sinceValues(TODAY()),
+    })) content = content.replaceAll(key, value)
+    let kind = 'added'
+    if (fs.existsSync(target)) {
+      const known = O.RENEWABLE[relative]
+      const local = M.digest(target)
+      // Sin CRLF: con `core.autocrlf` el disco cambia de bytes sin que nadie lo haya editado.
+      const plain = M.digestText(fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n'))
+      if (!known || plain === M.digestText(content)) continue
+      const recorded = M.read(root)[relative]
+      kind = known.includes(plain) || [local, plain].includes(recorded) ? 'renewed' : 'differing'
+    }
+    plan.push({ relative, target, content, kind })
+  }
+  return plan
+}
+
 function upgrade(dir, cli) {
   const root = path.resolve(dir || '.')
   if (!fs.existsSync(path.join(root, 'ops.config.json'))) {
@@ -213,6 +247,10 @@ function upgrade(dir, cli) {
   // con lo que vio es el comando. Escondido en la función que informa, el corte del flujo no se ve.
   if (dry) {
     for (const file of colliding) console.log(`  choca con uno tuyo: ${file}`)
+    for (const { relative, kind } of plannedAdditions(root)) {
+      if (kind === 'renewed') console.log(`  se renovaría ${relative}: es una entrega anterior, sin editar`)
+      if (kind === 'differing') console.log(`  ${relative}: tiene cambios tuyos y no recibiría lo nuevo`)
+    }
     const code = previewUpgrade({ from, to, changed }) || (colliding.length ? 1 : 0)
     // Al final, porque desde una versión vieja la salida pasa de mil líneas; y sin cambio de versión no hay qué avisar.
     const held = from !== to && inFlight(root, false)
@@ -258,28 +296,15 @@ function upgrade(dir, cli) {
     for (const file of colliding) console.log(`− reemplazado ${file}, que era tuyo y se llamaba como uno del paquete`)
   }
 
-  // Lo que una versión agrega y es del proyecto: se crea si falta y nunca se pisa. `systemPaths` no lo
-  // incluye a propósito —lo reemplazaría en cada actualización, que es lo que un archivo del proyecto
-  // no debe sufrir— así que sin este paso no llega por ninguna vía, y la instancia queda leyendo una
-  // instrucción que apunta a un archivo que no tiene.
   const config = JSON.parse(fs.readFileSync(path.join(root, 'ops.config.json'), 'utf8'))
-  const added = []
-  for (const relative of O.addedPaths()) {
-    const target = path.join(root, relative)
-    if (fs.existsSync(target)) continue
-    const origin = path.join(PROJECT_ROOT, O.sourceOf(relative))
-    if (!fs.existsSync(origin)) continue
+  const plan = plannedAdditions(root)
+  const added = plan.filter((one) => one.kind === 'added').map((one) => one.relative)
+  const renewed = plan.filter((one) => one.kind === 'renewed').map((one) => one.relative)
+  const differing = plan.filter((one) => one.kind === 'differing').map((one) => one.relative)
+  for (const { target, content, kind } of plan.filter((one) => one.kind !== 'differing')) {
     F.assertNoSymlinkPath(root, target)
     fs.mkdirSync(path.dirname(target), { recursive: true })
-    let content = fs.readFileSync(origin, 'utf8')
-    for (const [key, value] of Object.entries({
-      '{{PROJECT_NAME}}': config.project || path.basename(root),
-      '{{MODE}}': O.mode(root),
-      '{{WORKSPACE_PATH}}': O.mode(root) === 'embedded' ? '.' : '..',
-      ...RC.sinceValues(TODAY()),
-    })) content = content.replaceAll(key, value)
     F.atomicWrite(target, content)
-    added.push(relative)
   }
 
   // Qué bloque de runner se lleva puesto el reemplazo. `AGENTS.md` es del toolkit y se reemplaza
@@ -359,7 +384,9 @@ function upgrade(dir, cli) {
       if (key.startsWith(`${relative}/`) && !shipped.has(key.slice(relative.length + 1))) delete record[key]
     }
   }
-  record = M.recordPaths(root, O.SYSTEM_FILES, record)
+  // Lo renovable que difiere se queda con la huella que tenía, por lo mismo que lo conservado (`delivered`, arriba).
+  const renewable = Object.keys(O.RENEWABLE).filter((one) => !differing.includes(one))
+  record = M.recordPaths(root, [...O.SYSTEM_FILES, ...renewable], record)
   for (const file of keptFiles) if (delivered[file]) record[file] = delivered[file]
   for (const file of collisions) delete record[file]
   // El registro de forks se poda igual que el de archivos: un cargo devuelto al catálogo deja su
@@ -379,7 +406,7 @@ function upgrade(dir, cli) {
   // editado», y sin `--force` eso se conserva. Deducirlo hizo que 0.67.0 afirmara diecinueve descartes
   // que no ocurrieron (caso 048).
   reportUpgrade({
-    root, from, to, system, retired, added, overrides, pinned, droppedBlocks,
+    root, from, to, system, retired, added, renewed, differing, overrides, pinned, droppedBlocks,
     discarded: force ? changed : [], keptFiles: [...keptFiles], pending,
   })
   const held = from !== to && inFlight(root, true)

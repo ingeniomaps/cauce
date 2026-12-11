@@ -83,6 +83,13 @@ diseño — eso vive en el commit y en el código.
   pendientes» sin haber mirado la tabla. Ahora dice «no hay nada que migrar del planning/ de ops» y, en las tres
   salidas, «N fila(s) pendiente(s) de HUMAN_ACTIONS.md quedan en ops: siguen bloqueando y se resuelven ahí, por PR». La
   guía de tareas aclara que `check` avisa de lo que `migrate` llevaría, no de esas filas.
+- **`upgrade` trae el `planning/QA.md` nuevo si el tuyo es uno que entregó Cauce** (caso 711). Lo creaba sólo si
+  faltaba, así que una instancia de antes de 0.125.0 se quedaba con el de su `init` aunque 0.125.0 anunciara que los
+  cambios de los casos 662, 669, 672, 679, 683 y 688 bajaban con `upgrade`. Ahora, si el tuyo es exactamente el de una
+  versión publicada, aunque tenga CRLF, se reemplaza y se dice con `↻`. Si lo editaste, se conserva y `upgrade` nombra en cada corrida el del paquete
+  para comparar; en la corrida que cambia de versión, también las notas que lo tocan. `upgrade --check` anticipa el
+  reemplazo y la conservación sin escribir. Desde acá
+  queda anotado en `.cauce/manifest.json`.
 
 ## [0.125.1] - 2026-12-11
 
@@ -378,7 +385,8 @@ diseño — eso vive en el commit y en el código.
   sistema que corre no se afirma leyendo su código, y la urgencia se mide por lo que está vivo. R29: una mutación se
   deshace con un respaldo y no con `git checkout`. R24: en un documento que vive el ancla es `archivo` → `símbolo`.
   R18: el doble de un sistema externo sale de una respuesta real guardada. Y `QA.md`: una verificación no se pasa
-  fabricando la credencial. Bajan a las instancias en su próximo `upgrade`.
+  fabricando la credencial. Las cuatro reglas bajan a las instancias en su próximo `upgrade`; `QA.md`, desde 0.126.0
+  y sólo si no se editó (caso 711).
 - **Tres arreglos chicos de la instancia** (caso 663). `init` siembra un `dependabot.yml` junto al CI, para que las
   acciones fijadas por SHA reciban actualizaciones. El `Makefile` incluye `Makefile.local` si existe, que `upgrade`
   no toca, y el aviso de `upgrade` sobre un `Makefile` editado manda los atajos ahí en vez de decir que no tienen
@@ -550,7 +558,8 @@ diseño — eso vive en el commit y en el código.
   viva» y ofrece publicar rama por rama, en vez de `pushToLiveBranches`, que no lo destraba.
 - **El paso 2 de `planning/QA.md` nombra las entradas una sola vez** (caso 688). La lista de arriba decía «el job» y
   la de la excepción de una biblioteca, «el comando»; un worker o un CLI caían en una y no en la otra. Ahora la de
-  arriba trae las cuatro y la excepción remite a ella. Baja a cada instancia con `upgrade`.
+  arriba trae las cuatro y la excepción remite a ella. Baja con `upgrade` desde 0.126.0, y sólo a la instancia que no
+  editó su `QA.md` (caso 711).
 - **Lo que el bloqueo manda pegar en `.ops-approval` destraba también un comando con `#`** (caso 676). El archivo
   cortaba como comentario todo lo que seguía a un `#`, y la línea pegada de un comando que lo traía —un comentario al
   final, una URL, un argumento entre comillas— no coincidía y volvía a frenar. Ahora comentario es sólo la línea que
