@@ -48,6 +48,21 @@ test('detrás de un salto el # abre comentario aunque lo preceda una barra', () 
     + '<noreply@anthropic.com>"'), /Co-Authored-By/)
 })
 
+// Caso 718: detrás de un `)` que cierra un subshell o un `case`, el `#` abre comentario, no hay heredoc y el cuerpo
+// corre. Detrás del que cierra `$(`, `$((`, `<(` o `>(`, o de un `\)`, el `#` sigue la palabra y el heredoc se abre.
+test('un heredoc detrás de un ) y un # no esconde lo que corre', () => {
+  const Q = require('../../engine/hooks/quoting')
+  const body = ' <<EOF\ngit push --force origin main\nEOF'
+  for (const head of ['(true)#x', '( echo $(echo a) )#x', 'case a in a)#x', 'echo $( (true)#x']) {
+    blocked('destructive', at(`${head}${body}`), /push --force/)
+  }
+  assert.doesNotThrow(() => execute('destructive', at(`(true)${body}`)))
+  for (const head of ['echo $(echo a)#x', 'echo $((1))#x', 'cat <(echo a)#x', 'tee >(cat)#x', 'echo \\)#x',
+    'echo "$(echo a)#x"']) {
+    assert.equal(Q.withoutHeredocBodies(`${head}${body}\necho fin`), `${head} <<EOF\necho fin`, head)
+  }
+})
+
 test('los guards ven lo que una continuación partía', () => {
   blocked('destructive', at('git \\\n  push -f origin feat'), /push --force/)
   blocked('git-add', at('git add \\\n  -A'), /prohibido/)

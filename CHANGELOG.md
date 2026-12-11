@@ -28,6 +28,22 @@ diseño — eso vive en el commit y en el código.
   `shell-boundary`, `secrets-shell`, `ops-config-shell` y los demás que leen el comando por tramos o entre comillas.
   `a\\ #b` sigue siendo un comentario.
 
+- **Un heredoc detrás de `)#` ya no esconde lo que corre** (caso 718). Para bash, un `#` detrás del `)` que cierra un
+  subshell o un `case` abre un comentario: en `(true)#x <<EOF` no hay heredoc y los renglones que siguen corren. Los
+  guards lo leían como heredoc y quitaban esos renglones, así que `(true)#x <<EOF⏎git push --force origin main⏎EOF`
+  pasaba `destructive`. Ahora frena. Detrás del `)` de `$(…)`, `$((…))`, `<(…)` o `>(…)`, o de un `\)`, el `#` sigue
+  la palabra y el heredoc se abre, como antes y como en bash. Un `case` dentro de una sustitución
+  (`$(case a in a)#x <<EOF…`) sigue escondiendo el cuerpo, como antes.
+
+- **`mkdir` de una carpeta compartida del árbol de tareas ya no frena** (caso 726). El guard de shell juzgaba la
+  carpeta como si fuera un archivo, y `mkdir -p teams/<equipo>/human`, `global/human`, `backlog` o `inbox/<tema>`
+  frenaban con «ninguna fila de la tabla del árbol la abre», aunque existieran: justo donde `autobuild` y `flow` dictan
+  escribir una acción para otra persona (caso 713), y el `mkdir -p … && cat > …` corriente quedaba frenado entero.
+  Ahora pasa la carpeta que forma una ruta que la tabla abre —`people/<vos>/…` y, en `teams/<equipo>/` o `global/`,
+  `human/`, `backlog/` e `inbox/<tema>/`— y lo que se escriba adentro se sigue juzgando por su ruta. Las demás frenan
+  diciendo que es una carpeta y cuáles se crean; `people/<otro>/…`, `claims/`, `done/` y `archive/` frenan como antes. Y
+  el consejo «para sumar algo a un hito ajeno se anota en el inbox de su alcance» acompaña sólo al freno sobre un hito.
+
 - **Una bandera con valor que llega sin valor falla nombrándola** (caso 710). Al final de la línea, vacía —`--commit
   "$SHA"` con la variable sin definir— o seguida de otra bandera, se leía como si no se hubiera pasado, y el comando
   hacía otra cosa sin avisar: `ops copy --commit` copiaba el árbol vivo, `--line` resolvía el runner principal y

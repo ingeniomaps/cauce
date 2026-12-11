@@ -91,16 +91,20 @@ function heredocLine(command, at, opened) {
   return { text: `${opening}${runs.length ? ` ${runs.join(' ')}` : ''}`, end }
 }
 
-// Sin `)`, `<` ni `>`, aunque para bash los tres abren comentario: detrás de `<` y `>` el comando no corre, porque es
-// un error de sintaxis, y detrás de `)` queda un hueco conocido, el caso 718.
-const COMMENT_AT = new RegExp(String.raw`(?<=^|\n|${UNESCAPED}[^\S\n]|${UNESCAPED}[;&|(])#`, 'y')
+// Sin `<` ni `>`, aunque para bash abren comentario: detrás de ellos el comando no corre, porque es un error de
+// sintaxis. Detrás de `)` sí, salvo cuando cierra una sustitución, que `withoutHeredocBodies` mira aparte (caso 718).
+const COMMENT_AT = new RegExp(String.raw`(?<=^|\n|${UNESCAPED}[^\S\n]|${UNESCAPED}[;&|()])#`, 'y')
 
 // Un solo recorrido hacia adelante: un `<<` en una cadena o un comentario no abre nada, salvo dentro de un `$(`, que
 // vuelve a ser comando. Y las comillas de un comentario o de un cuerpo no cuentan.
+//
+// Cada `(` se apila: `$` si abre una sustitución —`$(`, `$((`, `<(`, `>(`—, cuyo `)` deja el `#` siguiente dentro de la
+// palabra, y `(` si abre un subshell, cuyo `)` termina la palabra.
 function withoutHeredocBodies(command) {
   const open = []
   let out = ''
   let copied = 0
+  let substitutionEnd = null
   for (let at = 0; at < command.length; at += 1) {
     const top = open[open.length - 1]
     const char = command[at]
@@ -110,16 +114,18 @@ function withoutHeredocBodies(command) {
     else if (char === '"') {
       if (top === '"') open.pop()
       else open.push('"')
-    } else if (char === '$' && command[at + 1] === '(') {
-      open.push('(')
+    } else if ((char === '$' || (top !== '"' && (char === '<' || char === '>'))) && command[at + 1] === '(') {
+      open.push('$')
       at += 1
     } else if (top !== '"' && char === '$' && command[at + 1] === "'") {
       // `$'…'` es la única cadena con `\'` adentro.
       for (at += 2; at < command.length && command[at] !== "'"; at += 1) if (command[at] === '\\') at += 1
     } else if (top !== '"') {
       if (char === "'") open.push("'")
-      else if (char === ')' && top === '(') open.pop()
-      else if (char === '#' && ((COMMENT_AT.lastIndex = at), COMMENT_AT.test(command))) {
+      else if (char === '(') open.push('(')
+      else if (char === ')' && (top === '$' || top === '(')) substitutionEnd = open.pop() === '$' ? at : null
+      else if (char === '#' && substitutionEnd !== at - 1
+        && ((COMMENT_AT.lastIndex = at), COMMENT_AT.test(command))) {
         const end = command.indexOf('\n', at)
         at = end < 0 ? command.length : end
       } else if (char === '<' && command[at + 1] === '<' && command[at + 2] !== '<' && command[at - 1] !== '<') {

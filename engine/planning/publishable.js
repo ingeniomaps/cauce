@@ -169,6 +169,20 @@ function byHand(rel, { me, before = null, removing = false, tree = {} } = {}) {
   return BY_HAND.has(verdict) ? verdict : 'foreign'
 }
 
+// Las carpetas que forman una ruta que `byHand` puede abrir (caso 726): una carpeta vacía no la publica `sync` ni la
+// guarda git, y lo que se escriba adentro se juzga por su propia ruta. Cerrado por defecto, como BY_HAND.
+function opensFolder(rel, me) {
+  if (!me) return false
+  const [top, ...rest] = (rel || '').split('/')
+  if (top === 'people') return rest.length === 0 || rest[0] === me.key
+  const inside = top === 'teams' ? rest.slice(1) : top === 'global' ? rest : null
+  if (!inside) return false
+  const [kind, ...more] = inside
+  if (kind === undefined) return true
+  if (kind === 'inbox') return more.length <= 1
+  return ['human', 'backlog'].includes(kind) && more.length === 0
+}
+
 // Por qué no sale un hito nuevo con el prefijo propio, o '' si no es eso: lo dicen `sync` y el guard.
 function milestoneRefused(rel, { me, before = null } = {}) {
   const [, scope] = rel.match(/^(teams\/[^/]+|global)\/backlog\/[^/]+\.md$/) || []
@@ -286,4 +300,4 @@ function classify(rows, options) {
 }
 
 module.exports = { publishable, classify, ownerOfPath, missingReview, closesWhy, consolidated, byHand,
-  milestoneRefused, createsIn }
+  milestoneRefused, createsIn, opensFolder }

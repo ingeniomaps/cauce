@@ -461,7 +461,7 @@ const TOUCH_VALUE = /^(?:-[a-z]*[rdt]|--reference|--date)$/
 function creations(ran) {
   return ran.filter((one) => one.verb === 'touch' || one.verb === 'mkdir').flatMap(({ verb, rest, base }) => {
     const words = verb === 'touch' ? rest.filter((word, at) => !TOUCH_VALUE.test(rest[at - 1] || '')) : rest
-    return targets(words).map((raw) => ({ raw, base }))
+    return targets(words).map((raw) => ({ raw, base, folder: verb === 'mkdir' }))
   })
 }
 
