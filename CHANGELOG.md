@@ -14,6 +14,18 @@ desde este repositorio no va, porque el que lee no puede actuar sobre eso. Cuand
 unas pocas líneas casi siempre es porque cuenta cómo se descubrió el problema o por qué se eligió el
 diseño — eso vive en el commit y en el código.
 
+## [0.126.0] - 2026-12-11
+
+### Corregido
+
+- **Una bandera con valor que llega sin valor falla nombrándola** (caso 710). Al final de la línea, vacía —`--commit
+  "$SHA"` con la variable sin definir— o seguida de otra bandera, se leía como si no se hubiera pasado, y el comando
+  hacía otra cosa sin avisar: `ops copy --commit` copiaba el árbol vivo, `--line` resolvía el runner principal y
+  `governed --service --json` tomaba `--json` por el servicio. Ahora sale con «`<comando>`: `--commit` necesita un
+  valor.» y exit 2. La única que puede ir sin valor es `--record`, que a secas sigue siendo «hoy» y ya no se come la
+  bandera que la sigue. Un valor que empiece con `--` deja de aceptarse, y quien tipeaba una bandera vacía para que
+  tomara su valor por defecto —`--max-mb`, `--mode`— la saca.
+
 ## [0.125.1] - 2026-12-11
 
 ### Corregido

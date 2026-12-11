@@ -294,6 +294,11 @@ async function run(cli) {
     }
     require('../planning/claims').baseAt(dir)
   }
+  // Después de las dos de arriba, que explican mejor qué id o qué carpeta faltan.
+  const missing = cli.missing()
+  if (missing.length) {
+    fail(`${command}: ${missing.join(', ')} necesita${missing.length > 1 ? 'n' : ''} un valor.`, USAGE)
+  }
   const arg = cli.positional
   // De acá sale el huso con que se fecha: el porqué, junto a `TODAY`.
   useRoot(arg[1])

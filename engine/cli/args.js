@@ -12,6 +12,10 @@ const VALUED_FLAGS = new Set([
   '--sync-every', '--to', '--commit', '--older-than', '--rules',
 ])
 
+// Las que pueden ir sin valor, cada una con su razón: el resto, sin valor, se niega (caso 710). `--record` a secas es
+// «hoy», y así la dictan `agent-eval` y `flow-eval`.
+const OPTIONAL_VALUE = new Set(['--record'])
+
 // Las que valen en cualquier comando y por eso no declara ninguno. `--runner-id` fija el id del runner como
 // `CAUCE_RUNNER` (caso 606): global para que quien la dicta no tenga que saber qué comandos lo leen. `--runner-root`
 // es global por lo mismo (caso 608).
@@ -81,6 +85,7 @@ function parse(argv) {
   const flags = new Set()
   const values = {}
   const positional = []
+  const missing = []
   for (let index = 0; index < argv.length; index += 1) {
     const value = argv[index]
     // `-h` es la única bandera corta que el CLI anuncia, y como no empieza con `--` caía de posicional:
@@ -89,12 +94,21 @@ function parse(argv) {
     if (value === '-h') { flags.add('--help'); continue }
     if (!value.startsWith('--')) { positional.push(value); continue }
     flags.add(value)
-    if (VALUED_FLAGS.has(value)) { values[value] = argv[index + 1] || ''; index += 1 }
+    if (!VALUED_FLAGS.has(value)) continue
+    // Lo que sigue y empieza con `--` es otra bandera, no el valor: `--service --json` tomaba `--json` por servicio.
+    const next = argv[index + 1]
+    const given = next !== undefined && !next.startsWith('--')
+    if (given) index += 1
+    values[value] = given ? next : ''
+    if (!values[value] && !OPTIONAL_VALUE.has(value) && !missing.includes(value)) missing.push(value)
   }
   return {
     positional,
     has: (flag) => flags.has(flag),
     value: (flag, fallback = '') => values[flag] || fallback,
+    // Las banderas con valor que llegaron sin él. Leído como ausente, un vacío hacía caer al comando callado en su
+    // conducta por defecto (caso 710).
+    missing: () => [...missing],
     // Lo que el comando no declara en `FLAGS`. Se calcula sobre `flags` y no sobre argv crudo para
     // que el valor de una bandera con valor no se confunda con una bandera suelta. Sin la excepción de
     // las globales, pedir ayuda sería una bandera desconocida.
@@ -104,4 +118,4 @@ function parse(argv) {
   }
 }
 
-module.exports = { FLAGS, parse }
+module.exports = { FLAGS, OPTIONAL_VALUE, VALUED_FLAGS, parse }

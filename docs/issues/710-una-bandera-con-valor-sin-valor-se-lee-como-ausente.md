@@ -1,14 +1,15 @@
 ---
 caso: 710
 titulo: una bandera con valor que llega sin valor se lee como ausente, y ops copy --commit copia el árbol vivo
-estado: abierto
+estado: resuelto
 prioridad: baja
 version-detectada: 0.125.1
+resuelto-en: 0.126.0
 ---
 
 # 710 — Una bandera con valor que llega sin valor se lee como ausente
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **baja**: ningún recorrido dicta hoy una de estas banderas con un
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **baja**: ningún recorrido dicta hoy una de estas banderas con un
 valor que pueda venir vacío (`autobuild` arma `--line` sólo si hay línea), así que lo sufre quien la tipea. Sube a
 **media** el día que un recorrido o un cargo dicte `--commit`, `--line`, `--task`, `--period` o `--service` desde una
 variable. `autobuild` dicta `--service` sólo si la tarea declara un servicio, y entre comillas
@@ -202,3 +203,85 @@ al probar el caso 650, y se reprodujo para este caso en un banco propio, con la 
 - 709: la indicación de `review-take` sin `--line`. Es otro defecto, que lleva al mismo lugar: `done` sin línea
   resuelve el runner principal.
 - 689: otro caso de valores que se leen distinto de como se escribieron.
+
+## Cierre
+
+- **Fix 1, en el parser y cerrado por defecto:** se hizo. En `engine/cli/args.js`, una bandera de `VALUED_FLAGS` sin
+  siguiente, con siguiente vacío o con uno que empieza con `--` queda en `missing()`, y la que sigue cuenta como
+  bandera y no como valor. `ops.js` falla con «`<comando>`: `<bandera>` necesita un valor.», exit 2, después de los
+  rechazos propios de `--runner-id` y `--runner-root`, que explican mejor qué falta. Las que pueden ir sin valor se
+  declaran en `OPTIONAL_VALUE`, con su razón: hoy sólo `--record`.
+- **La prueba que recorre `VALUED_FLAGS`:** se hizo, en `test/instance/ops.test.js`: cada bandera, al final, vacía y
+  seguida de `--json`, falta salvo las declaradas, y cada declarada es una bandera con valor.
+- **`governed` sin tocar `governed.js`:** se hizo así, y ahora se corrió: `--service --json …` y `… --json --service`
+  dan «governed: --service necesita un valor.», exit 2, sin salida.
+- **Fix 2, `copy` se niega por su cuenta:** se hizo, en `engine/cli/copy.js`, con su prueba sin el CLI delante (un
+  proceso que llama a `copy` con el resultado de `parse`).
+- **Tradeoff, un valor que empieza con `--`:** se decidió aceptar que falle, como el caso proponía; la entrada del
+  CHANGELOG lo dice. `--reason=--algo` sigue sin aceptarse y no se toca acá.
+- **Tradeoff, `--record` seguido de otra bandera:** se decidió que una bandera opcional no se come la siguiente si
+  empieza con `--`. `evaluate <cargo> --record --json` daba «fecha inválida: --json» y ahora da la ruta de hoy. Los dos
+  recorridos que la dictan la ponen al final y siguen dando la ruta de hoy (corrido abajo).
+- **Tradeoff, quién depende del parser:** se recorrió. Las pruebas de `parse()` de `test/instance/ops.test.js` siguen
+  verdes sin cambios; las de `test/tools/copy.test.js` también, y suman los casos nuevos; `agent-eval.js` y
+  `flow-eval.js` dictan `--record` al final. Además se buscaron los lugares del motor y de los recorridos que dictan
+  una bandera con valor desde una variable: los que podrían llegar vacíos (`--rules`, `--closed`, `--service`,
+  `--line`, `--branch`, `--period`) ya la omiten cuando no hay valor.
+- **Tradeoff, lo que caía en un valor por defecto inocuo pasa a fallar:** se aceptó. `copy --max-mb` y
+  `check --closed` sin valor ahora dan exit 2.
+
+Lo que el enunciado no preveía: nada más que lo de `--record --json`, que el caso nombraba como decisión.
+
+Probado:
+
+- **Línea de base**, con el motor anterior (una copia de `f4bfb0cb` hecha con `ops copy`) sobre un repositorio con un
+  archivo stageado y otro sin trackear: `copy . --commit` y `copy . --commit ""` salían con 0 y copiaban el árbol vivo
+  (`a.txt ops staged.txt wip.txt`); `copy . --commit --max-mb 50` daba «--max-mb no nombra un commit»;
+  `governed ops/planning --service --json .env.production` salía con 0, en texto, con la lectura
+  `<raíz>/--json/.env.production`; `… --json --service` daba el JSON sin servicio; `context --line`,
+  `check --closed` y `copy --max-mb` salían con 0; `evidence --task` daba «DONE no tiene ninguna entrada»; y
+  `evaluate accounting-specialist --record --json`, «fecha inválida: --json».
+- **Después**, el mismo guion con el árbol final: todos esos dan «`<comando>`: `<bandera>` necesita un valor.», exit 2, y
+  no queda ninguna copia; `copy . --commit HEAD` sigue copiando sólo `a.txt`; `evaluate … --record` y
+  `--record --json` dan `…/results/2026-12-11.md`, y `--record 2026-01-02`, `…/2026-01-02.md`.
+- **En el banco instalado** (`/var/tmp/cauce-build-703/app`, por `ops/tools/ops.js`, que resuelve el motor por
+  `node_modules`), con el enlace en la copia vieja y en la nueva: `copy . --commit` y `--commit "$SIN_DEFINIR"` pasaban
+  de copiar el árbol vivo con exit 0 a exit 2; `governed … --service --json`, `context --line` y `check --closed`, de
+  exit 0 o 1 a exit 2 con el nombre de la bandera.
+- **Rojo y mutaciones:** las pruebas nuevas, puestas en la copia del motor anterior, dan dos en rojo, y verdes con el
+  nuevo. Las cinco mutaciones se volvieron a correr sobre el código final, en una copia verde (16 de 16), restauradas
+  con respaldo y `cmp`, con la salida en `mut-710-1.txt` a `mut-710-5.txt` del scratchpad, todas en rojo: que la
+  bandera siguiente vuelva a ser valor (2 rojas); que `ops.js` no mire `missing()` (2); que `copy` pierda su guarda
+  (1); dejar `OPTIONAL_VALUE` vacío (1); y contar un `''` dado como valor (2). Al escribir la cuarta se vio que habría sobrevivido,
+  porque la prueba calculaba lo esperado desde la misma lista, y antes de correrla se le sumó que `--record` a secas
+  no falte.
+- **`npm run ci`**: con todo stageado y `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1`: exit 0, cobertura por archivo con los 202
+  en su piso. La primera corrida falló en dos pruebas ajenas al arreglo: `language.test.js`, roja ya en `f4bfb0cb` porque
+  la prosa de los casos 707 y 712 usa `rel` y `missed`, que se declararon en `test/support/english-words.txt`; y
+  `comments.test.js`, por un comentario de prueba de este caso copiado en otra, que se reescribió.
+
+**Sin probar:** `--line` en `claim`, `release`, `worktree`, `review-take` y `done`, `learn --period`, `review --branch` y
+`recurring --promote` no se corrieron uno por uno: los frena el parser antes de llegar al comando, igual que a
+`context --line`, y la prueba recorre las 32 banderas.
+
+### Lista de cierre
+
+1. hecho: el guion de la reproducción con el motor anterior, guardado fuera del árbol, con las salidas de arriba.
+2. hecho: rama `fix/0.125-e2e-cases`.
+3. hecho: dos pruebas rojas con el motor anterior y verdes con el nuevo.
+4. hecho: cinco mutaciones, vueltas a correr sobre el código final en una copia verde, todas en rojo
+   (`mut-710-N.txt`); la que habría sobrevivido sumó antes su aserción.
+5. hecho: quita la lectura de un vacío como ausente: aserciones de ausencia (no queda copia, no hay salida de
+   `governed`) vistas en rojo con el motor anterior, y las salidas de antes y después lado a lado.
+6. hecho: el CLI de una instancia instalada, con el motor viejo y el nuevo, sin dobles.
+7. no aplica: no depende de un modelo ni de un sistema externo.
+8. hecho: «Probado» dice qué corrió con cada motor, después del último cambio al código, y «Sin probar» lo que no.
+9. no aplica: no coordina runners, raíces ni ramas.
+10. hecho: las pruebas de `parse()`, las de `copy`, los dos recorridos de `--record` y los dictados desde una variable.
+11. hecho: revisión independiente sin nada que impida entregar; sus tres ajustes de comentarios se aplicaron.
+12. hecho: los comentarios de `OPTIONAL_VALUE`, de la bandera siguiente, de `missing()`, del orden en `ops.js` y de la
+    guarda de `copy`, uno por uno; los de las pruebas repetían esas razones y quedaron en el número del caso.
+13. hecho: `npm run ci` exit 0 con todo stageado y sin configuración global de git (la segunda corrida; la primera, ver «Probado»).
+14. hecho: este cierre recorre los dos puntos del fix y los cuatro tradeoffs.
+15. hecho: lo corrido, lo que el enunciado no preveía y la línea «Sin probar».
+16. hecho: resuelto en el frontmatter y el encabezado, `resuelto-en: 0.126.0`, y entrada en el CHANGELOG de 0.126.0.

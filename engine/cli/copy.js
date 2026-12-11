@@ -104,6 +104,10 @@ function copy(given, target, cli) {
   if (top.status !== 0) return fail(`${given} no está en un repositorio git.`, USAGE)
   const repo = top.stdout.trim()
   const ref = cli.value('--commit')
+  // No depende de que el parser lo niegue antes: sin ref, lo de abajo cae en la copia del árbol vivo (caso 710).
+  if (cli.has('--commit') && !ref) {
+    return fail('--commit necesita la ref de un commit: `ops copy <repo> --commit <ref>`.', USAGE)
+  }
   const sha = ref ? git(repo, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`).stdout.trim() : ''
   if (ref && !sha) return fail(`${ref} no nombra un commit de ${repo}.`, USAGE)
   const tree = sha ? committed(repo, sha) : null
