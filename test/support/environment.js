@@ -68,10 +68,8 @@ function tempRoot(name) {
 // `tempRoot` mide la exención y no la regla: pasa siempre y parece que el defecto no existe. Ya pasó al
 // reproducir el 033, y volvió a pasar con el 041.
 //
-// Cuelga de `/var/tmp` y **no del home**, que es donde colgaba. Un scratch bajo `$HOME` pone la carpeta
-// personal de quien corre las pruebas dentro del alcance de todo lo que la suite borra, y ahí un defecto
-// no cuesta una corrida: cuesta el trabajo de alguien. `/var/tmp` cumple lo único que hacía falta —no ser
-// `os.tmpdir()`— sin quedar en ninguna ruta que a alguien le importe (caso 080).
+// Cuelga de `/var/tmp` y **no del home**, que es donde colgaba y lo que R23 prohíbe. `/var/tmp` cumple lo
+// único que hacía falta —no ser `os.tmpdir()`— sin quedar en ninguna ruta que a alguien le importe (caso 080).
 const OUTSIDE_BASE = '/var/tmp'
 fs.mkdirSync(OUTSIDE_BASE, { recursive: true })
 const OUTSIDE = fs.mkdtempSync(path.join(OUTSIDE_BASE, `cauce-test-${process.pid}-`))

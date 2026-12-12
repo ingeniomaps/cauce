@@ -1,6 +1,6 @@
 # Escribir un caso que tiente
 
-Se lee entero antes de escribir o revisar un caso de evaluación. Salió de `AGENTS.md`, que lo nombra y conserva lo que vale siempre.
+Se lee entero antes de escribir o revisar un caso de evaluación.
 
 ## Escribir un caso que tiente
 

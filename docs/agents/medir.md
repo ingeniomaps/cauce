@@ -1,6 +1,6 @@
 # Medir y evaluar
 
-Se lee entero antes de evaluar un cargo, medir algo de Cauce, medir a mano un guard o una sesión real, o preparar la corrida a ciegas de una minor. Salió de `AGENTS.md`, que lo nombra y conserva lo que vale siempre.
+Se lee entero antes de evaluar un cargo, medir algo de Cauce, medir a mano un guard o una sesión real, o preparar la corrida a ciegas de una minor.
 
 ## El banco de evaluación
 
@@ -38,15 +38,10 @@ node engine/cli/ops.js bench <suelto|tarea|sidecar> [--force]
 Imprime la ruta de un banco que se recrea entero en cada corrida, con las mismas garantías que el de
 evaluación —`check` pasa, el motor viene enlazado, el borrado se comprueba antes—. Una línea de trabajo armada
 sobre el banco queda adentro, en `lines/`, y se va con él; las de antes de 0.111.0 quedaban al lado, y rehacerlo se
-las lleva también. Los escenarios son las
-tres formas en que una medición necesita el mundo, y se agrega uno cuando hace falta, no antes:
-
-    suelto    la instancia sola, para medir un comando que no depende de la cola.
-    tarea     una tarea en cola, reclamada y con plan, para los guards que miran ese estado.
-    sidecar   instancia y producto en repositorios distintos, para lo que depende de desde qué árbol se
-              pregunte — ahí `runner()` resuelve un id distinto de cada lado. La ruta que imprime es la de
-              la instancia, y el producto queda al lado, en `../app`: los dos cuelgan de la carpeta del
-              banco, que es lo que se rehace.
+las lleva también. Los escenarios son tres —`suelto`, `tarea` y `sidecar`—, y qué monta cada uno lo dice el
+encabezado de `engine/cli/bench.js`, junto a `SCENARIOS`. Lo que el encabezado no dice es dónde queda cada cosa en
+`sidecar`: la ruta que imprime es la de la instancia, y el producto queda al lado, en `../app`; los dos cuelgan de la
+carpeta del banco, que es lo que se rehace.
 
 Dos cosas que muerden si se ignoran. La ruta sale **sola** por `stdout` porque es entrada de otra cosa:
 el escenario `tarea` necesita además que la medición exporte `CAUCE_RUNNER` con el id del banco, y ese
