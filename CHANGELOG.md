@@ -14,6 +14,15 @@ desde este repositorio no va, porque el que lee no puede actuar sobre eso. Cuand
 unas pocas líneas casi siempre es porque cuenta cómo se descubrió el problema o por qué se eligió el
 diseño — eso vive en el commit y en el código.
 
+## [0.126.0] - 2026-12-12
+
+### Agregado
+
+- **El CLI se detiene con un Node debajo del piso que promete el paquete.** Hasta acá, con un Node más viejo que el de
+  `engines` npm sólo avisaba al instalar, y Cauce fallaba después, en la mitad de un comando y sin nombrar la causa.
+  Ahora `ops` lo comprueba al arrancar y, si no llega, sale con 1 y dice qué versión necesita y cuál tiene. El piso
+  sigue siendo Node 24: una instancia en 24 o más no nota nada, y una en 22 tiene que actualizar Node.
+
 ## [0.125.1] - 2026-12-11
 
 ### Corregido
