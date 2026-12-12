@@ -38,11 +38,16 @@ function floorMessage() {
   return belowFloor(process.version, manifest.engines.node)
 }
 
-function enforceNodeFloor() {
-  const message = floorMessage()
-  if (!message) return
-  console.error(message)
-  process.exit(1)
+// Con `writeSync` y no con `console.error`: corre antes de `blockingOutput` (`cli/io.js`), y en macOS un error escrito
+// asíncrono a un pipe se pierde con el `process.exit`.
+function stop(line, code) {
+  fs.writeSync(2, `${line}\n`)
+  process.exit(code)
 }
 
-module.exports = { belowFloor, enforceNodeFloor, floorMessage, floorOf }
+function enforceNodeFloor() {
+  const message = floorMessage()
+  if (message) stop(message, 1)
+}
+
+module.exports = { belowFloor, enforceNodeFloor, floorMessage, floorOf, stop }
