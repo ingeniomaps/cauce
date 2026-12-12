@@ -8,33 +8,89 @@
 // de salida: lo que decide es `exit 2`, y afirmar sobre el fuente daría por buena una condición mal
 // cableada.
 
+const { tempRoot } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
 const HOOK = path.resolve(__dirname, '..', '..', '.claude', 'hooks', 'gh-identity.js')
 
-function run(command) {
+// El `.envrc` no viaja con el repositorio, así que la carpeta del proyecto se arma acá y no se toma de la raíz: en
+// CI no lo hay, y en esta máquina sí.
+const DECLARED = tempRoot('cauce-gh-envrc-')
+fs.writeFileSync(path.join(DECLARED, '.envrc'), 'export GH_TOKEN="$(gh auth token --user probe)"\n')
+const UNDECLARED = tempRoot('cauce-gh-sin-envrc-')
+
+function run(command, project = DECLARED) {
   const done = spawnSync(process.execPath, [HOOK], {
     input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8',
+    env: { ...process.env, CLAUDE_PROJECT_DIR: project },
   })
   return { blocked: done.status === 2, exitCode: done.status, stderr: done.stderr }
 }
 
-// Desde el 2026-12-09 la cuenta la resuelve la máquina —el push por el remoto, `gh` por el `.envrc`—, y exigir el token
-// o frenar el SSH ya no cuida nada.
-test('un `gh` sin credencial y el push por SSH pasan', () => {
+// El push resuelve la cuenta por el remoto y pasa a secas. `gh` la toma del `.envrc`, que en una sesión de agente sólo
+// carga `direnv exec .`: lo que va por ahí pasa, y nombrarlo dentro de un texto no es invocarlo.
+test('el push a secas y un `gh` por `direnv exec .` pasan', () => {
   for (const command of [
-    'gh pr list',
-    'gh api user -q .login',
-    'cd /tmp && gh run list',
+    'direnv exec . gh pr list',
+    'direnv exec . gh api user -q .login',
+    'direnv exec ./ gh run list --limit 5',
+    'git log --oneline -1 && direnv exec . gh pr create --fill',
+    'direnv exec . gh auth status',
     'git push -u origin fix/x',
     'git remote set-url origin git@github.com:ingeniomaps/cauce.git',
     'git push git@github.com:ingeniomaps/cauce.git fix/x',
+    'grep -n "gh pr list" AGENTS.md',
+    'git commit -m "docs: explain gh pr view"',
+    "cat > msg.txt <<'EOF'\ngh pr merge 1\nEOF",
+    'which gh',
+    'ls ghost/',
   ]) {
     const done = run(command)
     assert.equal(done.blocked, false, `no debería bloquear: ${command}\n${done.stderr}`)
+  }
+})
+
+// También las lecturas: por qué no se distingue lo que escribe lo dice el guard.
+test('un `gh` que no va por `direnv exec .` se bloquea', () => {
+  for (const command of [
+    'gh pr list',
+    'gh api user -q .login',
+    'gh auth status',
+    'cd /tmp && gh run list',
+    'git log && gh pr create --fill',
+    'GH_TOKEN=x gh pr view 1',
+    'env gh pr list',
+    'command gh pr merge 1',
+    'echo 1 | xargs -n1 gh pr close',
+    'echo $(gh api user -q .login)',
+    'bash -c "gh pr list"',
+    'direnv exec ../otro-proyecto gh pr list',
+    '/opt/homebrew/bin/gh pr merge 1',
+  ]) {
+    const done = run(command)
+    assert.equal(done.blocked, true, `debería bloquear: ${command}`)
+    assert.match(done.stderr, /direnv exec \. gh/, `el bloqueo nombra la salida: ${command}`)
+  }
+})
+
+// Quien clona el repositorio no tiene el `.envrc` de esta máquina, y a veces ni direnv: ahí `gh` corre con su propia
+// cuenta y no hay otra que pisar. Cambiar la identidad sí se frena igual, porque no depende de qué declare la carpeta.
+test('sin `.envrc` en la carpeta, `gh` a secas pasa y cambiar de cuenta no', () => {
+  for (const command of ['gh pr list', 'command gh pr merge 1', '/opt/homebrew/bin/gh api user']) {
+    const done = run(command, UNDECLARED)
+    assert.equal(done.blocked, false, `no debería bloquear sin .envrc: ${command}\n${done.stderr}`)
+  }
+  assert.equal(run('gh auth login', UNDECLARED).blocked, true, 'un cambio de cuenta se frena con o sin .envrc')
+})
+
+// El guard está en un repositorio público: su mensaje habla de la carpeta, no de la cuenta de quien lo escribió.
+test('ningún bloqueo nombra una cuenta', () => {
+  for (const command of ['gh pr list', 'gh auth login']) {
+    assert.doesNotMatch(run(command).stderr, /ingeniomaps/, `el bloqueo de ${command} no nombra una cuenta`)
   }
 })
 
@@ -131,7 +187,6 @@ test('cambiar la identidad o la credencial de gh se bloquea, lleve o no GH_TOKEN
   ]) {
     assert.equal(run(command).blocked, true, `debería bloquear: ${command}`)
   }
-  assert.equal(run('gh auth status').blocked, false)
 })
 
 // Aprobar una corrida o una review es la API, nunca un botón: el navegador abre la sesión de quien esté logueado ahí.
