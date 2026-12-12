@@ -202,13 +202,14 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   La vía manual se queda porque es la única salida si el trusted publishing falla, no porque sea el
   camino principal.
   **Ese respaldo necesita `NPM_TOKEN` exportado**: `.npmrc` lo expande desde el entorno, no desde `.env`.
-  Ese archivo no viaja con el repositorio —está gitignoreado y el guard de secretos lo bloquea por
-  nombre, aunque hoy no tenga ningún valor adentro—, así que un clon nuevo hay que dárselo a mano con su
+  Ese archivo no viaja con el repositorio —está gitignoreado; el guard de secretos que lo bloquea por nombre
+  corre en las instancias, no acá—, así que un clon nuevo hay que dárselo a mano con su
   única línea: `//registry.npmjs.org/:_authToken=${NPM_TOKEN}`.
   Corré `set -a; . ./.env; set +a` antes de `npm publish`, o `make release-check`, que lo carga, corre
   la puerta entera y se detiene sin publicar. El `npm publish` no se envuelve en un target a propósito:
-  el guard de dependencias lo bloquea por su nombre, y un target que lo corriera adentro no matchearía
-  ese patrón —pasaría sin que nada lo diga—.
+  en una instancia el guard de dependencias lo bloquea por su nombre, y un target que lo corriera adentro no
+  matchearía ese patrón. Acá ese guard no corre —`.claude/settings.json` activa sólo `git-add` y `verify`—, así que
+  nada frena un `npm publish`: lo sostiene esta línea.
   `git push` y `gh` no lo necesitan —van por la cuenta de la máquina—, y esa asimetría es la que hace
   parecer que ya está cargado. Los nombres de las credenciales están en `.env.example`.
 - **Nada de `exports` en `package.json`.** Una instancia resuelve el motor por subpath —
