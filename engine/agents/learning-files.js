@@ -224,5 +224,5 @@ module.exports = {
   approval, inApproval,
   assertWritableTeam, assertWritable, isoDate, month,
   proposalOrder, proposalFiles, frontmatterState, proposalState, reportFiles, lastOfPeriod,
-  discardedProposals, NOT_APPLIED,
+  discardedProposals, NOT_APPLIED, REASON_LINE,
 }

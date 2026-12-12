@@ -107,6 +107,12 @@ diseño — eso vive en el commit y en el código.
   reemplazo y la conservación sin escribir. Desde acá
   queda anotado en `.cauce/manifest.json`.
 
+- **`ops learn --applied` se niega sobre una propuesta archivada** (caso 716). Sobre una descartada, o una no aplicada
+  del caso 632, salía con exit 0 y dejaba `status: applied` con «Estado: archivada» en el cuerpo; en un recorrido sumaba
+  una fila «aplicada» en `HISTORY.md`, y la propuesta salía de lo que el informe siguiente lee como cerrado, así que el
+  hallazgo volvía a recomendarse. Ahora sale con exit 2, nombra el «Motivo» con que se archivó y no toca nada: si se
+  decidió aplicarla igual, es una propuesta nueva. Vale para cargos y recorridos.
+
 ## [0.125.1] - 2026-12-11
 
 ### Corregido

@@ -1,14 +1,15 @@
 ---
 caso: 716
 titulo: ops learn --applied sella como aplicada una propuesta ya archivada, también la no aplicada del 632
-estado: abierto
+estado: resuelto
 prioridad: baja
 version-detectada: 0.125.1
+resuelto-en: 0.126.0
 ---
 
 # 716 — `ops learn --applied` sella como aplicada una propuesta ya archivada
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **baja**: pide que una persona corra `--applied` sobre algo que ella
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **baja**: pide que una persona corra `--applied` sobre algo que ella
 misma, u otra, archivó. Ningún recorrido lo dicta: `agent-promote` lo dicta sólo después de su corte de archivadas. Sube
 a **media** si un recorrido o un workflow empieza a dictar `learn --flow --applied`, porque ahí ya no hay nadie que
 mire el estado antes.
@@ -142,3 +143,80 @@ se midieron acá. Que en 0.124.0 pase igual lo midió la prueba de punta a punta
 - 632: la salida «no aplicada» de una firmada. Lo agrava.
 - 142 y 179: archivar y el motivo que lee el informe siguiente (`discardedProposals`).
 - 558: la puerta de `seal` sobre una propuesta sin responsable, que acá pasa porque `archive` puso uno.
+
+## Cierre
+
+Las citas de «Causa raíz» y «Tradeoffs» se contrastaron contra `b77a3aad` y están bien: `seal` en
+`learning-seal.js:35-85`, la salida de `:47`, la puerta de `:58-65`, la huella de `:68-69`, el sello de `:70` y `:76`, la
+fila de `:82`, `noteChange` en `:83`; `archive` con su guarda en `:176-181` y el responsable en `:209` y `:232`;
+`discardedProposals` en `learning-files.js:196-203`; el corte de `agent-promote.js:113` y lo que dicta en `:231`; el CLI
+en `catalog.js:124-129`.
+
+- **Fix, negarse en `seal` sobre una archivada nombrando el «Motivo»:** se hizo como lo propone, en `seal` justo después
+  de leer `state` (`engine/agents/learning-seal.js`). El motivo sale de la misma `REASON_LINE` con que lo lee
+  `discardedProposals`, que ahora se exporta de `learning-files.js`; si una archivada no trae motivo —la que se archivó
+  con el molde intacto— el mensaje dice «sin motivo escrito». El CLI convierte el error en exit 2 por el `catch` que ya
+  tenía `learn`. Esa rama no la mide ninguna prueba, y es benigna: `archive` omite el «Motivo» sólo cuando «Cambio
+  propuesto» quedó sin decidir, y sobre eso la puerta «todavía no la decidió nadie» de `seal` ya salía con exit 2 sin
+  esta guarda. En el repositorio hay 23 archivadas sin «Motivo» y ninguna pasaría esa puerta (`sin-motivo-716.txt`).
+  El comentario de la guarda dice, desde la revisión, que el `--applied` a mano sella cargos y recorridos.
+- **Mutación a declarar:** se hizo. Quitar la guarda pone rojas las tres pruebas nuevas de
+  `test/agents/learning-not-applied.test.js`: recorrido no aplicado, recorrido descartado sin firmar y cargo no aplicado.
+  Cada una espera exit 2, el documento byte por byte igual, sin fila nueva en `HISTORY.md` y la propuesta todavía en
+  `discardedProposals`.
+- **`noteChange` en un repositorio `toolkit`:** se decidió no correrlo aparte: la guarda corta antes de llegar ahí, así
+  que en ningún modo hay anotación que hacer. No se corrió en un banco `toolkit`.
+- **Tradeoff, quien archivó por error no tiene cómo sellarla:** se hizo como dice: sin `--force`, y el mensaje nombra la
+  salida, una propuesta nueva.
+- **Tradeoff, quién depende de `seal`:** se hizo con más forma que el grep. Lo llaman `catalog.js:125` y lo que dicta
+  `agent-promote.js:231`, que ya corta las archivadas. De las pruebas que corren `--applied` o `seal`
+  —`learning-review`, `learning-approval`, `learning-changelog`, `learning-signature`, `learning-proposal`,
+  `flows-learning`, `workflows-eval` y `runners-contract`— ninguna sella una archivada: la única que archiva,
+  `learning-approval`, no la sella después. La suite entera pasa. Ninguna guía dicta `--applied` sobre una archivada: `ops.js` sólo lo lista en la ayuda.
+- **Tradeoff, `archive()` no cambia:** se hizo así.
+- **Lo que el enunciado no preveía:** el banco con el paquete del catálogo trae `flows/system/change-review` con su
+  propia `learning/proposals/2026-12.md` archivada, que aparece en `discardedProposals` de los dos motores. No es de este
+  caso. Y el control: una firmada sin archivar se sigue sellando igual con el motor nuevo.
+
+**Probado:** `base-716.txt`, con el motor de `b77a3aad` y las pruebas nuevas: 3 rojas de 16 (`actual: 0, expected: 2`).
+Con el árbol, `green-716-719.txt`: 16 de 16. `mut-716-1.txt`: la guarda apagada en una copia verde, las 3 en rojo y la
+copia restaurada con `diff` vacío. `real-716-final.txt`, 19:05 del 2026-12-11, después del último cambio a código: el
+mismo guion con `ops learn` real sobre dos bancos en `/var/tmp/cauce-build-g6/`, uno con el motor de `b77a3aad`
+(`git archive`) y otro con el de este árbol, con `CAUCE_OWNER="@ejemplo (Prueba)"`. Con el de `b77a3aad` los tres
+`--applied` salen con exit 0, el documento cambia, el recorrido suma la fila «aplicada» y `discardedProposals` pierde la
+propuesta. Con el nuevo, los tres salen con exit 2, «está archivada (<motivo>): no se aplica», documento intacto, sin
+fila, y `discardedProposals` la sigue leyendo. Corrieron los tres caminos del caso: recorrido no aplicado, recorrido
+descartado sin firmar y cargo no aplicado. No corrió el cargo descartado sin firmar, que pasa por la misma línea.
+
+**Sin probar:** `agent-promote` de punta a punta con un modelo. Su corte de `:113` no cambió, y lo que dicta en `:231` es
+este mismo CLI.
+
+### Lista de cierre
+
+1. hecho: `base-716.txt`, las tres pruebas nuevas en rojo con el motor de `b77a3aad`.
+2. hecho: rama `fix/0.125-e2e-cases`.
+3. hecho: rojas en `base-716.txt` y verdes en `green-716-719.txt`.
+4. hecho: `mut-716-1.txt`, en una copia verde (`mut-copy-green.txt`), las tres en rojo, restaurada con `diff` vacío.
+   El contraste repitió la mutación sobre el índice final (`ctr-g6/m716.txt`): las mismas tres en rojo, 13 de 16.
+5. hecho: quita el sello de una archivada. La aserción de ausencia (`doesNotMatch(/queda aplicada/)`, documento y
+   `HISTORY.md` iguales) va en las pruebas, y `real-716-final.txt` pone la salida de antes y la de después lado a lado.
+6. hecho: `ops learn` real en dos bancos, sin dobles; se midió que el sello, la fila y la salida de `discardedProposals`
+   se fueron.
+7. no aplica: no depende de un modelo ni de un sistema externo.
+8. hecho: «Probado» enumera los tres caminos que corrieron y el que no. `real-716-final.txt` es de las 19:05, antes
+   del último cambio a código: el texto de `closesWhy` del 719, a las 19:14, que no está en el camino de `seal`. El
+   contraste lo repitió sobre el índice final (`ctr-g6/real716-ctr.txt`): con el motor de `b77a3aad`, `--applied` sale
+   con exit 0, el documento cambia y hay fila nueva; con el del índice, exit 2, «está archivada», documento intacto y
+   sin fila.
+9. no aplica: no coordina nada entre runners, raíces ni ramas; los dos sujetos, cargo y recorrido, sí corrieron.
+10. hecho: los llamadores de `seal`, las pruebas que lo ejercen y las guías que nombran `--applied`, en «Tradeoff, quién
+    depende de `seal`».
+11. hecho: dos pasadas de revisión independiente; la primera halló una mutación que sobrevivía en 719 y cinco
+    opinables, aplicados; la segunda, nada que impida entregar y un texto falso con tres hitos, corregido.
+12. hecho: el comentario de la guarda en `seal` y el de la prueba, uno por uno; el de la prueba se acortó porque repetía
+    el del código.
+13. hecho: GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci pasa con todo stageado, después de la última
+    edición. La primera corrida (`ci-g6-1.txt`) salió roja por el 719, no por éste.
+14. hecho: este cierre recorre «Fix propuesto», la mutación, `noteChange` y los tres tradeoffs.
+15. hecho: «Probado», lo que el enunciado no preveía y «Sin probar».
+16. hecho: resuelto en el frontmatter y el encabezado, `resuelto-en: 0.126.0`, y entrada en el CHANGELOG de 0.126.0.
