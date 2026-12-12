@@ -19,7 +19,10 @@
     "SQL sin su regenerado, haya código o no. Para saltarlo con intención: OPS_SKIP_VERIFY=1."
   ],
   "permissions": {
-    "deny": ["mcp__claude-in-chrome"]
+    "deny": [
+      "mcp__claude-in-chrome",
+      "mcp__Claude_Browser"
+    ]
   },
   "hooks": {
     "PreToolUse": [
