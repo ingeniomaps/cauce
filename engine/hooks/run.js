@@ -6,6 +6,17 @@
 // crece de a un guard. Lo que cada uno hace vive en `shell.js` y `files.js`, según qué lee de la
 // entrada; cómo se lee esa entrada, en `input.js`.
 
+// Antes de cargar los guards, por la misma razón que en `ops.js`. Frena o avisa con la decisión que `run-hook.sh` pasa
+// en CAUCE_HOOK_STOPS, como cuando no hay Node; sin la variable no se sabe, y lo que no se sabe frena (R27).
+if (require.main === module) {
+  const below = require('../core/node-floor').floorMessage()
+  if (below) {
+    const stops = process.env.CAUCE_HOOK_STOPS !== '0'
+    console.error(`${stops ? 'BLOQUEADO' : 'Aviso'} [${process.argv.slice(2).join(' ')}]: ${below}`)
+    process.exit(stops ? 2 : 1)
+  }
+}
+
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')

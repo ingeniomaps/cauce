@@ -31,12 +31,18 @@ function belowFloor(version, range) {
   return `Cauce necesita Node ${floor.text} o más, y este es ${version}. Actualizá Node y volvé a correr el comando.`
 }
 
-function enforceNodeFloor() {
+// El mensaje para el Node que corre, contra el `engines` del paquete. Quien lo usa decide cómo salir: el CLI con 1, un
+// guard según pueda frenar o no.
+function floorMessage() {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8'))
-  const message = belowFloor(process.version, manifest.engines.node)
+  return belowFloor(process.version, manifest.engines.node)
+}
+
+function enforceNodeFloor() {
+  const message = floorMessage()
   if (!message) return
   console.error(message)
   process.exit(1)
 }
 
-module.exports = { belowFloor, enforceNodeFloor, floorOf }
+module.exports = { belowFloor, enforceNodeFloor, floorMessage, floorOf }
