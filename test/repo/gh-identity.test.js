@@ -22,8 +22,8 @@ function run(command) {
   return { blocked: done.status === 2, exitCode: done.status, stderr: done.stderr }
 }
 
-// Desde el 2026-12-09 la máquina resuelve la cuenta por el dueño del remoto: `gh` a secas y el push por SSH operan
-// como `ingeniomaps`, y exigir el token o frenar el SSH ya no cuida nada.
+// Desde el 2026-12-09 la cuenta la resuelve la máquina —el push por el remoto, `gh` por el `.envrc`—, y exigir el token
+// o frenar el SSH ya no cuida nada.
 test('un `gh` sin credencial y el push por SSH pasan', () => {
   for (const command of [
     'gh pr list',

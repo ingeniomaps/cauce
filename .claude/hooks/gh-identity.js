@@ -3,9 +3,10 @@
 // Que nada cambie la identidad con que se opera GitHub: bloquea un `gh auth` que cambie la cuenta, la credencial o el
 // helper de git, también con el scope `workflow` de por medio, que no se pide nunca.
 //
-// La identidad no la elige este guard. `gh` y el push por SSH resuelven la cuenta por el dueño del remoto, configurado
-// en la máquina, y en este repositorio eso es `ingeniomaps`. Hasta el 2026-12-09 este guard exigía `GH_TOKEN` en cada
-// `gh` y frenaba el SSH, porque `gh` a secas y la clave caían en otra cuenta; desde entonces eso ya no pasa.
+// La identidad no la elige este guard: la resuelve la máquina, y en este repositorio es `ingeniomaps`. El push la
+// toma del remoto; `gh`, del `.envrc` de la carpeta, que direnv carga sólo en una shell interactiva, así que desde una
+// sesión de agente va `direnv exec . gh …` y `gh` a secas cae en otra cuenta. Hasta el 2026-12-09 este guard exigía
+// `GH_TOKEN` en cada `gh` y frenaba el SSH.
 //
 // Vive acá y no en `engine/hooks/` a propósito: es de ESTE repositorio, y un guard en el motor bajaría a toda empresa
 // en su próximo `upgrade`. Lo prueba `test/repo/gh-identity.test.js`, que lo ejecuta como lo ejecuta el harness.
@@ -68,7 +69,7 @@ const analyzed = RUNS_A_STRING.test(body) ? body : withoutQuoted(body)
 const SWITCHES_IDENTITY = new RegExp(String.raw`(?:^|[\n;&|("']|&&|\|\|)\s*(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*\s+)*`
   + String.raw`gh\s+auth\s+(?:login|refresh|switch|setup-git|logout)\b`)
 if (SWITCHES_IDENTITY.test(analyzed)) {
-  block('`gh auth` cambia la cuenta o la credencial de `gh`, y en cauce la identidad la resuelve la máquina por el '
-    + 'dueño del remoto: `gh <subcomando>` a secas ya opera como `ingeniomaps`, y el scope `workflow` no se pide '
-    + 'nunca. Si algo falla, se para y se dice; no se busca otra vía.')
+  block('`gh auth` cambia la cuenta o la credencial de `gh`, y en cauce la identidad la resuelve la máquina: '
+    + '`direnv exec . gh <subcomando>` opera como `ingeniomaps`, y el scope `workflow` no se pide nunca. Si algo '
+    + 'falla, se para y se dice; no se busca otra vía.')
 }
