@@ -1,12 +1,13 @@
 'use strict'
 
 // Que nada cambie la identidad con que se opera GitHub: bloquea un `gh auth` que cambie la cuenta, la credencial o el
-// helper de git, también con el scope `workflow` de por medio, que no se pide nunca.
+// helper de git, también con el scope `workflow` de por medio, que no se pide nunca, y todo `gh` que no vaya por
+// `direnv exec .`.
 //
 // La identidad no la elige este guard: la resuelve la máquina, y en este repositorio es `ingeniomaps`. El push la
 // toma del remoto; `gh`, del `.envrc` de la carpeta, que direnv carga sólo en una shell interactiva, así que desde una
 // sesión de agente va `direnv exec . gh …` y `gh` a secas cae en otra cuenta. Hasta el 2026-12-09 este guard exigía
-// `GH_TOKEN` en cada `gh` y frenaba el SSH.
+// `GH_TOKEN` en cada `gh` y frenaba el SSH; hasta el 2026-12-12 dejaba pasar `gh` a secas.
 //
 // Vive acá y no en `engine/hooks/` a propósito: es de ESTE repositorio, y un guard en el motor bajaría a toda empresa
 // en su próximo `upgrade`. Lo prueba `test/repo/gh-identity.test.js`, que lo ejecuta como lo ejecuta el harness.
@@ -72,4 +73,19 @@ if (SWITCHES_IDENTITY.test(analyzed)) {
   block('`gh auth` cambia la cuenta o la credencial de `gh`, y en cauce la identidad la resuelve la máquina: '
     + '`direnv exec . gh <subcomando>` opera como `ingeniomaps`, y el scope `workflow` no se pide nunca. Si algo '
     + 'falla, se para y se dice; no se busca otra vía.')
+}
+
+// `gh` toma la cuenta del `.envrc`, y en una sesión de agente sólo la carga `direnv exec .`: a secas opera con la
+// cuenta activa de `gh`, que en esta máquina es otra. Se frena todo `gh` en posición de comando —también detrás de un
+// envoltorio que lo corre igual, o nombrado por su ruta—, lea o escriba, porque frenar sólo lo que escribe pediría una
+// lista de subcomandos y cada uno nuevo nacería sin freno. Un `direnv exec` hacia otra carpeta carga la identidad de
+// esa carpeta.
+const COMMAND_START = String.raw`(?:^|[\n;&|("'\x60]|&&|\|\|)\s*(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*\s+)*`
+const WRAPPERS = String.raw`(?:(?:env|command|exec|time|nohup|xargs)(?:\s+-\S+)*\s+)*`
+const BARE_GH = new RegExp(`${COMMAND_START}${WRAPPERS}(?:\\S*/)?gh(?:\\s|$)`)
+const DIRENV_ELSEWHERE = /\bdirenv\s+exec\s+(?!\.\/?\s)\S+\s+gh(?:\s|$)/
+if (BARE_GH.test(analyzed) || DIRENV_ELSEWHERE.test(analyzed)) {
+  block('`gh` sin `direnv exec .` opera con la cuenta activa de `gh`, que no es `ingeniomaps`. Corrélo como '
+    + '`direnv exec . gh <subcomando>`, desde la raíz de cauce. Si algo falla, se para y se dice; no se busca '
+    + 'otra vía.')
 }
