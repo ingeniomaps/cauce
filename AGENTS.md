@@ -710,9 +710,11 @@ Después, ya con el cierre escrito: commits por naturaleza, sin nombres reales n
   Para el bump de versión no hace falta ir a `main`: `release-pr.yml` abre solo el PR que sincroniza
   `package.json` con el encabezado más nuevo del CHANGELOG.
 
-- **GitHub se opera como `ingeniomaps`, y la cuenta la resuelve la máquina.** `gh` y el push por SSH eligen la
-  identidad por el dueño del remoto, así que acá van a secas: `git push origin <rama>` y `gh …`, sin token. Se
-  comprueba con `gh api user`, que tiene que decir `ingeniomaps`. Nunca el navegador, que abre la sesión de quien esté
+- **GitHub se opera como `ingeniomaps`, y la cuenta la resuelve la máquina.** El push elige la identidad por el
+  remoto, así que va a secas: `git push origin <rama>`. `gh` no: toma la cuenta del `.envrc` de esta carpeta, que
+  direnv carga sólo en una shell interactiva, y en una sesión de agente `gh` a secas cae en la cuenta activa de `gh`,
+  que es otra. Ahí va `direnv exec . gh …`, sin token, y se comprueba con `direnv exec . gh api user`, que tiene que
+  decir `ingeniomaps`. Medido el 2026-12-12 desde una sesión de Claude Code: a secas dijo la otra cuenta. Nunca el navegador, que abre la sesión de quien esté
   logueado ahí. `.claude/hooks/gh-identity.js` frena un `gh auth` que cambie la cuenta o el helper, y el scope
   `workflow` no se pide nunca; `.claude/settings.json` niega el navegador. Si algo de esto falla, se para y se dice:
   probar otra vía es lo que pasó varias veces el 2026-10-21, y lo que esta línea evita. Hasta el 2026-12-09 iba por
