@@ -171,10 +171,11 @@ test('un cierre que afirma su entrada en el CHANGELOG la tiene', () => {
   assert.deepEqual(missing, [], `entradas que el cierre afirma y no están:\n  ${missing.join('\n  ')}`)
 })
 
-test('la lista que exige la puerta tiene tantos puntos como la que escribe AGENTS.md', () => {
-  const agents = fs.readFileSync(path.join(ISSUES, '..', '..', 'AGENTS.md'), 'utf8')
-  const start = agents.indexOf('### Qué tiene que estar para darlo por cerrado')
-  const section = agents.slice(start, agents.indexOf('## Convenciones'))
+test('la lista que exige la puerta tiene tantos puntos como la que escribe docs/agents/casos.md', () => {
+  const cases = fs.readFileSync(path.join(ISSUES, '..', 'agents', 'casos.md'), 'utf8')
+  const start = cases.indexOf('### Qué tiene que estar para darlo por cerrado')
+  assert.ok(start >= 0, 'docs/agents/casos.md perdió la sección de la lista de cierre')
+  const section = cases.slice(start)
   assert.equal(new Set(section.match(/^\d+\. /gm)).size, CLOSING_POINTS)
 })
 
