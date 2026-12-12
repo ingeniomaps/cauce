@@ -25,6 +25,15 @@ diseño — eso vive en el commit y en el código.
   igual que cuando no hay Node. El piso sigue siendo Node 24: una instancia en 24 o más no nota nada, y una en 22
   tiene que actualizar Node.
 
+## [0.125.2] - 2026-12-12
+
+### Corregido
+
+- **La salida del CLI y de los guards llega entera por un pipe en macOS.** Ahí node escribe asíncrono a un pipe, y
+  el CLI termina con `process.exit`: quien leía `ops check` desde otro programa, más lento de lo que se escribía,
+  perdía las líneas `✗` del final y el resumen, y podía dar por bueno un `check` con errores. No hay nada que hacer
+  en la instancia: el arreglo llega con el `npm ci` del upgrade.
+
 ## [0.125.1] - 2026-12-11
 
 ### Corregido

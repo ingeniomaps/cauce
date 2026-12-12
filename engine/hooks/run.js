@@ -425,6 +425,7 @@ const exitCodeOf = (names, error) => (
 // Asíncrono sólo por la lectura de stdin, que necesita un plazo (`input.js`); los guards siguen siendo
 // sincrónicos y `executeAll` también, así que quien los llama directo no cambia.
 if (require.main === module) {
+  require('../cli/io').blockingOutput()
   // `judge` la pone para el proceso del guard del proyecto, y ahí apaga el diálogo (`confirm.js`). Un hook de una
   // sesión que ese guard lance la heredaría sin ser él.
   delete process.env.CAUCE_HOOK_EVENT
