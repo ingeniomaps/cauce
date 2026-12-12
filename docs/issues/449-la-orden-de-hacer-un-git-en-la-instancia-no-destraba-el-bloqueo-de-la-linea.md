@@ -37,7 +37,7 @@ escritura de la línea en la instancia hasta que alguien la borre: es mucho más
 Con el motor del checkout (`7e54a2ec`), sin sesión real, contra el registro de chat en un temporal propio:
 
 ```bash
-cd ~/Code/personal/cauce
+cd ~/<ruta>/cauce
 S=$(mktemp -d) && TMPDIR=$S node -e '
 const C = require("./engine/hooks/chat.js"); const it = "<instancia>"
 const run = (label, steps) => { const inp = { session_id: label, cwd: "<instancia>l" }

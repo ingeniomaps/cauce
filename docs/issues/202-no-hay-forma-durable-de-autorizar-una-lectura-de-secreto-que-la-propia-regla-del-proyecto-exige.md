@@ -114,14 +114,14 @@ En `initech` (sidecar, Cauce 0.99.0), 2026-09-25:
 
 1. `initech-ops/planning/rules/github-identity.md` (regla propia P6) declara que `gh` **nunca** va sin
    `GH_TOKEN`, y escribe el comando exacto: leer `GITHUB_PAT_INITECH_ORG` de
-   `~/Code/initech/.env` y pasarlo en la misma línea.
+   `~/<ruta>/initech/.env` y pasarlo en la misma línea.
 2. El usuario pide abrir un PR.
 3. El agente corre ese comando, tal como la regla lo escribe.
 
 ## Síntoma
 
 ```
-BLOQUEADO: el comando lee ~/Code/initech/.env, que es una credencial: leerla la deja en el
+BLOQUEADO: el comando lee ~/<ruta>/initech/.env, que es una credencial: leerla la deja en el
 contexto de la sesión. Si hace falta un valor, pedíselo a una persona.
 ```
 
@@ -153,11 +153,11 @@ sola:
 
 ```diff
   "writableOutsideRoots": [
-    "~/.claude/projects/-home-manuel-Code-initech/memory"
+    "~/.claude/projects/-<home>-initech/memory"
   ],
 + "readableSecrets": [
 +   {
-+     "path": "~/Code/initech/.env",
++     "path": "~/<ruta>/initech/.env",
 +     "razon": "P6: gh autentica con GITHUB_PAT_INITECH_ORG; sin el token resuelve a otra cuenta"
 +   }
 + ],
