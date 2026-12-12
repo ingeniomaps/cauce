@@ -159,6 +159,7 @@ test('ningún comentario cita algo que dejó de existir',
   // `getcwd` es la llamada al sistema que nombra el error de la terminal, no un identificador nuestro.
   // Se declara en vez de perdonarse: si mañana el comentario se borra, esta línea sobra y se ve.
   const FOREIGN = new Set(['getcwd'])
+  const usedForeign = new Set()
   const dangling = []
   let cited = 0
   for (const file of tracked.filter((name) => /\.(js|sh)$/.test(name))) {
@@ -168,6 +169,8 @@ test('ningún comentario cita algo que dejó de existir',
       for (const hit of line.matchAll(CITED)) {
         cited += 1
         if (!defined.has(hit[1]) && !FOREIGN.has(hit[1])) dangling.push(`${file}:${i + 1}: \`${hit[1]}\` no existe`)
+        // Este archivo no cuenta: lo nombra al declararlo, y con eso la entrada no sobraría nunca.
+        if (FOREIGN.has(hit[1]) && file !== 'test/repo/comments.test.js') usedForeign.add(hit[1])
       }
       for (const hit of line.matchAll(CITED_AT)) {
         const [, name, quote] = hit
@@ -179,6 +182,7 @@ test('ningún comentario cita algo que dejó de existir',
     })
   }
   assert.ok(cited > 200, `sólo se contrastaron ${cited} citas`)
+  for (const name of FOREIGN) if (!usedForeign.has(name)) dangling.push(`\`${name}\` está en FOREIGN y nadie lo cita`)
   assert.deepEqual(dangling, [], `citas que ya no resuelven:\n  ${dangling.join('\n  ')}`)
 })
 
