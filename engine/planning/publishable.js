@@ -6,7 +6,8 @@
 // que ninguna fila nombra es `foreign`, y cada escritura sobre lo ajeno es una excepción declarada con su nombre.
 //
 // `before` y `after` son el texto de la ruta en el último sync y en disco, null si no está. `tree` sale del árbol
-// integrado: `claims` (hito → owner del reclamo), `holders` (tarea → quien tiene su hito) y `reviews`
+// integrado: `claims` (hito → owner del reclamo), `holders` (tarea → quienes tienen un hito con ella, '' por un hito
+// compartido que nadie reclamó) y `reviews`
 // (`<persona>/<tarea>` de las reservas en `phase: review`); y, si hacen falta, `activity` (lo que juzga la edad de un
 // reclamo, de `claim-age.js`) con `today`, `departed` (quien se fue → sus equipos, de `people.js`) y `own` (una función
 // que da los slugs de mis hitos en disco, para un motivo). `edited` son los hitos que esta misma publicación lleva, con
@@ -31,6 +32,8 @@ const doneField = (text, name) => ((text || '').match(new RegExp(`^[^\\S\\n]+${n
 const sides = (before, after) => [before, after].filter((one) => one !== null)
 const tasksOf = (text) => new Set(P.withoutComments(text || '').split('\n').map(P.taskFromLine).filter(Boolean)
   .map((task) => task.slug))
+// Los que tienen un hito con `slug` y no son `key`: una entrada de `done/` se nombra por slug y los cierra a todos.
+const othersHolding = (tree, slug, key) => [...new Set((tree.holders.get(slug) || []).filter((one) => one !== key))]
 const leads = (me, scope) => me.leads.includes(scope === 'global' ? 'global' : scope.slice('teams/'.length))
 // Quién puede crear un hito ahí: en global, quien lo lidera (plan, sección 5); en un equipo, sus miembros y quien lo
 // lidera, que `people.json` no obliga a ser miembro (caso 625, decisión 3).
@@ -67,17 +70,20 @@ function leadReleases(id, before, me, tree) {
   return CA.stale({ milestone: id, owner: field('owner'), started: field('started') }, activity, tree.today)
 }
 
+// Si `owner` tiene un hito con `slug` y nadie más lo tiene: el cierre a su nombre no alcanza a otra persona.
+const onlyHolder = (tree, slug, owner) => (tree.holders.get(slug) || []).includes(owner)
+  && othersHolding(tree, slug, owner).length === 0
+
 function done(slug, { me, before, after, tree }) {
-  // Al crearla, propia es la entrada de una tarea cuyo hito tengo yo (o que ya no está en ningún hito): ponerse de
+  // Al crearla, propia es la entrada de una tarea que sólo está en hitos míos (o en ninguno): ponerse de
   // `owner` no vuelve propia la tarea de otro (caso 601). Lo que ya se publicó lo edita su `owner`, como siempre.
-  const holder = tree.holders.get(slug)
-  const mine = before !== null || holder === undefined || holder === me.key
+  const mine = before !== null || othersHolding(tree, slug, me.key).length === 0
   if (mine && sides(before, after).every((text) => doneField(text, 'owner') === me.key)) return 'own'
   const owner = doneField(after, 'owner')
   // Quien revisa crea la entrada a nombre de quien tiene el hito, y de una tarea que esa persona publicó en Review
   // (plan, §7): lo que se coteja es el árbol, no quien la escribe.
   if (before === null && doneField(after, 'reviewer') === me.key && owner && owner !== me.key
-    && tree.holders.get(slug) === owner && (tree.reviews || EMPTY.reviews).has(`${owner}/${slug}`)) {
+    && onlyHolder(tree, slug, owner) && (tree.reviews || EMPTY.reviews).has(`${owner}/${slug}`)) {
     return 'exception:done-reviewer'
   }
   return 'foreign'
@@ -240,20 +246,32 @@ function missingReview(rel, { me, before = null, after = null, tree = EMPTY } = 
   const slug = (rel.match(/^done\/([^/]+)\.md$/) || [])[1]
   const owner = doneField(after, 'owner')
   return slug && before === null && me && doneField(after, 'reviewer') === me.key && owner && owner !== me.key
-    && tree.holders.get(slug) === owner && !(tree.reviews || EMPTY.reviews).has(`${owner}/${slug}`) ? owner : ''
+    && onlyHolder(tree, slug, owner) && !(tree.reviews || EMPTY.reviews).has(`${owner}/${slug}`) ? owner : ''
 }
 
 // La entrada nueva y a mi nombre de una tarea que el árbol integrado tiene en el hito de otra persona: `done/` se
 // nombra por slug, así que publicarla la cerraría también ahí (caso 714). Devuelve por qué no sale, o ''; sirve para
 // decirlo en vez de un «es de» que nombra a quien la escribió. La salida de renombrar va sólo si `tree.own()`, los
-// slugs de mis hitos en disco, tiene éste: si no, la tarea es ajena y no hay nada mío que renombrar.
+// slugs de mis hitos en disco, tiene éste: si no, la tarea es ajena y no hay nada mío que renombrar. Lo mismo para el
+// cierre de quien revisa, a nombre de quien tiene el hito, cuando otro hito también tiene el slug (caso 719).
 function closesWhy(rel, { me, before = null, after = null, tree = EMPTY } = {}) {
   const slug = (rel.match(/^done\/([^/]+)\.md$/) || [])[1]
-  if (!slug || before !== null || !me || doneField(after, 'owner') !== me.key) return ''
-  const holder = tree.holders.get(slug)
-  if (holder === undefined || holder === me.key) return ''
+  if (!slug || before !== null || !me) return ''
+  const owner = doneField(after, 'owner')
+  const reviewing = owner && owner !== me.key && doneField(after, 'reviewer') === me.key
+    && (tree.holders.get(slug) || []).includes(owner)
+  if (owner !== me.key && !reviewing) return ''
+  const others = othersHolding(tree, slug, owner)
+  if (others.length === 0) return ''
+  const label = (one) => (!one ? 'un hito compartido que nadie reclamó'
+    : reviewing && one === me.key ? 'un hito tuyo' : `un hito de ${one}`)
+  const where = [...new Set([...others.filter(Boolean), ...others.filter((one) => !one)].map(label))].join(' y en ')
+  if (reviewing) {
+    return `${slug} está en el hito de ${owner} y en ${where}: este cierre la cerraría también ahí. Si son tareas `
+      + 'distintas con el mismo nombre, hay que renombrarlas, en su hito y en done/, hasta que quede en un solo hito'
+  }
   const own = tree.own ? tree.own() : new Set()
-  return `${slug} está en ${holder ? `un hito de ${holder}` : 'un hito compartido que nadie reclamó'}: esta entrada `
+  return `${slug} está en ${where}: esta entrada `
     + `la cerraría también ahí${own.has(slug) ? '. Si es otra tarea con el mismo nombre, renombrá la tuya en su hito '
       + 'y en done/' : ''}`
 }

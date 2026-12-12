@@ -57,13 +57,14 @@ function readHead(treeDir, { ages = false } = {}) {
   const text = (rel) => content.get(shas.get(rel)).toString()
   const claims = new Map(wanted.filter((rel) => rel.startsWith('claims/'))
     .map((rel) => [path.basename(rel, '.md'), P.frontmatter(text(rel))('owner')]))
+  // Todos los que tienen el slug: con el último por ruta, `ls-tree` decidía de quién era un cierre (caso 719).
   const holders = new Map()
   for (const rel of wanted.filter((one) => milestone.test(one))) {
     const [, scope, id] = rel.match(milestone)
     const holder = scope.startsWith('people/') ? scope.slice('people/'.length) : claims.get(id) || ''
     for (const line of P.withoutComments(text(rel)).split('\n')) {
       const task = P.taskFromLine(line)
-      if (task) holders.set(task.slug, holder)
+      if (task) holders.set(task.slug, [...(holders.get(task.slug) || []), holder])
     }
   }
   // Las reservas que su dueño publicó en Review: lo único que habilita el cierre de quien revisa (caso 601).

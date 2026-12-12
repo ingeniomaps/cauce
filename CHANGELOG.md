@@ -74,6 +74,19 @@ diseño — eso vive en el commit y en el código.
   <quien lo tiene>: esta entrada la cerraría también ahí», y si tenés un hito con ese nombre, que renombres la tuya en
   su hito y en `done/`. Qué se publica no cambia.
 
+- **Con el mismo slug en un hito publicado de cada persona, `sync` ya no deja salir el cierre de ninguna** (caso 719).
+  Si los dos hitos llegaron al árbol —una carrera entre dos `sync --now`—, salía la entrada de `done/` de quien tenía
+  el último por orden de ruta, y como `done/` se nombra por slug cerraba también la tarea de la otra persona: en su
+  máquina, `claim` contestaba «ya está cerrada». El mismo orden decidía también contra los hitos compartidos: tu
+  entrada salía con el slug también en un hito global sin reclamar o reclamado por otra persona, y salía con el slug
+  en un hito de equipo que reclamaste vos, aunque también estuviera en el personal de otra persona. Ahora la entrada
+  no sale mientras el slug esté en un hito de otra persona o en uno compartido que nadie reclamó, aunque también esté
+  en el tuyo, con el motivo del caso 714: «<slug> está en un hito de <quien>: esta entrada la cerraría también ahí. Si es
+  otra tarea con el mismo nombre, renombrá la tuya en su hito y en done/». El cierre de quien revisa tampoco sale si
+  el slug está además en otro hito, y lo dice: «<slug> está en el hito de <quien> y en <el otro>: este cierre la
+  cerraría también ahí. Si son tareas distintas con el mismo nombre, hay que renombrarlas, en su hito y en done/, hasta
+  que quede en un solo hito».
+
 - **La orden para cerrar una revisión tomada con `--line` lleva la línea** (caso 709). `review-take --line`, la línea
   `CLAIM` de `context --line` y el mensaje de una rama que no está en origin decían `ops done … --reviewer` sin
   `--line`. Seguida tal cual, `done` cerraba la tarea con el runner principal y dejaba el WIP de la línea en `phase:

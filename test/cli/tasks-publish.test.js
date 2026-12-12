@@ -474,3 +474,26 @@ test('la entrada propia con el slug del hito de otra persona nombra ese hito, no
   assert.ok(alone.stdout.includes(`    done/restar.md (${why})\n`), alone.stdout)
   assert.equal(shown(at.remote, 'tasks', 'done/restar.md').status, 128, 'no salió')
 })
+
+// Caso 719: el mismo slug en un hito publicado de cada persona, como lo deja una carrera entre dos `sync --now`.
+test('con el slug en un hito publicado de cada persona, la entrada de ninguna de las dos sale', () => {
+  const at = bench('publish-same-name-both')
+  const why = (other) => `    done/restar.md (restar está en un hito de ${other}: esta entrada la cerraría también `
+    + 'ahí. Si es otra tarea con el mismo nombre, renombrá la tuya en su hito y en done/)\n'
+  write(at.a, 'people/ana/backlog/ah.md', milestone('ah', 'restar'))
+  commitAll(at.a, 'hito de ana')
+  ok(at.a, 'push', '-q', 'origin', 'tasks')
+  ok(at.b, 'pull', '-q', 'origin', 'tasks')
+  write(at.b, 'people/beto/backlog/bh.md', milestone('bh', 'restar'))
+  commitAll(at.b, 'hito de beto')
+  ok(at.b, 'push', '-q', 'origin', 'tasks')
+  write(at.b, 'done/restar.md', entry('restar', 'beto'))
+  const second = now(at.two, { CAUCE_OWNER: 'beto@example.com' })
+  assert.ok(second.status === 0 && second.stdout.includes(why('ana')), `${second.stdout}${second.stderr}`)
+  assert.equal(shown(at.remote, 'tasks', 'done/restar.md').status, 128, 'la de beto no salió')
+  fs.rmSync(path.join(at.b, 'done/restar.md'))
+  write(at.a, 'done/restar.md', entry('restar', 'ana'))
+  const first = now(at.one)
+  assert.ok(first.status === 0 && first.stdout.includes(why('beto')), `${first.stdout}${first.stderr}`)
+  assert.equal(shown(at.remote, 'tasks', 'done/restar.md').status, 128, 'ni la de ana')
+})
