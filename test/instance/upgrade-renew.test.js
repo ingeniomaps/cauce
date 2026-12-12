@@ -17,8 +17,9 @@ const QA = 'planning/QA.md'
 const SHIPPED = fs.readFileSync(path.join(REPO, 'template', QA), 'utf8')
 
 const git = (...args) => spawnSync('git', ['-C', REPO, ...args], { encoding: 'utf8' })
-// El `QA.md` que recibieron las instancias de 0.100.0 a 0.124.x, tal como lo publicó el tag.
-const OLD = git('show', `v0.124.0:template/${QA}`).stdout
+// El `QA.md` que recibieron las instancias de 0.100.0 a 0.124.x, copiado de `git show v0.124.0:template/planning/QA.md`
+// el 2026-12-11. Va como fixture y no se lee del tag porque `verify` corre sobre una copia del índice sin historia.
+const OLD = fs.readFileSync(path.join(__dirname, '..', 'support', 'fixtures', 'qa-0.124.0.md'), 'utf8')
 
 function instance(name) {
   const target = path.join(tempRoot(name), 'demo-ops')
@@ -29,7 +30,6 @@ function instance(name) {
 // Una instancia anterior a 0.126.0: su manifiesto no anota `QA.md`, y sale de 0.124.0 para que `upgrade` imprima las
 // notas que lo nombran.
 function asOlder(target, content) {
-  assert.ok(OLD.length > 0, 'el tag v0.124.0 está en el clon')
   fs.writeFileSync(path.join(target, QA), content)
   const file = path.join(target, '.cauce', 'manifest.json')
   const manifest = JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -125,9 +125,14 @@ test('init --force no anota como entregado el QA.md propio que conservó', () =>
 })
 
 // Un cambio a un archivo renovable falla acá hasta sumar la huella de la versión que se publicó antes.
-test('las huellas de lo renovable son exactamente las de cada versión publicada', () => {
+test('las huellas de lo renovable son exactamente las de cada versión publicada', (t) => {
   const refs = git('tag', '--list', 'v*').stdout.split('\n').filter(Boolean)
-  assert.ok(refs.length > 0, 'el clon trae los tags: sin ellos no hay contra qué comparar')
+  if (refs.length === 0) {
+    if (process.env.GITHUB_ACTIONS) assert.fail('el checkout no trae los tags: hace falta fetch-depth: 0')
+    t.skip('sin tags no hay versiones publicadas contra qué comparar')
+    return
+  }
+  assert.equal(OLD, git('show', `v0.124.0:template/${QA}`).stdout, 'el fixture es el QA.md que publicó v0.124.0')
   for (const [relative, known] of Object.entries(O.RENEWABLE)) {
     const source = O.sourceOf(relative)
     const current = M.digest(path.join(REPO, source))
