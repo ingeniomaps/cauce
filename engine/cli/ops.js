@@ -6,7 +6,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const A = require('../automation')
 const { FLAGS, parse } = require('./args')
-const { fail, useRoot, USAGE, REFUSED } = require('./io')
+const { blockingOutput, fail, useRoot, USAGE, REFUSED } = require('./io')
 const IN = require('./instance')
 const PL = require('./planning')
 const IH = require('./inbox-human')
@@ -347,4 +347,5 @@ async function run(cli) {
   else if (command === 'flow') CAT.flow(arg[1], arg[2], arg[3], cli, arg[4])
 }
 
+blockingOutput()
 run(parse(process.argv.slice(2))).catch((error) => fail(error.message, REFUSED))
