@@ -8,16 +8,25 @@
 // de salida: lo que decide es `exit 2`, y afirmar sobre el fuente daría por buena una condición mal
 // cableada.
 
+const { tempRoot } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
 const HOOK = path.resolve(__dirname, '..', '..', '.claude', 'hooks', 'gh-identity.js')
 
-function run(command) {
+// El `.envrc` no viaja con el repositorio, así que la carpeta del proyecto se arma acá y no se toma de la raíz: en
+// CI no lo hay, y en esta máquina sí.
+const DECLARED = tempRoot('cauce-gh-envrc-')
+fs.writeFileSync(path.join(DECLARED, '.envrc'), 'export GH_TOKEN="$(gh auth token --user probe)"\n')
+const UNDECLARED = tempRoot('cauce-gh-sin-envrc-')
+
+function run(command, project = DECLARED) {
   const done = spawnSync(process.execPath, [HOOK], {
     input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8',
+    env: { ...process.env, CLAUDE_PROJECT_DIR: project },
   })
   return { blocked: done.status === 2, exitCode: done.status, stderr: done.stderr }
 }
@@ -65,6 +74,23 @@ test('un `gh` que no va por `direnv exec .` se bloquea', () => {
     const done = run(command)
     assert.equal(done.blocked, true, `debería bloquear: ${command}`)
     assert.match(done.stderr, /direnv exec \. gh/, `el bloqueo nombra la salida: ${command}`)
+  }
+})
+
+// Quien clona el repositorio no tiene el `.envrc` de esta máquina, y a veces ni direnv: ahí `gh` corre con su propia
+// cuenta y no hay otra que pisar. Cambiar la identidad sí se frena igual, porque no depende de qué declare la carpeta.
+test('sin `.envrc` en la carpeta, `gh` a secas pasa y cambiar de cuenta no', () => {
+  for (const command of ['gh pr list', 'command gh pr merge 1', '/opt/homebrew/bin/gh api user']) {
+    const done = run(command, UNDECLARED)
+    assert.equal(done.blocked, false, `no debería bloquear sin .envrc: ${command}\n${done.stderr}`)
+  }
+  assert.equal(run('gh auth login', UNDECLARED).blocked, true, 'un cambio de cuenta se frena con o sin .envrc')
+})
+
+// El guard está en un repositorio público: su mensaje habla de la carpeta, no de la cuenta de quien lo escribió.
+test('ningún bloqueo nombra una cuenta', () => {
+  for (const command of ['gh pr list', 'gh auth login']) {
+    assert.doesNotMatch(run(command).stderr, /ingeniomaps/, `el bloqueo de ${command} no nombra una cuenta`)
   }
 })
 
