@@ -77,6 +77,11 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
 - **Cero dependencias**, de runtime y de desarrollo: Node >= 24 y nada más. Por eso no hay linter ni
   formateador —las convenciones se sostienen leyéndolas—, y agregar una dependencia es una decisión,
   no un detalle.
+- **El piso de Node sigue a Node.** `engines` promete la versión LTS más vieja que Node todavía mantiene, y el CI prueba
+  ese piso y `current`. Cuando Node deja de mantenerla, el piso sube en la minor siguiente, con su entrada en el
+  CHANGELOG: cambia `engines.node` y la matriz de `ci.yml`, y nada más, porque el CLI lee el número de `engines` al
+  arrancar y se detiene con un Node que no llega. Arrastrar una versión que ni Node cuida no protege a nadie, y subir
+  antes deja afuera a quien todavía tiene soporte.
 - **120 caracteres por línea y 500 líneas por archivo de código** —`.js` y `.sh`—. El markdown y los
   `.json` de datos quedan fuera: son prosa y fixtures, y envolverlos no los hace más legibles.
 
