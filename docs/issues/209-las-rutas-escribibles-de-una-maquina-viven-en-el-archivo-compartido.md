@@ -27,9 +27,9 @@ En una instancia real (`acme-ops`, Cauce 0.99.2), `ops.config.json` tiene:
 
 ```json
 "writableOutsideRoots": [
-  "~/.claude/projects/-home-manuel-Code-acme-servers/memory",
-  "~/Code/personal/cauce/docs/issues",
-  "~/Code/personal/tyrell/docs/issues"
+  "~/.claude/projects/-<home>-acme-servers/memory",
+  "~/<ruta>/cauce/docs/issues",
+  "~/<ruta>/tyrell/docs/issues"
 ]
 ```
 
