@@ -136,9 +136,12 @@ test('cambiar la identidad o la credencial de gh se bloquea, lleve o no GH_TOKEN
 
 // Aprobar una corrida o una review es la API, nunca un botón: el navegador abre la sesión de quien esté logueado ahí.
 // Lo sostiene el permiso, no este guard, y se comprueba que siga declarado.
-test('el navegador está negado en este repositorio', () => {
+// Son dos navegadores, la extensión de Chrome y el panel integrado de la app, y los dos tienen la sesión de alguien.
+test('los dos navegadores están negados en este repositorio', () => {
   const settings = JSON.parse(require('node:fs').readFileSync(
     path.resolve(__dirname, '..', '..', '.claude', 'settings.json'), 'utf8'))
-  assert.ok(((settings.permissions || {}).deny || []).includes('mcp__claude-in-chrome'),
-    'settings.json tiene que negar mcp__claude-in-chrome')
+  const deny = (settings.permissions || {}).deny || []
+  for (const server of ['mcp__claude-in-chrome', 'mcp__Claude_Browser']) {
+    assert.ok(deny.includes(server), `settings.json tiene que negar ${server}`)
+  }
 })
