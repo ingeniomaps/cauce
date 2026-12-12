@@ -1,6 +1,6 @@
 # Los PR del ciclo de aprendizaje
 
-Se lee entero antes de destrabar, abrir, firmar, declinar o relanzar un PR o una corrida del ciclo de aprendizaje. Salió de `AGENTS.md`, que lo nombra y conserva lo que vale siempre.
+Se lee entero antes de destrabar, abrir, firmar, declinar o relanzar un PR o una corrida del ciclo de aprendizaje.
 
 ## Los PR que abre el ciclo de aprendizaje
 

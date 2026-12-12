@@ -1,6 +1,6 @@
 # Correr un workflow acá
 
-Se lee entero antes de correr `/flow-eval`, `/agent-eval` u otro workflow desde este repositorio. Salió de `AGENTS.md`, que lo nombra y conserva lo que vale siempre.
+Se lee entero antes de correr `/flow-eval`, `/agent-eval` u otro workflow desde este repositorio.
 
 ## Correr un workflow acá
 

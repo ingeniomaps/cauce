@@ -77,8 +77,7 @@ test('un caso resuelto trae el contraste contra lo que enumeró', () => {
 // en rojo, el número medido—, no sólo qué se decidió.
 //
 // Lo que atrapa es la mitad de arriba: que la sección exista y recorra su enumeración no dice que nadie
-// haya ejecutado nada. Un arreglo comprobado a medias —se midió que lo nuevo aparecía y no que lo viejo
-// se hubiera ido— pasó ese contraste, se publicó, y volvió como el caso siguiente.
+// haya ejecutado nada. El arreglo comprobado a medias que eso dejó pasar lo cuenta `docs/agents/casos.md`.
 //
 // Y lo que **no** atrapa hay que decirlo: mide que la palabra esté, no que sea cierta. Igual que el
 // contraste de arriba, la honestidad la sostiene quien cierra. Rige desde 0.75.0 y no antes, por lo
@@ -212,8 +211,8 @@ test('un caso aplazado dice cuándo se reabre', () => {
   assert.deepEqual(unconditional, [], `aplazados que no vuelven solos:\n  ${unconditional.join('\n  ')}`)
 })
 
-// Un caso dice su estado en dos lugares —el frontmatter y el encabezado que se lee primero— y quien
-// cierra toca uno de los dos. Desincronizados, el que miente es el que se lee sin abrir el archivo.
+// Quien cierra un caso suele tocar sólo uno de los dos lugares donde dice su estado; por qué eso miente lo
+// dice `docs/agents/casos.md`.
 test('el estado del frontmatter y el del encabezado dicen lo mismo', () => {
   const disagreements = []
   for (const one of cases()) {

@@ -1,6 +1,6 @@
 # Los casos de `docs/issues/`
 
-Se lee entero antes de revisar, construir o cerrar un caso de `docs/issues/`. Salió de `AGENTS.md`, que lo nombra y conserva lo que vale siempre.
+Se lee entero antes de revisar, construir o cerrar un caso de `docs/issues/`.
 
 ## El recorrido de un caso de `docs/issues/`
 
