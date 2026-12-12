@@ -34,6 +34,16 @@ function fail(message, code = REFUSED) {
   process.exit(code)
 }
 
+// Deja la salida y los errores síncronos también cuando van a un pipe. En Linux ya lo son; en macOS node los escribe
+// asíncronos, y el `process.exit` de `fail` y de los guards descarta lo que quedaba en cola: quien leía `check` por un
+// pipe más lento de lo que se escribía perdía los ✗ del final y el resumen. Lo llama cada punto de entrada antes de
+// escribir nada, porque lo encolado antes no se rescata. Un handle sin `setBlocking` se deja como está.
+function blockingOutput() {
+  for (const stream of [process.stdout, process.stderr]) {
+    if (stream._handle && typeof stream._handle.setBlocking === 'function') stream._handle.setBlocking(true)
+  }
+}
+
 // La fecha de hoy, en un solo lugar: los comandos que la usan tienen que estar mirando el mismo día, y
 // el módulo que calcula vencimientos la recibe en vez de preguntarla. Vive acá desde que la puerta de
 // planning se separó de los comandos que la leen — quedaba en el archivo que se partió, y dejar una copia
@@ -116,4 +126,4 @@ function planningRoot(dir) {
   return root
 }
 
-module.exports = { fail, opsRoot, planningRoot, shellWord, NOW, TODAY, useRoot, USAGE, REFUSED }
+module.exports = { blockingOutput, fail, opsRoot, planningRoot, shellWord, NOW, TODAY, useRoot, USAGE, REFUSED }

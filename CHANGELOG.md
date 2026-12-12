@@ -14,6 +14,15 @@ desde este repositorio no va, porque el que lee no puede actuar sobre eso. Cuand
 unas pocas líneas casi siempre es porque cuenta cómo se descubrió el problema o por qué se eligió el
 diseño — eso vive en el commit y en el código.
 
+## [0.125.2] - 2026-12-12
+
+### Corregido
+
+- **La salida del CLI y de los guards llega entera por un pipe en macOS.** Ahí node escribe asíncrono a un pipe, y
+  el CLI termina con `process.exit`: quien leía `ops check` desde otro programa, más lento de lo que se escribía,
+  perdía las líneas `✗` del final y el resumen, y podía dar por bueno un `check` con errores. No hay nada que hacer
+  en la instancia: el arreglo llega con el `npm ci` del upgrade.
+
 ## [0.125.1] - 2026-12-11
 
 ### Corregido
