@@ -59,7 +59,7 @@ test('un `gh` que no va por `direnv exec .` se bloquea', () => {
     'echo 1 | xargs -n1 gh pr close',
     'echo $(gh api user -q .login)',
     'bash -c "gh pr list"',
-    'direnv exec ../roax gh pr list',
+    'direnv exec ../otro-proyecto gh pr list',
     '/opt/homebrew/bin/gh pr merge 1',
   ]) {
     const done = run(command)
