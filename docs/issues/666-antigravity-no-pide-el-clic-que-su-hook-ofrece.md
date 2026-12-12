@@ -66,6 +66,9 @@ Se decidió que no, por la condición que el propio caso puso: `force_ask` no co
 y en uno de ellos deja pasar lo frenado sin que nadie lo vea. El puente sigue respondiendo `deny`, y lo irreversible se
 confirma con la respuesta al bloqueo.
 
+Esa razón no era cierta: el puente no registraba la respuesta, así que en Antigravity no destrababa nada. Lo arregla
+el caso 706, desde 0.126.0. `deny` sigue siendo lo correcto.
+
 **Fix propuesto, punto 1: medido.** Sonda en `agy` real, primero 1.5.20 y después 1.5.25 (se actualizó durante la
 medición). Un plugin en un workspace desechable con un hook en `PreToolUse` y `PostToolUse` para `run_command`: guarda
 cada payload y devuelve `force_ask`, `ask` o `deny` según una marca en el comando. Cada decisión se repitió pasando el

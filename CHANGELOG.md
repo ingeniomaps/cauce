@@ -18,6 +18,17 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **En Antigravity, lo que pedís o confirmás en el chat pasa** (caso 706). El puente no registraba ningún mensaje de la
+  persona, así que la respuesta a un bloqueo no destrababa nada: un «dale» a un `git clean -fd` frenado, o «subí feat/x
+  a origin», frenaban igual, y la única salida era una línea en `planning/.ops-approval`, que vale hasta que alguien la
+  borre. 0.125.0 decía lo contrario —en las entradas de los casos 658 y 666—, y también el freno de un push, que
+  ofrecía el chat. Ahora el puente registra `lastUserInput` en el primer `PreInvocation` de cada mensaje, medido en
+  `agy` 1.5.29: una continuación del mismo turno no cuenta como mensaje nuevo, y una conversación que no es la raíz,
+  tampoco; sus llamadas se juzgan como las de un subagente, así que desde ahí un push ya no sale ni con su línea en
+  `.ops-approval` ni con `allowPush`, y no corren ni `ops tasks sync` ni los demás que publican el árbol de tareas, salvo `claim`, `done` y `review`. Qué abre `agy` como conversación hija
+  no se midió. Donde no hay a quién preguntarle, el freno de un push lo dice y ya no ofrece el chat. El puente se instala
+  con el runner: hace falta `automation install . antigravity`.
+
 - **Un blanco escapado antes de un `#` ya no esconde el resto del comando** (caso 703). Los guards tomaban `a\ #b`
   como el comienzo de un comentario, y se perdía lo que seguía: `git status a\ #b; git push origin tasks` publicaba
   la rama del árbol de tareas y `ls a\ #b; rm -rf <fuera de las raíces>` borraba afuera, sin freno. Lo mismo pasaba
@@ -507,7 +518,8 @@ diseño — eso vive en el commit y en el código.
   —leer o escribir una credencial, borrar o apagar una prueba, una migración destructiva, un destructivo del shell como
   `git clean -fd` o `docker compose down`, un deploy, un workflow, una release, un PR a otro repositorio, un push o un
   commit a la rama viva, cualquier línea que el agente agregue a `.ops-approval`—: en Claude Code lo confirma la persona
-  con un clic, y en los demás runners y modos con su respuesta al bloqueo, que para lo que publica vale ese turno y
+  con un clic, y en los demás runners y modos con su respuesta al bloqueo —en Antigravity, recién desde 0.126.0 (caso
+  706)—, que para lo que publica vale ese turno y
   para lo demás la sesión. Mergear un PR por su número sigue pasando por orden. Leer una credencial confirmada queda
   concedido el resto de la sesión —el clic, por un `PostToolUse` nuevo, `secrets-granted`—, y escribirla no: antes, el
   «dale» a leerla abría también escribirla. La línea que el agente ofrece dejar en `.ops-approval` para no volver a
@@ -525,6 +537,7 @@ diseño — eso vive en el commit y en el código.
 - **En Antigravity, lo irreversible se sigue confirmando con la respuesta al bloqueo** (caso 666). Se decidió no pedir
   el diálogo con `force_ask`: medido en `agy` 1.5.25, el modo `toolPermission: always-proceed` lo aprueba sin preguntar
   y el hook no ve en qué modo corre, así que ahí dejaría pasar todo lo que hoy frena. `deny` frenó en los tres modos.
+  La respuesta al bloqueo no contaba en Antigravity hasta 0.126.0 (caso 706).
 - **El push a la rama viva se confirma con tu clic o tu sí** (caso 668). «Subí main a origin» frenaba y ni la respuesta
   ni el clic lo destrababan: había que pegar una línea en `.ops-approval` o nombrar la rama en
   `runner.pushToLiveBranches`. Ahora frena una vez, nombrando remoto y repositorio, y pasa con el clic o con tu

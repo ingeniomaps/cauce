@@ -161,7 +161,7 @@ también sólo en Claude Code: corre después de `Bash`, `Edit` y `Write` —en 
 rastro con `via: 'archivo'`.
 
 `prompt` corre sobre el mensaje de la persona —`UserPromptSubmit` en Claude y Codex, `BeforeAgent` en
-Gemini— y no sobre una herramienta, y su shim sale siempre con 0.
+Gemini, el primer `PreInvocation` de cada mensaje en Antigravity— y no sobre una herramienta, y su shim sale siempre con 0.
 
 Registrar el grupo gasta un proceso por herramienta en lugar de cinco, con el mismo orden y la misma
 semántica: el primer guard que bloquea corta la ejecución. Un runner que necesite granularidad fina puede

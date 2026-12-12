@@ -342,11 +342,13 @@ function workMessage(items, input, sure, lives, expanded = new Set()) {
       + 'sí, reintentá el mismo push y pasa; si duda, pregunta o dice que no, no reintentes.'
       + (orderable ? ' A una rama de trabajo también pasa si lo pide nombrando el remoto y la rama, como «subí '
         + 'feat/x a origin».' : '')
-    : 'Lo destraba una persona en el chat: a una rama de trabajo, pidiéndolo con el remoto y la rama.')
+    : held ? 'Lo destraba una persona en el chat: a una rama de trabajo, pidiéndolo con el remoto y la rama.'
+      : 'No hay una persona en esta sesión que lo conteste por el chat.')
   const rewrite = expanded.size
     ? ` Lo que expande el shell no tiene línea que aprobar: sale con su sí, o se reintenta ${WRITTEN}.\n` : ''
   const paste = lines.length
-    ? `\nSi prefiere aprobarlo a mano, que pegue ella tal cual en ${AP.where(input)} estas líneas:\n`
+    ? `\n${held || native ? 'Si prefiere aprobarlo a mano, que pegue' : 'Lo aprueba una persona: que pegue'} ella `
+      + `tal cual en ${AP.where(input)} estas líneas:\n`
       + lines.map((line) => `  ${line}\n`).join('') + rewrite.trimStart()
     : !sure ? ' El comando no deja saber de qué repositorio sale —dos destinos distintos, o uno que el shell expande—, '
         + 'así que no hay línea que aprobar: corré cada push por separado, con la ruta escrita.\n'
