@@ -1,18 +1,19 @@
 ---
 caso: 585
 titulo: una fila sin fecha de gate-known-red sigue contando después de 0.125.0
-estado: aplazado
+estado: abierto
 prioridad: media
 version-detectada: 0.125.0
-reabrir-si: el CHANGELOG abre la 0.126.0
 ---
 
 # 585 — Una fila sin fecha de `gate-known-red` sigue eximiendo el gate después de la versión que lo anunció
 
-**⏸ aplazado** · detectado en 0.125.0 · prioridad **media**: es la segunda mitad de la deprecación del 560, la que borra
+**🔴 abierto** · detectado en 0.125.0 · prioridad **media**: es la segunda mitad de la deprecación del 560, la que borra
 la forma vieja. Sin ella, una exención sin fecha no vence nunca, que es el defecto que el 560 vino a cerrar.
 
-**Aplazado hasta que se abra la 0.126.0, la minor siguiente a 0.125.0.** Un patch no alcanza: el 560 anunció en 0.125.0 que una fila sin fecha deja de
+**Reabierto el 2026-12-13: la 0.126.0 se abrió en el CHANGELOG** con el PR del piso de Node (#1130), y era la
+condición de `reabrir-si`. Lo decidió la persona, para que entre en esa minor. Hasta acá estuvo aplazado hasta que se
+abriera la 0.126.0, la minor siguiente a 0.125.0. Un patch no alcanzaba: el 560 anunció en 0.125.0 que una fila sin fecha deja de
 contar «en la minor siguiente», y lo dice el aviso de `check`. Construirlo antes rompería la promesa del aviso: las
 instancias tienen esta versión entera para ponerle fecha a sus filas. Lo decidió la persona el 2026-11-27, al aceptar
 la recomendación de aplazarlo.

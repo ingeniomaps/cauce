@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 'use strict'
 
+// Antes que cualquier otro módulo: uno que use algo que un Node viejo no tiene fallaría al cargar, antes del control.
+require('../core/node-floor').enforceNodeFloor()
+
 const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
