@@ -88,7 +88,7 @@ test('el verify declarado corre sobre la copia del índice, y un rojo conocido c
   const dir = repo('cauce-verify-propio-copia-', { test: 'node -e 0' }, { verify: 'test -f app.js && exit 4' })
   fs.writeFileSync(path.join(dir, 'suelto.txt'), 'dispara la copia\n')
   assert.throws(() => execute('verify', commit(dir)), (error) => /verify \(exit 4/.test(error.message))
-  fs.writeFileSync(path.join(dir, 'planning', 'gate-known-red'), 'app: verify — roto desde antes\n')
+  fs.writeFileSync(path.join(dir, 'planning', 'gate-known-red'), 'app: verify — roto desde antes · vence 2099-01-01\n')
   assert.doesNotThrow(() => execute('verify', commit(dir)))
 })
 

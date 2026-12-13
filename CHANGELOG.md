@@ -25,6 +25,14 @@ diseño — eso vive en el commit y en el código.
   igual que cuando no hay Node. El piso sigue siendo Node 24: una instancia en 24 o más no nota nada, y una en 22
   tiene que actualizar Node.
 
+### Cambiado
+
+- **Cambio que rompe: una fila de `planning/gate-known-red` sin una fecha que se lea ya no exime su gate** (caso 585).
+  0.125.0 lo anunció: la fila sin `· vence AAAA-MM-DD`, con una fecha que no existe o con el vencimiento en el medio
+  del motivo, ahora no cuenta. `verify` frena ese gate y dice que la fila no tiene fecha, y `check` la marca como
+  error, así que también falla `ops done`, que corre `check` al terminar. Qué hacer: agregale a cada fila
+  `· vence AAAA-MM-DD` al final, o corregí la que tiene, con la fecha en que la vas a volver a decidir.
+
 ## [0.125.2] - 2026-12-12
 
 ### Corregido

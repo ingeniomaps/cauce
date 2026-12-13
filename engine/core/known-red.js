@@ -10,7 +10,8 @@
 //
 // Y por eso vence (caso 560): `· vence AAAA-MM-DD` al final de la línea. Una exención que no vence se pudre, y cuanto
 // más vive, más rojo nuevo esconde. Vencida no cuenta y `verify` la nombra al frenar: renovarla es volver a decidirla.
-// Sin fecha todavía cuenta, y `check` lo avisa: es la forma vieja, que deja de contar en la minor siguiente a 0.125.0.
+// Desde 0.126.0 la fila sin una fecha que se lea tampoco cuenta (caso 585): `check` la marca como error y `verify` la
+// nombra al frenar. 0.125.0 la avisó una versión entera para que cada instancia le pusiera fecha.
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -31,11 +32,16 @@ const isDate = (text) => {
 // `cli/io.js`): `core` no depende de las capas de arriba. El mismo día del vencimiento todavía cuenta.
 function readKnownRed(planning, roots = null, today = '') {
   let text = ''
-  const empty = { entries: [], errors: [], expired: [] }
+  const empty = { entries: [], errors: [], expired: [], undated: [] }
   try { text = fs.readFileSync(path.join(planning, FILE), 'utf8') } catch { return empty }
   const entries = []
   const errors = []
   const expired = []
+  const undated = []
+  const unread = (message, entry) => {
+    errors.push(message)
+    undated.push(entry)
+  }
   text.split('\n').forEach((raw, index) => {
     const line = raw.trim()
     if (!line || line.startsWith('#')) return
@@ -48,19 +54,19 @@ function readKnownRed(planning, roots = null, today = '') {
     const [, root, gate, reason, expires = ''] = match
     if (!GATES.includes(gate)) errors.push(`${at}: el gate «${gate}» no existe; son ${GATES.join(', ')}`)
     else if (roots && !roots.includes(root)) errors.push(`${at}: la raíz «${root}» no está en workspaceRoots`)
-    // Un vencimiento con texto detrás no cierra la línea y quedaba adentro del motivo: se dice, como una fecha mal
-    // escrita.
+    // Un vencimiento con texto detrás no cierra la línea y queda adentro del motivo: tampoco hay una fecha que se lea.
     else if (/·\s*vence\b/i.test(reason)) {
-      errors.push(`${at}: el vencimiento va al final de la línea, «· vence AAAA-MM-DD» y nada después`)
-      entries.push({ root, gate, reason, expires: '' })
+      unread(`${at}: el vencimiento va al final de la línea, «· vence AAAA-MM-DD» y nada después, y sin una fecha `
+        + 'que se lea la línea no cuenta', { root, gate, reason })
     } else if (expires && !isDate(expires)) {
-      // Mal escrita cuenta como sin fecha: una errata no apaga la exención en silencio. `check` la nombra.
-      errors.push(`${at}: «vence ${expires}» no es una fecha`)
-      entries.push({ root, gate, reason, expires: '' })
-    }
-    else (expires && today && expires < today ? expired : entries).push({ root, gate, reason, expires })
+      unread(`${at}: «vence ${expires}» no es una fecha, y sin una fecha que se lea la línea no cuenta`,
+        { root, gate, reason })
+    } else if (!expires) {
+      unread(`${at}: «${root}: ${gate}» no dice cuándo vence, y desde 0.126.0 sin fecha no cuenta; agregá `
+        + '«· vence AAAA-MM-DD» al final', { root, gate, reason })
+    } else (today && expires < today ? expired : entries).push({ root, gate, reason, expires })
   })
-  return { entries, errors, expired }
+  return { entries, errors, expired, undated }
 }
 
 function isKnownRed(entries, root, gate) {

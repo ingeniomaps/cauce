@@ -23,8 +23,9 @@ sobre una copia del índice: lo que mide es lo que se commitea, no tu árbol.
 - **Un rojo que ya estaba** —un lint heredado, una suite rota en otro módulo— se declara en `planning/gate-known-red`,
   una línea por raíz y gate: `<raíz>: <gate> — <motivo> · vence AAAA-MM-DD`. Declarado, ese gate puede fallar y el
   commit pasa; uno sin declarar sigue frenando (desde 0.100.0). Vencida, la línea no cuenta y `verify` la nombra al
-  frenar: renovarla es volver a decidirla (desde 0.125.0). Se declara el gate entero, así que un rojo nuevo dentro de
-  ese gate tampoco frena mientras la línea viva: por eso vence.
+  frenar: renovarla es volver a decidirla (desde 0.125.0). Sin fecha, o con una que no se lee, tampoco cuenta: `check`
+  la marca como error y `verify` la nombra al frenar (desde 0.126.0). Se declara el gate entero, así que un rojo nuevo
+  dentro de ese gate tampoco frena mientras la línea viva: por eso vence.
 - **Apagarlo** es `OPS_SKIP_VERIFY=1` en el entorno del runner, y apaga los gates en todas las raíces hasta que cierres
   la sesión. `ops evidence` se queda sin gates que contrastar. Es lo último, no la forma de acotar.
 

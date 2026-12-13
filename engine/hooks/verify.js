@@ -426,7 +426,8 @@ function verifyGates(root, dir, unapproved, env, input, timeoutMs, tree, hidden 
   // El rojo que la instancia declaró se anota igual y no frena (caso 241); qué se declara, en `core/known-red.js`.
   // El día de la zona que declara esta instancia, y no la del directorio desde donde corre el hook.
   if (ops) useRoot(ops)
-  const declared = ops ? KR.readKnownRed(path.join(ops, 'planning'), null, TODAY()) : { entries: [], expired: [] }
+  const declared = ops ? KR.readKnownRed(path.join(ops, 'planning'), null, TODAY())
+    : { entries: [], expired: [], undated: [] }
   const known = declared.entries
   const config = rootOf(input, dir) || {}
   const gate = (label, program, args) => {
@@ -434,11 +435,13 @@ function verifyGates(root, dir, unapproved, env, input, timeoutMs, tree, hidden 
     const extra = { ...(tree ? { tree } : {}), ...(result.signal ? { signal: result.signal } : {}) }
     EV.record(ops, label, result.status, result.ms, extra)
     if (result.ok || KR.isKnownRed(known, config.name, label)) return
-    const lapsed = declared.expired.find((one) => one.root === config.name && one.gate === label)
+    const mine = (one) => one.root === config.name && one.gate === label
+    const lapsed = declared.expired.find(mine)
     const failed = failure(label, result, timeoutMs)
-    if (lapsed) {
-      const said = failed.line ? `; ${failed.line}` : ''
-      failed.line = `${label} estaba declarado en rojo hasta el ${lapsed.expires}${said}`
+    const said = failed.line ? `; ${failed.line}` : ''
+    if (lapsed) failed.line = `${label} estaba declarado en rojo hasta el ${lapsed.expires}${said}`
+    else if (declared.undated.some(mine)) {
+      failed.line = `${label} está declarado en rojo sin una fecha de vencimiento que se lea, y así no cuenta${said}`
     }
     failures.push(failed)
   }
