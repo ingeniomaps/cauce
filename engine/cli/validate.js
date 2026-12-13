@@ -141,10 +141,6 @@ function check(dir, cli) {
           for (const one of red.entries) {
             warnings.push(`planning/${KR.FILE}: ${one.root} ${one.gate} está en rojo declarado y no frena el `
               + `commit (${one.reason})`)
-            if (!one.expires) {
-              warnings.push(`planning/${KR.FILE}: ${one.root} ${one.gate} no dice cuándo vence; agregá «· vence `
-                + 'AAAA-MM-DD» al final: sin fecha deja de contar en la minor siguiente a 0.125.0')
-            }
           }
           for (const one of red.expired) {
             warnings.push(`planning/${KR.FILE}: ${one.root} ${one.gate} venció el ${one.expires} y vuelve a frenar `
