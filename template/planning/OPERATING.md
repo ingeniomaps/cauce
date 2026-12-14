@@ -245,8 +245,8 @@ decidió, en `docs/issues/` del repositorio de Cauce, que no viaja en el paquete
 - `decisions:` en `done/` no acepta los rótulos de R14 (`Verificado:`…): se escribe `[fuente: …]` o `[supuesto: …]`
   (caso 401).
 - No hay historia cancelada (`[~]`): no abre historia, `check` lo avisa, y se saca a las notas de la épica (caso 519).
-- `LESSONS.md` no se fusiona por unión: si dos líneas anotaron una lección, la tabla choca al juntarlas y se resuelve a
-  mano, quedándose con las filas de las dos (caso 347).
+- `LESSONS.md` no se fusiona por unión, y el choque se resuelve a mano como dice `delivery/teamwork.md`, «Varios
+  agentes en una misma máquina» (caso 347).
 - El tope de entradas que un recorrido escribe en el INBOX es fijo, tres, y lo que no entra queda en el informe del
   recorrido. El aviso de tamaño sí se configura, con `inbox.warnLines` (caso 101).
 - No hay un `INDEX.md` ni un comando que lo arme: el mapa vive en «Mapa real» de `organization/workspace.md` y en la columna «Dónde

@@ -187,6 +187,9 @@ diseño — eso vive en el commit y en el código.
   remite ahí. El guard no cambia.
   En el mismo documento, las entradas de «Lo que Cauce no cubre» sobre `.ops-approval` y sobre leer un secreto dicen
   sólo su límite y remiten a «Cuando un guard te frena con razón», que explica cómo se escribe la línea.
+  Y en otros cuatro documentos del molde, lo que se decía dos veces queda en un lugar y el otro remite: en
+  `delivery/teamwork.md`, revisar desde otra máquina (va a `tasks.md`) y los recursos por agente; en `done/README.md`,
+  qué guarda `critique:`; en `BACKLOG.md`, lo opcional de una línea; en `OPERATING.md`, el choque de `LESSONS.md`.
 
 - **`cauce-learning.yml` arma bien el aviso de archivos de más en un `paste` de BSD.** Llamaba a `paste -sd ' '` sin
   archivo, que el `paste` de macOS rechaza; ahora lleva `-`, que funciona igual en GNU. En GitHub Actions corre en

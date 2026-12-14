@@ -28,9 +28,8 @@ runners/<nombre>/
 └── artefactos propios              comandos, skills, reglas, puentes (si aplica)
 ```
 
-Adaptadores incluidos: `claude`, `codex`, `antigravity` y `gemini`. Antigravity es la opción Google
-recomendada para cuentas individuales y proyectos nuevos; Gemini se conserva para Enterprise, Google
-Cloud y autenticación mediante API keys.
+Adaptadores incluidos: `claude`, `codex`, `antigravity` y `gemini`. Cuándo conviene Antigravity y cuándo Gemini lo
+dice `template/automatization/README.md`, que es el que lee la instancia.
 
 Se instalan explícitamente —crear el proyecto no toca la configuración activa del usuario— y se
 comprueban sin autenticar:

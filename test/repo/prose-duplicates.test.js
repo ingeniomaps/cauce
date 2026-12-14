@@ -62,9 +62,16 @@ function corpus() {
 const KINDS = {
   form: 'Salen de una misma plantilla a propósito: el archivo de instrucciones de cada runner, que cada uno lee '
     + 'solo; las reglas de negocio del sistema; la plantilla de épica con su README; el enlace al formulario de '
-    + 'issues.',
+    + 'issues; el aviso «Camino recomendado» de los documentos de entrega; las líneas de ejemplo del backlog.',
   summary: '`AGENTS.md` se carga en cada sesión y resume lo que vale aunque no se abra el procedimiento de '
-    + '`docs/agents/`; `CONTRIBUTING.md` es la entrada de quien contribuye y repite las convenciones que le tocan.',
+    + '`docs/agents/`; `CONTRIBUTING.md` es la entrada de quien contribuye y repite las convenciones que le tocan. '
+    + 'En el molde, lo que una instancia carga en cada agente —`AGENTS.md`, `PROTOCOL.md`— y los índices '
+    + '—`rules/README.md`— resumen lo que otro documento explica entero, y lo nombran; el `README.md` del paquete es '
+    + 'la entrada de quien lo instala y resume lo que el molde explica.',
+  decision: 'Un ADR registra lo que se decidió y por qué, y la guía viva lo explica para usarlo. El ADR no se '
+    + 'reescribe cuando la guía cambia: coinciden en la decisión, no en el texto que sigue.',
+  carried: 'Una regla que se carga en cada agente lleva a propósito lo esencial de otra que se abre sólo cuando hace '
+    + 'falta, y lo declara: R9 con R29, y R17 con el criterio de R7.',
   audiences: 'Un documento y un comentario para dos lectores: el documento le dice a quien usa Cauce qué garantiza, '
     + 'y el comentario le dice a quien lo mantiene por qué el código lo cumple así.',
   pending: 'Una copia que viaja a las instancias, o que salió de un plan, sin decidir cuál texto queda: caso 703.',

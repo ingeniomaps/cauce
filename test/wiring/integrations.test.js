@@ -355,13 +355,13 @@ El operador recibe una alerta observable.
   assert.equal(plan.wouldWrite, 0)
 })
 
-// El README declara el contrato que cumple un adaptador, y es lo que lee quien escribe el segundo. Con
+// El README del molde declara el contrato que cumple un adaptador, y es lo que lee quien escribe el segundo. Con
 // la firma vieja decía `validateConfig(config, errors, warnings)`: el tercer parámetro no existía ni se
 // pasaba, así que ese adaptador habría creído poder emitir advertencias y nadie lo habría notado —nada
 // falla cuando se ignora un argumento—. Se contrasta contra la declaración real del único que hay.
 test('el README de integraciones declara las firmas que el adaptador tiene', () => {
   const rootDir = path.resolve(__dirname, '..', '..')
-  const readme = fs.readFileSync(path.join(rootDir, 'integrations', 'README.md'), 'utf8')
+  const readme = fs.readFileSync(path.join(rootDir, 'template', 'integrations', 'README.md'), 'utf8')
   const sourceText = fs.readFileSync(path.join(rootDir, 'engine', 'integrations', 'providers', 'jira.js'), 'utf8')
 
   for (const label of ['validateConfig', 'fetchItems', 'normalizeFixture']) {
