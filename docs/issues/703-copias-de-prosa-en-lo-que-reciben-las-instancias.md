@@ -29,9 +29,7 @@ Las más grandes:
 - **`automatization/AGENTS.md` y `template/automatization/AGENTS.md`**: ya se arregló (ver «Avance»).
 - **Dentro de `template/planning/OPERATING.md`**, desde el caso 704: lo que se mudó de `AGENTS.md` repetía lo que la
   guía ya decía en «Lo que Cauce no cubre» y en «Aprobar por el chat». Ya se arregló (ver «Avance»).
-- Documentos del molde que se repiten entre sí: `PROTOCOL.md` con `delivery/teamwork.md`, con `done/README.md` y con
-  el ADR OPS-006; `delivery/tasks.md` con `teamwork.md`; las reglas de `rules/system/` entre ellas y con
-  `rules/README.md`.
+- Documentos del molde que se repiten entre sí: ya se resolvieron, arreglados o reclasificados (ver «Avance»).
 
 ## Reproducción
 
@@ -92,6 +90,25 @@ procedimientos de `docs/agents/`) se aceptaron con su razón. Esto es lo que que
   entradas del registro de duplicados (13 pares y 30 lugares) salieron porque ya no comparten nada. Lo fija
   `test/wiring/wiring.test.js`, «las reglas de automatization nombran rutas que existen…», en rojo contra cada uno de
   los dos archivos anteriores; la puerta de duplicados, sin entrada, frena una copia nueva.
+- **2026-12-14, los grupos chicos.** Eran 22, fuera del plan `large-teams.md`. Se leyó cada par en su lugar y cada
+  uno tuvo uno de dos destinos.
+
+  Se arreglaron los que eran copia sin razón y con un texto claramente oficial: los README del toolkit de
+  `automatization/runners/` e `integrations/` remiten a los del molde (y el de integraciones atribuye a Jira
+  `maxPages`, `timeoutMs` y `fetchImpl`, que el contrato no exige: el núcleo llama a `fetchItems` sin `options`);
+  `teamwork.md` remite a `tasks.md` para revisar desde otra máquina y a su propia sección para los recursos por
+  agente; `done/README.md`, `BACKLOG.md` y la entrada de `LESSONS.md` en `OPERATING.md` remiten a quien lo explica.
+  Diez entradas salieron del registro, una de rebote (`runners/README.md` con el de gemini).
+
+  Se reclasificaron los que son copia a propósito, con dos clases nuevas en `prose-duplicates.test.js`: `decision`,
+  un ADR (OPS-002, OPS-006, OPS-007) que registra la decisión que una guía viva explica y no se reescribe con ella; y
+  `carried`, una regla que se carga en cada agente y lleva lo esencial de otra que lo declara —R9 con R29, R17 con
+  R7—. `summary` y `form` se ampliaron para lo que `AGENTS.md`, `PROTOCOL.md` y `rules/README.md` resumen
+  nombrando al documento entero, el `README.md` del paquete, el aviso «Camino recomendado» y los ejemplos del
+  backlog. El `README.md` raíz no se tocó: cambiarlo obliga a repetir la corrida a ciegas antes de publicar.
+
+  Quedan pendientes sólo las 27 entradas del plan `large-teams.md`. Devolver `teamwork.md` o el README de
+  integraciones a su texto anterior pone la puerta en rojo.
 
 ## Relacionados
 
