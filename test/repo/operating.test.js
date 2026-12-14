@@ -105,3 +105,17 @@ test('qué PR deja pasar el chat se dice una vez, en «Aprobar por el chat», co
   assert.ok(chat.includes(rule), 'la regla no está en «Aprobar por el chat»')
   assert.match(chat, /aviso del runner/)
 })
+
+// Lo que un límite de `.ops-approval` necesita explicar ya lo explica la guía de bloqueos: la entrada dice el límite y
+// remite, en vez de contar otra vez cómo se escribe la línea (caso 703).
+test('los límites de `.ops-approval` remiten a la guía de bloqueos en vez de repetirla', () => {
+  const limits = section('Lo que Cauce no cubre').split('\n- ').slice(1)
+  for (const head of ['**`.ops-approval`**', '**Leer un secreto**']) {
+    const entry = limits.find((one) => one.startsWith(head))
+    assert.ok(entry, `no está la entrada ${head}`)
+    const flat = entry.replace(/\s+/g, ' ')
+    assert.ok(flat.includes('«Cuando un guard te frena con razón»'), `${head} no remite a la guía`)
+  }
+  const branches = fs.readFileSync(path.join(ROOT, 'template', 'planning', 'delivery', 'branches.md'), 'utf8')
+  assert.match(branches, /Reescribir historia publicada[^.]*\(R10\)/)
+})

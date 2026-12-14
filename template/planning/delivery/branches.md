@@ -64,7 +64,7 @@ habilitar, y `runner.allowPush` en `ops.config.json` es la autorización que R10
 conteste —un rol lanzado, un recorrido, CI— o si publica todas las ramas o borra la viva. Ahí sigue haciendo falta la
 llave o la línea en `.ops-approval`. Un subagente no publica con ningún permiso —salvo `ops claim`, `ops done` y `ops review` en el árbol de tareas, que publican por el canal de la clave `tasks` (R10)—. Sin la llave, pasa el push
 que la persona pide en el chat nombrando el remoto y la rama, o el que ella confirma cuando se frena.
-Reescribir historia publicada no entra en el trato: un `push --force` se frena con la llave prendida o
+Reescribir historia publicada no entra en el trato (R10): un `push --force` se frena con la llave prendida o
 apagada.
 
 **La rama viva es la rama por defecto del remoto**, la que git anota como `origin/HEAD`; `main` y `master`

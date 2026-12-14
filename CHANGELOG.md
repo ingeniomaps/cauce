@@ -179,6 +179,8 @@ diseño — eso vive en el commit y en el código.
   por el chat», que deja «cualquiera». Las dos eran ciertas y ninguna decía que un aviso del runner corta la orden:
   después de uno pasa sólo el PR que nombraste. La regla queda entera en «Aprobar por el chat», y el párrafo de arriba
   remite ahí. El guard no cambia.
+  En el mismo documento, las entradas de «Lo que Cauce no cubre» sobre `.ops-approval` y sobre leer un secreto dicen
+  sólo su límite y remiten a «Cuando un guard te frena con razón», que explica cómo se escribe la línea.
 
 - **`cauce-learning.yml` arma bien el aviso de archivos de más en un `paste` de BSD.** Llamaba a `paste -sd ' '` sin
   archivo, que el `paste` de macOS rechaza; ahora lleva `-`, que funciona igual en GNU. En GitHub Actions corre en
