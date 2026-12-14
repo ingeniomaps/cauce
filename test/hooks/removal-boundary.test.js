@@ -214,7 +214,8 @@ test('lo que se borra adentro, en el temporal o sin poder saber dónde sigue pas
     'rm -rf "$DIR/sub"', 'cd "$DIR" && rm -rf node_modules', 'cd $(mktemp -d) && rm -rf sub', 'rm -rf ~/$CACHE/viejo',
     // Una redirección no es un destino del borrado.
     'rm -f service/a.js 2>/dev/null', 'rm -rf service/src 2> /dev/null || true', 'rm -f service/x > /dev/null 2>&1',
-    'cd / && rm -f tmp/x 2> /dev/null',
+    // El temporal se calcula: es `tmp` en Linux, y en macOS `/tmp` no es el temporal del sistema.
+    `cd / && rm -f ${path.relative('/', os.tmpdir())}/x 2> /dev/null`,
     // Lo que va entre comillas como argumento de otro comando es un dato, no un borrado de acá.
     `git commit -m "fix: stop the guard; rm -rf ${OUT} is now refused"`, `echo "limpio; rm -rf ${OUT}"`,
     'docker exec app sh -c "cd /app && rm -rf /app/cache"', 'ssh host "systemctl stop x; rm -rf /var/www/old"',

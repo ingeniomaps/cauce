@@ -229,6 +229,8 @@ test('destructive juzga un rm después de un cd solo en la carpeta personal', ()
   const root = tempRoot('ops-hook-cd-solo-')
   blocked('destructive', { cwd: root, tool_input: { command: 'cd && rm -rf .' } }, /se lleva la carpeta personal/)
   // Y con una redirección el `cd` se sigue igual: sin seguirlo, `rm -rf home` se juzgaba en el directorio de antes.
-  blocked('destructive', { cwd: root, tool_input: { command: 'cd / 2>/dev/null && rm -rf home' } },
+  // La carpeta que contiene a la personal se calcula: es `home` en Linux y `Users` en macOS.
+  const above = path.relative('/', path.dirname(os.homedir()))
+  blocked('destructive', { cwd: root, tool_input: { command: `cd / 2>/dev/null && rm -rf ${above}` } },
     /se lleva la carpeta personal/)
 })
