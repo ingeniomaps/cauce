@@ -295,7 +295,7 @@ test('los rangos que declara el README de reglas son los que hay', () => {
   // Y ningún archivo del sistema queda sin declarar.
   const files = fs.readdirSync(path.join(rules, 'system')).filter((name) => name.endsWith('.md'))
   assert.equal(declared.length, files.length, 'cada archivo del sistema tiene su línea')
-  assert.equal(covered.size, 29, 'las veintinueve reglas están declaradas en alguna línea')
+  assert.equal(covered.size, 30, 'las treinta reglas están declaradas en alguna línea')
 })
 
 // La misma lección que la plantilla de épica: lo que se copia no puede traer algo que haya que borrar

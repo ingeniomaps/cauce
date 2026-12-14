@@ -50,7 +50,7 @@ test('un caso resuelto declara en qué versión se cerró', () => {
 // los cierres de 083, 084, 085 y 087 recorren su enumeración entera en la segunda forma y daban cero ítems.
 const ITEM = /^- |^\*\*.+?\*\*\s+—/gm
 
-// Lo que R15 (`conduct.md`) dice de la enumeración que escribió la propia unidad de trabajo, en la parte
+// Lo que R30 (`closing.md`) dice de la enumeración que escribió la propia unidad de trabajo, en la parte
 // que se puede mecanizar.
 //
 // Esto no comprueba que el cierre sea honesto —eso lo lee quien revisa— y sí que exista, que es lo
