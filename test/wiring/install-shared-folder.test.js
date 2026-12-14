@@ -5,7 +5,7 @@
 // Vivía con las líneas de trabajo porque una línea tenía su propia carpeta de sesión; desde el caso 394 no la
 // tiene, y lo que queda es de la instalación.
 
-const { tempRoot, run, linkEngine } = require('../support/environment')
+const { tempRoot, run, linkEngine, QUIET_GIT } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -21,7 +21,7 @@ function instance(name) {
   const target = path.join(base, 'ops')
   assert.equal(run(['init', target, '--name', 'Lineas', '--mode', 'sidecar']).status, 0)
   linkEngine(target)
-  const git = (...args) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args],
+  const git = (...args) => spawnSync('git', [...QUIET_GIT, ...args],
     { cwd: target, encoding: 'utf8' })
   if (!fs.existsSync(path.join(target, '.git'))) git('init', '-q', '-b', 'main')
   assert.equal(run(['automation', 'install', target, 'claude']).status, 0)
@@ -74,7 +74,7 @@ function embedded(name, runner = 'claude', { committed = false } = {}) {
   const repo = path.join(tempRoot(name), 'prod')
   fs.mkdirSync(path.join(repo, 'src'), { recursive: true })
   fs.writeFileSync(path.join(repo, 'src', 'a.js'), 'module.exports = 1\n')
-  const git = (...args) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args],
+  const git = (...args) => spawnSync('git', [...QUIET_GIT, ...args],
     { cwd: repo, encoding: 'utf8' })
   git('init', '-q', '-b', 'main')
   assert.equal(run(['init', repo, '--name', 'Embebida', '--mode', 'embedded', '--force']).status, 0)

@@ -41,11 +41,15 @@ function listed(repo) {
 }
 
 // Si el destino está en un tmpfs, que vive en la memoria: ahí el tope es además un cuarto de la memoria disponible.
-// Se lee de `/proc`, que es de Linux; en otro sistema queda sólo el tope fijo.
-function tmpfsLimit(dir) {
+// Se lee de `/proc`, que es de Linux; en otro sistema queda sólo el tope fijo. `proc` se recibe para que la prueba
+// le dé uno armado y el cálculo se ejerza también donde no hay `/proc`.
+function tmpfsLimit(dir, proc = '/proc') {
   let mounts = ''
   let meminfo = ''
-  try { mounts = fs.readFileSync('/proc/mounts', 'utf8'); meminfo = fs.readFileSync('/proc/meminfo', 'utf8') } catch {
+  try {
+    mounts = fs.readFileSync(path.join(proc, 'mounts'), 'utf8')
+    meminfo = fs.readFileSync(path.join(proc, 'meminfo'), 'utf8')
+  } catch {
     return Infinity
   }
   const real = (() => { try { return fs.realpathSync(dir) } catch { return dir } })()
@@ -184,4 +188,4 @@ function copy(given, target, cli) {
     + '`git init` adentro de la copia.' + SWEEP_HINT(dest))
 }
 
-module.exports = { copy, listed }
+module.exports = { copy, listed, tmpfsLimit }

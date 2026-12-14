@@ -28,7 +28,12 @@ delete process.env.CLAUDE_CONFIG_DIR
 // `cauce-drift-<sesión>`, y una prueba que creaba `cauce-drift-XXXXXX` podía ocupar ese nombre: el
 // guard lo encontraba, daba la sesión por avisada y dejaba de bloquear sin que nada fallara. Un nivel
 // de anidamiento vuelve imposible el choque, que es mejor que acordarse de no repetir un prefijo.
-const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), `cauce-test-${process.pid}-`))
+//
+// Por su ruta real, porque en macOS el temporal (`/var/folders/…`) y `/var/tmp` cuelgan de un enlace,
+// `/var` → `/private/var`, y git y el motor devuelven la ruta real: una prueba que compara la ruta que
+// armó con la que le contestan fallaba ahí y pasaba en Linux, donde no hay enlace. Eran 60 de las 64
+// fallas de la puerta local en una Mac.
+const ROOT = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `cauce-test-${process.pid}-`)))
 
 process.on('exit', () => fs.rmSync(ROOT, { recursive: true, force: true }))
 
@@ -72,7 +77,7 @@ function tempRoot(name) {
 // único que hacía falta —no ser `os.tmpdir()`— sin quedar en ninguna ruta que a alguien le importe (caso 080).
 const OUTSIDE_BASE = '/var/tmp'
 fs.mkdirSync(OUTSIDE_BASE, { recursive: true })
-const OUTSIDE = fs.mkdtempSync(path.join(OUTSIDE_BASE, `cauce-test-${process.pid}-`))
+const OUTSIDE = fs.realpathSync(fs.mkdtempSync(path.join(OUTSIDE_BASE, `cauce-test-${process.pid}-`)))
 
 process.on('exit', () => fs.rmSync(OUTSIDE, { recursive: true, force: true }))
 
@@ -101,8 +106,11 @@ function undeletable(target, roots) {
 }
 
 // Las raíces desechables de esta suite. Ninguna es un árbol de trabajo: el temporal del sistema, el
-// scratch de `/var/tmp` y el banco que se recrea en cada corrida.
-const DISPOSABLE = [os.tmpdir(), OUTSIDE, path.join(path.resolve(__dirname, '..', '..'), '.cauce-eval')]
+// scratch de `/var/tmp` y el banco que se recrea en cada corrida. El temporal va también por su ruta real,
+// que en macOS es otra cadena y la misma carpeta.
+const DISPOSABLE = [
+  os.tmpdir(), fs.realpathSync(os.tmpdir()), OUTSIDE, path.join(path.resolve(__dirname, '..', '..'), '.cauce-eval'),
+]
 
 // Y el borrado, que es la otra mitad y no decide nada.
 function discard(target) {
@@ -110,6 +118,11 @@ function discard(target) {
   if (refusal) throw new Error(refusal)
   fs.rmSync(path.resolve(target), { recursive: true, force: true })
 }
+
+// La identidad de git de las pruebas que arman una instancia, sin el mantenimiento automático: `git commit` lo lanza
+// suelto y reempaqueta el repositorio mientras la prueba lo clona, y en macOS el clon salía cortado. Es el mismo
+// escritor de fondo que rompía el borrado del banco en `engine/cli/bench.js`, `seal`.
+const QUIET_GIT = ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'maintenance.auto=false']
 
 const CLI = path.resolve(__dirname, '..', '..', 'engine', 'cli', 'ops.js')
 
@@ -286,6 +299,6 @@ module.exports = {
   wipPath,
   writeWip,
   MIN_ROLES, opsConfig, filesBelow, tempRoot, outsideTempRoot, undeletable, discard, CLI, run,
-  linkEngine, linkEngineAbove, installedProject, inRepo, sourceFiles,
+  linkEngine, linkEngineAbove, installedProject, inRepo, sourceFiles, QUIET_GIT,
   workflow, workflowStep, workflowCommand,
 }
