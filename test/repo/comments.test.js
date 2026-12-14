@@ -16,6 +16,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { inRepo, sourceFiles } = require('../support/environment')
+const { similarWords, sequenceWords, jaccard, commentBlocks } = require('../support/duplicates')
 
 // Un comentario cortado a la mitad no se detecta releyendo: se lee entero y quien lo escribió ya lo da
 // por bueno. Los splits de archivo del 22 de agosto dejaron siete así —la mitad de una oración en
@@ -235,20 +236,12 @@ test('ninguna razón está escrita en dos lugares sin decir por qué', () => {
   const blocks = []
   for (const file of sourceFiles()) {
     const name = path.relative(root, file)
-    const mark = file.endsWith('.sh') ? /^\s*#(?!!)/ : /^\s*\/\//
-    const lines = fs.readFileSync(file, 'utf8').split('\n')
-    let i = 0
-    while (i < lines.length) {
-      if (!mark.test(lines[i])) { i += 1; continue }
-      const start = i
-      const body = []
-      while (i < lines.length && mark.test(lines[i])) { body.push(lines[i].replace(mark, '').trim()); i += 1 }
+    for (const { line, paragraphs } of commentBlocks(file)) {
       // Se compara párrafo por párrafo y no bloque entero: un encabezado largo diluye la copia que lleva
       // adentro, y fue así como varias transcripciones pasaron por debajo del umbral.
-      for (const paragraph of body.join(' ').split(/\s{2,}/)) {
-        const words = paragraph.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-          .match(/[a-z`][a-z`./_-]{4,}/g) || []
-        if (words.length >= 8) blocks.push({ name, line: start + 1, words: new Set(words) })
+      for (const paragraph of paragraphs) {
+        const words = similarWords(paragraph)
+        if (words.length >= 8) blocks.push({ name, line, words: new Set(words) })
       }
     }
   }
@@ -257,9 +250,7 @@ test('ninguna razón está escrita en dos lugares sin decir por qué', () => {
     for (let b = a + 1; b < blocks.length; b += 1) {
       const one = blocks[a]
       const other = blocks[b]
-      let shared = 0
-      for (const word of one.words) if (other.words.has(word)) shared += 1
-      if (shared / (one.words.size + other.words.size - shared) <= SIMILAR) continue
+      if (jaccard(one.words, other.words) <= SIMILAR) continue
       const key = [one.name, other.name].sort().join('::')
       found[key] = found[key] || []
       found[key].push(`${one.name}:${one.line} ↔ ${other.name}:${other.line}`)
@@ -294,27 +285,13 @@ const ACCEPTED_SEQUENCES = {
 // Los shims salen de una misma plantilla y su línea repetida es la forma: reescritos por separado divergirían.
 const SHIM = /^automatization\/hooks\/guard-[\w-]+\.sh:\d+$/
 
-function commentRuns(file) {
-  const mark = file.endsWith('.sh') ? /^\s*#(?!!)/ : /^\s*\/\//
-  const lines = fs.readFileSync(file, 'utf8').split('\n')
-  const runs = []
-  for (let i = 0; i < lines.length; i += 1) {
-    if (!mark.test(lines[i])) continue
-    const start = i
-    const body = []
-    while (i < lines.length && mark.test(lines[i])) { body.push(lines[i].replace(mark, '').trim()); i += 1 }
-    runs.push({ line: start + 1, words: body.join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-      .match(/[a-z0-9`]+/g) || [] })
-  }
-  return runs
-}
-
 test('ningún comentario repite doce palabras seguidas de otro sin decir por qué', () => {
   const root = path.resolve(__dirname, '..', '..')
   const where = new Map()
   for (const file of sourceFiles()) {
     const name = path.relative(root, file)
-    for (const { line, words } of commentRuns(file)) {
+    for (const { line, text } of commentBlocks(file)) {
+      const words = sequenceWords(text)
       for (let at = 0; at + SEQUENCE <= words.length; at += 1) {
         const key = words.slice(at, at + SEQUENCE).join(' ')
         if (!where.has(key)) where.set(key, new Set())

@@ -166,7 +166,11 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   había 127. Lo que sigue sin verse es la copia reescrita con otras palabras por debajo de 0.35 y el
   comentario que repite el nombre que tiene al lado, que está en otro idioma y ninguna comparación lo va a
   ver. Para mirar lo que la puerta deja pasar alcanza con reusar el tokenizador de esa prueba con
-  el umbral en 0.22: lo propio no debería aparecer por encima de lo preexistente.
+  el umbral en 0.22: lo propio no debería aparecer por encima de lo preexistente. El tokenizador vive en
+  `test/support/duplicates.js` y lo usa también la puerta del markdown, `test/repo/prose-duplicates.test.js`,
+  que desde el 2026-12-13 compara el markdown propio entre sí y con los comentarios. Entró como trinquete: lo que
+  había quedó en `prose-duplicates-baseline.json` con una clase que lo explica, y las copias que viajan a las
+  instancias esperan en el caso 703 a que alguien decida cuál texto queda. Arreglar una baja su conteo ahí.
 - El CLI se invoca con `node engine/cli/ops.js` o `npm run ops -- <comando>`; `make help` lista los
   atajos frecuentes.
 - **En `main` no se trabaja.** El ruleset del repositorio exige pull request y dos status checks, y el
