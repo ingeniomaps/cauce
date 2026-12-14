@@ -105,9 +105,13 @@ test('en sidecar, un push de la instancia a la rama del árbol frena; a su rama,
   }
   // Caso 692: lo que el shell expande puede ser la rama o el remoto del árbol, y se sale escribiendo la rama.
   for (const command of ['git push origin $B', 'git push -u origin "$(git branch --show-current)"', 'git push $R tasks',
-    'git push origin ${B:-tasks}', 'git push origin {feat/x,tasks}']) {
+    'git push origin ${B:-tasks}', 'git push origin {feat/x,tasks}',
+    // Caso 729: lee las palabras sin comillas, así que lo escapado frena de más, como decidió el 698 y dice el
+    // CHANGELOG.
+    'git push origin \\{a,b\\}', "git push origin 'feat/$x'", 'git push origin \\$x', "git push origin '{a,b}'"]) {
     blocked('tree-publish', shell(ops, command), /Escribí la rama tal cual/)
   }
+  passes(shell(ops, 'git push origin \\(a\\)'))
   for (const command of ['git push origin main', 'git commit -m producto', 'git push otro tasks',
     'git push https://example.com/otro.git tasks', 'git push -o ci --all otro',
     'git push -ou ci origin tasks', 'git push --re ci origin tasks', 'git push otro $B',
