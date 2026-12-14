@@ -26,9 +26,7 @@ Las más grandes:
 - **`docs/plans/large-teams.md` y `template/planning/delivery/tasks.md`**: 4 pares de párrafos y 28 lugares con doce palabras
   repetidas. El plan
   se transcribió al documento que leen las instancias, y el plan sigue cambiando por su lado.
-- **`automatization/AGENTS.md` y `template/automatization/AGENTS.md`**: el mismo documento para dos públicos, el que
-  mantiene Cauce y el que recibe la instancia. Ya se separaron: la tabla de rutas y la lista de campos del manifest
-  dicen cosas distintas en cada uno.
+- **`automatization/AGENTS.md` y `template/automatization/AGENTS.md`**: ya se arregló (ver «Avance»).
 - **Dentro de `template/planning/OPERATING.md`**, desde el caso 704: lo que se mudó de `AGENTS.md` repetía lo que la
   guía ya decía en «Lo que Cauce no cubre» y en «Aprobar por el chat». Ya se arregló (ver «Avance»).
 - Documentos del molde que se repiten entre sí: `PROTOCOL.md` con `delivery/teamwork.md`, con `done/README.md` y con
@@ -55,8 +53,8 @@ probable es que el documento del molde mande, porque es lo que se entrega, y que
 ## Tradeoffs
 
 - Cada arreglo cambia un documento que las instancias reciben, y va al CHANGELOG como cualquier cambio del molde.
-- El par de los dos `automatization/AGENTS.md` puede pedir un solo documento con una sección por público, en vez de
-  dos documentos.
+- El par de los dos `automatization/AGENTS.md` podía pedir un solo documento con una sección por público. Quedaron
+  dos, porque la instancia no tiene casi nada de lo que describe el del toolkit (ver «Avance»).
 
 ## Contexto de descubrimiento
 
@@ -84,6 +82,16 @@ procedimientos de `docs/agents/`) se aceptaron con su razón. Esto es lo que que
   la regla dueña. En `branches.md` la oración queda y nombra R10; el catálogo de límites también se queda, porque es
   la lista de lo que se frena siempre. Lo fija `test/repo/operating.test.js`, «los límites de `.ops-approval` remiten a
   la guía…», en rojo contra los dos textos anteriores.
+- **2026-12-14, los dos `automatization/AGENTS.md`.** No eran el mismo documento para dos públicos sino uno solo
+  recortado: el del molde describía `runners/`, `workflows/` y `shared/`, que la `automatization/` de una instancia
+  no recibe (`RETIRED_SHARED` en `engine/core/ownership.js`; tiene sólo `AGENTS.md`, `README.md` y `hooks/`),
+  explicaba cómo agregar un runner y mandaba a correr `test/hooks.test.js`, `test/runners.test.js` y
+  `test/workflows.test.js`, que no existen. El del toolkit apuntaba además a `../planning/PROTOCOL.md`, que acá no
+  existe. Decidió la persona: el del toolkit queda completo, con las rutas corregidas y la autorización en R10, y dice
+  que la instancia recibe otro documento; el del molde se reescribió corto, con lo que la instancia tiene. Las dos
+  entradas del registro de duplicados (13 pares y 30 lugares) salieron porque ya no comparten nada. Lo fija
+  `test/wiring/wiring.test.js`, «las reglas de automatization nombran rutas que existen…», en rojo contra cada uno de
+  los dos archivos anteriores; la puerta de duplicados, sin entrada, frena una copia nueva.
 
 ## Relacionados
 

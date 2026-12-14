@@ -1,15 +1,19 @@
 # automatization/ — reglas del wiring de agentes
 
-Este archivo gobierna cualquier cambio dentro de `automatization/`. La constitución general del proyecto
-está en `../AGENTS.md`; la especificación del proceso está en `../planning/PROTOCOL.md`. Este directorio
+Este archivo gobierna cualquier cambio dentro de `automatization/` del toolkit. Las reglas del repositorio están en
+`../AGENTS.md`; la especificación del proceso, en `../template/planning/PROTOCOL.md`. Este directorio
 implementa y conecta ese proceso con runners concretos: no redefine producto, prioridades ni estado.
+
+Una instancia no recibe este archivo sino `../template/automatization/AGENTS.md`, que es otro documento: su
+`automatization/` tiene sólo `hooks/`, y los runners, los workflows y `shared/` le llegan con el paquete. Lo que
+cambia acá no se copia allá; lo que una instancia tiene que saber se escribe allá.
 
 ## Mapa y fuentes de verdad
 
 | Ruta | Responsabilidad | Fuente canónica |
 |---|---|---|
 | `hooks/` | Entradas ejecutables estables para los guards. | La lógica vive una sola vez en `engine/hooks/run.js`, que llega con la dependencia. |
-| `workflows/` | Recorridos portables de build e integraciones. | Las fases y gates pertenecen a `../planning/PROTOCOL.md`. |
+| `workflows/` | Recorridos portables de build e integraciones. | Las fases y gates pertenecen a `../template/planning/PROTOCOL.md`. |
 | `runners/` | Wiring, capacidades e instalación por herramienta. | Cada adaptador declara su contrato en `manifest.json`. |
 | `shared/` | Texto que más de un adaptador enmarca en su formato. | Se incluye con `{{INCLUDE:<ruta>}}`, resuelto al instalar. |
 
@@ -19,7 +23,7 @@ Nunca se convierten en una segunda fuente de verdad: se cambia primero `automati
 
 ## Invariantes de cambio
 
-- Mantén el proceso agnóstico al runner. Si una fase cambia, actualiza `planning/PROTOCOL.md` y su workflow
+- Mantén el proceso agnóstico al runner. Si una fase cambia, actualiza `template/planning/PROTOCOL.md` y su workflow
   en el mismo cambio; un adaptador solo traduce eventos, rutas y formatos.
 - Mantén los guards deterministas y sin red. Un wrapper `guard-*.sh` solo delega al motor compartido; no
   copies lógica de seguridad entre runners.
@@ -30,7 +34,7 @@ Nunca se convierten en una segunda fuente de verdad: se cambia primero `automati
 - Las integraciones son generales. Los workflows reciben `provider`; Jira es un adaptador, no una dependencia
   del núcleo ni del workflow base.
 - Toda acción remota, publicación, deploy, escritura en un proveedor o uso de credenciales sigue necesitando
-  la autorización definida en `../AGENTS.md`.
+  la autorización de R10 (`../template/planning/rules/system/commits.md`).
 
 ## Contrato de un runner
 
@@ -56,11 +60,11 @@ mezcles sus rutas: Antigravity usa personalizaciones de workspace en `.agents/`;
 Antes de cerrar un cambio en este directorio ejecuta:
 
 ```bash
-node tools/ops.js automation check .       # instancia generada
-node engine/cli/ops.js automation check .  # desarrollo del toolkit
+node engine/cli/ops.js automation check .
+node --test test/hooks/*.test.js test/wiring/runners.test.js test/wiring/runners-contract.test.js test/workflows/workflows.test.js
 ```
 
-En el toolkit ejecuta además `node --test test/hooks.test.js test/runners.test.js test/workflows.test.js`. Si
+Si
 cambia instalación o materialización, valida `ops init` en un directorio temporal, instala el runner y ejecuta
 `automation doctor`. No autentiques una cuenta ni llames servicios externos para probar el wiring.
 

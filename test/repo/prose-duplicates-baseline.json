@@ -20,10 +20,6 @@
       "count": 1,
       "kind": "pending"
     },
-    "automatization/AGENTS.md::template/automatization/AGENTS.md": {
-      "count": 13,
-      "kind": "pending"
-    },
     "automatization/runners/README.md::automatization/runners/gemini/README.md": {
       "count": 1,
       "kind": "form"
@@ -304,10 +300,6 @@
     },
     "README.md::template/planning/adr/system/OPS-002-runtime-autocontenido-y-neutral-al-runner.md": {
       "count": 2,
-      "kind": "pending"
-    },
-    "automatization/AGENTS.md::template/automatization/AGENTS.md": {
-      "count": 30,
       "kind": "pending"
     },
     "automatization/hooks/README.md::docs/plans/large-teams.md::template/planning/delivery/tasks.md": {
