@@ -95,3 +95,13 @@ test('los avisos de done que cuentan deuda remiten a una sección que existe', (
     assert.ok(doc.includes(`\n## ${title}\n`), `no hay sección «${title}»`)
   }
 })
+
+// Qué PR deja pasar un mensaje del chat se dijo en dos lugares del documento, y cada uno contaba la mitad: uno «los de
+// ese turno», el otro «cualquiera», y ninguno que un aviso del runner corta la orden (caso 703). Vive en un lugar.
+test('qué PR deja pasar el chat se dice una vez, en «Aprobar por el chat», con el aviso del runner', () => {
+  const rule = 'dale con todos'
+  assert.equal(doc.split(rule).length - 1, 1, `«${rule}» aparece fuera de un solo lugar`)
+  const chat = doc.split('\n### Aprobar por el chat\n')[1].split('\n### ')[0]
+  assert.ok(chat.includes(rule), 'la regla no está en «Aprobar por el chat»')
+  assert.match(chat, /aviso del runner/)
+})

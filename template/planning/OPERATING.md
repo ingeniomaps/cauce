@@ -39,9 +39,9 @@ te frena es el peor para elegir bien.
 **Si lo pediste vos en el chat, no hace falta nada.** Los guards contienen al agente cuando decide solo o
 cuando trabaja dentro de un recorrido; lo que vos pedís directo no se frena. Nombrá lo que querés que
 toque —«borrá la prueba de altas», «reescribí la migración 004»— y pasa sin preguntarte de nuevo. Un merge
-se pide con tus palabras, las que sean: no hay una frase que haya que usar. Si nombrás PRs —«el #12 y el #14»—
-pasan ésos y ningún otro; si no nombrás ninguno —«dale con todos»— pasan los de ese turno. No pasa lo que
-negás o exceptuás, ni nada si tu mensaje pregunta o frena. Si tu
+se pide con tus palabras, las que sean: no hay una frase que haya que usar, y qué PR deja pasar cada forma de
+pedirlo está en «Aprobar por el chat», más abajo. No pasa lo que negás o exceptuás, ni nada si tu mensaje pregunta o
+frena. Si tu
 pedido no lo nombraba y algo se frena, **en Claude Code se abre su diálogo de confirmación** para esa acción,
 con el motivo del guard: lo aprobás o lo rechazás ahí, sin palabras que elegir, y un mensaje tuyo sobre otra
 cosa no aprueba nada. El diálogo es sólo para lo que te toca decidir a vos —un merge, un deploy, leer una
@@ -228,8 +228,10 @@ decidió, en `docs/issues/` del repositorio de Cauce, que no viaja en el paquete
 ### Aprobar por el chat
 
 - El chat lee números de PR, no verbos: «mergeá el #69» también deja cerrar o reabrir el 69, y «cerrá el #69» deja
-  mergearlo. Un mensaje de la persona que no nombra ningún PR, no pregunta ni niega («revisá el repo») deja mergear,
-  cerrar o reabrir cualquiera; nombrar otro número, preguntar o negar lo frena (casos 280 y 520).
+  mergearlo. Si nombrás PRs —«el #12 y el #14»— pasan ésos y ningún otro. Un mensaje que no nombra ninguno, no
+  pregunta ni niega —«dale con todos», «revisá el repo»— deja mergear, cerrar o reabrir cualquiera, pero sólo en su
+  turno: después de un aviso del runner pasa sólo lo que nombraste. Nombrar otro número, preguntar o negar lo frena
+  (casos 280, 281 y 520).
 - En una enumeración, el verbo vale sólo para su frase; después del bloqueo, un «dale» alcanza (caso 521).
 - Una negación en cualquier parte del mensaje frena la orden de push. Si está en otra frase —una coma alcanza: «subí
   feat/x a origin, no main»—, un «dale» lo destraba; si está en la misma («subí feat/x a origin sin esperar al ci»), se
