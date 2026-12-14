@@ -29,11 +29,8 @@ Las más grandes:
 - **`automatization/AGENTS.md` y `template/automatization/AGENTS.md`**: el mismo documento para dos públicos, el que
   mantiene Cauce y el que recibe la instancia. Ya se separaron: la tabla de rutas y la lista de campos del manifest
   dicen cosas distintas en cada uno.
-- **Dentro de `template/planning/OPERATING.md`**, desde el caso 704: lo que se mudó de `AGENTS.md` repite lo que la
-  guía ya decía en «Límites» y en «Aprobar por el chat». Son cuatro: la ruta entera que aprueba `.ops-approval`, la
-  lectura permanente con `read <ruta>`, el `push --force` sin salida y el mensaje que no nombra PR. La puerta compara
-  entre archivos y no las ve, así que no tienen entrada en el registro. La del mensaje que no nombra PR ya se
-  arregló (ver «Avance»): quedan tres.
+- **Dentro de `template/planning/OPERATING.md`**, desde el caso 704: lo que se mudó de `AGENTS.md` repetía lo que la
+  guía ya decía en «Lo que Cauce no cubre» y en «Aprobar por el chat». Ya se arregló (ver «Avance»).
 - Documentos del molde que se repiten entre sí: `PROTOCOL.md` con `delivery/teamwork.md`, con `done/README.md` y con
   el ADR OPS-006; `delivery/tasks.md` con `teamwork.md`; las reglas de `rules/system/` entre ellas y con
   `rules/README.md`.
@@ -79,6 +76,14 @@ procedimientos de `docs/agents/`) se aceptaron con su razón. Esto es lo que que
   no tiene que bajar ningún conteo: dos lugares del mismo archivo no estaban en el registro. Lo fija
   `test/repo/operating.test.js`, «qué PR deja pasar el chat se dice una vez…», en rojo contra el texto anterior y
   contra la regla sin el aviso. La conducta del guard ya la fijaba `test/hooks/delivery.test.js` y no cambia.
+- **2026-12-14, las otras tres copias que trajo el 704.** La ruta entera de `.ops-approval` y la lectura permanente
+  con `read <ruta>` se decían en la guía de bloqueos y otra vez en «Lo que Cauce no cubre». La guía se queda con el
+  cómo y el porqué; cada entrada de límites dice sólo su límite —que no se normaliza la ruta, que leer un secreto no
+  tiene una clave durable en `ops.config.json`— y remite a la guía. La del `push --force` estaba mal anotada acá: no
+  se repetía dentro de `OPERATING.md` sino entre su «Sin salida, a propósito», `delivery/branches.md` y R10, que es
+  la regla dueña. En `branches.md` la oración queda y nombra R10; el catálogo de límites también se queda, porque es
+  la lista de lo que se frena siempre. Lo fija `test/repo/operating.test.js`, «los límites de `.ops-approval` remiten a
+  la guía…», en rojo contra los dos textos anteriores.
 
 ## Relacionados
 
