@@ -189,7 +189,8 @@ Cada commit se lleva todo lo tuyo pendiente, no sólo lo que lo disparó. Sin na
 **El ritmo.** Desde el cuarto commit del día en el árbol, el comando que publicó avisa con cuántos fueron de cada clase,
 y no frena nada. Quien lidera ve en `ops context` una línea `PACE` por persona de su alcance y por día de los últimos 7 en
 que pasó de 3. Se cuenta sobre lo publicado, por la persona que dice el mensaje y con el día local de la máquina que
-cuenta: dos máquinas de una persona suman.
+cuenta: dos máquinas de una persona suman, quien lidera agrupa por su propio día, y un commit escrito a mano con la
+forma del motor cuenta igual.
 
 ## Lo que muestra `ops context`
 
@@ -202,7 +203,7 @@ llega su alcance. Además:
 | `WAITING` | por alcance, cuántos hitos y tareas no reclamó nadie, y el que más tiempo lleva esperando |
 | `LOCAL` | lo tuyo que lleva más de un día sin publicar, y a qué hora sale un cierre que está esperando |
 | `ÁRBOL local` | que lista sin haber podido integrar, con la hora y la causa |
-| `OPS` | la épica que citan tareas del árbol o las entradas de `done/` que tu `main` de ops todavía no tiene |
+| `OPS` | la épica que citan tareas del árbol o las entradas de `done/` que tu `main` de ops todavía no tiene, con la indicación de traer lo que falta |
 | `SYNC` | lo que pasó con el último sync que lanzó el hook: que no salió, que no pudo ver qué publicaría, una `urgent` que no salió, o que ese día ya van más de 3 commits |
 | `KEPT` | lo que `sync` retuvo en esta máquina, desde cuándo, y `ops tasks sync --resolve <ruta>` para soltarlo |
 | `AGE` | cuándo envejece cada hito que tenés reclamado |
@@ -261,6 +262,8 @@ un sync a mano), y cualquier `ops tasks sync` la publica sin la espera al azar, 
 tuyo pendiente. Quien la recibe la ve en `ops context` como `HUMAN`, y todos ven la línea `URGENT` de quien las pone:
 es el freno a que un agente las marque por su cuenta. `check` frena una `urgent` en tu carpeta, sin `for` o para vos
 mismo, y avisa de un `for` que el registro no conoce. Quien trabaja sin agente la escribe a mano con la misma forma.
+`ops human` lista las de los `human/` que leés, resueltas incluidas, sin su `for`; cuáles de las pendientes son tuyas
+lo dice `ops context`.
 
 ## Cuánto tardó cada tarea de un hito
 

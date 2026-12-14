@@ -251,7 +251,7 @@ test('planning-drift frena por lo propio y no por lo ajeno, y el consejo de done
   }
 })
 
-// Caso 604: los nombres son únicos en todo el árbol y contra el `done/` de ops.
+// Caso 604: la unicidad de nombres que pide `tasks.md`.
 test('un slug repetido entre dos personas es aviso para las dos, y no frena a ninguna', () => {
   const { planning, tree } = instance('tree-check-unique')
   write(path.join(tree, 'teams', 'pagos', 'backlog', 'beto.cobros.md'),

@@ -169,8 +169,8 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   el umbral en 0.22: lo propio no debería aparecer por encima de lo preexistente. El tokenizador vive en
   `test/support/duplicates.js` y lo usa también la puerta del markdown, `test/repo/prose-duplicates.test.js`,
   que desde el 2026-12-13 compara el markdown propio entre sí y con los comentarios. Entró como trinquete: lo que
-  había quedó en `prose-duplicates-baseline.json` con una clase que lo explica, y las copias que viajan a las
-  instancias esperan en el caso 703 a que alguien decida cuál texto queda. Arreglar una baja su conteo ahí.
+  había quedó en `prose-duplicates-baseline.json` con una clase que lo explica, y el caso 703 decidió cuál texto
+  queda en cada copia que viajaba a las instancias. Arreglar una baja su conteo ahí.
 - El CLI se invoca con `node engine/cli/ops.js` o `npm run ops -- <comando>`; `make help` lista los
   atajos frecuentes.
 - **En `main` no se trabaja.** El ruleset del repositorio exige pull request y dos status checks, y el
