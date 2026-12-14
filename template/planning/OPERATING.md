@@ -206,11 +206,10 @@ decidió, en `docs/issues/` del repositorio de Cauce, que no viaja en el paquete
   sólo lo destraba la confirmación de la persona en el turno; un `Edit` cuyo fragmento no es JSON completo también
   frena: se manda el archivo entero. Si quedó roto, se restaura con `git checkout HEAD -- ops.config.json`, salvo que
   restaurar corra código del repositorio (casos 114, 373 y 419).
-- **`.ops-approval`** aprueba una ruta absoluta, tal como la imprime el bloqueo. La relativa no aprueba nada y `check` la
-  avisa; no se normaliza otra forma (casos 089, 445 y 483).
-- **Leer un secreto** no tiene una clave durable, como `writableOutsideRoots` para escribir: se aprueba con una línea
-  permanente en `.ops-approval`, que escribe la persona, o el agente con su confirmación en el mensaje en curso (caso
-  202).
+- **`.ops-approval`** no normaliza la ruta: vale sólo la que imprime el bloqueo, como dice
+  «Cuando un guard te frena con razón». Una relativa no aprueba nada y `check` la avisa (casos 089, 445 y 483).
+- **Leer un secreto** no tiene una clave durable en `ops.config.json`, como `writableOutsideRoots` para escribir. Lo
+  durable es la línea `read <ruta>` que explica «Cuando un guard te frena con razón» (caso 202).
 - **Código generado**: el guard no lee `sqlc.yaml`. Con un `output_files_suffix`, o un generado `.ts` o `.py` fuera de
   `sqlc/` o `generated/`, frena aunque el generado esté, y se aprueba con la línea que imprime el bloqueo. Al revés, una
   consulta fuera de `queries/` o una especificación en `openapi.json` pasan sin pedir el generado. Con la especificación
