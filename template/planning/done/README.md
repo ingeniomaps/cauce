@@ -62,8 +62,8 @@ camino al verde sería reescribir el registro.
 
 La crítica del plan es la fase que más fácil se saltea sin que nada lo muestre: no toca código ni deja un
 commit. Escrita junto con el plan en un mismo paso, dos de tres runners sin recorrido la leyeron como una sola
-fase y no criticaron (caso 433). `critique:` guarda lo que objetó la crítica —al menos la objeción más fuerte— y
-qué cambió en el plan por eso. En una tarea `full`, `check` lo exige desde la primera entrada de la instancia que lo
+fase y no criticaron (caso 433). `critique:` guarda lo que el paso 6 de `PROTOCOL.md` pide dejar escrito de
+la crítica. En una tarea `full`, `check` lo exige desde la primera entrada de la instancia que lo
 trae: la cerrada después sin el campo, o con `n/a`, se nombra; la de antes se cuenta, como un campo nuevo, porque
 no tenía dónde escribirla. No hay una fecha fija porque cada instancia recibe el campo cuando actualiza, y eso no
 queda escrito en ningún lado salvo en su propio registro. Lo escribe el mismo agente que criticó, así que atrapa la

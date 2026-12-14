@@ -227,8 +227,8 @@ tarea del primero. Al abrir una sesión, `ops runners planning` dice qué runner
 el agente pregunta cuál se retoma o si arranca uno nuevo, y **exporta el id él mismo**. A una persona no
 se le pide que escriba una variable de entorno. El contrato está en `../claims/README.md`.
 
-**Recursos propios.** Puertos, contenedores y base por agente. Dos sesiones levantando el mismo entorno
-en el mismo puerto fallan antes que cualquier archivo de planning.
+**Recursos propios.** Puertos, contenedores y base por agente, por lo que dice «Un árbol de trabajo por persona o por agente»,
+más arriba.
 
 Sirve igual para dos agentes de la misma herramienta o de herramientas distintas: la reserva es del CLI,
 no del runner que la invoca.
@@ -269,12 +269,9 @@ uno declara su propio id con `CAUCE_RUNNER` y lleva su propia tarea. Para revisa
 el id del programador —`ops runners` lo lista—, porque `--role review` toma sólo el WIP de su propio id: con otro id,
 para con `review-not-ready`.
 
-**Con el árbol de tareas, quien revisa puede estar en otra máquina.** Quien construyó empuja la rama, abre el PR y la
-pasa a Review con `ops review <planning> <tarea> --pr <url>`; quien revisa corre `/autobuild --role review --task
-<tarea>`, que con `ops review-take <planning> <tarea>` trae esa rama de `origin` y arma un árbol suelto en el commit
-de esa rama, y cierra con `ops done --reviewer`. Sin `--task` no toma ninguna reserva ajena. Si quien revisa tiene su
-propia tarea esperando revisión, revisa con otro `CAUCE_RUNNER`. El detalle está en `tasks.md`, «Revisar la tarea de
-otra persona».
+**Con el árbol de tareas, quien revisa puede estar en otra máquina**: trae la rama de `origin` y revisa en un árbol
+suelto, con los comandos que da `tasks.md`, «Revisar la tarea de otra persona». Si quien revisa tiene su propia tarea
+esperando revisión, revisa con otro `CAUCE_RUNNER`.
 
 **Un rol que lanza otro agente se lanza con `CAUCE_DELEGATED=1`.** Cauce no frena lo reversible que la persona pide en el
 chat, y el pedido con que un coordinador lanza a un programador —`claude -p "…"`, `codex exec "…"`, `gemini -p "…"`— le llega al runner

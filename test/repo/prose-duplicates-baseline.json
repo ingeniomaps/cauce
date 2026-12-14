@@ -18,15 +18,7 @@
     },
     "README.md::template/organization/README.md": {
       "count": 1,
-      "kind": "pending"
-    },
-    "automatization/runners/README.md::automatization/runners/gemini/README.md": {
-      "count": 1,
-      "kind": "form"
-    },
-    "automatization/runners/README.md::template/automatization/README.md": {
-      "count": 1,
-      "kind": "pending"
+      "kind": "summary"
     },
     "automatization/runners/antigravity/rules/cauce.md::automatization/runners/codex/AGENTS.md": {
       "count": 2,
@@ -160,17 +152,13 @@
       "count": 1,
       "kind": "audiences"
     },
-    "integrations/README.md::template/integrations/README.md": {
-      "count": 1,
-      "kind": "pending"
-    },
     "template/AGENTS.md::template/flows/000-template.md": {
       "count": 1,
-      "kind": "pending"
+      "kind": "summary"
     },
     "template/AGENTS.md::template/planning/rules/README.md": {
       "count": 1,
-      "kind": "pending"
+      "kind": "summary"
     },
     "template/flows/000-template.md::template/flows/README.md": {
       "count": 1,
@@ -178,11 +166,11 @@
     },
     "template/organization/README.md::template/planning/adr/system/OPS-007-contrato-de-secretos-compartido.md": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "template/planning/BACKLOG.md::template/planning/BACKLOG.md": {
       "count": 1,
-      "kind": "pending"
+      "kind": "form"
     },
     "template/planning/business-rules/system/BR-OPS-001-una-sola-tarea-activa.md::template/planning/business-rules/system/BR-OPS-002-propuestas-no-se-autopromueven.md": {
       "count": 2,
@@ -226,15 +214,7 @@
     },
     "template/planning/delivery/branches.md::template/planning/delivery/teamwork.md": {
       "count": 1,
-      "kind": "pending"
-    },
-    "template/planning/delivery/tasks.md::template/planning/delivery/teamwork.md": {
-      "count": 1,
-      "kind": "pending"
-    },
-    "template/planning/delivery/teamwork.md::template/planning/delivery/teamwork.md": {
-      "count": 1,
-      "kind": "pending"
+      "kind": "form"
     },
     "template/planning/roadmap/README.md::template/planning/roadmap/epic-000-template.md": {
       "count": 1,
@@ -242,7 +222,7 @@
     },
     "template/planning/rules/README.md::template/planning/rules/system/proof.md": {
       "count": 1,
-      "kind": "pending"
+      "kind": "summary"
     },
     "template/planning/rules/README.md::test/planning/contracts.test.js": {
       "count": 1,
@@ -254,7 +234,7 @@
     },
     "template/planning/rules/system/code-shape.md::template/planning/rules/system/process.md": {
       "count": 1,
-      "kind": "pending"
+      "kind": "carried"
     },
     "template/planning/wip/README.md::test/planning/claims-offer.test.js": {
       "count": 1,
@@ -296,11 +276,11 @@
     },
     "README.md::template/organization/README.md": {
       "count": 2,
-      "kind": "pending"
+      "kind": "summary"
     },
     "README.md::template/planning/adr/system/OPS-002-runtime-autocontenido-y-neutral-al-runner.md": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "automatization/hooks/README.md::docs/plans/large-teams.md::template/planning/delivery/tasks.md": {
       "count": 3,
@@ -313,10 +293,6 @@
     "automatization/hooks/README.md::engine/hooks/files.js": {
       "count": 2,
       "kind": "audiences"
-    },
-    "automatization/runners/README.md::template/automatization/README.md": {
-      "count": 2,
-      "kind": "pending"
     },
     "automatization/runners/antigravity/README.md::automatization/runners/gemini/README.md": {
       "count": 2,
@@ -612,31 +588,19 @@
     },
     "template/AGENTS.md::template/planning/OPERATING.md": {
       "count": 2,
-      "kind": "pending"
+      "kind": "summary"
     },
     "template/organization/README.md::template/planning/adr/system/OPS-007-contrato-de-secretos-compartido.md": {
       "count": 2,
-      "kind": "pending"
-    },
-    "template/planning/BACKLOG.md::template/planning/PROTOCOL.md": {
-      "count": 2,
-      "kind": "pending"
-    },
-    "template/planning/OPERATING.md::template/planning/delivery/teamwork.md": {
-      "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "template/planning/PROTOCOL.md::template/planning/adr/system/OPS-006-ceremonia-por-superficie.md": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "template/planning/PROTOCOL.md::template/planning/delivery/teamwork.md": {
       "count": 3,
-      "kind": "pending"
-    },
-    "template/planning/PROTOCOL.md::template/planning/done/README.md": {
-      "count": 2,
-      "kind": "pending"
+      "kind": "summary"
     },
     "template/planning/PROTOCOL.md::test/planning/backlog-split.test.js": {
       "count": 2,
@@ -668,11 +632,7 @@
     },
     "template/planning/delivery/branches.md::template/planning/delivery/teamwork.md": {
       "count": 2,
-      "kind": "pending"
-    },
-    "template/planning/delivery/tasks.md::template/planning/delivery/teamwork.md": {
-      "count": 2,
-      "kind": "pending"
+      "kind": "form"
     },
     "template/planning/done/README.md::test/planning/done.test.js": {
       "count": 2,
@@ -684,15 +644,15 @@
     },
     "template/planning/rules/README.md::template/planning/rules/system/commits.md": {
       "count": 2,
-      "kind": "pending"
+      "kind": "summary"
     },
     "template/planning/rules/README.md::template/planning/rules/system/commits.md::template/planning/rules/system/proof.md": {
       "count": 4,
-      "kind": "pending"
+      "kind": "summary"
     },
     "template/planning/rules/README.md::template/planning/rules/system/proof.md": {
       "count": 2,
-      "kind": "pending"
+      "kind": "summary"
     },
     "template/planning/rules/README.md::test/wiring/adopted-rules.test.js": {
       "count": 2,
@@ -704,11 +664,11 @@
     },
     "template/planning/rules/system/code-shape.md::template/planning/rules/system/process.md": {
       "count": 2,
-      "kind": "pending"
+      "kind": "carried"
     },
     "template/planning/rules/system/commits.md::template/planning/rules/system/proof.md": {
       "count": 3,
-      "kind": "pending"
+      "kind": "carried"
     },
     "template/planning/rules/system/conduct.md::test/support/environment.js": {
       "count": 2,

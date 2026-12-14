@@ -3,15 +3,10 @@
 Este toolkit usa adaptadores. El núcleo conoce el ciclo
 `sync → staging → review/reconcile → promote`; cada proveedor solo traduce su API al modelo normalizado.
 
-Contrato de un adaptador:
-
-- `validateConfig(config, errors)` valida sin conectarse, empujando a `errors` lo que impide correr.
-- `fetchItems(config, options)` hace una lectura paginada completa, acotada por `maxPages` y cancelable
-  por `timeoutMs`. `options` admite además `fetchImpl`, que es lo que permite probar el recorrido
-  entero sin red ni credenciales; el núcleo llama sin `options` y los topes salen de la configuración.
-- `normalizeFixture(payload, config)` usa el mismo normalizador sin red para tests/importaciones.
-- `contract: 1`, la versión de este contrato: el motor rechaza un adaptador que declare otra.
-- El snapshot normalizado nunca contiene tokens ni headers.
+El contrato de un adaptador —`contract: 1` y sus tres funciones— está en `template/integrations/README.md`, y vale
+igual para uno de Cauce que para uno de la empresa. El snapshot normalizado nunca contiene tokens ni headers. El de
+Jira, además, acota la lectura con `maxPages` y `timeoutMs`, y acepta `fetchImpl` en `options`, que permite probarlo
+entero sin red ni credenciales.
 
 Un proveedor de Cauce vive en `engine/integrations/providers/<nombre>.js`, se registra en `BUILTIN` de
 `engine/integrations/registry.js` y trae su andamiaje en `template/integrations/<nombre>/`. Uno de la

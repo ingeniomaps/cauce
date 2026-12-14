@@ -2,8 +2,8 @@
 
 Solo contiene trabajo aprobado y listo. Las ideas viven en `INBOX.md`.
 
-La aceptación se escribe en la línea o se hereda del criterio que la tarea cita. El lane y el cast son
-opcionales: sin ellos la tarea está sin clasificar, que es el estado que dispara al clasificador.
+La aceptación se escribe en la línea o se hereda del criterio que la tarea cita. La forma entera de una línea, con
+lo que es opcional, está en `PROTOCOL.md`, «Contratos»; una sin lane ni cast es la que toma el clasificador.
 
 `(depende: slug)` declara qué tiene que estar en DONE antes de que esta tarea se pueda tomar. El orden de
 la lista alcanzaba cuando trabajaba un runner; con dos, el segundo toma la que sigue mientras el primero
