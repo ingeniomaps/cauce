@@ -97,10 +97,13 @@ jobs:
             # Las tres líneas, y el frontmatter se deja como está: `status: proposed` lo mueve quien
             # aplica, no quien firma. Autorizar y aplicar siguen siendo dos actos. Sólo dentro de «Aprobación humana»:
             # un fixture firmado puede traer la misma línea, y reescribirla rompería la huella recién calculada.
-            sed -i \
+            # `-i.bak` y no `-i` a secas: el sed de BSD exige el sufijo y tomaba el `-e` siguiente por uno, así que
+            # las pruebas que corren este paso fallaban en macOS. GNU acepta la misma forma.
+            sed -i.bak \
               -e '/^## Aprobación humana/,$ s/^- Estado: pendiente$/- Estado: aprobada/' \
               -e "/^## Aprobación humana/,\$ s/^- Responsable: por definir\$/- Responsable: $signature/" \
               -e "/^## Aprobación humana/,\$ s/^- Fecha: por definir\$/- Fecha: $stamp\\n- Huella: sha256:$fingerprint/" "$file"
+            rm "$file.bak"
             signed="$signed $file"
           done
           git config user.name "github-actions[bot]"

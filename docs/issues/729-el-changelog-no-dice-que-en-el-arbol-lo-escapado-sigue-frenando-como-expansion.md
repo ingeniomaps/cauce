@@ -1,12 +1,12 @@
 ---
-caso: 704
+caso: 729
 titulo: el CHANGELOG no dice que en el árbol de tareas lo escapado sigue frenando como expansión
 estado: abierto
 prioridad: baja
 version-detectada: 0.125.1
 ---
 
-# 704 — El CHANGELOG no dice que en el árbol de tareas lo escapado sigue frenando como expansión
+# 729 — El CHANGELOG no dice que en el árbol de tareas lo escapado sigue frenando como expansión
 
 **🔴 abierto** · detectado en 0.125.1 · prioridad **baja**: es documentación. Con la clave `tasks`, `git push origin \{a,b\}`,
 `git push origin 'feat/$x'` y `git push origin \$x` frenan como algo que el shell expande; sin la clave pasan. Esa diferencia la
@@ -32,7 +32,7 @@ Lo que no tiene base es la lectura general de las dos entradas, que no dicen la 
 
 ## Reproducción
 
-Banco `/var/tmp/cauce-case-703`, el mismo del caso 703 (sidecar, 0.125.1 de npm, `allowPush: true`, clave `tasks` con su
+Banco `/var/tmp/cauce-case-703`, el mismo del caso 728 (sidecar, 0.125.1 de npm, `allowPush: true`, clave `tasks` con su
 árbol creado por `ops tasks init`, `app` en `feat/x`). Cada comando por `guard-shell.sh` con un JSON de `PreToolUse` con `cwd`
 y `session_id` propio. Después se saca la clave `tasks` de `ops.config.json` y se repite; al terminar se restaura.
 
@@ -96,5 +96,5 @@ los cierres del 692 y del 698.
 - 698: la decisión de no tocar el árbol, con su medición.
 - 692: los nombres que expande el shell; su cierre ya lo anotaba.
 - 689: por qué `tree-publish` lee `call.args`.
-- 703: la otra diferencia entre lo que `tree-publish` lee y lo que lee el guard de push.
+- 728: la otra diferencia entre lo que `tree-publish` lee y lo que lee el guard de push.
 - 325: el precedente de corregir una entrada publicada del CHANGELOG.

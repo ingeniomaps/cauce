@@ -36,7 +36,7 @@ test('un commit o un push a mano en el árbol frena, de la sesión y de un subag
       `git --git-dir=${tree}/.git push origin tasks`, `GIT_DIR=${tree}/.git git push origin tasks`,
       `git -C ${tree} pull origin tasks`, `git -C ${tree} merge origin/tasks`, `git -C ${tree} cherry-pick abc`,
       `f() { :; }; f; git -C ${tree} commit -m x`, `cd $X && GIT_DIR=${tree}/.git git push origin tasks`,
-      // Caso 703: con el espacio escapado, el `#` es parte de la palabra y el commit de después corre.
+      // Caso 728: con el espacio escapado, el `#` es parte de la palabra y el commit de después corre.
       `git -C ${tree} status a\\ #b; git -C ${tree} commit -m x`,
       `git -C ${tree} status a\\ #b; git -C ${tree} pull`]) {
       blocked('tree-publish', shell(ops, command, extra), BY_HAND)
@@ -98,7 +98,7 @@ test('en sidecar, un push de la instancia a la rama del árbol frena; a su rama,
     'git push --recurse-submodules check origin tasks', 'git push -uo ci origin tasks',
     'git push -quo ci origin tasks', 'git push -ouo origin tasks', 'git push --recurse check origin tasks',
     'git push --push ci origin tasks', 'git push --al origin', 'git push --mir origin', 'git push --all $R',
-    // Caso 703: el blanco escapado no abre comentario, ni dentro del paso ni hasta el `;` que sigue.
+    // Caso 728: el blanco escapado no abre comentario, ni dentro del paso ni hasta el `;` que sigue.
     'git push -o a\\ #b origin tasks', 'git status a\\ #b; git push origin tasks',
     'git push -o a\\ #b origin main; git push origin tasks']) {
     blocked('tree-publish', shell(ops, command), TO_KEY)

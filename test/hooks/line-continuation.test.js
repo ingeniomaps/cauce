@@ -23,7 +23,7 @@ test('una línea continuada se une antes de leer el comando', () => {
   assert.equal(I.isCommit(read('git \\\n  commit -m x')), true)
 })
 
-// Caso 703: detrás de un blanco escapado, el `#` es parte de la palabra y no tapa lo que sigue.
+// Caso 728: detrás de un blanco escapado, el `#` es parte de la palabra y no tapa lo que sigue.
 test('un blanco escapado antes de un # no abre comentario en la lectura entre comillas', () => {
   const Q = require('../../engine/hooks/quoting')
   const hidden = "ls a\\ #b 'q\nzz' ; git push origin main ; echo '\n'"

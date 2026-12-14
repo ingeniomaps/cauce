@@ -3,7 +3,7 @@
 // Lo que la revisión del 364 encontró en el aviso de `check`. El caso de base —qué instala el runner con
 // la ruta escrita, qué entra a git y qué no— está en `install-shared-folder.test.js`.
 
-const { tempRoot, run, linkEngine } = require('../support/environment')
+const { tempRoot, run, linkEngine, QUIET_GIT } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -16,7 +16,7 @@ function embedded(name, folder = 'prod', inside = '') {
   const repo = path.join(top, inside)
   fs.mkdirSync(path.join(repo, 'src'), { recursive: true })
   fs.writeFileSync(path.join(repo, 'src', 'a.js'), 'module.exports = 1\n')
-  const git = (...args) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args],
+  const git = (...args) => spawnSync('git', [...QUIET_GIT, ...args],
     { cwd: top, encoding: 'utf8' })
   git('init', '-q', '-b', 'main')
   assert.equal(run(['init', repo, '--name', 'Embebida', '--mode', 'embedded', '--force']).status, 0)

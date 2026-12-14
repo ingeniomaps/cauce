@@ -223,3 +223,22 @@ test('el borrado del barrido se niega a todo lo que no sea una copia colgando de
   const elsewhere = leftover(tempRoot('cauce-barrido-defensa-otro-'), 'cauce-copy-api-DDDD', 30)
   assert.match(S.refusal(elsewhere, tmp), /no es una copia de ops copy colgando de/)
 })
+
+test('el tope del tmpfs y los directorios de trabajo salen de /proc, y sin /proc no hay ninguno', () => {
+  const { tmpfsLimit } = require('../../engine/cli/copy')
+  const { workingDirs } = require('../../engine/cli/copy-sweep')
+  const proc = tempRoot('cauce-copia-proc-')
+  fs.writeFileSync(path.join(proc, 'mounts'), '/dev/disk / ext4 rw 0 0\ntmpfs /memoria tmpfs rw 0 0\n')
+  fs.writeFileSync(path.join(proc, 'meminfo'), 'MemTotal:  8192 kB\nMemAvailable:  4096 kB\n')
+  assert.equal(tmpfsLimit('/memoria/copia', proc), 4096 * 1024 / 4, 'en un tmpfs, un cuarto de lo disponible')
+  assert.equal(tmpfsLimit('/disco/copia', proc), Infinity, 'fuera de un tmpfs, sólo el tope fijo')
+  const missing = path.join(proc, 'no-existe')
+  assert.equal(tmpfsLimit('/memoria/copia', missing), Infinity)
+
+  const working = tempRoot('cauce-copia-trabajando-')
+  for (const pid of ['101', '202']) fs.mkdirSync(path.join(proc, pid))
+  fs.symlinkSync(working, path.join(proc, '101', 'cwd'))
+  fs.mkdirSync(path.join(proc, 'self'))
+  assert.deepEqual(workingDirs(proc), [working], 'sin cwd que leer o sin número de proceso, no cuenta')
+  assert.equal(workingDirs(missing), null)
+})

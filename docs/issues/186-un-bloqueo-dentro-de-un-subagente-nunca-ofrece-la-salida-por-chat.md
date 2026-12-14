@@ -169,7 +169,7 @@ decirle que su sí no contaba en ese canal.
   only when the hook fires inside a subagent call. Use this to distinguish subagent hook calls from
   main-thread calls»—, consultada el 2026-09-23. **Que `session_id` sea el del padre no lo dice esa página**;
   lo sostiene la transcripción de un subagente real de esta máquina
-  (`~/.claude/projects/-home-manuel-Code-personal-cauce/32323e85-…/subagents/agent-ad28625b84a7e0810.jsonl`),
+  (`~/.claude/projects/-<home>-cauce/32323e85-…/subagents/agent-ad28625b84a7e0810.jsonl`),
   cuya primera línea trae `sessionId` igual al de la sesión padre, `agentId` propio, `isSidechain: true` y el
   `promptId` del mensaje del padre que lo lanzó. Es la transcripción y no el input del hook: para el hook
   queda como hipótesis fuerte, coherente con la corrida original, donde la única diferencia visible con la

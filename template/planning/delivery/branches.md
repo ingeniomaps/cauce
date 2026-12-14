@@ -53,3 +53,37 @@ el squash es preferible.
 Un hotfix parte del artefacto o tag desplegado, no necesariamente de `main`, porque el tronco puede contener
 trabajo aún no liberado. El arreglo pasa por el camino de verificación más corto que conserve seguridad, se
 versiona y vuelve a `main` mediante un cambio revisable. No termina hasta que ese retorno queda integrado.
+
+## Publicar y la rama viva
+
+Publicar es lo único de lo que «Autonomía» de `AGENTS.md` le niega al runner que este proyecto puede
+habilitar, y `runner.allowPush` en `ops.config.json` es la autorización que R10 pide para las ramas de trabajo. La rama viva —`main`,
+`master`, la rama por defecto del remoto o las que el proyecto declara en `runner.liveBranches`, como
+`develop` o `production` con GitFlow— no la alcanza si el proyecto no la nombra en
+`runner.pushToLiveBranches`: se confirma cada vez, con tu clic o tu sí, y frena sin salida donde no hay quien
+conteste —un rol lanzado, un recorrido, CI— o si publica todas las ramas o borra la viva. Ahí sigue haciendo falta la
+llave o la línea en `.ops-approval`. Un subagente no publica con ningún permiso —salvo `ops claim`, `ops done` y `ops review` en el árbol de tareas, que publican por el canal de la clave `tasks` (R10)—. Sin la llave, pasa el push
+que la persona pide en el chat nombrando el remoto y la rama, o el que ella confirma cuando se frena.
+Reescribir historia publicada no entra en el trato: un `push --force` se frena con la llave prendida o
+apagada.
+
+**La rama viva es la rama por defecto del remoto**, la que git anota como `origin/HEAD`; `main` y `master`
+cuentan siempre. Si la tuya es otra —`develop`, por ejemplo—, se declara en cada repositorio con
+`git remote set-head origin develop`, y no hay un campo en `ops.config.json` que la repita. De ella dependen de
+dónde nace una línea nueva, qué commits y pushes frenan los guards por caer en la viva, contra qué se cuenta lo
+que lleva una línea y cuándo `ops lines join` la da por llegada. Sin declararla, en un repositorio que trabaja
+sobre `develop` la línea nace de `main` —`ops line` lo muestra en su «sale de»— y el commit directo sobre
+`develop` no se frena.
+
+Commitear en la rama viva es aparte y también se pide: `autobuild` corta una rama por tarea,
+`<tipo>/<slug>`, y commitea ahí sin consultar. Sólo commitea en la viva si el proyecto declara
+`runner.commitToLiveBranch: true`. Y no depende de quién lo recuerde: un guard frena cualquier commit que
+caiga en la rama viva y dice que se corte una rama, sin preguntarle a nadie. Pasa si lo pedís en el chat
+nombrando la rama —«commiteá en main»—; «commiteá» a secas termina en una rama.
+
+El estado de planning —la cola, los reclamos, `done/`, el INBOX, las acciones humanas— sigue la misma idea
+con una diferencia: no va a una rama por tarea sino a **una sola rama de trabajo** que se acumula, con un
+PR abierto. Se trabaja en la carpeta de la instancia; una línea de trabajo (`ops line`) es para cuando otra
+sesión toma, a la vez, trabajo que la principal no toma. Con el árbol de tareas, la cola, los reclamos, `done/`, el
+inbox y las acciones humanas viven en el árbol y los publica `ops`; a la rama de trabajo va `roadmap/`, y lo
+consolidado llega a ops por su propia rama y su PR, con `ops tasks consolidate`.

@@ -1,5 +1,5 @@
 ---
-caso: 703
+caso: 728
 titulo: un espacio escapado antes de un numeral esconde lo que sigue del comando
 estado: resuelto
 prioridad: media
@@ -7,7 +7,7 @@ version-detectada: 0.125.1
 resuelto-en: 0.126.0
 ---
 
-# 703 — Un espacio escapado antes de un `#` esconde lo que sigue del comando
+# 728 — Un espacio escapado antes de un `#` esconde lo que sigue del comando
 
 **🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **media**: un guard deja pasar algo, pero sólo con una forma armada. Con la
 clave `tasks`, `git push -o a\ #b origin tasks` publica a mano la rama del árbol de tareas, y `git -C ../app-tasks status a\ #b;
@@ -176,7 +176,7 @@ de los dos en una copia del paquete. Esta revisión lo reprodujo en un banco pro
 - 687: el comentario al final de un push. Su prueba suma `a\ #b` para el guard de push, que lo lee por `withoutComment`, y
   no para `tree-publish`.
 - 629: `tree-publish` frena el commit a mano en el árbol.
-- 704: otra diferencia entre lo que `tree-publish` lee y lo que lee el guard de push.
+- 729: otra diferencia entre lo que `tree-publish` lee y lo que lee el guard de push.
 
 ## Cierre
 

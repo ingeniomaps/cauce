@@ -17,8 +17,7 @@ const SINCE = [0, 65, 0]
 
 const version = (raw) => String(raw || '').trim().split('.').map(Number)
 // El piso es un parámetro porque las dos exigencias no empezaron el mismo día: el contraste rige desde
-// 0.65.0 y la prueba nombrada desde 0.75.0. Retro-rellenar cualquiera de las dos sería escribir de
-// memoria lo que en su momento no se hizo.
+// 0.65.0 y la prueba nombrada desde 0.75.0, y cada una se aplica sólo desde la suya, por lo de `SINCE`.
 const reached = (v, from = SINCE) => v.length === 3 && !v.some(Number.isNaN)
   && (v[0] !== from[0] ? v[0] > from[0] : v[1] !== from[1] ? v[1] > from[1] : v[2] >= from[2])
 
@@ -51,9 +50,8 @@ test('un caso resuelto declara en qué versión se cerró', () => {
 // los cierres de 083, 084, 085 y 087 recorren su enumeración entera en la segunda forma y daban cero ítems.
 const ITEM = /^- |^\*\*.+?\*\*\s+—/gm
 
-// R15 dice que la enumeración que más se pierde es la que escribió la propia unidad de trabajo: lo que
-// es código se tacha solo, y la revisión pendiente o el borde que hay que mirar no dejan rastro de
-// haberse hecho ni de no haberse hecho. Cerrar por el diff los deja adentro del caso, cerrado.
+// Lo que R15 (`conduct.md`) dice de la enumeración que escribió la propia unidad de trabajo, en la parte
+// que se puede mecanizar.
 //
 // Esto no comprueba que el cierre sea honesto —eso lo lee quien revisa— y sí que exista, que es lo
 // único mecanizable. Vale lo mismo que dice R10 de sus seis: decir qué mide una puerta y qué no es
@@ -77,8 +75,7 @@ test('un caso resuelto trae el contraste contra lo que enumeró', () => {
 // en rojo, el número medido—, no sólo qué se decidió.
 //
 // Lo que atrapa es la mitad de arriba: que la sección exista y recorra su enumeración no dice que nadie
-// haya ejecutado nada. Un arreglo comprobado a medias —se midió que lo nuevo aparecía y no que lo viejo
-// se hubiera ido— pasó ese contraste, se publicó, y volvió como el caso siguiente.
+// haya ejecutado nada. El arreglo comprobado a medias que eso dejó pasar lo cuenta `docs/agents/casos.md`.
 //
 // Y lo que **no** atrapa hay que decirlo: mide que la palabra esté, no que sea cierta. Igual que el
 // contraste de arriba, la honestidad la sostiene quien cierra. Rige desde 0.75.0 y no antes, por lo
@@ -171,10 +168,11 @@ test('un cierre que afirma su entrada en el CHANGELOG la tiene', () => {
   assert.deepEqual(missing, [], `entradas que el cierre afirma y no están:\n  ${missing.join('\n  ')}`)
 })
 
-test('la lista que exige la puerta tiene tantos puntos como la que escribe AGENTS.md', () => {
-  const agents = fs.readFileSync(path.join(ISSUES, '..', '..', 'AGENTS.md'), 'utf8')
-  const start = agents.indexOf('### Qué tiene que estar para darlo por cerrado')
-  const section = agents.slice(start, agents.indexOf('## Convenciones'))
+test('la lista que exige la puerta tiene tantos puntos como la que escribe docs/agents/casos.md', () => {
+  const cases = fs.readFileSync(path.join(ISSUES, '..', 'agents', 'casos.md'), 'utf8')
+  const start = cases.indexOf('### Qué tiene que estar para darlo por cerrado')
+  assert.ok(start >= 0, 'docs/agents/casos.md perdió la sección de la lista de cierre')
+  const section = cases.slice(start)
   assert.equal(new Set(section.match(/^\d+\. /gm)).size, CLOSING_POINTS)
 })
 
@@ -211,8 +209,8 @@ test('un caso aplazado dice cuándo se reabre', () => {
   assert.deepEqual(unconditional, [], `aplazados que no vuelven solos:\n  ${unconditional.join('\n  ')}`)
 })
 
-// Un caso dice su estado en dos lugares —el frontmatter y el encabezado que se lee primero— y quien
-// cierra toca uno de los dos. Desincronizados, el que miente es el que se lee sin abrir el archivo.
+// Quien cierra un caso suele tocar sólo uno de los dos lugares donde dice su estado; por qué eso miente lo
+// dice `docs/agents/casos.md`.
 test('el estado del frontmatter y el del encabezado dicen lo mismo', () => {
   const disagreements = []
   for (const one of cases()) {

@@ -100,7 +100,7 @@ crítica, y la corrida paró en `review-blocked` sin corregir.
 ## Fix propuesto
 
 Corregir las cuatro en su lugar y dejar una línea en la versión siguiente que diga que se corrigieron, como el caso 325 con
-0.103.5 y como proponen el 704 y el 705.
+0.103.5 y como proponen el 729 y el 705.
 
 1. 562/563: «El bloque de reglas crece 1,5 KB por agente».
 2. La clave `tasks`: «el bloque de reglas crece 0,3 KB por agente». Y una línea al final de la sección: «Con todo
@@ -130,7 +130,7 @@ banco del 715, y la 4 con el arnés.
 
 ## Relacionados
 
-- 704 y 705: otras dos entradas de 0.125.0 que prometen de más. La línea de «se corrigieron» puede ser una sola para los
+- 729 y 705: otras dos entradas de 0.125.0 que prometen de más. La línea de «se corrigieron» puede ser una sola para los
   tres.
 - 715: lo que `migrate` no dice de `HUMAN_ACTIONS.md`. Su arreglo es lo que hace verdadera la frase 3 corregida.
 - 711: la entrada del 662 («Bajan a las instancias en su próximo `upgrade`») falla por `QA.md`. Va allá y no acá, porque

@@ -438,6 +438,7 @@ dir
 direct
 directories
 directory
+direnv
 dirname
 disable
 disabled
@@ -492,7 +493,9 @@ embedded
 empty
 enabled
 end
+enforce
 engine
+engines
 english
 enter
 entries
@@ -1149,6 +1152,7 @@ private
 probe
 problem
 problems
+proc
 process
 procurement
 produce

@@ -105,7 +105,7 @@ deben confirmarse, sabiendo que eso pide leer en cada escritura si el archivo ex
 
 ## Tradeoffs
 
-- **Corregir una entrada publicada**: lo mismo que en el 704. Hay precedente (325).
+- **Corregir una entrada publicada**: lo mismo que en el 729. Hay precedente (325).
 - **Dejar el guard como está** mantiene que un agente pueda agregar o editar líneas del `.env` por el shell sin confirmar. La
   razón escrita (el setup) no cubre esas formas, pero frenarlas frena también el setup que la exención existe para dejar
   pasar, porque `cp .env.example .env` sobre un `.env` existente y `>> .env` son el mismo gesto que el setup hace.
@@ -121,5 +121,5 @@ en un banco propio y leyó los cierres del 405 y del 417.
 - 405: la exención y su razón.
 - 417: la achicó a `.env` y `.env.local`; las tres salidas y la que se eligió.
 - 658: la entrada del CHANGELOG; su cierre la anotó como preexistente.
-- 704: el mismo tipo de defecto, una entrada de 0.125.0 que se lee más general de lo que es.
+- 729: el mismo tipo de defecto, una entrada de 0.125.0 que se lee más general de lo que es.
 - 325: el precedente de corregir una entrada publicada del CHANGELOG.

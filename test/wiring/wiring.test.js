@@ -22,7 +22,8 @@ const { hookMetadata } = require('../../engine/hooks/run')
 // variables de entrada del hook no matchean, y no tienen por qué estar documentadas.
 test('toda variable que apague un guard está nombrada en el molde', () => {
   const hooks = path.resolve(__dirname, '..', '..', 'engine', 'hooks')
-  const template = fs.readFileSync(path.resolve(__dirname, '..', '..', 'template', 'AGENTS.md'), 'utf8')
+  // La tabla de interruptores vive en la guía de operar la instancia desde el caso 704.
+  const template = fs.readFileSync(path.resolve(__dirname, '..', '..', 'template', 'planning', 'OPERATING.md'), 'utf8')
   const switches = new Set()
   for (const file of fs.readdirSync(hooks).filter((one) => one.endsWith('.js'))) {
     const source = fs.readFileSync(path.join(hooks, file), 'utf8')

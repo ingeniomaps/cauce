@@ -6,6 +6,17 @@
 // crece de a un guard. Lo que cada uno hace vive en `shell.js` y `files.js`, según qué lee de la
 // entrada; cómo se lee esa entrada, en `input.js`.
 
+// Antes de cargar los guards, por la misma razón que en `ops.js`. Frena o avisa con la decisión que `run-hook.sh` pasa
+// en CAUCE_HOOK_STOPS, como cuando no hay Node; sin la variable no se sabe, y lo que no se sabe frena (R27).
+if (require.main === module) {
+  const { floorMessage, stop } = require('../core/node-floor')
+  const below = floorMessage()
+  if (below) {
+    const stops = process.env.CAUCE_HOOK_STOPS !== '0'
+    stop(`${stops ? 'BLOQUEADO' : 'Aviso'} [${process.argv.slice(2).join(' ')}]: ${below}`, stops ? 2 : 1)
+  }
+}
+
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -414,6 +425,7 @@ const exitCodeOf = (names, error) => (
 // Asíncrono sólo por la lectura de stdin, que necesita un plazo (`input.js`); los guards siguen siendo
 // sincrónicos y `executeAll` también, así que quien los llama directo no cambia.
 if (require.main === module) {
+  require('../cli/io').blockingOutput()
   // `judge` la pone para el proceso del guard del proyecto, y ahí apaga el diálogo (`confirm.js`). Un hook de una
   // sesión que ese guard lance la heredaría sin ser él.
   delete process.env.CAUCE_HOOK_EVENT

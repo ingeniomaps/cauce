@@ -41,9 +41,9 @@ Si un caso no encaja en ninguna, probablemente esté midiendo dos cosas.
 **Un archivo por sujeto, y el encabezado lo declara.** Sin esa línea nadie sabe qué *no* le toca al
 archivo, y los casos empiezan a caer donde entran en vez de donde corresponden.
 
-**Las fábricas compartidas viven en `support/` y no se copian.** Copiada, una copia deja de coincidir
-con lo que reemplaza sin que ninguna prueba lo note: `support/environment.js` fija cómo se monta una
-instancia de prueba y `support/autobuild-harness.js` el guion base de un recorrido — si eso cambia,
+**Las fábricas compartidas viven en `support/` y no se copian**: una de las dos copias se pudre sin que
+nada falle, como dice R7. `support/environment.js` fija cómo se monta una instancia de prueba y
+`support/autobuild-harness.js` el guion base de un recorrido — si eso cambia,
 cambia en un lugar.
 
 **Ninguna prueba autentica cuentas, escribe en un proveedor externo ni depende de red.** Un caso que

@@ -57,9 +57,10 @@ test('una sola ruta fuera de las clases corre la suite entera', () => {
   }
 })
 
-// El markdown que corre la suite entera es el que viaja como producto. Uno nuevo en otro lugar falla acá hasta que
-// se decide: entra a una clase de `ci-scope.js`, o su carpeta se suma a esta lista.
-const PRODUCT = ['template/', 'automatization/', 'agents/', 'flows/', 'integrations/', 'CHANGELOG.md']
+// El markdown que corre la suite entera es el que viaja como producto, o el que una prueba lee como fixture. Uno nuevo
+// en otro lugar falla acá hasta que se decide: entra a una clase de `ci-scope.js`, o su carpeta se suma a esta lista.
+const PRODUCT = ['template/', 'automatization/', 'agents/', 'flows/', 'integrations/', 'CHANGELOG.md',
+  'test/support/fixtures/']
 
 test('todo markdown del repositorio tiene decidido qué corre', () => {
   const listed = spawnSync('git', ['ls-files', '--', '*.md'], { cwd: ROOT, encoding: 'utf8' })

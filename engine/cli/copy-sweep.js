@@ -17,12 +17,12 @@ const DEFAULT_HOURS = 6
 const HOUR = 3600000
 
 // Los directorios de trabajo de los procesos de esta máquina. Sale de `/proc`, que es de Linux; en otro sistema
-// devuelve null y la edad queda como única señal.
-function workingDirs() {
+// devuelve null y la edad queda como única señal. `proc` se recibe por lo mismo que en `tmpfsLimit` de `copy.js`.
+function workingDirs(proc = '/proc') {
   let pids
-  try { pids = fs.readdirSync('/proc').filter((one) => /^\d+$/.test(one)) } catch { return null }
+  try { pids = fs.readdirSync(proc).filter((one) => /^\d+$/.test(one)) } catch { return null }
   return pids.map((pid) => {
-    try { return fs.readlinkSync(`/proc/${pid}/cwd`) } catch { return '' }
+    try { return fs.readlinkSync(path.join(proc, pid, 'cwd')) } catch { return '' }
   }).filter(Boolean)
 }
 
@@ -115,4 +115,4 @@ function sweep(cli, remove = fs.rmSync) {
   if (!apply && found.some((one) => !one.keep)) console.log('Nada se borró: repetilo con --apply.')
 }
 
-module.exports = { leftovers, refusal, sweep, undisposable }
+module.exports = { leftovers, refusal, sweep, undisposable, workingDirs }

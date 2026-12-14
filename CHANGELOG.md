@@ -14,7 +14,35 @@ desde este repositorio no va, porque el que lee no puede actuar sobre eso. Cuand
 unas pocas líneas casi siempre es porque cuenta cómo se descubrió el problema o por qué se eligió el
 diseño — eso vive en el commit y en el código.
 
-## [0.126.0] - 2026-12-11
+## [0.126.0] - 2026-12-12
+
+### Agregado
+
+- **El CLI y los guards se detienen con un Node debajo del piso que promete el paquete.** Hasta acá, con un Node más
+  viejo que el de `engines` npm sólo avisaba al instalar, y Cauce fallaba después, en la mitad de un comando y sin
+  nombrar la causa. Ahora `ops` lo comprueba al arrancar y sale con 1 diciendo qué versión necesita y cuál tiene; un
+  guard bloquea con el mismo mensaje, y lo que no puede frenar —el aviso de un prompt o de un cierre— avisa y sigue,
+  igual que cuando no hay Node. El piso sigue siendo Node 24: una instancia en 24 o más no nota nada, y una en 22
+  tiene que actualizar Node.
+
+### Cambiado
+
+- **Cambio que rompe: una fila de `planning/gate-known-red` sin una fecha que se lea ya no exime su gate** (caso 585).
+  0.125.0 lo anunció: la fila sin `· vence AAAA-MM-DD`, con una fecha que no existe o con el vencimiento en el medio
+  del motivo, ahora no cuenta. `verify` frena ese gate y dice que la fila no tiene fecha, y `check` la marca como
+  error, así que también falla `ops done`, que corre `check` al terminar. Qué hacer: agregale a cada fila
+  `· vence AAAA-MM-DD` al final, o corregí la que tiene, con la fecha en que la vas a volver a decidir.
+- **`AGENTS.md` pesa 11 KB menos en cada agente** (caso 704). Tres partes que sirven a una sola clase de tarea pasaron a
+  documentos que se abren cuando hacen falta. Cómo se destraba un guard y las variables que lo apagan van a
+  `planning/OPERATING.md`. El aprendizaje de los cargos propios va a `organization/roles/README.md`. Lo de publicar y la
+  rama viva va a `planning/delivery/branches.md`. `AGENTS.md` nombra cada una con su sección, y sigue diciendo que lo que
+  pedís en el chat no se frena. El bloqueo de un guard nombra ahora la sección de `OPERATING.md` cuando la instancia la
+  tiene. Los cuatro archivos los reemplaza `upgrade`. Si editaste alguno, `upgrade` lo conserva y lo lista: ahí el
+  puntero de `AGENTS.md` apunta a una sección que tu copia no tiene. La repone `ops upgrade --force`, que también
+  descarta las demás ediciones que `upgrade` liste como conservadas.
+  Un efecto que se ve: `ANTHROPIC_API_KEY` y `CLAUDE_CODE_OAUTH_TOKEN` ya no están en `AGENTS.md`, así que si un
+  servicio tuyo declara una de ésas y ningún documento tuyo la nombra, el aviso de credenciales huérfanas ahora la
+  lista. Antes la callaba un texto del toolkit.
 
 ### Corregido
 
@@ -29,7 +57,7 @@ diseño — eso vive en el commit y en el código.
   no se midió. Donde no hay a quién preguntarle, el freno de un push lo dice y ya no ofrece el chat. El puente se instala
   con el runner: hace falta `automation install . antigravity`.
 
-- **Un blanco escapado antes de un `#` ya no esconde el resto del comando** (caso 703). Los guards tomaban `a\ #b`
+- **Un blanco escapado antes de un `#` ya no esconde el resto del comando** (caso 728). Los guards tomaban `a\ #b`
   como el comienzo de un comentario, y se perdía lo que seguía: `git status a\ #b; git push origin tasks` publicaba
   la rama del árbol de tareas y `ls a\ #b; rm -rf <fuera de las raíces>` borraba afuera, sin freno. Lo mismo pasaba
   en la lectura de lo entrecomillado: con una cadena entre comillas que sigue en la línea de abajo,
@@ -136,6 +164,20 @@ diseño — eso vive en el commit y en el código.
   una fila «aplicada» en `HISTORY.md`, y la propuesta salía de lo que el informe siguiente lee como cerrado, así que el
   hallazgo volvía a recomendarse. Ahora sale con exit 2, nombra el «Motivo» con que se archivó y no toca nada: si se
   decidió aplicarla igual, es una propuesta nueva. Vale para cargos y recorridos.
+
+- **`cauce-learning.yml` arma bien el aviso de archivos de más en un `paste` de BSD.** Llamaba a `paste -sd ' '` sin
+  archivo, que el `paste` de macOS rechaza; ahora lleva `-`, que funciona igual en GNU. En GitHub Actions corre en
+  Linux y no cambia nada: lo nota quien prueba el workflow en una Mac. No hace falta hacer nada; el próximo `upgrade`
+  lo trae.
+
+## [0.125.2] - 2026-12-12
+
+### Corregido
+
+- **La salida del CLI y de los guards llega entera por un pipe en macOS.** Ahí node escribe asíncrono a un pipe, y
+  el CLI termina con `process.exit`: quien leía `ops check` desde otro programa, más lento de lo que se escribía,
+  perdía las líneas `✗` del final y el resumen, y podía dar por bueno un `check` con errores. No hay nada que hacer
+  en la instancia: el arreglo llega con el `npm ci` del upgrade.
 
 ## [0.125.1] - 2026-12-11
 

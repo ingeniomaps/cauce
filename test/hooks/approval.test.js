@@ -342,3 +342,17 @@ test('shell-boundary resuelve las rutas contra el cd del propio comando', () => 
   + '- [ ] **alta-de-cliente** [lite] — Alta. _Aceptación: responde 201._ (service: api)\n'
 
   + '## Plan aprobado\n1. [ ] Escribir el handler\n'
+
+// Caso 704. La sección que nombra es la del molde: si se renombra allá, esto falla acá.
+test('el bloqueo nombra la guía de los guards sólo si la instancia la tiene', () => {
+  const molded = path.resolve(__dirname, '..', '..', 'template', 'planning', 'OPERATING.md')
+  assert.ok(fs.readFileSync(molded, 'utf8').split('\n').includes('## Cuando un guard te frena con razón'))
+  const plan = planFirstRoot('ops-hook-guia-', WIP_IDLE)
+  const write = { cwd: plan, tool_input: { file_path: path.join(plan, 'src', 'altas.js') } }
+  const guide = path.join(plan, 'planning', 'OPERATING.md')
+  assert.doesNotMatch(messageOf('plan-first', write), /OPERATING\.md/)
+  fs.writeFileSync(guide, '# Operar la instancia\n')
+  assert.ok(messageOf('plan-first', write).includes(`${guide}, en «Cuando un guard te frena con razón»`))
+  const { HOW } = require('../../engine/hooks/approval')
+  assert.doesNotMatch(HOW(null, [], { cwd: plan }, []), /OPERATING\.md/)
+})

@@ -168,9 +168,8 @@ test('rehacer un banco con trabajo sin recoger se niega', () => {
   assert.equal(fs.readFileSync(path.join(dir, 'planning', 'INBOX.md'), 'utf8').includes('produjo'), false)
 })
 
-// Dos casos del mismo cargo, que es lo único que distingue un banco por caso de uno por cargo. Con un
-// banco compartido ninguno cambió de veredicto: lo que cambió fue la respuesta, que ya no era la que
-// el caso pedía medir — uno evaluó cuatro candidatas que en su enunciado no existían.
+// Dos casos del mismo cargo, que es lo único que distingue un banco por caso de uno por cargo. Por qué tiene
+// que ser uno por caso lo cuenta «Una por caso» en `docs/agents/medir.md`.
 test('cada caso recibe su propio banco', () => {
   const toolkit = path.resolve(__dirname, '..', '..')
   const first = run(['evaluate', 'product-manager', '--bench', '10-uno', '--force'], toolkit)

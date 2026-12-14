@@ -18,7 +18,7 @@
 // escondería lo que sigue. Lo que esta lectura todavía no conoce está en el caso 328.
 //
 // Un `#` abre comentario al principio o detrás de un blanco o un separador no escapados; escapado es con una cantidad
-// impar de barras delante, y `a\ #b` es para bash una sola palabra, `a #b`, que no esconde lo que sigue (caso 703).
+// impar de barras delante, y `a\ #b` es para bash una sola palabra, `a #b`, que no esconde lo que sigue (caso 728).
 // Detrás de un salto lo abre siempre, como antes: una barra antes del salto no escapa un blanco —continúa la línea,
 // y eso lo une `withoutContinuations`, o está dentro de un comentario, que en bash no continúa—, y leerla como escape
 // dejaba que una comilla de ese renglón se tragara los siguientes.

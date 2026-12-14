@@ -90,6 +90,8 @@ test('aprobar el PR firma la propuesta con la cuenta que aprobó', { skip: proce
     /^- Estado: pendiente$/m, 'una fila de acciones humanas no es una propuesta')
   assert.equal(git('git show --name-only --format= HEAD').includes('HUMAN_ACTIONS'), false,
     'el commit lleva propuestas y nada más')
+  // El respaldo que pide `sed -i.bak` para correr igual en BSD y en GNU no se queda al lado de la propuesta.
+  assert.deepEqual(fs.readdirSync(dir).filter((name) => name.endsWith('.bak')), [], 'no queda ningún .bak')
 })
 
 // El filtro por «pendiente» sólo se nota cuando no hay nada que firmar: sin él, aprobar un PR que toca

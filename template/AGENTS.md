@@ -59,37 +59,9 @@ slug reemplaza al del sistema.
 `flows/` compone varios cargos en etapas con gates de salida y un dueño por dominio de decisión;
 `node tools/ops.js flow show <slug>` muestra el recorrido.
 
-### El aprendizaje de tus cargos
-
-Los cargos que trae Cauce se investigan en el toolkit: la profesión evoluciona igual para todas las
-empresas, y repetir esa investigación en cada instalación produciría la misma conclusión N veces, cada
-una peor. `learn` sobre uno de ellos falla y te dice dónde va lo que sí es tuyo.
-
-Los cargos **propios** son otra cosa: nadie más los va a investigar. Su ciclo es el mismo y corre por
-comando, o cada mes en GitHub Actions si lo activás:
-
-```bash
-node tools/ops.js agents list --own          # sólo los tuyos, sin los del catálogo
-node tools/ops.js learn <slug>               # arma el informe de investigación
-/agent-propose <slug>                        # escribe el cambio concreto sobre esos informes
-#   ↑ firmá «Aprobación humana» en la propuesta antes de seguir
-/agent-promote <slug>                        # lo aplica, registra y manda a verificar
-/agent-eval <slug>                           # corre sus casos adversariales contra el contrato nuevo
-```
-
-Para que corra solo, poné `"learningWorkflow": true` en `runner` de `ops.config.json` y reinstalá el runner:
-`automation install` escribe `.github/workflows/cauce-learning.yml`. El 24 de cada mes investiga cada cargo
-propio y abre un pull request con su informe y, si recomienda un cambio, su propuesta. El cuerpo del PR dice si hay
-algo que firmar: cuando lo hay, firmás «Aprobación humana» ahí, mergeás y corrés `/agent-promote`. Gasta la credencial de Claude que cargues en los secretos del repositorio
-(`CLAUDE_CODE_OAUTH_TOKEN` o `ANTHROPIC_API_KEY`), y sin cargos propios o sin credencial no llama a ningún
-modelo. GitHub tiene que dejar que Actions abra pull requests (Settings → Actions → General), y el CI de ese PR
-espera a que alguien lo autorice. El archivo es de Cauce y se reemplaza al reinstalar: si lo editás, deja de
-actualizarse y apagar la clave ya no lo retira; lo tuyo va en otro workflow. Que Dependabot suba la versión de una
-acción no cuenta como edición. Apagar la clave y reinstalar retira el que no tocaste.
-
-Un cargo propio puede declarar en `learning/AUTOMATION.md` qué debe investigar y con qué frecuencia.
-Si su profesión no existe fuera de tu empresa, sus fuentes son internas: lo que aprende sale de sus
-propias decisiones, no de un estándar de afuera.
+Cómo aprende un cargo propio —el informe de `learn`, la propuesta que se firma y el workflow mensual— está en
+`organization/roles/README.md`, en «El aprendizaje de tus cargos propios». Los que trae Cauce se investigan en el
+toolkit, y `learn` sobre uno de ellos falla.
 
 ## Qué se puede editar y qué no
 
@@ -130,100 +102,15 @@ siquiera están acá — los lee el motor desde el paquete.
 Un guard existente **no se edita**: `upgrade` detecta el cambio y se detiene antes de pisarlo, y con
 `--force` deja registrado qué descartó.
 
-### Cuando un guard te frena con razón
+### Cuando un guard te frena
 
-Algunos bloqueos tienen salida, y conviene saber cuál antes de necesitarla — el momento en que un guard
-te frena es el peor para elegir bien.
-
-**Si lo pediste vos en el chat, no hace falta nada.** Los guards contienen al agente cuando decide solo o
-cuando trabaja dentro de un recorrido; lo que vos pedís directo no se frena. Nombrá lo que querés que
-toque —«borrá la prueba de altas», «reescribí la migración 004»— y pasa sin preguntarte de nuevo. Un merge
-se pide con tus palabras, las que sean: no hay una frase que haya que usar. Si nombrás PRs —«el #12 y el #14»—
-pasan ésos y ningún otro; si no nombrás ninguno —«dale con todos»— pasan los de ese turno. No pasa lo que
-negás o exceptuás, ni nada si tu mensaje pregunta o frena. Si tu
-pedido no lo nombraba y algo se frena, **en Claude Code se abre su diálogo de confirmación** para esa acción,
-con el motivo del guard: lo aprobás o lo rechazás ahí, sin palabras que elegir, y un mensaje tuyo sobre otra
-cosa no aprueba nada. El diálogo es sólo para lo que te toca decidir a vos —un merge, un deploy, leer una
-credencial, un borrado— y sólo cuando la llamada sale de tu conversación. Lo que el agente puede corregir
-solo —el guard le dice cómo— se bloquea sin preguntarte, y un subagente o un recorrido reciben el bloqueo en
-vez de dejarte un diálogo que nadie está mirando. En Codex y Gemini, que no tienen ese diálogo, en Antigravity, cuyo diálogo Cauce no usa, y en los modos
-`plan` y `dontAsk` de Claude Code, el agente te dice qué se frenó y por qué:
-confirmalo con tus palabras —un «dale» alcanza, pero no hace falta esa palabra— y pasa exactamente eso. Si
-contestás negando, frenando o preguntando, no pasa. **Con los gates de un commit se pregunta cada vez**, como con publicar: gobernanza, los gates del
-stack y los lockfiles no heredan lo que autorizaste en un mensaje anterior, porque cada commit es otra
-operación. Y `plan-first` no te pide un plan cuando el cambio lo pediste vos: el plan es para el trabajo que va
-por tareas. Funciona en Claude Code, Codex, Gemini y Antigravity, que le avisan a Cauce cuando mandás un mensaje;
-cuando nadie está en el chat —CI, un recorrido—, queda el archivo de abajo. Si lo frenado
-lo hacía un subagente, tu confirmación le llega igual; un pedido tuyo que lo nombraba, no: ése vale sólo
-para el agente con el que hablás. En Antigravity eso no se probó, y hoy a una conversación que no es la principal
-no le llega ninguna de las dos, y desde ahí un push no sale ni con su línea en `planning/.ops-approval`.
-
-**Sin chat, la salida de todos ellos es la misma**: escribir en `planning/.ops-approval` las rutas que
-autorizás, una por línea, y un comentario en su propia línea, empezando con `#`. En sidecar es el `planning/` de la
-instancia y no una carpeta al lado de tus proyectos; el bloqueo dice la ruta exacta. Es un solo archivo
-para todos los guards, porque lo que escribís son rutas y quién las mira lo decide qué guard esté
-juzgando esa ruta. Cada ruta va entera, como la nombra el bloqueo, para que valga en el repositorio que
-aprobaste y en ningún otro; por eso el archivo es tuyo y de tu máquina, y no se commitea. Lo escribís vos, o el agente con tu confirmación: si intenta escribírselo solo, un
-guard lo frena y te muestra qué iba a agregar.
-
-**Una lectura que necesitás siempre se aprueba una vez.** El «dale» o el clic en el diálogo de Claude Code
-duran la sesión, y aprueban leerla: escribirla se confirma aparte. Cuando el agente se
-frena leyendo una credencial —el token con el que una regla tuya manda autenticar—, te pregunta además si
-querés dejarla aprobada para siempre; si esa es tu intención, escribe en ese archivo `read <ruta>`, con quién lo
-aprobó y para qué, y ninguna sesión vuelve a preguntarlo. Esa línea aprueba leerla y no escribirla; la ruta sola
-aprueba las dos cosas. `check` la sigue nombrando mientras exista, como
-toda exención; se revoca borrando la línea.
-
-| lo que te frena | qué ruta aprobás |
-|---|---|
-| un commit que toca gobernanza —reglas, ADRs, el contrato de un cargo o lo que lo mide— | cada archivo gobernado que va en el commit |
-| SQL destructivo en una migración | la migración |
-| borrar o apagar una prueba | la prueba |
-| un manifiesto que va sin su lockfile, o al revés | el archivo que cambió |
-| los gates del stack en rojo, o una fuente sin regenerar | **todo** lo que está en el índice |
-| un cambio del producto sin plan escrito —el WIP en IDLE, o con la tarea puesta y ningún paso— | el archivo que vas a tocar |
-
-**Vale para ese conjunto y para ningún otro.** Si después sumás un archivo, ese archivo no está aprobado
-y el guard vuelve a frenarte nombrándolo. Eso es lo que la hace por operación sin fecha ni contador: no
-caduca, deja de coincidir. En la última fila es más visible —aprobás el índice entero, así que stagear
-una cosa más la invalida—, y es a propósito: commitear en rojo se autoriza para un commit concreto.
-
-No se borra sola, así que un commit frenado por otra cosa no te obliga a rehacerla. `check` te avisa
-mientras exista, y borrar **la línea que pediste para una operación ya terminada** es parte de terminar.
-La que dejaste puesta vos no se toca: el agente no borra una autorización que no escribió él.
-
-**Publicar un paquete o instalar algo global no se aprueba así**, porque ahí no hay ninguna ruta sobre
-la cual decidir. Esa sigue siendo una acción humana y su única llave es la variable de abajo.
-
-**Y la última fila tiene una pregunta antes**: ¿esto es trabajo de una tarea? Si lo es —aunque sea
-chico—, la salida no es aprobar la ruta sino escribir el WIP con su plan, y aprobar sería saltarse la
-fase que iba a mirarlo. Si no lo es —un typo en un README, un umbral que corregís de paso, «esto lo
-arreglo en dos minutos»—, aprobar la ruta **es** la respuesta correcta y no un rodeo.
-
-Lo que conviene saber antes de tomarla: ese cambio entra **sin entrada de DONE**, así que no tiene
-aceptación, ni evidencia, ni carril, ni revisión, y `planning/` no lo registra. Para un typo eso está
-bien y para lo demás casi nunca; el día que empiece a pasar seguido, el que está mal es el flujo y no
-quien aprueba la ruta.
-
-### Las variables siguen existiendo, y son de sesión
-
-Cada guard se puede apagar entero con su variable. Hay que decir su alcance porque no es el que uno
-espera: el guard la lee de **su propio proceso**, no del comando. Escribirla delante —`VAR=1 git
-commit`— no llega. La forma que sí funciona es exportarla en el entorno desde el que arranca tu runner,
-y eso lo deja apagado **hasta que cierres la sesión**, no para un comando.
-
-| variable | qué apaga |
-|---|---|
-| `OPS_GOVERNANCE_OVERRIDE=1` | el guard de gobernanza |
-| `OPS_MIGRATIONS_OVERRIDE=1` | el de migraciones |
-| `OPS_TEST_EVIDENCE_OVERRIDE=1` | el de evidencia de pruebas |
-| `OPS_DEPENDENCIES_OVERRIDE=1` | el de dependencias, incluido publicar e instalar global |
-| `OPS_PLAN_FIRST_OVERRIDE=1` | el que exige plan antes de cambiar el producto |
-| `OPS_SECRETS_READ_OVERRIDE=1` | el que frena leer una credencial con la herramienta del runner |
-| `OPS_SKIP_VERIFY=1` | el que corre los gates |
-
-Por eso la aprobación es la vía recomendada y esto es lo que queda cuando no alcanza: prendela para lo
-que hacía falta, apagala después, y que la razón quede escrita donde alguien la lea.
+En Claude Code, Codex, Gemini y Antigravity, lo que pediste vos en el chat no se frena: nombrá lo que querés que toque
+y pasa. La excepción son los gates de un commit, que preguntan en cada commit. Ese pedido vale para el agente con el que
+hablás y no le llega a un subagente; tu confirmación después de un bloqueo, sí, salvo en Antigravity. Donde nadie está
+en el chat, la salida es `planning/.ops-approval`. Lo que el agente decide solo, o lo que corre dentro de un recorrido, sí se frena,
+y el bloqueo dice qué se frenó, por qué y cuál es su salida: confirmarlo, o la ruta exacta que se aprueba en ese
+archivo. Cómo funciona cada salida, qué ruta aprueba qué y las variables que apagan un guard para toda la sesión
+están en `planning/OPERATING.md`, en «Cuando un guard te frena con razón».
 
 ## Cómo leer el estado
 
@@ -313,37 +200,10 @@ aceptación ya está escrita, la fecha la calculó el CLI y `context` la nombra 
 aprobación que pide BR-OPS-002 — `context` la nombra para que la vea una persona, y quien la pega en
 `BACKLOG.md` es esa persona.
 
-Publicar es lo único de todo eso que este proyecto puede habilitar, y `runner.allowPush` en
-`ops.config.json` es la autorización que R10 pide para las ramas de trabajo. La rama viva —`main`,
-`master`, la rama por defecto del remoto o las que el proyecto declara en `runner.liveBranches`, como
-`develop` o `production` con GitFlow— no la alcanza si el proyecto no la nombra en
-`runner.pushToLiveBranches`: se confirma cada vez, con tu clic o tu sí, y frena sin salida donde no hay quien
-conteste —un rol lanzado, un recorrido, CI— o si publica todas las ramas o borra la viva. Ahí sigue haciendo falta la
-llave o la línea en `.ops-approval`. Un subagente no publica con ningún permiso —salvo `ops claim`, `ops done` y `ops review` en el árbol de tareas, que publican por el canal de la clave `tasks` (R10)—. Sin la llave, pasa el push
-que la persona pide en el chat nombrando el remoto y la rama, o el que ella confirma cuando se frena.
-Reescribir historia publicada no entra en el trato: un `push --force` se frena con la llave prendida o
-apagada.
-
-**La rama viva es la rama por defecto del remoto**, la que git anota como `origin/HEAD`; `main` y `master`
-cuentan siempre. Si la tuya es otra —`develop`, por ejemplo—, se declara en cada repositorio con
-`git remote set-head origin develop`, y no hay un campo en `ops.config.json` que la repita. De ella dependen de
-dónde nace una línea nueva, qué commits y pushes frenan los guards por caer en la viva, contra qué se cuenta lo
-que lleva una línea y cuándo `ops lines join` la da por llegada. Sin declararla, en un repositorio que trabaja
-sobre `develop` la línea nace de `main` —`ops line` lo muestra en su «sale de»— y el commit directo sobre
-`develop` no se frena.
-
-Commitear en la rama viva es aparte y también se pide: `autobuild` corta una rama por tarea,
-`<tipo>/<slug>`, y commitea ahí sin consultar. Sólo commitea en la viva si el proyecto declara
-`runner.commitToLiveBranch: true`. Y no depende de quién lo recuerde: un guard frena cualquier commit que
-caiga en la rama viva y dice que se corte una rama, sin preguntarle a nadie. Pasa si lo pedís en el chat
-nombrando la rama —«commiteá en main»—; «commiteá» a secas termina en una rama.
-
-El estado de planning —la cola, los reclamos, `done/`, el INBOX, las acciones humanas— sigue la misma idea
-con una diferencia: no va a una rama por tarea sino a **una sola rama de trabajo** que se acumula, con un
-PR abierto. Se trabaja en la carpeta de la instancia; una línea de trabajo (`ops line`) es para cuando otra
-sesión toma, a la vez, trabajo que la principal no toma. Con el árbol de tareas, la cola, los reclamos, `done/`, el
-inbox y las acciones humanas viven en el árbol y los publica `ops`; a la rama de trabajo va `roadmap/`, y lo
-consolidado llega a ops por su propia rama y su PR, con `ops tasks consolidate`.
+De todo eso, lo único que el proyecto puede habilitar es publicar en sus ramas de trabajo, con `runner.allowPush`
+(R10). Esa llave no llega a la rama viva: se confirma cada vez, y reescribir historia publicada se frena siempre. Qué cuenta como rama viva, cómo se declara, cuándo
+se commitea en ella y a qué rama va el estado de planning está en `planning/delivery/branches.md`, en
+«Publicar y la rama viva».
 
 Eso rige sin que nadie escriba nada. Lo que este proyecto amplíe o restrinja va en
 `organization/workspace.md`, con su razón; ninguna de esas prohibiciones se amplía ahí, y la

@@ -1,0 +1,734 @@
+{
+  "pairs": {
+    "AGENTS.md::CONTRIBUTING.md": {
+      "count": 3,
+      "kind": "summary"
+    },
+    "AGENTS.md::docs/agents/medir.md": {
+      "count": 1,
+      "kind": "summary"
+    },
+    "README.md::engine/cli/bootstrap.js": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "README.md::engine/cli/ops.js": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "README.md::template/organization/README.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "automatization/AGENTS.md::template/automatization/AGENTS.md": {
+      "count": 13,
+      "kind": "pending"
+    },
+    "automatization/runners/README.md::automatization/runners/gemini/README.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "automatization/runners/README.md::template/automatization/README.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "automatization/runners/antigravity/rules/cauce.md::automatization/runners/codex/AGENTS.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "automatization/runners/claude/README.md::automatization/workflows/autobuild.js": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "automatization/runners/codex/AGENTS.md::automatization/runners/codex/README.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "automatization/runners/codex/AGENTS.md::automatization/runners/gemini/GEMINI.md": {
+      "count": 5,
+      "kind": "form"
+    },
+    "automatization/runners/codex/AGENTS.md::automatization/shared/onboard.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "automatization/runners/gemini/GEMINI.md::automatization/shared/onboard.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "automatization/workflows/agent-eval.js::docs/agents/medir.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "automatization/workflows/flow.js::template/flows/000-template.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "automatization/workflows/flow.js::template/flows/README.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "docs/plans/large-teams.md::engine/cli/claims.js": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/cli/planning.js": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/cli/tasks-fresh.js": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/cli/tasks-pace.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/cli/tasks-state.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/config/machine.js": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/planning/personal-age.js": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::template/planning/delivery/tasks.md": {
+      "count": 4,
+      "kind": "pending"
+    },
+    "engine/cli/lines.js::template/planning/delivery/teamwork.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/cli/tasks-migrate.js::template/planning/delivery/tasks.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/cli/tasks-pace.js::template/planning/delivery/tasks.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/cli/worktree.js::template/planning/delivery/teamwork.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/core/repos.js::template/planning/delivery/multi-repo.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/planning/claims.js::template/planning/claims/README.md": {
+      "count": 4,
+      "kind": "audiences"
+    },
+    "engine/planning/close.js::template/planning/backlog/README.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/planning/critical-surface.js::template/planning/adr/system/OPS-006-ceremonia-por-superficie.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/planning/lines.js::template/planning/delivery/teamwork.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/planning/parser.js::template/planning/BACKLOG.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/planning/parser.js::template/planning/wip/README.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/planning/recurring.js::template/planning/RECURRING.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/planning/renumber.js::template/planning/roadmap/README.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/planning/tree-check.js::template/planning/delivery/tasks.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/secrets/index.js::template/organization/README.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "engine/secrets/index.js::template/planning/adr/system/OPS-007-contrato-de-secretos-compartido.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "integrations/README.md::template/integrations/README.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "template/AGENTS.md::template/flows/000-template.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "template/AGENTS.md::template/planning/rules/README.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "template/flows/000-template.md::template/flows/README.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "template/organization/README.md::template/planning/adr/system/OPS-007-contrato-de-secretos-compartido.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/BACKLOG.md::template/planning/BACKLOG.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "template/planning/business-rules/system/BR-OPS-001-una-sola-tarea-activa.md::template/planning/business-rules/system/BR-OPS-002-propuestas-no-se-autopromueven.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-001-una-sola-tarea-activa.md::template/planning/business-rules/system/BR-OPS-003-conflictos-bloquean-promocion.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-001-una-sola-tarea-activa.md::template/planning/business-rules/system/BR-OPS-004-done-requiere-evidencia.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-001-una-sola-tarea-activa.md::template/planning/business-rules/system/BR-OPS-005-una-tarea-un-runner.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-002-propuestas-no-se-autopromueven.md::template/planning/business-rules/system/BR-OPS-003-conflictos-bloquean-promocion.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-002-propuestas-no-se-autopromueven.md::template/planning/business-rules/system/BR-OPS-004-done-requiere-evidencia.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-002-propuestas-no-se-autopromueven.md::template/planning/business-rules/system/BR-OPS-005-una-tarea-un-runner.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-003-conflictos-bloquean-promocion.md::template/planning/business-rules/system/BR-OPS-004-done-requiere-evidencia.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-003-conflictos-bloquean-promocion.md::template/planning/business-rules/system/BR-OPS-005-una-tarea-un-runner.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-004-done-requiere-evidencia.md::template/planning/business-rules/system/BR-OPS-005-una-tarea-un-runner.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "template/planning/delivery/branches.md::template/planning/delivery/teamwork.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "template/planning/delivery/tasks.md::template/planning/delivery/teamwork.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "template/planning/delivery/teamwork.md::template/planning/delivery/teamwork.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "template/planning/roadmap/README.md::template/planning/roadmap/epic-000-template.md": {
+      "count": 1,
+      "kind": "form"
+    },
+    "template/planning/rules/README.md::template/planning/rules/system/proof.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "template/planning/rules/README.md::test/planning/contracts.test.js": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "template/planning/rules/README.md::test/wiring/rules.test.js": {
+      "count": 1,
+      "kind": "audiences"
+    },
+    "template/planning/rules/system/code-shape.md::template/planning/rules/system/process.md": {
+      "count": 1,
+      "kind": "pending"
+    },
+    "template/planning/wip/README.md::test/planning/claims-offer.test.js": {
+      "count": 1,
+      "kind": "audiences"
+    }
+  },
+  "sequences": {
+    "AGENTS.md::CONTRIBUTING.md": {
+      "count": 6,
+      "kind": "summary"
+    },
+    "AGENTS.md::docs/agents/casos.md": {
+      "count": 3,
+      "kind": "summary"
+    },
+    "AGENTS.md::docs/agents/medir.md": {
+      "count": 3,
+      "kind": "summary"
+    },
+    "AGENTS.md::test/repo/language.test.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "CONTRIBUTING.md::README.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "CONTRIBUTING.md::template/planning/rules/system/commits.md": {
+      "count": 2,
+      "kind": "summary"
+    },
+    "CONTRIBUTING.md::test/repo/ci-release.test.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "README.md::engine/cli/ops.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "README.md::template/organization/README.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "README.md::template/planning/adr/system/OPS-002-runtime-autocontenido-y-neutral-al-runner.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "automatization/AGENTS.md::template/automatization/AGENTS.md": {
+      "count": 30,
+      "kind": "pending"
+    },
+    "automatization/hooks/README.md::docs/plans/large-teams.md::template/planning/delivery/tasks.md": {
+      "count": 3,
+      "kind": "pending"
+    },
+    "automatization/hooks/README.md::engine/hooks/chat.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "automatization/hooks/README.md::engine/hooks/files.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "automatization/runners/README.md::template/automatization/README.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "automatization/runners/antigravity/README.md::automatization/runners/gemini/README.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "automatization/runners/antigravity/README.md::engine/automation/registration.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "automatization/runners/antigravity/rules/cauce.md::automatization/runners/claude/CLAUDE.md::automatization/runners/codex/AGENTS.md::automatization/runners/gemini/GEMINI.md::automatization/shared/skills/autobuild/SKILL.md": {
+      "count": 5,
+      "kind": "form"
+    },
+    "automatization/runners/antigravity/rules/cauce.md::automatization/runners/codex/AGENTS.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "automatization/runners/antigravity/rules/cauce.md::automatization/runners/codex/AGENTS.md::automatization/runners/gemini/GEMINI.md": {
+      "count": 3,
+      "kind": "form"
+    },
+    "automatization/runners/antigravity/rules/cauce.md::automatization/runners/gemini/GEMINI.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "automatization/runners/antigravity/rules/cauce.md::automatization/shared/skills/autobuild/SKILL.md::automatization/shared/skills/flow/SKILL.md": {
+      "count": 3,
+      "kind": "form"
+    },
+    "automatization/runners/claude/CLAUDE.md::automatization/runners/codex/AGENTS.md::automatization/runners/gemini/GEMINI.md": {
+      "count": 3,
+      "kind": "form"
+    },
+    "automatization/runners/claude/CLAUDE.md::automatization/shared/onboard.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "automatization/runners/claude/README.md::automatization/runners/codex/AGENTS.md::automatization/runners/codex/README.md": {
+      "count": 3,
+      "kind": "form"
+    },
+    "automatization/runners/claude/README.md::automatization/workflows/autobuild.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "automatization/runners/claude/README.md::engine/automation/subfolder-hooks.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "automatization/runners/codex/AGENTS.md::automatization/runners/codex/README.md": {
+      "count": 3,
+      "kind": "form"
+    },
+    "automatization/runners/codex/AGENTS.md::automatization/runners/gemini/GEMINI.md": {
+      "count": 6,
+      "kind": "form"
+    },
+    "automatization/runners/codex/AGENTS.md::automatization/runners/gemini/GEMINI.md::automatization/shared/onboard.md": {
+      "count": 7,
+      "kind": "form"
+    },
+    "automatization/runners/codex/AGENTS.md::template/AGENTS.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "automatization/runners/codex/README.md::automatization/runners/gemini/README.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "automatization/runners/codex/README.md::engine/automation/registration.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "automatization/shared/onboard.md::engine/planning/structure.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "automatization/shared/skills/flow/SKILL.md::automatization/shared/skills/integration-promote/SKILL.md::automatization/shared/skills/integration-sync/SKILL.md": {
+      "count": 3,
+      "kind": "form"
+    },
+    "automatization/shared/skills/integration-promote/SKILL.md::automatization/shared/skills/integration-sync/SKILL.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "automatization/workflows/autobuild.js::template/planning/PROTOCOL.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "automatization/workflows/flow.js::template/flows/README.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "automatization/workflows/flow.js::template/planning/rules/system/runs.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "docs/agents/casos.md::test/repo/issues.test.js": {
+      "count": 4,
+      "kind": "audiences"
+    },
+    "docs/agents/medir.md::engine/cli/bench.js": {
+      "count": 4,
+      "kind": "audiences"
+    },
+    "docs/agents/medir.md::test/agents/bench.test.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "docs/plans/large-teams.md::docs/plans/large-teams.md": {
+      "count": 6,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/cli/claims-tree.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/cli/tasks-fresh.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/cli/tasks-mark.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/cli/tasks-publish.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/cli/tasks-state.js": {
+      "count": 6,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/cli/tasks.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/config/machine.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/core/secret-scan.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/hooks/sync-launch.js": {
+      "count": 4,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/planning/claim-age.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/planning/people.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/planning/personal-age.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::engine/planning/tree-check.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::template/planning/delivery/tasks.md": {
+      "count": 28,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::template/planning/delivery/tasks.md::test/planning/tree-check.test.js": {
+      "count": 3,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::template/planning/delivery/teamwork.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "docs/plans/large-teams.md::test/planning/tree-check.test.js": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "engine/cli/contract.js::template/organization/workspace.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/cli/line-env.js::template/planning/delivery/teamwork.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/cli/metrics.js::template/planning/delivery/tasks.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/cli/planning.js::template/planning/backlog/README.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/cli/planning.js::template/planning/delivery/teamwork.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/cli/tasks-migrate.js::template/planning/delivery/tasks.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/cli/worktree.js::template/planning/delivery/teamwork.md": {
+      "count": 4,
+      "kind": "audiences"
+    },
+    "engine/core/known-red.js::template/planning/OPERATING.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/core/ownership.js::template/planning/adr/system/OPS-002-runtime-autocontenido-y-neutral-al-runner.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/core/repos.js::template/planning/delivery/multi-repo.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/hooks/approval.js::template/planning/OPERATING.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/hooks/input.js::template/planning/rules/system/runs.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/hooks/project-guards.js::template/planning/OPERATING.md": {
+      "count": 4,
+      "kind": "audiences"
+    },
+    "engine/hooks/shell.js::template/planning/rules/system/commits.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/adopted.js::template/planning/rules/README.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/checkpoints.js::template/planning/rules/system/process.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/claims.js::template/planning/claims/README.md": {
+      "count": 6,
+      "kind": "audiences"
+    },
+    "engine/planning/claims.js::template/planning/delivery/teamwork.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/contracts.js::template/planning/PROTOCOL.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/contracts.js::template/planning/rules/system/code-shape.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/done-entry.js::template/planning/done/README.md": {
+      "count": 4,
+      "kind": "audiences"
+    },
+    "engine/planning/human-actions.js::template/planning/human/README.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/parser.js::template/planning/BACKLOG.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/parser.js::template/planning/wip/README.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/people.js::template/planning/delivery/tasks.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/recurring.js::template/planning/RECURRING.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/planning/renumber.js::template/planning/roadmap/README.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "engine/secrets/index.js::template/planning/adr/system/OPS-007-contrato-de-secretos-compartido.md": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "template/AGENTS.md::template/planning/OPERATING.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/organization/README.md::template/planning/adr/system/OPS-007-contrato-de-secretos-compartido.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/BACKLOG.md::template/planning/PROTOCOL.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/OPERATING.md::template/planning/delivery/teamwork.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/PROTOCOL.md::template/planning/adr/system/OPS-006-ceremonia-por-superficie.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/PROTOCOL.md::template/planning/delivery/teamwork.md": {
+      "count": 3,
+      "kind": "pending"
+    },
+    "template/planning/PROTOCOL.md::template/planning/done/README.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/PROTOCOL.md::test/planning/backlog-split.test.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "template/planning/adr/system/OPS-005-catalogo-en-el-paquete.md::test/repo/repo.test.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "template/planning/adr/system/OPS-006-ceremonia-por-superficie.md::test/planning/done.test.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "template/planning/business-rules/system/BR-OPS-001-una-sola-tarea-activa.md::template/planning/business-rules/system/BR-OPS-002-propuestas-no-se-autopromueven.md::template/planning/business-rules/system/BR-OPS-003-conflictos-bloquean-promocion.md::template/planning/business-rules/system/BR-OPS-004-done-requiere-evidencia.md::template/planning/business-rules/system/BR-OPS-005-una-tarea-un-runner.md": {
+      "count": 5,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-001-una-sola-tarea-activa.md::template/planning/business-rules/system/BR-OPS-002-propuestas-no-se-autopromueven.md::template/planning/business-rules/system/BR-OPS-004-done-requiere-evidencia.md": {
+      "count": 3,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-001-una-sola-tarea-activa.md::template/planning/business-rules/system/BR-OPS-005-una-tarea-un-runner.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "template/planning/business-rules/system/BR-OPS-002-propuestas-no-se-autopromueven.md::template/planning/business-rules/system/BR-OPS-003-conflictos-bloquean-promocion.md::template/planning/business-rules/system/BR-OPS-004-done-requiere-evidencia.md": {
+      "count": 3,
+      "kind": "form"
+    },
+    "template/planning/delivery/branches.md::template/planning/delivery/teamwork.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/delivery/tasks.md::template/planning/delivery/teamwork.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/done/README.md::test/planning/done.test.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "template/planning/roadmap/README.md::template/planning/roadmap/epic-000-template.md": {
+      "count": 2,
+      "kind": "form"
+    },
+    "template/planning/rules/README.md::template/planning/rules/system/commits.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/rules/README.md::template/planning/rules/system/commits.md::template/planning/rules/system/proof.md": {
+      "count": 4,
+      "kind": "pending"
+    },
+    "template/planning/rules/README.md::template/planning/rules/system/proof.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/rules/README.md::test/wiring/adopted-rules.test.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "template/planning/rules/README.md::test/wiring/rules.test.js": {
+      "count": 3,
+      "kind": "audiences"
+    },
+    "template/planning/rules/system/code-shape.md::template/planning/rules/system/process.md": {
+      "count": 2,
+      "kind": "pending"
+    },
+    "template/planning/rules/system/commits.md::template/planning/rules/system/proof.md": {
+      "count": 3,
+      "kind": "pending"
+    },
+    "template/planning/rules/system/conduct.md::test/support/environment.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "template/planning/wip/README.md::test/hooks/plan-first.test.js": {
+      "count": 2,
+      "kind": "audiences"
+    },
+    "test/README.md::test/tools/dead-code.js": {
+      "count": 2,
+      "kind": "audiences"
+    }
+  }
+}

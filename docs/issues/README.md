@@ -71,7 +71,7 @@ lo que ya había se rompió y no que esto funcione. Vale igual si se decidió no
 el dato que sostiene la decisión. El porqué vive en el `AGENTS.md` de la raíz.
 
 Desde 0.118.0 el cierre lleva además una línea propia, `**Sin probar:** …`, aunque diga `nada`. Y desde el caso 464, el
-bloque `### Lista de cierre`, con los 16 puntos que enumera el `AGENTS.md`. Se escribe antes de cambiar el estado.
+bloque `### Lista de cierre`, con los 16 puntos que enumera `docs/agents/casos.md`. Se escribe antes de cambiar el estado.
 
 ## Qué lleva adentro
 
@@ -110,7 +110,7 @@ Cauce, y el número puede cambiar mientras el caso no esté commiteado. Antes de
 
 ## Contra qué se recorre el cierre
 
-`AGENTS.md` dice por qué cerrar es un acto con su propio contraste; acá está contra qué. **El recorrido
+`docs/agents/casos.md` dice por qué cerrar es un acto con su propio contraste; acá está contra qué. **El recorrido
 es contra el caso entero, no contra su «Fix propuesto».** Esa sección se lee como la lista de cosas por
 hacer, así que es la que uno tacha y da por completa, y lo que falta queda en las otras tres:
 

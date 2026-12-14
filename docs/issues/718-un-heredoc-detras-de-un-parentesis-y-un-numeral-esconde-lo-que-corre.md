@@ -25,7 +25,7 @@ de un heredoc y los quita antes de que los guards lean el comando.
 Banco `/var/tmp/cauce-build-703`: un repositorio `app` con `origin` en un `remote.git` desnudo, instancia embebida
 pasada a sidecar con `allowPush: true` y `tasks` declarada, `app` en `feat/x`. El motor, por el enlace de
 `node_modules/@ingeniomaps/cauce`, una vez en `f4bfb0cb` y otra en el árbol de la rama `fix/0.125-e2e-cases` (con el
-caso 703). Cada comando va por `ops/automatization/hooks/guard-shell.sh`, con un JSON de `PreToolUse` que trae `cwd`
+caso 728). Cada comando va por `ops/automatization/hooks/guard-shell.sh`, con un JSON de `PreToolUse` que trae `cwd`
 (`app`) y un `session_id` propio, y con `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1`.
 
 ## Síntoma
@@ -75,12 +75,12 @@ tiene que seguir pasando.
 
 ## Contexto de descubrimiento
 
-La tercera revisión independiente del caso 703, el 2026-12-11, al leer por qué `COMMENT_AT` tenía una clase distinta
-de la de `COMMENT`. Es previo al 703: pasa igual con `f4bfb0cb`.
+La tercera revisión independiente del caso 728, el 2026-12-11, al leer por qué `COMMENT_AT` tenía una clase distinta
+de la de `COMMENT`. Es previo al 728: pasa igual con `f4bfb0cb`.
 
 ## Relacionados
 
-- 703: un blanco escapado antes de un `#` esconde lo que sigue. Ese cierre dejó la clase de `COMMENT_AT` como estaba
+- 728: un blanco escapado antes de un `#` esconde lo que sigue. Ese cierre dejó la clase de `COMMENT_AT` como estaba
   y nombra este caso.
 
 ## Cierre
