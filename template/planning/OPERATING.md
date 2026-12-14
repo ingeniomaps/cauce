@@ -68,7 +68,8 @@ aprobaste y en ningún otro; por eso el archivo es tuyo y de tu máquina, y no s
 guard lo frena y te muestra qué iba a agregar.
 
 **Una lectura que necesitás siempre se aprueba una vez.** El «dale» o el clic en el diálogo de Claude Code
-duran la sesión, y aprueban leerla: escribirla se confirma aparte. Cuando el agente se
+duran la sesión, y aprueban leerla: escribirla se confirma aparte. La excepción es el shell sobre `.env` y `.env.local`, que casi todo repositorio
+arma desde una plantilla: escribirlos no se confirma, y con su lectura aprobada pasa también un `sed -i`. Cuando el agente se
 frena leyendo una credencial —el token con el que una regla tuya manda autenticar—, te pregunta además si
 querés dejarla aprobada para siempre; si esa es tu intención, escribe en ese archivo `read <ruta>`, con quién lo
 aprobó y para qué, y ninguna sesión vuelve a preguntarlo. Esa línea aprueba leerla y no escribirla; la ruta sola

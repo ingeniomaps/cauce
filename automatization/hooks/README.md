@@ -151,7 +151,8 @@ Antigravity no instalan esos hooks, así que ahí lo que un agente escribe por M
 corre después de la herramienta y no frena: anota como concedida la que se aprobó, para que el diálogo no la vuelva a
 preguntar en la misma sesión. `post-read` hace lo mismo con una credencial que se leyó por `Read`, `Grep` o `Bash`
 (caso 658), y también corre sólo en Claude Code: en los otros runners la concede el «dale». En los dos casos lo
-concedido es leerla; escribirla se confirma aparte.
+concedido es leerla; escribirla se confirma aparte, salvo `.env` y `.env.local` por el shell, que no se confirman (ver
+«Escribir una credencial desde el shell»): concedida su lectura, pasa también un `sed -i` sobre ellos.
 
 Todo freno y toda pregunta de un guard queda en `planning/.block-log`, con el guard y lo intentado en forma corta
 —el verbo de un comando o la ruta de una escritura, nunca el comando entero— (caso 674). `post-asked` es su otra mitad,

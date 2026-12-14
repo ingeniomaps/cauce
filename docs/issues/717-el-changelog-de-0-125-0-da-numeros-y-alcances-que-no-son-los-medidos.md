@@ -97,6 +97,12 @@ crítica, y la corrida paró en `review-blocked` sin corregir.
   fila humana. Y `:2376-2384` para en `review-blocked` con cualquier `bloqueado`. El caso 653 lo escribió en Tradeoffs
   (`docs/issues/653-review-manda-a-corregir-lo-que-ya-estaba.md:60`, «`bloqueado` sigue parando, también si todo lo que nombra ya estaba»), y la entrada no.
 
+Contraste en HEAD 02191ad6, al cerrar. Las líneas del CHANGELOG de la tabla son las del paquete 0.125.1; en el
+repositorio, con la sección 0.126.0 delante, eran 240-243, 290, 216-220 y 425-426 antes de esta corrección. Las del
+motor siguen: `rules.js:88` y `:115`, `validate.js:359-374` y `:361-362`, `autobuild.js:754` y `:756`; el `if` de
+`bloqueado` está en `:2377-2384`. Y `68bb5cb8` es del caso 563 (`Refs: case 563`), así que la entrada 562/563 cubre
+dos commits: crece 1,6 KB (de 46,5 a 48,1), no 1,5.
+
 ## Fix propuesto
 
 Corregir las cuatro en su lugar y dejar una línea en la versión siguiente que diga que se corrigieron, como el caso 325 con
@@ -136,3 +142,80 @@ banco del 715, y la 4 con el arnés.
 - 711: la entrada del 662 («Bajan a las instancias en su próximo `upgrade`») falla por `QA.md`. Va allá y no acá, porque
   su arreglo es de código.
 - 562, 563, 638 y 653: los casos de cada entrada. 141: por qué el peso es un dato que se lee.
+
+## Cierre
+
+Se corrigieron las cuatro frases en su lugar y se sumó una línea en 0.126.0, una sola para la tanda (729, 705 y 717). El
+motor no cambió. Todo se volvió a medir en HEAD 02191ad6, porque 0.126.0 tocó lo que dice `migrate` (caso 715).
+
+Recorrido del caso:
+
+- **Frase 1, 562/563**: se hizo distinto. Dice «crece 1,6 KB por agente», no 1,5: el contraste mostró que `68bb5cb8`
+  también es del 563, y la entrada de la clave `tasks` ya arrancaba en 48,1. Lleva «Hasta 0.126.0 decía «pasa a pesar
+  48,0 KB», el peso a mitad de la versión».
+- **Frase 2, la clave `tasks`**: se hizo: «crece 0,3 KB por agente», con lo que decía.
+- **La línea del total**: se hizo distinto. «Con todo 0.125.0 pasa de 46,5 a 49,8 KB» va en la entrada 562/563, la
+  primera que habla del peso, y no al final de la sección: ahí quedaba después de «Cargos» y «Recorridos», donde nadie
+  que busque el peso de las reglas la lee. La línea de 0.126.0 lo repite.
+- **Frase 3, 638**: se hizo distinto de la redacción propuesta, porque 0.126.0 cambió lo que `migrate` dice. Ahora: lo que
+  se queda en ops lo nombra `migrate`, salvo la prosa —las filas de `HUMAN_ACTIONS.md`, recién desde 0.126.0 (caso
+  715)—, y el aviso de `check` cuenta lo que `migrate` llevaría, mientras quede, y no lo que se queda.
+- **Frase 4, 653**: se hizo: «Sobre una superficie crítica corrige igual, salvo que quien revisa lo marque como decisión,
+  que va a una acción humana, o bloquee la revisión, que para como siempre».
+- **«Tradeoffs», quién depende**: se comprobó con `grep`: ninguna prueba ni otro texto lee esos números del CHANGELOG.
+  La guía de tareas (`template/planning/delivery/tasks.md`) ya decía lo correcto de `check` desde el 715. El comentario
+  de `autobuild.js:753` («Sobre una superficie crítica sí corrige») encabeza `inherited`, que sólo decide lo que ya
+  estaba, y las dos salidas que la entrada callaba están dichas en sus comentarios de `:745-746` y `:2374-2376`: no se
+  tocó.
+- **«Tradeoffs», la frase 4 no reabre el 653**: se mantiene.
+- **Lo que el enunciado no preveía**:
+  - Una prueba que fije los números no vale: describen dos versiones cerradas (`v0.124.0` y `v0.125.0`), que ningún
+    cambio futuro mueve, y `test/wiring/rules.test.js` ya mide el peso actual contra su ventana.
+  - `migrate` en 0.125.0 ya nombraba las viñetas sin nombre y las acciones resueltas (`git show
+    v0.125.0:engine/cli/tasks-migrate.js`, `stays`); sólo las filas de `HUMAN_ACTIONS.md` son de 0.126.0. La entrada lo
+    distingue.
+
+**Qué se corrió y qué devolvió.**
+
+- Frases 1 y 2 (`w717.txt`): `automation install . claude` en el banco instalado dice «el bloque de reglas carga 5
+  archivo(s), 49.8 KB en cada agente», y `cat` de los cinco archivos da 50970 bytes. Por commit, con `git cat-file -s` y
+  KB como `rules.js` → `KB`: v0.124.0 47583 (46,5); `b15810a4` 49158 (48,0); `68bb5cb8` 49234 (48,1); `b0031e9c` 49542
+  (48,4); `e43c3fd8` 49860 (48,7); `0da4403a` 50845 (49,7); `90d9bfdc` 50970 (49,8); v0.125.0, v0.125.1 y HEAD 50970
+  (49,8): 0.126.0 no tocó las reglas. 562/563 suma 1651 bytes (1,6 KB); la clave `tasks`, 308 (0,3 KB).
+- Frase 3 (`f3.txt`), con el banco de tareas de las pruebas armado desde el motor de HEAD: antes de migrar, `check`
+  avisa «1 entrada(s) de inbox y 1 acción(es) humana(s) pendiente(s)», no la fila de `HUMAN_ACTIONS.md`, la prosa, la
+  viñeta sin nombre ni la acción resuelta. `migrate --apply` lleva dos elementos y nombra «1 viñeta(s) sin nombre», «1
+  acción(es) resuelta(s)» y «1 fila(s) pendiente(s) de HUMAN_ACTIONS.md» que quedan en ops. Después del commit, `check`
+  sale «✓ planning válido» sin aviso, con las cuatro cosas todavía en ops.
+- Frase 4 (`f4.txt`), con el arnés de `autobuild` del motor de HEAD, superficie crítica declarada y un bloqueante
+  `preExisting`: `con-condiciones` sin decisión → corrige (`review-fix`); `con-condiciones` con decisión → no corrige,
+  pasa por `review-human` con el hallazgo y termina; `bloqueado`, con o sin decisión → `review-blocked`. Control sin
+  superficie crítica: no corrige.
+
+Antes y después del texto: «pasa a pesar 48,0 KB» y «de 48,1 a 48,4 KB» contra 49,8 medido; «`check` las cuenta en su
+aviso» contra el aviso de `f3.txt`, que cuenta otra cosa y se calla con todo eso en ops; «corrige igual» contra tres de
+las cuatro combinaciones que no corrigen. Cada texto nuevo dice el número o la salida de la medición.
+
+**Sin probar:** nada de lo que las frases nuevas afirman. La corrida real del grupo de sesiones que dio la frase 4 no se
+repitió con el motor de HEAD: el arnés no llama al modelo, y la línea que decide (`:2377`) es la misma.
+
+### Lista de cierre
+
+Lo corrido está en el scratchpad de la sesión: `w717.txt`, `f3.txt`, `f4.txt`, `docs-717.txt` y `ci-g8.txt`.
+
+1. hecho: línea de base, las cuatro frases medidas en HEAD 02191ad6 antes de tocar el texto (`w717.txt`, `f3.txt`, `f4.txt`).
+2. hecho: rama `fix/0.125-e2e-cases`, la de la tanda.
+3. no aplica: el cambio es de texto; los números describen versiones cerradas y no hay prueba que valga (ver «Lo que el enunciado no preveía»); la conducta de las frases 3 y 4 ya la fijan `test/cli/tasks-migrate-notes.test.js` (sin aviso con la prosa, la viñeta y la resuelta en ops) y `test/workflows/autobuild-impact.test.js` (superficie crítica corrige).
+4. no aplica: sin código ni prueba nuevos no hay mutación que correr.
+5. hecho: lo que se quita son cuatro afirmaciones; antes y después lado a lado contra lo medido, en este cierre y en `docs-717.txt`.
+6. hecho: banco instalado para el peso, el banco de tareas de las pruebas para `check` y `migrate`, y el arnés sin modelo para `autobuild`, todos con el motor de HEAD; se midió que lo que decían los textos viejos no es lo que pasa.
+7. hecho: lo de `autobuild` depende de un modelo sólo en lo que el revisor devuelve; el arnés fija esas respuestas y mide la decisión, que es lo que la frase afirma. La corrida real no se repitió (Sin probar).
+8. hecho: corrieron el peso en el banco y por commit, `check` antes y después de `migrate`, `migrate` con y sin `--apply`, y las cuatro combinaciones más el control. No hubo cambio de código.
+9. hecho: frase 4, dos veredictos por dos valores de `decision` más el control sin superficie crítica; frase 3, `check` antes y después.
+10. hecho: buscado con `grep` «48,0», «48,4», «cuenta en su aviso» y «corrige igual» fuera de `docs/issues/`: sólo el CHANGELOG y el comentario de `autobuild.js:753`, declarado arriba.
+11. pendiente: revisión independiente.
+12. no aplica: el caso no agrega ni toca comentarios de código.
+13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` con todo stageado (`ci-g8.txt`).
+14. hecho: el «Cierre» recorre las cuatro frases, el fix y los tradeoffs con sus destinos, también lo que no dejó diff.
+15. hecho: dice qué se corrió y qué devolvió, lo que el enunciado no preveía y la línea «Sin probar».
+16. pendiente: el estado sigue `abierto` hasta la revisión; la entrada de 0.126.0 ya nombra el caso.

@@ -89,7 +89,13 @@ La exención: `engine/hooks/secrets-shell.js:381` (`const SETUP_ENV = /^\.env(?:
 Abiertos en el fuente de 0.125.1 en esta corrida.
 
 El texto: `CHANGELOG.md`, sección `[0.125.0]`, entrada «Un pedido en el chat ya no tiene que traer un verbo de una lista, y
-lo irreversible se confirma» (caso 658), líneas 390-405.
+lo irreversible se confirma» (caso 658), líneas 390-405 del CHANGELOG del paquete 0.125.1; en el repositorio, con la
+sección 0.126.0 delante, 514-532 antes de esta corrección. Las citas de `secrets-shell.js` (`:372-380`, `:381`, `:387`)
+se contrastaron en HEAD 02191ad6 y siguen ahí.
+
+La misma promesa general está en dos lugares más, encontrados con `grep` al cerrar: `template/AGENTS.md` («aprueban
+leerla: escribirla se confirma aparte»), que llega a cada instancia con `upgrade`, y `automatization/hooks/README.md`, al
+describir `post-read` («lo concedido es leerla; escribirla se confirma aparte»).
 
 ## Fix propuesto
 
@@ -123,3 +129,84 @@ en un banco propio y leyó los cierres del 405 y del 417.
 - 658: la entrada del CHANGELOG; su cierre la anotó como preexistente.
 - 729: el mismo tipo de defecto, una entrada de 0.125.0 que se lee más general de lo que es.
 - 325: el precedente de corregir una entrada publicada del CHANGELOG.
+
+## Cierre
+
+Se corrigió la entrada del 658 en su lugar y se sumó una línea en 0.126.0, como proponía el caso, y se corrigieron los
+otros dos textos que prometían lo mismo. El guard no cambió.
+
+Recorrido del caso:
+
+- **Resumen — la entrada del 658 no nombra la exención**: se hizo. Después de «escribirla no: antes, el «dale» a leerla
+  abría también escribirla», dice que por el shell `.env` y `.env.local` no se confirman al escribir —armarlos desde su
+  plantilla es el setup de casi todo repositorio (caso 417)—, que `>>` y `cp` pasan siempre y que concedida su lectura
+  pasa también un `sed -i`. La salvedad del caso hablaba sólo del `sed -i`; la medición mostró que `>>` y `cp` pasan sin
+  concesión, y eso también va.
+- **«Fix propuesto», la línea en la versión siguiente**: se hizo, una sola para la tanda (729, 705 y 717), en
+  `## [0.126.0]` → `### Corregido`, y dice que el `planning/OPERATING.md` que llega con `upgrade` lo dice desde esta versión.
+- **«Fix propuesto», no tocar el guard**: se decidió que no, como decía el caso: es la salida 2 del 417, descartada.
+- **«Tradeoffs», corregir una entrada publicada**: igual que el 729, con «Hasta 0.126.0 la entrada no traía la
+  salvedad».
+- **«Tradeoffs», dejar el guard como está**: se deja; la pregunta para reabrir sigue escrita en «Fix propuesto».
+- **Lo que el enunciado no preveía**:
+  - `template/AGENTS.md` decía «aprueban leerla: escribirla se confirma aparte», sin la excepción. Es del toolkit y
+    `upgrade` lo reemplaza, así que la promesa llegaba a cada instancia y no sólo a quien lee el CHANGELOG. Se corrigió
+    con la misma salvedad. Al mezclar `main`, ese párrafo ya vivía en `template/planning/OPERATING.md` (caso 704 de
+    `main`), y la salvedad se aplicó ahí.
+  - `automatization/hooks/README.md`, al describir `post-read`, decía «lo concedido es leerla; escribirla se confirma
+    aparte». Su propia sección «Escribir una credencial desde el shell» ya declaraba la exención; la frase de abajo no
+    remitía a ella. Ahora remite y nombra el `sed -i`.
+  - `engine/hooks/chat.js` → `readOf` dice que la ruta sola «abría también escribirla»: es cierto y habla de la línea
+    de `.ops-approval`, no de la exención. No se tocó.
+  - La edición por la herramienta frena también sobre `.env.local`, no sólo sobre `.env`.
+
+**Qué se corrió y qué devolvió.** Banco instalado en `/var/tmp/cauce-docs-g8/proj` (embebido, motor de HEAD 02191ad6 por
+`git archive`, sin la clave `tasks` durante esta corrida). Cada evento por su hook instalado, con `cwd`,
+`permission_mode: bypassPermissions` y una sesión propia por escenario (`h705.txt`):
+
+    sin concesión                                      con la lectura de .env concedida por «dale»
+    rc=2  cat .env  (lee una credencial)               rc=0  cat .env
+    rc=0  echo X=1 >> .env                             rc=0  echo X=1 >> .env
+    rc=0  cp .env.example .env
+    rc=2  sed -i s/xyz/abc/ .env  (como lectura)       rc=0  sed -i s/xyz/abc/ .env
+    rc=0  echo X=1 >> .env.local
+    rc=0  cp .env.example .env.local
+    rc=2  echo X=1 >> .env.production
+    rc=2  cp .env.example .env.development
+    rc=2  sed -i s/1/2/ .env.production
+    rc=2  Edit .env                                    rc=2  Edit .env
+    rc=2  Edit .env.local
+
+Control con `.env.production` y su lectura concedida: `cat` pasa, `sed -i` y `>>` frenan («parece contener secretos»).
+`planning/.grant-log` anotó las dos concesiones como `read <ruta>` con `via: "dale"`, y los tres archivos de credenciales
+quedaron con el mismo `sha256sum`.
+
+Antes y después del texto: la entrada decía que leer una credencial queda concedido «y escribirla no», sin excepción; las
+filas `rc=0` de escritura de `.env` y `.env.local` (columna izquierda, `>>` y `cp`; derecha, `sed -i`) la contradicen. El
+texto nuevo nombra exactamente esas filas, y lo que sigue frenando (la herramienta de edición, el resto de la familia) es
+lo que el texto general ya decía.
+
+**Sin probar:** el clic de Claude Code como concesión: se midió el «dale» con `bypassPermissions`, y el clic concede por
+el mismo `secrets-granted`, así que debería abrir lo mismo; no se corrió una sesión real. Los otros runners no se
+midieron.
+
+### Lista de cierre
+
+Lo corrido está en el scratchpad de la sesión: `h705.txt`, `docs-705.txt` y `ci-g8.txt`.
+
+1. hecho: línea de base, la reproducción del caso repetida por los hooks instalados con el motor de HEAD 02191ad6 antes de tocar el texto (`h705.txt`).
+2. hecho: rama `fix/0.125-e2e-cases`, la de la tanda.
+3. no aplica: el cambio es de texto y no cambia conducta; la exención ya la fija `test/hooks/secrets-shell.test.js` (`cp .env.example .env` y `echo PORT=3000 >> .env` pasan; `.env.development` frena), así que no se sumó prueba.
+4. no aplica: sin código ni prueba nuevos no hay mutación que correr; lo que la entrada afirma ahora ya lo cuida la prueba del punto 3.
+5. hecho: lo que se quita es la lectura general de tres textos; antes y después lado a lado contra la tabla medida, en este cierre y en `docs-705.txt`.
+6. hecho: banco instalado, sin dobles, por `guard-chat.sh`, `guard-shell.sh`, `guard-files.sh` y `guard-secrets-granted.sh`; se midió que lo que la promesa vieja afirmaba no vale para `.env` y `.env.local` por el shell.
+7. no aplica: no depende de un modelo; el clic de Claude Code queda en «Sin probar» porque concede por el mismo hook medido.
+8. hecho: corrieron once escrituras y lecturas sin concesión, cinco con la lectura de `.env` concedida y el control con `.env.production`; no corrió el clic ni otros runners (Sin probar). No hubo cambio de código.
+9. hecho: dos credenciales con la lectura concedida (`.env` exento, `.env.production` no) en sesiones distintas.
+10. hecho: buscado con `grep` «escribirla», «.env.local» y «escribir una credencial» en `template/`, `README.md`, `automatization/hooks/README.md` y los SKILL.md del sistema: se corrigieron `template/AGENTS.md` (hoy `template/planning/OPERATING.md`) y el README de los hooks; `chat.js` → `readOf` es cierto y se declaró arriba. Ninguna prueba lee esos textos.
+11. pendiente: revisión independiente.
+12. no aplica: el caso no agrega ni toca comentarios de código.
+13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` con todo stageado (`ci-g8.txt`).
+14. hecho: el «Cierre» recorre resumen, fix y tradeoffs con sus destinos, también lo que no dejó diff.
+15. hecho: dice qué se corrió y qué devolvió, lo que el enunciado no preveía y la línea «Sin probar».
+16. pendiente: el estado sigue `abierto` hasta la revisión; la entrada de 0.126.0 ya nombra el caso.
