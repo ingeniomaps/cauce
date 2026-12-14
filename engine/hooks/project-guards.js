@@ -33,7 +33,7 @@
 // viene vacío. Si no, frena en 2 con `approval.HOW(null, items, input, [], { turn: true, unpasteable: '<por qué>' })`,
 // que arma el texto para el agente y deja anotado lo frenado, así el «sí» siguiente pasa. La lista vacía y la razón son
 // porque `unauthorizedNow` no lee `.ops-approval`, y sin ellas el texto ofrecería pegar ahí; `turn`, porque esa
-// aprobación vale para el turno. Cuando nadie está en el chat —en Antigravity, en CI, mientras corre un recorrido— ese
+// aprobación vale para el turno. Cuando nadie está en el chat —en CI, mientras corre un recorrido— ese
 // freno no tiene salida, y la razón tiene que decirlo. Un guard que contesta `ask` no se aprueba así: no deja nada
 // anotado. En `confirm.js`, `native()` da siempre falso acá: el diálogo de Claude Code no sale del proceso del guard
 // (caso 556).

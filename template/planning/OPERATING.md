@@ -47,16 +47,17 @@ con el motivo del guard: lo aprobás o lo rechazás ahí, sin palabras que elegi
 cosa no aprueba nada. El diálogo es sólo para lo que te toca decidir a vos —un merge, un deploy, leer una
 credencial, un borrado— y sólo cuando la llamada sale de tu conversación. Lo que el agente puede corregir
 solo —el guard le dice cómo— se bloquea sin preguntarte, y un subagente o un recorrido reciben el bloqueo en
-vez de dejarte un diálogo que nadie está mirando. En Codex y Gemini, que no tienen ese diálogo, y en los modos
+vez de dejarte un diálogo que nadie está mirando. En Codex y Gemini, que no tienen ese diálogo, en Antigravity, cuyo diálogo Cauce no usa, y en los modos
 `plan` y `dontAsk` de Claude Code, el agente te dice qué se frenó y por qué:
 confirmalo con tus palabras —un «dale» alcanza, pero no hace falta esa palabra— y pasa exactamente eso. Si
 contestás negando, frenando o preguntando, no pasa. **Con los gates de un commit se pregunta cada vez**, como con publicar: gobernanza, los gates del
 stack y los lockfiles no heredan lo que autorizaste en un mensaje anterior, porque cada commit es otra
 operación. Y `plan-first` no te pide un plan cuando el cambio lo pediste vos: el plan es para el trabajo que va
-por tareas. Funciona en Claude Code, Codex y Gemini, que le avisan a Cauce cuando mandás un mensaje; en
-Antigravity, y cuando nadie está en el chat —CI, un recorrido—, queda el archivo de abajo. Si lo frenado
+por tareas. Funciona en Claude Code, Codex, Gemini y Antigravity, que le avisan a Cauce cuando mandás un mensaje;
+cuando nadie está en el chat —CI, un recorrido—, queda el archivo de abajo. Si lo frenado
 lo hacía un subagente, tu confirmación le llega igual; un pedido tuyo que lo nombraba, no: ése vale sólo
-para el agente con el que hablás.
+para el agente con el que hablás. En Antigravity eso no se probó, y hoy a una conversación que no es la principal
+no le llega ninguna de las dos, y desde ahí un push no sale ni con su línea en `planning/.ops-approval`.
 
 **Sin chat, la salida de todos ellos es la misma**: escribir en `planning/.ops-approval` las rutas que
 autorizás, una por línea, y un comentario en su propia línea, empezando con `#`. En sidecar es el `planning/` de la
@@ -67,7 +68,8 @@ aprobaste y en ningún otro; por eso el archivo es tuyo y de tu máquina, y no s
 guard lo frena y te muestra qué iba a agregar.
 
 **Una lectura que necesitás siempre se aprueba una vez.** El «dale» o el clic en el diálogo de Claude Code
-duran la sesión, y aprueban leerla: escribirla se confirma aparte. Cuando el agente se
+duran la sesión, y aprueban leerla: escribirla se confirma aparte. La excepción es el shell sobre `.env` y `.env.local`, que casi todo repositorio
+arma desde una plantilla: escribirlos no se confirma, y con su lectura aprobada pasa también un `sed -i`. Cuando el agente se
 frena leyendo una credencial —el token con el que una regla tuya manda autenticar—, te pregunta además si
 querés dejarla aprobada para siempre; si esa es tu intención, escribe en ese archivo `read <ruta>`, con quién lo
 aprobó y para qué, y ninguna sesión vuelve a preguntarlo. Esa línea aprueba leerla y no escribirla; la ruta sola

@@ -307,7 +307,7 @@ test('ana ve que beto la cerró: context lo dice, check avisa la reserva, y la s
 
 test('publishable: el cierre de quien revisa es una excepción estrecha, y ser owner no vuelve propia una tarea', () => {
   const me = { key: 'beto', teams: ['pagos'], leads: [], roles: [] }
-  const tree = { claims: new Map(), holders: new Map([['dividir', 'ana'], ['suya', 'beto']]),
+  const tree = { claims: new Map(), holders: new Map([['dividir', ['ana']], ['suya', ['beto']]]),
     reviews: new Set(['ana/dividir']) }
   const text = (slug, fields) => `- [x] **${slug}** — x\n  acept: a\n${fields}`
   const judge = (after, before = null, slug = 'dividir') => publishable(`done/${slug}.md`, { me, before, after, tree })

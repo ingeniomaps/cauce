@@ -347,3 +347,46 @@ test('el índice temporal no pisa el de otro consolidate', () => {
   assert.equal(consolidate(at).status, 0)
   assert.equal(fs.readFileSync(other, 'utf8'), 'de otro proceso\n')
 })
+
+// Caso 707: un hito personal que se reserva y se cierra antes del cierre del día llega a consolidate sin publicar.
+test('un hito personal que nunca se publicó se consolida, y si la publicación falla vuelve a su lugar', () => {
+  const at = bench('consolidate-unpublished')
+  const rel = 'people/ana/backlog/solo.md'
+  write(at.a, rel, milestone('solo', ['- [ ] **sola** [lite] — Hace sola. _Aceptación: anda._ (service: api)\n']))
+  at.close('sola')
+  assert.deepEqual(status(at.a), ['?? done/', `?? ${rel}`], 'nada de solo está publicado')
+  const hook = path.join(at.remote, 'hooks', 'pre-receive')
+  fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  const text = fs.readFileSync(path.join(at.a, rel), 'utf8')
+  const failed = consolidate(at, ANA, 'solo')
+  fs.rmSync(hook)
+  assert.equal(failed.status, 1, said(failed))
+  assert.match(failed.stderr, /El hito volvió a su lugar/)
+  assert.equal(fs.readFileSync(path.join(at.a, rel), 'utf8'), text)
+  assert.deepEqual(status(at.a), ['?? done/', `?? ${rel}`])
+  const done = consolidate(at, ANA, 'solo')
+  assert.equal(done.status, 0, said(done))
+  assert.equal(onBare(at.remote, 'tasks', `archive/${TODAY()}/${rel}`).stdout, text)
+  assert.equal(onBare(at.remote, 'tasks', 'done/sola.md').status, 0)
+  assert.equal(onBare(at.remote, 'tasks', rel).status, 128)
+  assert.deepEqual(status(at.a), [], 'el árbol queda limpio')
+  assert.equal(branchOf(at.one, 'refs/heads/consolidate/ana/solo').status, 0)
+})
+
+// Y el borrado de un hito que sí estaba publicado sigue saliendo junto con su copia archivada, o no sale ninguno: si
+// sync lo retiene, el árbol no queda con el hito vivo y archivado a la vez.
+test('un hito publicado que sync retiene no se archiva a medias', () => {
+  const at = bench('consolidate-kept-milestone')
+  at.close('sumar')
+  at.close('contar')
+  write(at.a, MILESTONE, `${fs.readFileSync(path.join(at.a, MILESTONE), 'utf8')}\n`)
+  const kept = git(at.a, 'rev-parse', '--path-format=absolute', '--git-path', 'cauce-sync.kept').stdout.trim()
+  fs.writeFileSync(kept, JSON.stringify({ kept: { [MILESTONE]: { code: 'modified',
+    why: 'modificada en esta máquina', since: '2026-11-29' } }, staged: {} }))
+  const refused = consolidate(at)
+  assert.equal(refused.status, 1, said(refused))
+  assert.match(refused.stderr, /El hito volvió a su lugar/)
+  assert.equal(onBare(at.remote, 'tasks', `archive/${TODAY()}/${MILESTONE}`).status, 128, 'la copia no salió sola')
+  assert.equal(onBare(at.remote, 'tasks', MILESTONE).status, 0)
+  assert.equal(fs.existsSync(path.join(at.a, MILESTONE)), true)
+})

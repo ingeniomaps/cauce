@@ -22,7 +22,7 @@ const SS = require('../core/secret-scan')
 const TC = require('../planning/tree-check')
 const V = require('../planning/view')
 const CA = require('../planning/claim-age')
-const { classify, ownerOfPath, missingReview, milestoneRefused } = require('../planning/publishable')
+const { classify, ownerOfPath, missingReview, closesWhy, milestoneRefused } = require('../planning/publishable')
 const { acquire } = require('../hooks/machine-lock')
 const S = require('./tasks-sync')
 const PACE = require('./tasks-pace')
@@ -57,13 +57,14 @@ function readHead(treeDir, { ages = false } = {}) {
   const text = (rel) => content.get(shas.get(rel)).toString()
   const claims = new Map(wanted.filter((rel) => rel.startsWith('claims/'))
     .map((rel) => [path.basename(rel, '.md'), P.frontmatter(text(rel))('owner')]))
+  // Todos los que tienen el slug: con el último por ruta, `ls-tree` decidía de quién era un cierre (caso 719).
   const holders = new Map()
   for (const rel of wanted.filter((one) => milestone.test(one))) {
     const [, scope, id] = rel.match(milestone)
     const holder = scope.startsWith('people/') ? scope.slice('people/'.length) : claims.get(id) || ''
     for (const line of P.withoutComments(text(rel)).split('\n')) {
       const task = P.taskFromLine(line)
-      if (task) holders.set(task.slug, holder)
+      if (task) holders.set(task.slug, [...(holders.get(task.slug) || []), holder])
     }
   }
   // Las reservas que su dueño publicó en Review: lo único que habilita el cierre de quien revisa (caso 601).
@@ -109,7 +110,8 @@ const foreignWhy = (owner) => `es de ${owner || 'nadie que se pueda leer'}: no s
 function whyForeign(row, me, tree) {
   const owner = missingReview(row.path, { me, before: row.before, after: row.after, tree })
   if (!owner) {
-    return milestoneRefused(row.path, { me, before: row.before })
+    return closesWhy(row.path, { me, before: row.before, after: row.after, tree })
+      || milestoneRefused(row.path, { me, before: row.before })
       || foreignWhy(ownerOfPath(row.path, row.before, row.after))
   }
   const at = `people/${owner}/claims/${path.basename(row.path)}`
@@ -166,7 +168,8 @@ function select(ctx, integrated) {
   const names = [...new Set([...split0(S.run(treeDir, ['diff', '--name-only', '-z', '--no-renames', 'HEAD']).stdout),
     ...split0(S.run(treeDir, ['ls-files', '--others', '--exclude-standard', '-z']).stdout)])].sort()
   const { shas, tree: head } = readHead(treeDir, { ages: touchesClaims(ctx, names) })
-  const tree = { ...head, today: ctx.today, departed: ctx.departed }
+  const view = V.of(path.join(instance, 'planning'))
+  const tree = { ...head, today: ctx.today, departed: ctx.departed, own: () => V.taskSlugsOf(view, me.key) }
   const old = S.blobs(treeDir, names.map((rel) => shas.get(rel)).filter(Boolean))
   const kept = new Set(integrated.kept.map((one) => one.path))
   // Lo que retuvo una vuelta anterior, aunque ésta no lo haya traído (`tasks-kept.js`, caso 621).
@@ -210,7 +213,6 @@ function select(ctx, integrated) {
   const differs = new Set(names.filter((rel) => !same.includes(rel)))
   const asCommitted = [...touched.keys()].filter((rel) => shas.has(rel) && !differs.has(rel))
   const people = PE.read(instance)
-  const view = V.of(path.join(instance, 'planning'))
   const { failed } = TC.check(treeDir, me.key, { epics: P.readEpics(path.join(instance, 'planning')),
     roles: ctx.roles, registry: people && people.registry, done: V.doneSources(view) },
   { only: new Set([...mine.filter((row) => row.after !== null).map((row) => row.path), ...asCommitted]) })

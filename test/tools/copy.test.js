@@ -7,7 +7,10 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { execFileSync } = require('node:child_process')
+const { execFileSync, spawnSync } = require('node:child_process')
+
+const ARGS = path.join(__dirname, '..', '..', 'engine', 'cli', 'args.js')
+const COPY = path.join(__dirname, '..', '..', 'engine', 'cli', 'copy.js')
 
 function repo(prefix) {
   const root = tempRoot(prefix)
@@ -122,6 +125,23 @@ test('con --commit copia lo que ese commit graba, sin tocar el índice ni el ár
   const bad = run(['copy', root, path.join(tempRoot('cauce-copia-commit-malo-'), 'copia'), '--commit', 'no-existe'])
   assert.equal(bad.status, 2)
   assert.match(bad.stderr, /no-existe no nombra un commit/)
+
+  // Caso 710.
+  for (const tail of [['--commit'], ['--commit', ''], ['--commit', '--max-mb', '50']]) {
+    const empty = path.join(tempRoot('cauce-copia-commit-vacio-'), 'copia')
+    const refused = run(['copy', root, empty, ...tail])
+    assert.equal(refused.status, 2, JSON.stringify(tail))
+    assert.match(refused.stderr, /--commit necesita un valor/)
+    assert.ok(!fs.existsSync(empty), `${JSON.stringify(tail)} no deja una copia del árbol vivo`)
+  }
+  // Sin el CLI delante.
+  const alone = path.join(tempRoot('cauce-copia-commit-solo-'), 'copia')
+  const direct = spawnSync(process.execPath, ['-e', `const { parse } = require(${JSON.stringify(ARGS)})
+    require(${JSON.stringify(COPY)}).copy(process.argv[1], process.argv[2], parse(['copy', '--commit']))`,
+  root, alone], { encoding: 'utf8' })
+  assert.equal(direct.status, 2, direct.stderr)
+  assert.match(direct.stderr, /--commit necesita la ref de un commit/)
+  assert.ok(!fs.existsSync(alone), 'no deja una copia del árbol vivo')
 })
 
 const HOURS = 3600000

@@ -33,8 +33,9 @@ const RV = require('../planning/reviews')
 // El temporal, como el registro del chat: una sesión dura lo que dura, y su línea con ella.
 const DIR = path.join(os.tmpdir(), 'cauce-line')
 const recordOf = (session) => path.join(DIR, `${String(session).replace(/[^a-zA-Z0-9_-]/g, '_')}.json`)
-// El puente de Antigravity lo manda como `sessionId` (`automatization/runners/antigravity/hook.js`); sin leerlo, ahí la
-// línea no se anotaba nunca.
+// Un puente de Antigravity instalado antes de 0.126.0 lo manda como `sessionId`, y sigue corriendo hasta que se
+// reinstale el runner; sin leerlo, ahí la línea no se anotaba nunca. Se quita cuando no quede una instancia con ese
+// puente: `upgrade` no lo reinstala solo.
 const sessionOf = (input) => input.session_id || input.sessionId || ''
 
 const NAMED = String.raw`([a-z0-9]+(?:-[a-z0-9]+)*)`

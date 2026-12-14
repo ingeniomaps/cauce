@@ -33,10 +33,16 @@ function collision(label) {
   const ana = (...args) => step(ANA, at.one, args)
   return { at, third, ana }
 }
+// Desde el caso 719 `sync` no publica la `uno` de carla, porque la cerraría también en ana.caja: el estado que estas
+// defensas cuidan llega por una carrera o un árbol de antes, y se arma empujándola a mano.
 const closeOwnTask = (at, third) => {
   third('claim', at.p2, 'uno')
   third('done', at.p2, 'uno', '--fields', at.fields)
-  third('tasks', 'sync', at.two, '--now')
+  const kept = as(THIRD, at.two, ['tasks', 'sync', at.two, '--now'])
+  assert.ok(kept.status === 0 && kept.stdout.includes('    done/uno.md (uno está en un hito compartido que nadie '
+    + 'reclamó: esta entrada la cerraría también ahí. Si es otra tarea'), said(kept))
+  commitAll(at.b, 'la uno de carla, a mano')
+  ok(at.b, 'push', '-q', 'origin', 'tasks')
 }
 const takeShared = (at, ana) => {
   assert.equal(sync(at.one, ANA).status, 0)
@@ -72,8 +78,7 @@ test('un hito compartido que pasó de beto a ana lo consolida ana, con la entrad
   assert.match(theirs.stderr, /el hito ana\.caja lo tenía ana/)
 })
 
-// Revisión 2: `done/` del árbol es plano, y la `uno` de carla no es la de ana.caja. En `global/` carla sí la puede
-// publicar, porque `publishable` arma quién tiene cada tarea en el orden de `ls-tree`.
+// Revisión 2: `done/` del árbol es plano, y la `uno` de carla no es la de ana.caja.
 test('en un hito global no viaja otra tarea con el mismo slug: carla no lo tuvo, y uno está en suyo', () => {
   const { at, third, ana } = collision('consolidate-collision')
   closeOwnTask(at, third)

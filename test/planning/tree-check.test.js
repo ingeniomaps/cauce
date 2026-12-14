@@ -348,6 +348,54 @@ test('la tarea consolidada cuya entrada ya se archivó en el árbol no es un reu
   assert.match(ana.said, PENDING)
 })
 
+// Caso 708: la baja deja `from: <quien se fue>` en el hito que pasa; lo que esa persona cerró es la misma tarea.
+test('la consolidada de quien tuvo el hito antes de una baja no es un reuso; la de otra persona, sí', () => {
+  const { planning, tree } = instance('tree-check-unique-from')
+  write(path.join(planning, 'done', 'ordenar.md'), done('ordenar', 'beto'))
+  write(path.join(tree, 'archive', '2026-11-01', 'done', 'ordenar.md'), done('ordenar', 'beto'))
+  const file = path.join(tree, 'people', 'ana', 'backlog', 'propio.md')
+  for (const from of ['beto', 'carla, beto']) {
+    write(file, milestone('propio', GOOD('ordenar')).replace('order: 10\n', `order: 10\nfrom: ${from}\n`))
+    const ana = check(planning, ANA)
+    assert.equal(ana.status, 0, `${from}: ${ana.said}`)
+    assert.match(ana.said, PENDING, from)
+    assert.doesNotMatch(ana.said, /renombrala/, from)
+  }
+  write(file, milestone('propio', GOOD('ordenar')).replace('order: 10\n', 'order: 10\nfrom: carla\n'))
+  assert.deepEqual(lines(check(planning, ANA).said, '✗'), [REUSED], 'from de otra persona: sigue siendo un reuso')
+})
+
+// La baja mueve sólo hitos personales: un `from` en uno compartido no cuenta, como en `consolidate`.
+test('el from de un hito compartido no cuenta como dueña anterior', () => {
+  const { planning, tree } = instance('tree-check-unique-from-shared')
+  write(path.join(tree, 'teams', 'pagos', 'backlog', 'beto.cobros.md'),
+    milestone('beto.cobros', GOOD('cobrar'), 'beto').replace('order: 10\n', 'order: 10\nfrom: ana\n'))
+  write(path.join(tree, 'claims', 'beto.cobros.md'), '---\nmilestone: beto.cobros\nowner: beto\nstarted: 2026-11-20\n'
+    + 'machine: m1\n---\n')
+  write(path.join(planning, 'done', 'cobrar.md'), done('cobrar', ''))
+  write(path.join(tree, 'done', 'cobrar.md'), done('cobrar', 'ana'))
+  assert.match(check(planning, OTHER).said, /✗ teams\/pagos\/backlog\/beto\.cobros\.md — BACKLOG cobrar: ya está /)
+})
+
+// Fija que el aviso salga por cada nombre de `from` sin `left`, y por ninguno con `left`.
+test('check avisa un from que no es una persona con left en el registro', () => {
+  const { ops, planning, tree } = instance('tree-check-from-left')
+  write(path.join(ops, 'organization', 'people.json'), JSON.stringify({ people: {
+    ana: { ids: ['ana@example.com'], teams: ['pagos'] }, beto: { ids: ['beto@example.com'], teams: ['pagos'] },
+    carla: { ids: ['carla@example.com'], teams: ['pagos'], left: '2026-11-30' } } }))
+  const file = path.join(tree, 'people', 'ana', 'backlog', 'propio.md')
+  const warned = (from) => {
+    write(file, milestone('propio', GOOD('ordenar')).replace('order: 10\n', `order: 10\nfrom: ${from}\n`))
+    const ana = check(planning, ANA)
+    assert.equal(ana.status, 0, ana.said)
+    return lines(ana.said, '⚠ people/ana').filter((one) => / from «/.test(one))
+  }
+  assert.deepEqual(warned('carla'), [])
+  assert.deepEqual(warned('carla, beto, zoe'), ['beto', 'zoe'].map((name) => `⚠ people/ana/backlog/propio.md: from `
+    + `«${name}» no es una persona de organization/people.json con left; lo que cerró cuenta como de este hito: `
+    + 'corregilo o sacalo'))
+})
+
 // Caso 592: el reclamo de un hito se valida con el suyo, y se reparte por dueño como el resto (caso 589).
 test('un reclamo de hito sin milestone o con started ilegible es error para su dueño y aviso para los demás', () => {
   const { planning, tree } = instance('tree-check-milestone-claim')

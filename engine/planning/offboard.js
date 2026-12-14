@@ -5,6 +5,7 @@
 // no nombra se queda donde está: los hitos de equipo que creó (los edita quien los reclame) y sus acciones resueltas en
 // un alcance compartido.
 
+const BK = require('./backlog')
 const HA = require('./human-actions')
 const P = require('./parser')
 
@@ -22,6 +23,23 @@ function retarget(text, from, to, creator) {
 }
 
 const open = (rel, text) => !HA.parse(rel.split('/').pop(), text).resolved
+
+// El hito personal que pasa a `to`: su `owner`, si lo declara, es la carpeta donde vive (`tree-check.js`), y `from`
+// suma a quien se fue, que `check` y `consolidate` cuentan como dueño anterior de lo que cerró (caso 708). El cuerpo no
+// se toca.
+function handOver(body, person, to) {
+  // La misma apertura que `core/frontmatter.js` (`---` con blancos detrás): si no, un hito que la escribe así ganaba un
+  // segundo frontmatter y perdía `order` y `line`.
+  const front = (body.match(/^---\s*\n(?:[\s\S]*?\n)?---[^\n]*(?:\n|$)/) || [''])[0]
+  if (!front) return `---\nfrom: ${person}\n---\n\n${body}`
+  const before = BK.previousOwners(front)
+  let head = front.replace(new RegExp(`^owner:[ \\t]*${person}[ \\t]*$`, 'm'), `owner: ${to}`)
+  if (!before.includes(person)) {
+    const from = `from: ${[...before, person].join(', ')}`
+    head = before.length ? head.replace(/^from:.*$/m, from) : head.replace(/\n(---[^\n]*\n?)$/, `\n${from}\n$1`)
+  }
+  return head + body.slice(front.length)
+}
 
 // `files` son las rutas del árbol; `text(rel)` su contenido. Devuelve `writes` (`{ path, text }`), `deletes`,
 // `collisions` (rutas de `to` que ya existen) y `counts`, lo que dice la salida.
@@ -46,10 +64,7 @@ function plan({ files, text, person, to, today }) {
       const rest = rel.slice(own.length)
       const kind = /^backlog\/[^/]+\.md$/.test(rest) ? 'milestones' : /^inbox\//.test(rest) ? 'inbox'
         : /^human\/[^/]+\.md$/.test(rest) && open(rel, body) ? 'human' : ''
-      // Un hito personal puede declarar su `owner` en el frontmatter, y tiene que ser la carpeta donde vive
-      // (`tree-check.js`). El cuerpo no se toca.
-      const moved = kind === 'milestones' ? body.replace(/^---\n[\s\S]*?^---\n/m, (head) => head
-        .replace(new RegExp(`^owner:[ \\t]*${person}[ \\t]*$`, 'm'), `owner: ${to}`)) : body
+      const moved = kind === 'milestones' ? handOver(body, person, to) : body
       if (kind) move(rel, `people/${to}/${rest}`, moved, kind)
       else {
         writes.push({ path: `archive/${today}/${rel}`, text: body })
@@ -79,4 +94,4 @@ function plan({ files, text, person, to, today }) {
   return { writes, deletes, collisions, counts }
 }
 
-module.exports = { plan }
+module.exports = { plan, handOver }

@@ -269,10 +269,13 @@ const doneHome = (milestone, root) => (personal(milestone) ? path.resolve(milest
   : (shared(milestone) ? milestone.treeDir : root))
 const ownerOf = (milestone) => (personal(milestone) ? milestone.scope.slice('people/'.length)
   : (workable(milestone) ? milestone.held.owner : ''))
+// Los slugs de las tareas de los hitos del árbol que tiene `key` en disco, publicados o no.
+const taskSlugsOf = (view, key) => new Set(backlog(view).filter((one) => fromTree(one) && ownerOf(one) === key)
+  .flatMap((one) => one.tasks.map((task) => task.slug)))
 
 module.exports = {
   of, treeOf, local, scopes, backlog, milestoneClaims, doneSources, done, claims, human, inbox, inboxSections,
   shownFile, errors, fromTree,
   personal, shared, idOf, workable, heldByOther, elsewhere, FROM, HELD, AWAY, UNCLAIMED, claimsHome, doneHome, ownerOf,
-  CLOSED,
+  taskSlugsOf, CLOSED,
 }

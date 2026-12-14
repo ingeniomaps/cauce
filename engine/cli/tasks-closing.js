@@ -43,8 +43,11 @@ function closing(instance, options = {}) {
     const now = options.now || new Date()
     closed.missed = !closed.error && !['current', 'integrated'].includes(closed.integrated.outcome)
       && ST.passed(now, ST.closingOf(S.settings(instance).tasks)) && ST.read(treeDir).closedOn !== ST.dayOf(now)
+    // Lo que el remoto todavía no tiene se sabe sin red: una `urgent` que no salió se dice antes de la hora (caso 712).
+    const waiting = ST.urgentWaiting(treeDir, tree.me)
+    closed.urgentWaiting = waiting.length
     ST.settleBackground(treeDir, closed, PACE.warning(closed.published && closed.published.pace))
-    ST.pruneTried(treeDir, ST.urgentWaiting(treeDir, tree.me))
+    ST.pruneTried(treeDir, waiting)
   }
   return closed
 }

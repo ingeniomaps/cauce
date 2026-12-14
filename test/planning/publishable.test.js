@@ -4,7 +4,8 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { publishable, classify, ownerOfPath, consolidated, byHand } = require('../../engine/planning/publishable')
+const { publishable, classify, ownerOfPath, consolidated, byHand, closesWhy, missingReview } =
+  require('../../engine/planning/publishable')
 
 const ANA = { key: 'ana', teams: ['pagos'], leads: [], roles: ['qa'] }
 const LEAD = { ...ANA, leads: ['pagos'] }
@@ -91,7 +92,7 @@ test('sin la edad leída del árbol integrado, quien lidera el alcance no suelta
 })
 
 test('done/ con owner mío es own; el cierre de quien revisa pasa sólo con owner de quien tiene el hito', () => {
-  const holders = new Map([['cobrar', 'beto']])
+  const holders = new Map([['cobrar', ['beto']]])
   const reviews = new Set(['beto/cobrar'])
   assert.equal(of('done/cobrar.md', { after: entry('ana') }), 'own')
   assert.equal(of('done/cobrar.md', { before: entry('ana'), after: `${entry('ana')}  status: consolidated\n` }), 'own')
@@ -109,6 +110,48 @@ test('done/ con owner mío es own; el cierre de quien revisa pasa sólo con owne
   assert.equal(of('done/cobrar.md', { after: entry('beto', 'carla'), tree: tree({ holders }) }), 'foreign')
   assert.equal(of('done/cobrar.md', { before: entry('beto', 'ana'), after: entry('beto', 'ana'),
     tree: tree({ holders }) }), 'foreign', 'después de crearla la edita su owner')
+})
+
+// Caso 719: `holders` trae todos los hitos de un slug, y basta uno de otra persona.
+test('con el slug también en el hito de otra persona, la entrada nueva no es propia aunque esté en el mío', () => {
+  const both = tree({ holders: new Map([['cobrar', ['ana', 'beto']]]), own: () => new Set(['cobrar']) })
+  assert.equal(of('done/cobrar.md', { after: entry('ana'), tree: both }), 'foreign')
+  const reversed = tree({ holders: new Map([['cobrar', ['beto', 'ana']]]) })
+  assert.equal(of('done/cobrar.md', { after: entry('ana'), tree: reversed }), 'foreign',
+    'el orden de las rutas no cuenta')
+  assert.match(closesWhy('done/cobrar.md', { me: ANA, after: entry('ana'), tree: both }),
+    /^cobrar está en un hito de beto: esta entrada la cerraría también ahí\. Si es otra tarea/)
+  const why = (holders) => closesWhy('done/cobrar.md', { me: ANA, after: entry('ana'),
+    tree: tree({ holders: new Map([['cobrar', holders]]) }) })
+  assert.match(why(['beto', 'beto']), /^cobrar está en un hito de beto: /, 'cada persona una vez')
+  assert.match(why(['ana', '']), /^cobrar está en un hito compartido que nadie reclamó: /)
+  assert.match(why(['', 'beto']), /^cobrar está en un hito de beto y en un hito compartido que nadie reclamó: /)
+  // Quien revisa con el choque: el motivo lo nombra y dice la salida, no un «es de beto» sin explicación.
+  const reviewing = (holders) => closesWhy('done/cobrar.md', { me: ANA, after: entry('beto', 'ana'),
+    tree: tree({ holders: new Map([['cobrar', holders]]), reviews: new Set(['beto/cobrar']) }) })
+  const exit = 'este cierre la cerraría también ahí. Si son tareas distintas con el mismo nombre, hay que '
+    + 'renombrarlas, en su hito y en done/, hasta que quede en un solo hito'
+  assert.equal(reviewing(['beto', 'carla', 'dani']), `cobrar está en el hito de beto y en un hito de carla y en un `
+    + `hito de dani: ${exit}`, 'con tres hitos no son «las dos»')
+  assert.equal(reviewing(['beto', 'carla']), `cobrar está en el hito de beto y en un hito de carla: ${exit}`)
+  assert.equal(reviewing(['ana', 'beto']), `cobrar está en el hito de beto y en un hito tuyo: ${exit}`)
+  assert.equal(reviewing(['beto', '', '']), `cobrar está en el hito de beto y en un hito compartido que nadie `
+    + `reclamó: ${exit}`)
+  assert.equal(reviewing(['beto']), '', 'sin choque no hay motivo que dar')
+  assert.equal(reviewing(['carla', 'dani']), '', 'ni cuando beto no tiene el hito')
+  const mine = tree({ holders: new Map([['cobrar', ['ana', 'ana']]]) })
+  assert.equal(of('done/cobrar.md', { after: entry('ana'), tree: mine }), 'own', 'dos hitos míos no frenan nada')
+  const third = { holders: new Map([['cobrar', ['beto', 'carla']]]), reviews: new Set(['beto/cobrar']) }
+  assert.equal(of('done/cobrar.md', { after: entry('beto', 'ana'), tree: tree(third) }), 'foreign',
+    'quien revisa tampoco cierra la de un tercero')
+  const shared = { holders: new Map([['cobrar', ['beto', '']]]), reviews: new Set(['beto/cobrar']) }
+  assert.equal(of('done/cobrar.md', { after: entry('beto', 'ana'), tree: tree(shared) }), 'foreign',
+    'ni la de un hito compartido que nadie reclamó')
+  const nowhere = tree({ holders: new Map(), reviews: new Set(['beto/cobrar']) })
+  assert.equal(of('done/cobrar.md', { after: entry('beto', 'ana'), tree: nowhere }), 'foreign',
+    'ni la de una tarea que no está en ningún hito de su owner')
+  assert.equal(missingReview('done/cobrar.md', { me: ANA, after: entry('beto', 'ana'), tree: tree({ ...third,
+    reviews: new Set() }) }), '', 'y no dice que falta una Review que no la habilitaría')
 })
 
 test('el inbox ajeno lo borra quien lidera el alcance o quien lo promueve a un hito que publica', () => {
@@ -180,7 +223,7 @@ test('archivar: la copia en archive/<fecha>/ vale lo que la ruta original', () =
 
 // Caso 617: archivar una entrada ya consolidada es moverla con la marca sumada.
 test('archivar la entrada marcada consolidated vale lo que el original, aunque el hito lo tenga otra persona', () => {
-  const holders = tree({ holders: new Map([['cobrar', 'beto']]) })
+  const holders = tree({ holders: new Map([['cobrar', ['beto']]]) })
   const original = { path: 'done/cobrar.md', before: entry('ana'), after: null }
   const copy = { path: 'archive/2026-11-30/done/cobrar.md', before: null, after: consolidated(entry('ana')) }
   assert.match(copy.after, /^ {2}owner: ana\n {2}status: consolidated\n$/m)

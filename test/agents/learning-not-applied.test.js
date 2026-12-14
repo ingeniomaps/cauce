@@ -144,14 +144,15 @@ test('el informe siguiente separa la no aplicada de lo descartado', () => {
   assert.equal(/No vuelvas a recomendar/.test(report), false, 'ni le pide no recomendarla')
 })
 
-// Un recorrido cierra igual, con --flow: su carpeta tiene sus propios casos.
-test('un recorrido firmado cuya condición falló se cierra con --flow', () => {
-  const root = tempRoot('cauce-flow-no-aplicada-')
+// Un recorrido firmado con su propio caso: el sujeto que se cierra con --flow.
+function flowProposal(title) {
+  const root = tempRoot(`cauce-flow-${title}-`)
   const dir = path.join(root, 'flows', 'probe')
   fs.mkdirSync(path.join(dir, 'evaluations', 'cases'), { recursive: true })
   fs.mkdirSync(path.join(dir, 'learning', 'proposals'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'FLOW.md'), '# Probe\n')
-  fs.writeFileSync(path.join(dir, 'learning', 'HISTORY.md'),
+  const history = path.join(dir, 'learning', 'HISTORY.md')
+  fs.writeFileSync(history,
     '# Historial\n\n| Fecha | Propuesta | Decisión | Aprobó | Cambio aplicado |\n|---|---|---|---|---|\n')
   fs.writeFileSync(path.join(dir, 'evaluations', 'cases', '03-el-caso.md'), '# 03\n')
   fs.writeFileSync(path.join(dir, 'flow.json'), JSON.stringify({
@@ -164,11 +165,62 @@ test('un recorrido firmado cuya condición falló se cierra con --flow', () => {
   fs.writeFileSync(file, '---\nflow: probe\nperiod: 2099-01\nstatus: proposed\n---\n\n# Propuesta\n\n'
     + '## Cambio propuesto\n\nUn párrafo en FLOW.md.\n\n## Evaluación\n\nRe-correr `03-el-caso`.\n\n'
     + '## Aprobación humana\n\n- Estado: aprobada\n- Responsable: @quien\n- Fecha: 2099-01-31\n')
+  return { root, dir, file, history }
+}
+
+// Un recorrido cierra igual, con --flow: su carpeta tiene sus propios casos.
+test('un recorrido firmado cuya condición falló se cierra con --flow', () => {
+  const { root, file, history } = flowProposal('no-aplicada')
   const out = run(['learn', 'probe', '--flow', '--archived', '--not-applied', '--case', '03-el-caso',
     '--period', '2099-01', '--reason', 'no movió'], root)
   assert.equal(out.status, 0, `${out.stdout}${out.stderr}`)
   assert.match(fs.readFileSync(file, 'utf8'), /^status: archived$/m)
-  assert.match(fs.readFileSync(path.join(dir, 'learning', 'HISTORY.md'), 'utf8'), /\| no aplicada \|/)
+  assert.match(fs.readFileSync(history, 'utf8'), /\| no aplicada \|/)
+})
+
+// Caso 716: una archivada —no aplicada o descartada— no se sella, ni en un recorrido ni en un cargo.
+function refusesToSeal(root, args, { file, history, proposals, reason }) {
+  const doc = fs.readFileSync(file, 'utf8')
+  const table = history ? fs.readFileSync(history, 'utf8') : ''
+  assert.equal(discardedProposals(proposals).length, 1, 'antes de sellar, el informe siguiente la lee cerrada')
+  const out = run([...args, '--applied', '--period', '2099-01'], root, { CAUCE_OWNER: '@quien' })
+  assert.equal(out.status, 2, `${out.stdout}${out.stderr}`)
+  assert.match(out.stderr, /2099-01\.md está archivada/, out.stderr)
+  assert.ok(out.stderr.includes(reason), `nombra lo que se había decidido: ${out.stderr}`)
+  assert.doesNotMatch(out.stdout, /queda aplicada/)
+  assert.equal(fs.readFileSync(file, 'utf8'), doc, 'el documento queda como lo dejó archivar')
+  if (history) assert.equal(fs.readFileSync(history, 'utf8'), table, 'sin una fila «aplicada» nueva')
+  assert.equal(discardedProposals(proposals).length, 1, 'y el informe siguiente la sigue leyendo cerrada')
+}
+
+test('un recorrido archivado como no aplicado no se sella como aplicado', () => {
+  const { root, dir, file, history } = flowProposal('no-aplicada-sellada')
+  const closed = run(['learn', 'probe', '--flow', '--archived', '--not-applied', '--case', '03-el-caso',
+    '--period', '2099-01', '--reason', 'la re-corrida perdió el disenso'], root, { CAUCE_OWNER: '@quien' })
+  assert.equal(closed.status, 0, `${closed.stdout}${closed.stderr}`)
+  refusesToSeal(root, ['learn', 'probe', '--flow'], { file, history, proposals: path.join(dir, 'learning', 'proposals'),
+    reason: 'No aplicada: `03-el-caso` no cumplió la condición de «Evaluación»: la re-corrida perdió el disenso' })
+})
+
+test('un recorrido descartado sin firmar no se sella como aplicado, aunque archivar le puso responsable', () => {
+  const { root, dir, file, history } = flowProposal('descartada-sellada')
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('- Estado: aprobada', '- Estado: pendiente')
+    .replace('- Responsable: @quien', '- Responsable: por definir'))
+  const closed = run(['learn', 'probe', '--flow', '--archived', '--period', '2099-01', '--reason', 'no cambia nada'],
+    root, { CAUCE_OWNER: '@quien' })
+  assert.equal(closed.status, 0, `${closed.stdout}${closed.stderr}`)
+  assert.match(fs.readFileSync(file, 'utf8'), /^- Responsable: @quien$/m, 'archivar le escribió quién la archivó')
+  refusesToSeal(root, ['learn', 'probe', '--flow'], { file, history, proposals: path.join(dir, 'learning', 'proposals'),
+    reason: 'no cambia nada' })
+})
+
+test('un cargo archivado como no aplicado no se sella como aplicado', () => {
+  const { target, own, file, history } = signedProposal('No aplicada sellada', 'probe11')
+  const closed = run(['learn', 'probe11', '--archived', '--not-applied', '--case', '07-el-caso', '--period', '2099-01',
+    '--reason', 'no pasó'], target, { CAUCE_OWNER: '@quien' })
+  assert.equal(closed.status, 0, `${closed.stdout}${closed.stderr}`)
+  refusesToSeal(target, ['learn', 'probe11'], { file, history, proposals: path.join(own, 'learning', 'proposals'),
+    reason: 'No aplicada: `07-el-caso` no cumplió la condición de «Evaluación»: no pasó' })
 })
 
 // La condición que cuenta es la firmada: con huella, una «Evaluación» editada después ya no habilita la salida. Y un

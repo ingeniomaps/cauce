@@ -67,8 +67,8 @@ function productOf(ops, service) {
   return { repo, inside: seen ? path.relative(repo, fs.realpathSync(seen)) : '' }
 }
 
-// Trae la rama de `origin` y devuelve su commit, o el motivo.
-function fetched(repo, branch, slug) {
+// Trae la rama de `origin` y devuelve su commit, o el motivo. `closing` es la orden de cierre que se dicta.
+function fetched(repo, branch, closing) {
   if (!git(repo, 'remote', 'get-url', 'origin').stdout.trim()) {
     return { why: `${repo} no tiene remoto origin: la rama de la reserva se trae de origin del repositorio del `
       + 'servicio.' }
@@ -82,7 +82,7 @@ function fetched(repo, branch, slug) {
   if (got.missing.length) {
     return { why: `la rama ${branch} no está en origin de ${repo}: quien construyó la empuja ahí antes de pasarla a `
       + 'Review. Esta versión trae sólo de origin, así que con un fork no sirve traerla a mano: revisala a mano y '
-      + `cerrala con ops done <planning> ${slug} --fields <archivo> --reviewer.` }
+      + `cerrala con ${closing}.` }
   }
   const commit = git(repo, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}^{commit}`)
   return { commit: commit.stdout.trim() }
@@ -181,7 +181,10 @@ function reviewTake(dir, slug, cli) {
   const service = task.task.service || ''
   const product = productOf(ops, service)
   if (product.why) return fail(product.why, USAGE)
-  const got = fetched(product.repo, branch, slug)
+  // Con la línea por la bandera, `done` sin `--line` resuelve el runner principal y deja este WIP colgado (caso 709).
+  // Si vino por `CAUCE_RUNNER`, la bandera sobra y no estorba: `sessionLine` acepta las dos si coinciden.
+  const closing = `ops done <planning> ${slug} --fields <archivo>${asked.id ? ` --line ${asked.id}` : ''} --reviewer`
+  const got = fetched(product.repo, branch, closing)
   if (got.why) return fail(got.why, REFUSED)
   const tree = treeAt(product.repo, slug, got.commit, branch)
   if (tree.why) return fail(tree.why, REFUSED)
@@ -193,8 +196,8 @@ function reviewTake(dir, slug, cli) {
     path: tree.target, work, wipFile: `wip/${P.wipName(from)}.md` }
   if (cli.has('--json')) return console.log(JSON.stringify(out))
   console.log(`✓ ${slug} de ${task.owner} en revisión: ${branch} en ${got.commit.slice(0, 12)}, en ${tree.target}`)
-  console.log(`  WIP ${out.wipFile} en phase: Review. Si aprobás, cerrala con ops done <planning> ${slug} --fields `
-    + '<archivo> --reviewer; si no, los hallazgos van al PR' + (task.pr ? ` (${task.pr}).` : '.'))
+  console.log(`  WIP ${out.wipFile} en phase: Review. Si aprobás, cerrala con ${closing}; si no, los hallazgos van `
+    + 'al PR' + (task.pr ? ` (${task.pr}).` : '.'))
 }
 
 module.exports = { reviewTake }

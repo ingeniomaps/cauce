@@ -12,7 +12,7 @@ const path = require('node:path')
 
 const TEAM = { people: { ana: { ids: ['ana@example.com'], teams: ['pagos'] },
   beto: { ids: ['beto@example.com'], teams: ['pagos'] }, carla: { ids: ['carla@example.com'], teams: ['envios'] } },
-roles: { aprueba: ['beto'] } }
+roles: { aprueba: ['beto'], despacha: ['beto', 'carla'] } }
 const ANA = { CAUCE_OWNER: 'ana@example.com', CAUCE_RUNNER: 'r1' }
 const OTHER = { CAUCE_OWNER: 'beto@example.com', CAUCE_RUNNER: 'r2' }
 const action = (task, to) => `---\ntask: ${task}\nstatus: pendiente\norigin: manual\n${to ? `for: ${to}\n` : ''}`
@@ -59,4 +59,31 @@ test('una acción para un equipo es de quien está en él, y check no la avisa',
   const own = JSON.parse(as(ANA, at.one, ['context', path.join(at.one, 'planning'), '--json']).stdout)
   assert.equal(own.humanActions.find((one) => one.task === 'propia').for, undefined,
     'una carpeta personal no es equipo')
+})
+
+// Caso 713: con una persona, un rol y un equipo en for; lo resuelto y lo global no se avisan.
+test('check avisa una acción en el human/ de un equipo que no lee nadie a quien va dirigida', () => {
+  const at = machines('713-human-reader', 'sidecar', { people: TEAM })
+  const warned = {
+    'teams/pagos/human/ana.rutas.md': ['carla', 'carla no lee teams/pagos/human/: va en teams/envios/human/ o en '
+      + 'global/human/'],
+    'teams/envios/human/ana.firma.md': ['aprueba', 'nadie de «aprueba» lee teams/envios/human/: va en '
+      + 'teams/pagos/human/ o en global/human/'],
+    'teams/envios/human/ana.equipo.md': ['pagos', 'nadie de «pagos» lee teams/envios/human/: va en teams/pagos/human/ '
+      + 'o en global/human/'],
+  }
+  const quiet = { 'teams/envios/human/ana.reparto.md': 'despacha', 'teams/envios/human/ana.bien.md': 'carla',
+    'teams/envios/human/ana.mismo.md': 'envios', 'global/human/ana.g.md': 'carla', 'teams/pagos/human/ana.sin.md': '' }
+  for (const [rel, [to]] of Object.entries(warned)) write(at.a, rel, action(path.basename(rel, '.md'), to))
+  for (const [rel, to] of Object.entries(quiet)) write(at.a, rel, action(path.basename(rel, '.md'), to))
+  write(at.a, 'teams/pagos/human/ana.hecha.md', action('hecha', 'carla').replace('pendiente', 'resuelta'))
+  const checked = as(ANA, at.one, ['check', path.join(at.one, 'planning')])
+  assert.equal(checked.status, 0, said(checked))
+  for (const [rel, [, text]] of Object.entries(warned)) {
+    assert.ok(said(checked).includes(`⚠ ${rel}: ${text}\n`), `${rel}\n${said(checked)}`)
+  }
+  for (const rel of [...Object.keys(quiet), 'teams/pagos/human/ana.hecha.md']) {
+    assert.ok(!said(checked).includes(`⚠ ${rel}:`), `${rel}: alguien a quien va dirigida la lee`)
+  }
+  assert.equal((said(checked).match(/^⚠ .* lee (teams|global)\//gm) || []).length, 3, said(checked))
 })

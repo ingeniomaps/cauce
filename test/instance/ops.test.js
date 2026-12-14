@@ -161,6 +161,30 @@ test('la línea de comandos se parsea una vez y se puede probar sin proceso', ()
   assert.deepEqual(parse(['archive', 'planning', '001']).unknown('archive'), [])
 })
 
+// Caso 710.
+test('una bandera con valor sin valor, vacía o seguida de otra bandera falta, salvo las declaradas', () => {
+  const { parse, VALUED_FLAGS, OPTIONAL_VALUE } = require('../../engine/cli/args')
+  for (const flag of OPTIONAL_VALUE) assert.ok(VALUED_FLAGS.has(flag), `${flag} no es una bandera con valor`)
+  for (const flag of VALUED_FLAGS) {
+    for (const argv of [['x', flag], ['x', flag, ''], ['x', flag, '--json']]) {
+      assert.deepEqual(parse(argv).missing(), OPTIONAL_VALUE.has(flag) ? [] : [flag], JSON.stringify(argv))
+    }
+    assert.deepEqual(parse(['x', flag, 'v']).missing(), [], `${flag} con valor no falta`)
+  }
+  const next = parse(['governed', 'planning', '--service', '--json', '.env.production'])
+  assert.equal(next.has('--json'), true, 'la bandera que sigue es una bandera, no el valor')
+  assert.deepEqual(next.positional, ['governed', 'planning', '.env.production'])
+  const record = parse(['evaluate', 'x', '--record', '--json'])
+  assert.equal(record.has('--json'), true)
+  assert.equal(record.value('--record'), '')
+  assert.deepEqual(record.missing(), [], 'y no falta')
+
+  const refused = run(['governed', 'planning', '--service', '--json', '.env.production'])
+  assert.equal(refused.status, 2)
+  assert.equal(refused.stderr.trim(), 'governed: --service necesita un valor.')
+  assert.equal(refused.stdout, '', 'ni la lectura inventada ni la salida en texto')
+})
+
 // `implicitTarget` ya sabe que una carpeta llamada `ops` o terminada en `-ops` **es** la instancia, y
 // resuelve `.` para ella. El modo, en cambio, se decidía por la presencia del argumento: en el mismo
 // directorio, `init` daba sidecar e `init .` daba embedded. No es cosmético — en embedded la raíz del

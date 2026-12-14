@@ -72,8 +72,9 @@ archivar en la carpeta del día siguiente.
 `--apply` sólo lista lo que movería. Con `--apply` publica en el árbol los hitos de `BACKLOG.md` y `backlog/`, las
 entradas del inbox y las acciones humanas pendientes, y recién entonces los saca de `planning/`, que commiteás vos. En
 un alcance compartido les pone tu prefijo; a una acción sin `for:` le pone el tuyo. Se niega mientras una tarea de ops
-esté tomada o en un WIP: lo que está en curso termina con la mecánica con que empezó. Mientras quede algo, `check` lo
-avisa.
+esté tomada o en un WIP: lo que está en curso termina con la mecánica con que empezó. Mientras quede algo que `migrate`
+llevaría, `check` lo avisa. Lo que se queda en ops a propósito lo dice `migrate`: las filas pendientes de
+`HUMAN_ACTIONS.md` siguen bloqueando y se resuelven ahí, por PR.
 
 ## Las carpetas y quién escribe qué
 
@@ -234,8 +235,8 @@ revisión se abre con `CAUCE_RUNNER=<otro id>`—, y la tarea propia queda donde
 
 ## Pedirle algo a otra persona
 
-Una acción humana en el `human/` de un equipo de quien la recibe o en `global/human/`, con tu prefijo y `for:` con la clave de la persona o
-de un rol del registro. En `people/<otro>/` no se escribe.
+Una acción humana en el `human/` de un equipo de quien la recibe o en `global/human/`, con tu prefijo y `for:` con la
+clave de la persona o de un rol del registro. En `people/<otro>/` no se escribe.
 
 `for:` también puede nombrar un equipo, y entonces es de cualquiera que esté en él. Sin `for`, la que vive en el `human/`
 de un equipo es de ese equipo, y la de `global/human/` no es de nadie en particular. Por eso el registro no deja que un
@@ -252,7 +253,7 @@ Dar de alta la cuenta del proveedor de cobros.
 ```
 
 Cada persona lee sólo los `human/` de sus equipos y el global: una acción en otro equipo se publica igual y quien la
-recibe no la ve.
+recibe no la ve. `check` lo avisa cuando nadie a quien va dirigida lee ese `human/`, y dice dónde va.
 
 Sale con el cierre del día. Con `urgent: true` —sólo si de verdad la bloquea— no espera la hora de cierre: el fin de
 turno lanza el sync aunque no hayan pasado 30 minutos (en Codex, que no tiene fin de turno, sale al fin de sesión o con
@@ -332,14 +333,21 @@ archivado es moverlo de vuelta a mano.
 
 **La baja de una persona.** Se le agrega `"left": "AAAA-MM-DD"` en `people.json` por PR —la clave queda reservada—, y
 después de bajar ese merge, quien lidera uno de sus equipos o lo global corre `ops offboard <ops-root> <persona> --to
-<persona>`. Pasa a `--to` sus hitos personales, con `owner` nuevo, su inbox y sus acciones humanas abiertas, con los
-mismos nombres —en un alcance compartido, con el prefijo de `--to`—; suelta sus reclamos sin esperar la edad; reasigna
-las acciones con `for:` a ella —y les quita `urgent` si quedan dirigidas a quien las abrió—; archiva su carpeta, y lo
-publica en el momento. De lo de quien se fue, quien lidera sólo borra o mueve: editarlo o crearle algo no sale. `ops offboard` se niega sin `left` en el registro local, si quien lo corre no lidera, si algo choca con lo de
-`--to` o si hay cambios sin publicar en lo que toca. Los hitos de equipo que creó se quedan, y los edita quien los
-reclame. Lo que dejó cerrado sin consolidar va a `consolidate/<quien lidera>/offboard-<persona>` sobre el `main` de ops,
-sin empujar: el push y el PR los hace quien lidera, y después del merge sus entradas del árbol las marca
-`consolidated` el sync de quien lidera.
+<persona>`. Pasa a `--to` sus hitos personales, con `owner` nuevo y `from: <persona>` en el frontmatter, su inbox y sus
+acciones humanas abiertas, con los mismos nombres —en un alcance compartido, con el prefijo de `--to`—; suelta sus
+reclamos sin esperar la edad; reasigna las acciones con `for:` a ella —y les quita `urgent` si quedan dirigidas a quien
+las abrió—; archiva su carpeta, y lo publica en el momento. De lo de quien se fue, quien lidera sólo borra o mueve:
+editarlo o crearle algo no sale. `ops offboard` se niega sin `left` en el registro local, si quien lo corre no lidera,
+si algo choca con lo de `--to` o si hay cambios sin publicar en lo que toca. Los hitos de equipo que creó se quedan, y
+los edita quien los reclame. Lo que dejó cerrado sin consolidar va a `consolidate/<quien lidera>/offboard-<persona>`
+sobre el `main` de ops, sin empujar: el push y el PR los hace quien lidera, y después del merge sus entradas del árbol
+las marca `consolidated` el sync de quien lidera.
+
+Lo que cerró quien se fue en un hito que pasó, `check` y `consolidate` lo cuentan como cerrado por una dueña anterior
+del hito, porque el hito dice `from`: se ve «cerrada, pendiente de archivar», y `consolidate` lo lleva a ops con el
+`owner` de quien lo cerró, o lo saltea si ops ya lo tiene. Un hito que pasó con una baja de antes de 0.126.0 no lo dice:
+agregale `from: <persona>` al frontmatter, con la clave de alguien que tenga `left` en `people.json`; otro nombre ahí lo
+avisa `check`.
 
 ## El CI y el modelo de amenaza
 

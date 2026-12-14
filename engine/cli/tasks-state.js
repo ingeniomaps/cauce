@@ -229,12 +229,13 @@ function pruneTried(treeDir, waiting) {
 // SHA-256). El evento es el del lanzamiento sólo si ese lanzamiento es este proceso: un `--background` a mano no tiene.
 //
 // `finished` lo escribe todo sync despegado; `result`, el que intentó publicar, el que no pudo ver qué publicaría y
-// el que no integró cuando tocaba el cierre de hoy (caso 642). Con `-p`, el fin de turno y el de sesión lanzan dos
-// syncs juntos, y el que no hizo nada pisaba el aviso o el error del que publicó (sesiones reales del caso 615). Lo
-// demás que no integró ya queda en `cauce-sync.last`. Uno que integró sin error sí vio qué publicaría, así que un
-// `error` anterior deja de ser cierto y se borra.
+// el que no integró cuando tocaba el cierre de hoy (caso 642) o con una `urgent` sin salir (`urgentWaiting`, caso 712).
+// Con `-p`, el fin de turno y el de sesión lanzan dos syncs juntos, y el que no hizo nada pisaba el aviso o el error
+// del que publicó (sesiones reales del caso 615). Lo demás que no integró ya queda en `cauce-sync.last`. Uno que
+// integró sin error sí vio qué publicaría, así que un `error` anterior deja de ser cierto y se borra; y el aviso de
+// una `urgent` que no salió, cuando ya no queda ninguna esperando. El de una que salió (el `⚠` del commit de más) no.
 function settleBackground(treeDir, closed, warning = '', at = Date.now()) {
-  const { integrated, cause, published, skipped, error, missed } = closed
+  const { integrated, cause, published, skipped, error, missed, urgentWaiting: waiting } = closed
   const commit = (published && published.commit) || ''
   const signed = Boolean(commit) && /^gpgsig(-sha256)? /m.test(spawnSync('git', ['-C', treeDir, 'cat-file', 'commit',
     commit], { encoding: 'utf8', env: env() }).stdout || '')
@@ -246,12 +247,16 @@ function settleBackground(treeDir, closed, warning = '', at = Date.now()) {
   const reason = error || (!ok ? failureOf(integrated) : text(published && published.reason))
   const finished = { at, event, outcome }
   // El cierre que tocaba y no llegó a integrar (caso 642): `context` lo dice mientras haya algo propio sin publicar.
-  if (missed) {
-    return noteBackground(treeDir, { finished, result: { at, event, outcome, reason, closing: true, urgent: false,
+  // Si el cierre no tocaba, lo mismo con la `urgent` que espera; si tocaban los dos, la línea nombra el cierre.
+  const urgentMissed = !error && !ok && waiting > 0
+  if (missed || urgentMissed) {
+    return noteBackground(treeDir, { finished, result: { at, event, outcome, reason, closing: true, urgent: !missed,
       commit: '', signed: false, passphrase: false, warning: '' } })
   }
   if (!published && !error) {
-    const stale = ok && launched.result && launched.result.outcome === 'error'
+    const previous = launched.result || {}
+    const stale = (ok && previous.outcome === 'error')
+      || (previous.urgent === true && previous.outcome !== 'published' && waiting === 0)
     return noteBackground(treeDir, stale ? { finished, result: null } : { finished })
   }
   // `urgent` (caso 611) se guarda aparte del cierre: `context` nombra cada uno por lo que es.

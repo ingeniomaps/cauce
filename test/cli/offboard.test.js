@@ -7,6 +7,7 @@
 
 const { run } = require('../support/environment')
 const { WHO, git, ok, write, commitAll, machines, status } = require('../support/tasks-bench')
+const { FIELDS } = require('../support/consolidate-bench')
 const PE = require('../../engine/planning/people')
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -195,4 +196,49 @@ test('people.<clave>.left es una fecha AAAA-MM-DD, y sin left el registro se lee
     + 'AAAA-MM-DD'])
   assert.deepEqual([...PE.departed(registry('2026-11-30'))], [['ana', ['pagos']]])
   assert.deepEqual([...PE.departed(registry())], [])
+})
+
+// Caso 708: quien recibe el hito queda con lo que cerró quien se fue en su hito. Después del merge de la baja, `check`
+// lo ve cerrado, pendiente de archivar, y `consolidate` lo saltea porque ops ya lo tiene a nombre de quien lo cerró.
+const entry = (slug) => `- [x] **${slug}** — ${slug}\n  acept: anda.\n  fecha: 2026-11-20\n  lane: express\n`
+  + '  done: hecho\n  qa: se miró\n  tests: n/a — prueba sin repositorio\n  commit: n/a — prueba sin repositorio\n'
+  + '  owner: ana\n'
+const heir = (label) => bench(label, { extra: { 'done/hecha.md': entry('hecha'), 'done/sumar.md': entry('sumar') } })
+const closeSecond = (at) => {
+  const fields = path.join(at.root, 'campos.txt')
+  fs.writeFileSync(fields, FIELDS)
+  assert.equal(as(PLAIN, at.two, ['claim', path.join(at.two, 'planning'), 'restar']).status, 0)
+  const closed = as(PLAIN, at.two, ['done', path.join(at.two, 'planning'), 'restar', '--fields', fields])
+  assert.equal(closed.status, 0, said(closed))
+}
+
+test('después del merge de la baja, quien recibe el hito pasa check y lo consolida', () => {
+  const at = heir('offboard-heir')
+  const off = as(LEAD, at.two, ['offboard', at.two, 'ana', '--to', 'beto'])
+  assert.equal(off.status, 0, said(off))
+  assert.match(shown(at, 'people/beto/backlog/propio.md').stdout, /^from: ana$/m, 'el hito dice de quién venía')
+  ok(at.two, 'push', '-q', 'origin', 'consolidate/carla/offboard-ana:main')
+  ok(at.two, 'merge', '-q', '--no-ff', '-m', 'merge', 'consolidate/carla/offboard-ana')
+  assert.equal(as(LEAD, at.two, ['tasks', 'sync', at.two, '--now']).status, 0)
+  const planning = path.join(at.two, 'planning')
+  const checked = as(PLAIN, at.two, ['check', planning])
+  assert.equal(checked.status, 0, said(checked))
+  assert.match(said(checked), /propio\.md: sumar está en su hito y en done\/sumar\.md: cerrada, pendiente de archivar/)
+  assert.doesNotMatch(said(checked), /renombrala|nace hecha/)
+  closeSecond(at)
+  const done = as(PLAIN, at.two, ['tasks', 'consolidate', at.two, 'propio'])
+  assert.equal(done.status, 0, said(done))
+  assert.match(done.stdout, /rama consolidate\/beto\/propio armada sobre origin\/main .*: 1 entrada de done\//)
+})
+
+// Si el PR de la baja todavía no se mergeó, o no se mergea, quien recibe el hito lleva también lo que cerró quien se
+// fue, con su `owner`, como en un hito compartido que cambió de manos.
+test('antes del merge de la baja, quien recibe el hito lo consolida con lo que cerró quien se fue', () => {
+  const at = heir('offboard-heir-early')
+  assert.equal(as(LEAD, at.two, ['offboard', at.two, 'ana', '--to', 'beto']).status, 0)
+  closeSecond(at)
+  const done = as(PLAIN, at.two, ['tasks', 'consolidate', at.two, 'propio'])
+  assert.equal(done.status, 0, said(done))
+  assert.match(done.stdout, /rama consolidate\/beto\/propio armada sobre origin\/main .*: 2 entradas de done\//)
+  assert.match(git(at.two, 'show', 'consolidate/beto/propio:planning/done/sumar.md').stdout, /^ {2}owner: ana$/m)
 })

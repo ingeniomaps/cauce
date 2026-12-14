@@ -1,0 +1,40 @@
+{
+  "PreInvocation": {
+    "artifactDirectoryPath": "HOME/.gemini/antigravity-cli/brain/CONVERSACION",
+    "conversationId": "CONVERSACION",
+    "cwd": "WORKSPACE",
+    "hookEventName": "PreInvocation",
+    "initialNumSteps": 1,
+    "invocationNum": 0,
+    "lastUserInput": "MENSAJE",
+    "modelName": "gemini-4-argon-medium",
+    "rootConversationId": "CONVERSACION",
+    "transcriptPath": "HOME/.gemini/antigravity-cli/brain/CONVERSACION/.system_generated/logs/transcript_full.jsonl",
+    "workspacePaths": [
+      "WORKSPACE"
+    ]
+  },
+  "PreToolUse": {
+    "artifactDirectoryPath": "HOME/.gemini/antigravity-cli/brain/CONVERSACION",
+    "conversationId": "CONVERSACION",
+    "cwd": "WORKSPACE",
+    "hookEventName": "PreToolUse",
+    "lastUserInput": "MENSAJE",
+    "modelName": "gemini-4-argon-medium",
+    "rootConversationId": "CONVERSACION",
+    "stepIdx": 2,
+    "toolCall": {
+      "args": {
+        "CommandLine": "COMANDO",
+        "WaitMsBeforeAsync": 5000,
+        "toolSummary": "Run COMANDO"
+      },
+      "id": "call_14311031138003686104",
+      "name": "run_command"
+    },
+    "transcriptPath": "HOME/.gemini/antigravity-cli/brain/CONVERSACION/.system_generated/logs/transcript_full.jsonl",
+    "workspacePaths": [
+      "WORKSPACE"
+    ]
+  }
+}

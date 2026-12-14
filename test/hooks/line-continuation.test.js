@@ -23,6 +23,46 @@ test('una línea continuada se une antes de leer el comando', () => {
   assert.equal(I.isCommit(read('git \\\n  commit -m x')), true)
 })
 
+// Caso 728: detrás de un blanco escapado, el `#` es parte de la palabra y no tapa lo que sigue.
+test('un blanco escapado antes de un # no abre comentario en la lectura entre comillas', () => {
+  const Q = require('../../engine/hooks/quoting')
+  const hidden = "ls a\\ #b 'q\nzz' ; git push origin main ; echo '\n'"
+  assert.match(Q.masked(hidden), /; git push origin main ;/)
+  assert.equal(Q.unquoted(hidden).includes('git push origin main'), true)
+  assert.equal(Q.withoutContinuations('ls a\\ #b \\\n push'), 'ls a\\ #b  push')
+  assert.equal(Q.withoutHeredocBodies('ls a\\ #b <<EOF\nrm -rf x\nEOF\nls'), 'ls a\\ #b <<EOF\nls')
+  // `a\\ #b` sí es un comentario.
+  const comment = "ls a\\\\ #b 'q\nzz' ; git push origin main ; echo '\n'"
+  assert.doesNotMatch(Q.masked(comment), /git push/)
+  assert.equal(Q.withoutHeredocBodies('ls a\\\\ #b <<EOF\nrm -rf x\nEOF'), 'ls a\\\\ #b <<EOF\nrm -rf x\nEOF')
+})
+
+// Una barra al final de un comentario no continúa la línea: el `#` del renglón siguiente abre otro comentario, y su
+// comilla no se traga lo que viene después.
+test('detrás de un salto el # abre comentario aunque lo preceda una barra', () => {
+  const Q = require('../../engine/hooks/quoting')
+  assert.match(Q.masked("echo a \\\n# don't\ngit push --force origin main\necho 'x'"), /git push --force origin main/)
+  assert.match(Q.withoutHeredocBodies('ls # c\\\n# x <<EOF\nrm -rf y\nEOF'), /rm -rf y/)
+  blocked('secrets-shell', at("ls # c\\\n# it's\ncat .env\necho 'y'"), /lee .*credencial/)
+  blocked('ai-signature', at('#\\\n\\\n# c# c\\ git add -A\\\n\\\ngit commit -m "x\n\nCo-Authored-By: Claude '
+    + '<noreply@anthropic.com>"'), /Co-Authored-By/)
+})
+
+// Caso 718: detrás de un `)` que cierra un subshell o un `case`, el `#` abre comentario, no hay heredoc y el cuerpo
+// corre. Detrás del que cierra `$(`, `$((`, `<(` o `>(`, o de un `\)`, el `#` sigue la palabra y el heredoc se abre.
+test('un heredoc detrás de un ) y un # no esconde lo que corre', () => {
+  const Q = require('../../engine/hooks/quoting')
+  const body = ' <<EOF\ngit push --force origin main\nEOF'
+  for (const head of ['(true)#x', '( echo $(echo a) )#x', 'case a in a)#x', 'echo $( (true)#x']) {
+    blocked('destructive', at(`${head}${body}`), /push --force/)
+  }
+  assert.doesNotThrow(() => execute('destructive', at(`(true)${body}`)))
+  for (const head of ['echo $(echo a)#x', 'echo $((1))#x', 'cat <(echo a)#x', 'tee >(cat)#x', 'echo \\)#x',
+    'echo "$(echo a)#x"']) {
+    assert.equal(Q.withoutHeredocBodies(`${head}${body}\necho fin`), `${head} <<EOF\necho fin`, head)
+  }
+})
+
 test('los guards ven lo que una continuación partía', () => {
   blocked('destructive', at('git \\\n  push -f origin feat'), /push --force/)
   blocked('git-add', at('git add \\\n  -A'), /prohibido/)

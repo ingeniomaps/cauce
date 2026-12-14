@@ -17,7 +17,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { block, expandAssigned } = require('./input')
 const { MKTEMP } = require('./mktemp')
-const { heredocRuns, withoutContinuations } = require('./quoting')
+const { heredocRuns, UNESCAPED, withoutContinuations } = require('./quoting')
 const { cdTarget, QUOTED_CD, REDIRECTIONS, writesWithBase } = require('./shell-writes')
 const {
   SAME_SHELL, LEADING, VALUED, POSITIONAL, MOVES, AWAY, RUNS, hidden, reads, output, options,
@@ -67,6 +67,15 @@ function declare(verb, rest, kept) {
 }
 const home = (raw) => raw.replace(/^~(?=$|\/)/, os.homedir()).replace(/^\$\{?HOME\}?(?=$|\/)/, os.homedir())
 
+// Lo mismo que el comentario de `QUOTED`, pero sólo detrás de un blanco: un separador ya corta el tramo.
+const COMMENT = new RegExp(String.raw`(?<=^|\n|${UNESCAPED}[^\S\n])#`)
+const COMMENT_AT = new RegExp(COMMENT.source, 'y')
+const COMMENTS = new RegExp(`${COMMENT.source}[^\\n]*`, 'g')
+const opensComment = (text, at) => {
+  COMMENT_AT.lastIndex = at
+  return COMMENT_AT.test(text)
+}
+
 // Los tramos de un comando, con cuántos subshells abre y cierra cada uno. No parte dentro de unas comillas ni
 // de una sustitución, y un comentario termina en su línea: lo que va entre comillas como argumento de otro
 // comando —el mensaje de un commit, lo que corre un `docker exec` en otra máquina— es un dato, y frenarlo es
@@ -101,7 +110,7 @@ function pieces(text) {
       } else if (char === quote) quote = ''
     } else if (char === '"' || char === "'") quote = char
     else if (char === '\\') at += 1
-    else if (char === '#' && (at === 0 || /\s/.test(text[at - 1]))) {
+    else if (char === '#' && opensComment(text, at)) {
       const end = text.indexOf('\n', at)
       at = (end < 0 ? text.length : end) - 1
     } else if (char === '(') {
@@ -280,7 +289,7 @@ function steps(command, cwd, env = {}, depth = 0) {
     // no se veía lo que escribe (caso 455).
     const held = []
     const mark = (one) => (one[0] === '\\' ? one : `\u0001${held.push(one) - 1}\u0001`)
-    const clean = text.replace(QUOTED, mark).replace(/(?:^|\s)#[^\n]*/g, ' ').replace(/\d*<<<\s*\S+/g, ' ')
+    const clean = text.replace(QUOTED, mark).replace(COMMENTS, ' ').replace(/\d*<<<\s*\S+/g, ' ')
       .replace(REDIRECTIONS, ' ').replace(/\u0001(\d+)\u0001/g, (_, at) => held[at])
     // Un tramo vacío —el salto o el comentario que sigue a un `|`— no corta la tubería.
     const incoming = feed
@@ -452,7 +461,7 @@ const TOUCH_VALUE = /^(?:-[a-z]*[rdt]|--reference|--date)$/
 function creations(ran) {
   return ran.filter((one) => one.verb === 'touch' || one.verb === 'mkdir').flatMap(({ verb, rest, base }) => {
     const words = verb === 'touch' ? rest.filter((word, at) => !TOUCH_VALUE.test(rest[at - 1] || '')) : rest
-    return targets(words).map((raw) => ({ raw, base }))
+    return targets(words).map((raw) => ({ raw, base, folder: verb === 'mkdir' }))
   })
 }
 

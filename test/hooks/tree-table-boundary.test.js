@@ -5,7 +5,7 @@
 // `archive/`, crear una entrada de `done/`, borrar lo ajeno— frena nombrando el comando (decisión 1). En embebido y en
 // sidecar, que llegan al árbol por caminos distintos: una raíz que no lo contiene y la `..` que sí.
 
-const { blocked } = require('../support/hooks-harness')
+const { blocked, messageOf } = require('../support/hooks-harness')
 const { write, instance, sidecar, withOwner, at } = require('../support/tree-bench')
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -90,6 +90,39 @@ test('una ruta que ninguna fila nombra frena', () => {
       for (const rel of ['inventado/x.md', '.gitignore', '.github/workflows/x.yml', 'teams/pagos/otra/ana.x.md']) {
         refuses(b, rel, /ninguna fila/)
       }
+    })
+  }
+})
+
+// Caso 726: `mkdir` crea una carpeta, y se juzga como carpeta: pasa la que forma una ruta que la tabla abre.
+test('ana crea con mkdir las carpetas donde la tabla le abre algo, y no las demás', () => {
+  const FOLDER = /es una carpeta que no forma ninguna ruta/
+  for (const mode of MODES) {
+    const b = bench(mode)
+    as('ana', () => {
+      for (const rel of ['teams/envios/human', 'teams/pagos/human', 'global/human', 'people/ana/human', 'people',
+        'teams/pagos/backlog', 'teams/pagos/inbox/deuda', 'global/inbox', 'teams/nuevo', 'teams', 'global']) {
+        shellOpens(b, `mkdir -p TREE/${rel}`)
+      }
+      shellOpens(b, 'mkdir -p TREE/teams/envios/human && printf x > TREE/teams/envios/human/ana.p.md')
+      shellOpens(b, 'cd TREE && mkdir -p teams/envios/human global/human')
+      shellRefuses(b, 'cd TREE && mkdir -p teams/pagos/human people/beto/k', /es de beto/)
+      // `claims/zz.md`, que esto también crea, sería un reclamo fantasma.
+      shellRefuses(b, 'mkdir -p TREE/claims/zz.md/../../teams/pagos/human', /ninguna fila/)
+      shellRefuses(b, 'mkdir -p TREE/people/beto/x', /es de beto/)
+      shellRefuses(b, 'mkdir TREE/claims/x', /ops claim/)
+      shellRefuses(b, 'mkdir TREE/archive/2026-12-01', /ops tasks sync/)
+      shellRefuses(b, 'mkdir TREE/done/x', /ops done/)
+      for (const rel of ['teams/pagos/otra', 'teams/pagos/human/ana.x.md', 'teams/pagos/inbox/deuda/x',
+        'teams/pagos/human/x', 'global/otra', 'inventado']) {
+        shellRefuses(b, `mkdir -p TREE/${rel}`, FOLDER)
+      }
+      shellRefuses(b, 'touch TREE/teams/pagos/human/x', /ninguna fila/)
+      shellRefuses(b, 'mkdir -p TREE/teams/envios/human && printf x > TREE/teams/envios/human/beto.p.md', /es de beto/)
+      // El consejo del inbox es para un hito ajeno, y no acompaña a lo demás.
+      assert.doesNotMatch(messageOf('shell-boundary', shell(b, 'mkdir TREE/teams/pagos/otra')), /hito ajeno/)
+      assert.doesNotMatch(messageOf('shell-boundary', shell(b, 'mkdir TREE/claims/x')), /hito ajeno/)
+      shellRefuses(b, 'printf x > TREE/teams/pagos/backlog/beto.cobros.md', /es de beto.*hito ajeno/s)
     })
   }
 })
