@@ -1,14 +1,15 @@
 ---
 caso: 729
 titulo: el CHANGELOG no dice que en el árbol de tareas lo escapado sigue frenando como expansión
-estado: abierto
+estado: resuelto
 prioridad: baja
 version-detectada: 0.125.1
+resuelto-en: 0.126.0
 ---
 
 # 729 — El CHANGELOG no dice que en el árbol de tareas lo escapado sigue frenando como expansión
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **baja**: es documentación. Con la clave `tasks`, `git push origin \{a,b\}`,
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **baja**: es documentación. Con la clave `tasks`, `git push origin \{a,b\}`,
 `git push origin 'feat/$x'` y `git push origin \$x` frenan como algo que el shell expande; sin la clave pasan. Esa diferencia la
 decidió el caso 698 a propósito, y frena de más, que es la dirección segura. Lo que falla es que las entradas de 0.125.0 de
 los casos 692 y 698 se leen como generales y no la nombran.
@@ -160,11 +161,17 @@ primera fila la contradice con la clave; el texto nuevo lo dice, y dice que `\(a
 La prueba sumada, verde sobre el árbol (`green-g8-tree.txt`). En una copia del repositorio (`/var/tmp/cauce-docs-g8/mut`),
 en verde antes de mutar, con `push.js` respaldado y restaurado con `diff` vacío (`mut-g8.txt`): M1, el árbol deja de ver
 expansión (`parsed ? false`), roja también con la lista del 692 reducida a los cuatro comandos nuevos; M2, el árbol lee el
-paréntesis como expansión (`BRACES` → `PATTERN`), roja en la aserción nueva de `\(a\)` (línea 113).
+paréntesis como expansión (`BRACES` → `PATTERN`), roja en la aserción nueva de `\(a\)` (línea 114).
 
 **Sin probar:** el paquete publicado 0.125.1 no se volvió a medir: la reproducción del caso es de ese paquete y la de
 este cierre, del motor de 0.126.0; la entrada corregida describe el segundo. Un push escrito con `$` entre comillas
 dobles no se midió, y la entrada no dice nada de él.
+
+### Revisión independiente
+
+Un subagente contrastó la lista contra la evidencia el 2026-12-14, sobre `bf885bdb`. Los archivos de salida que cita este cierre ya no estaban, así que rehízo lo barato en un banco instalado desde un `git archive`, por los hooks instalados y con el arnés de `autobuild`. Confirmó cada punto marcado y las afirmaciones de mecanismo de la entrada corregida. Encontró dos cosas que impedían cerrar la tanda y se arreglaron antes de cambiar el estado: la entrada corregida del 638 dejaba un inciso pegado a «la prosa» que se leía como su excepción, y la rama estaba en rojo por `finding`, que el caso 722 usa en prosa sin estar en `test/support/english-words.txt`.
+
+Para anotar, sin impedir: la entrada dice «con la clave `tasks`», y el guard del árbol frena además sólo con el árbol montado y contra su remoto. Con la clave puesta y sin `ops tasks init`, o con otro remoto, esos pushes pasan, que es la dirección segura. También frena el backtick escapado o entre comillas simples, que la entrada no nombra. La mutación M2 se pone roja en la línea 114, no en la 113.
 
 ### Lista de cierre
 
@@ -181,9 +188,9 @@ Lo corrido está en el scratchpad de la sesión: `h704.txt`, `base-g8-tree.txt`,
 8. hecho: corrieron los diez comandos de la tabla con la clave y sin ella; no corrió un `$` entre comillas dobles (Sin probar). No hubo cambio de código después de la medición.
 9. hecho: las dos configuraciones, con la clave `tasks` y sin ella, sobre el mismo banco, restaurada con `diff`.
 10. hecho: buscado en `template/`, `README.md` y `automatization/hooks/README.md` con `grep`; sólo el CHANGELOG lo afirmaba. Ninguna prueba lee esas entradas.
-11. pendiente: revisión independiente.
+11. hecho: revisión independiente de un subagente sobre `bf885bdb`; los dos hallazgos que impedían cerrar se arreglaron y lo demás está anotado arriba.
 12. hecho: pasada de comentarios: el único comentario nuevo es el de `tree-publish.test.js` («Caso 729: lee las palabras sin comillas…»); nadie más lo dice en la prueba, y el porqué del código vive en el cierre del 698, al que remite.
 13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` con todo stageado (`ci-g8.txt`).
 14. hecho: el «Cierre» recorre resumen, fix y tradeoffs con sus destinos, también lo que no dejó diff.
 15. hecho: dice qué se corrió y qué devolvió, lo que el enunciado no preveía y la línea «Sin probar».
-16. pendiente: el estado sigue `abierto` hasta la revisión; la entrada de 0.126.0 ya nombra el caso.
+16. hecho: `resuelto` en el frontmatter y en el encabezado, `resuelto-en: 0.126.0`, y la entrada de 0.126.0 nombra el caso.

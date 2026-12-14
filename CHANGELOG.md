@@ -171,7 +171,7 @@ diseño — eso vive en el commit y en el código.
   escribir `.env` y `.env.local` no se confirma, y concedida su lectura pasa también un `sed -i` (caso 658); el
   `planning/OPERATING.md` que llega con `upgrade` lo dice desde esta versión. El aviso de `check` cuenta lo que `migrate` llevaría,
   no lo que se queda en ops (caso 638). Sobre una superficie crítica, lo que quien revisa marca como decisión va a una
-  acción humana, y una revisión bloqueada para (caso 653). Y con 0.125.0 el bloque de reglas pasó de 46,5 a 49,8 KB por
+  acción humana, y una revisión bloqueada se detiene (caso 653). Y con 0.125.0 el bloque de reglas pasó de 46,5 a 49,8 KB por
   agente: el 48,0 y el 48,4 que decían dos entradas eran pesos a mitad de la versión.
 
 - **`cauce-learning.yml` arma bien el aviso de archivos de más en un `paste` de BSD.** Llamaba a `paste -sd ' '` sin
@@ -268,7 +268,7 @@ diseño — eso vive en el commit y en el código.
   las viñetas con nombre de `INBOX.md` (cada una a su archivo) y las acciones pendientes de `human/`, al mismo alcance
   y en la misma publicación que los hitos. A una acción sin `for:` le pone el de quien migra, y lo dice. La prosa de
   `INBOX.md`, sus viñetas sin nombre, `HUMAN_ACTIONS.md` y las acciones resueltas se quedan en ops, y `migrate` nombra
-  lo que deja, salvo la prosa —las filas de `HUMAN_ACTIONS.md`, recién desde 0.126.0 (caso 715)—. El aviso de `check`
+  lo que deja salvo la prosa; las filas de `HUMAN_ACTIONS.md` las nombra desde 0.126.0 (caso 715). El aviso de `check`
   cuenta lo que `migrate` llevaría, mientras quede, y no lo que se queda. Hasta 0.126.0 decía que `check` contaba lo
   que se queda (caso 717).
 - **Una guía del árbol de tareas en el molde,** `planning/delivery/tasks.md` (caso 639): cómo se prende, las carpetas y

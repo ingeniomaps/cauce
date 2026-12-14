@@ -1,14 +1,15 @@
 ---
 caso: 705
 titulo: el CHANGELOG promete que escribir el .env se confirma, y por el shell está exento
-estado: abierto
+estado: resuelto
 prioridad: baja
 version-detectada: 0.125.1
+resuelto-en: 0.126.0
 ---
 
 # 705 — El CHANGELOG promete que escribir el `.env` se confirma, y por el shell está exento
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **baja**: es documentación. La entrada del caso 658 en 0.125.0 pone «leer o
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **baja**: es documentación. La entrada del caso 658 en 0.125.0 pone «leer o
 escribir una credencial» entre lo que confirma la persona, y dice que una lectura concedida no abre la escritura. Por el
 shell, `echo X=1 >> .env`, `cp .env.example .env` y lo mismo sobre `.env.local` pasan sin confirmar nada, y `sed -i … .env`
 pasa una vez concedida la lectura. Es la excepción `SETUP_ENV`, decidida en los casos 405 y 417, y la entrada no la nombra.
@@ -190,6 +191,12 @@ lo que el texto general ya decía.
 el mismo `secrets-granted`, así que debería abrir lo mismo; no se corrió una sesión real. Los otros runners no se
 midieron.
 
+### Revisión independiente
+
+Un subagente contrastó la lista contra la evidencia el 2026-12-14, sobre `bf885bdb`. Los archivos de salida que cita este cierre ya no estaban, así que rehízo lo barato en un banco instalado desde un `git archive`, por los hooks instalados y con el arnés de `autobuild`. Confirmó cada punto marcado y las afirmaciones de mecanismo de la entrada corregida. Encontró dos cosas que impedían cerrar la tanda y se arreglaron antes de cambiar el estado: la entrada corregida del 638 dejaba un inciso pegado a «la prosa» que se leía como su excepción, y la rama estaba en rojo por `finding`, que el caso 722 usa en prosa sin estar en `test/support/english-words.txt`.
+
+Para anotar, sin impedir: el `sed -i` sobre `.env` con la lectura concedida lo midió el banco (rc 0, y `.env.production` en el mismo estado rc 2), pero ninguna prueba lo fija. El punto 3 vale para `>>`, `cp` y `cat >`, que sí fija `secrets-shell.test.js`.
+
 ### Lista de cierre
 
 Lo corrido está en el scratchpad de la sesión: `h705.txt`, `docs-705.txt` y `ci-g8.txt`.
@@ -204,9 +211,9 @@ Lo corrido está en el scratchpad de la sesión: `h705.txt`, `docs-705.txt` y `c
 8. hecho: corrieron once escrituras y lecturas sin concesión, cinco con la lectura de `.env` concedida y el control con `.env.production`; no corrió el clic ni otros runners (Sin probar). No hubo cambio de código.
 9. hecho: dos credenciales con la lectura concedida (`.env` exento, `.env.production` no) en sesiones distintas.
 10. hecho: buscado con `grep` «escribirla», «.env.local» y «escribir una credencial» en `template/`, `README.md`, `automatization/hooks/README.md` y los SKILL.md del sistema: se corrigieron `template/AGENTS.md` (hoy `template/planning/OPERATING.md`) y el README de los hooks; `chat.js` → `readOf` es cierto y se declaró arriba. Ninguna prueba lee esos textos.
-11. pendiente: revisión independiente.
+11. hecho: revisión independiente de un subagente sobre `bf885bdb`; los dos hallazgos que impedían cerrar se arreglaron y lo demás está anotado arriba.
 12. no aplica: el caso no agrega ni toca comentarios de código.
 13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` con todo stageado (`ci-g8.txt`).
 14. hecho: el «Cierre» recorre resumen, fix y tradeoffs con sus destinos, también lo que no dejó diff.
 15. hecho: dice qué se corrió y qué devolvió, lo que el enunciado no preveía y la línea «Sin probar».
-16. pendiente: el estado sigue `abierto` hasta la revisión; la entrada de 0.126.0 ya nombra el caso.
+16. hecho: `resuelto` en el frontmatter y en el encabezado, `resuelto-en: 0.126.0`, y la entrada de 0.126.0 nombra el caso.

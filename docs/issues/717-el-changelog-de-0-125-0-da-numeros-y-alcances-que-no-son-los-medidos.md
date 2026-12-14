@@ -1,14 +1,15 @@
 ---
 caso: 717
 titulo: el CHANGELOG de 0.125.0 da un peso de reglas, un alcance de check y una promesa de superficie crítica que no son los medidos
-estado: abierto
+estado: resuelto
 prioridad: baja
 version-detectada: 0.125.1
+resuelto-en: 0.126.0
 ---
 
 # 717 — El CHANGELOG de 0.125.0 da números y alcances que no son los medidos
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **baja**: es documentación, y el motor hace lo que el caso de cada
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **baja**: es documentación, y el motor hace lo que el caso de cada
 entrada decidió. Lo lee quien actualiza para decidir. El peso de las reglas es el dato con el que una empresa mide
 cuánto le cuesta cada agente (caso 141), y por eso entra.
 
@@ -199,6 +200,12 @@ las cuatro combinaciones que no corrigen. Cada texto nuevo dice el número o la 
 **Sin probar:** nada de lo que las frases nuevas afirman. La corrida real del grupo de sesiones que dio la frase 4 no se
 repitió con el motor de HEAD: el arnés no llama al modelo, y la línea que decide (`:2377`) es la misma.
 
+### Revisión independiente
+
+Un subagente contrastó la lista contra la evidencia el 2026-12-14, sobre `bf885bdb`. Los archivos de salida que cita este cierre ya no estaban, así que rehízo lo barato en un banco instalado desde un `git archive`, por los hooks instalados y con el arnés de `autobuild`. Confirmó cada punto marcado y las afirmaciones de mecanismo de la entrada corregida. Encontró dos cosas que impedían cerrar la tanda y se arreglaron antes de cambiar el estado: la entrada corregida del 638 dejaba un inciso pegado a «la prosa» que se leía como su excepción, y la rama estaba en rojo por `finding`, que el caso 722 usa en prosa sin estar en `test/support/english-words.txt`.
+
+Para anotar, sin impedir: la frase 4 tiene una cuarta salida que la entrada no nombra. Un hallazgo `preExisting` con `verified: false` sobre una superficie crítica tampoco manda a corregir: va a una acción humana, como cualquier hallazgo sin verificar (caso 206). Y «una revisión bloqueada para» se cambió a «se detiene», porque «para» se leía como preposición.
+
 ### Lista de cierre
 
 Lo corrido está en el scratchpad de la sesión: `w717.txt`, `f3.txt`, `f4.txt`, `docs-717.txt` y `ci-g8.txt`.
@@ -213,9 +220,9 @@ Lo corrido está en el scratchpad de la sesión: `w717.txt`, `f3.txt`, `f4.txt`,
 8. hecho: corrieron el peso en el banco y por commit, `check` antes y después de `migrate`, `migrate` con y sin `--apply`, y las cuatro combinaciones más el control. No hubo cambio de código.
 9. hecho: frase 4, dos veredictos por dos valores de `decision` más el control sin superficie crítica; frase 3, `check` antes y después.
 10. hecho: buscado con `grep` «48,0», «48,4», «cuenta en su aviso» y «corrige igual» fuera de `docs/issues/`: sólo el CHANGELOG y el comentario de `autobuild.js:753`, declarado arriba.
-11. pendiente: revisión independiente.
+11. hecho: revisión independiente de un subagente sobre `bf885bdb`; los dos hallazgos que impedían cerrar se arreglaron y lo demás está anotado arriba.
 12. no aplica: el caso no agrega ni toca comentarios de código.
 13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` con todo stageado (`ci-g8.txt`).
 14. hecho: el «Cierre» recorre las cuatro frases, el fix y los tradeoffs con sus destinos, también lo que no dejó diff.
 15. hecho: dice qué se corrió y qué devolvió, lo que el enunciado no preveía y la línea «Sin probar».
-16. pendiente: el estado sigue `abierto` hasta la revisión; la entrada de 0.126.0 ya nombra el caso.
+16. hecho: `resuelto` en el frontmatter y en el encabezado, `resuelto-en: 0.126.0`, y la entrada de 0.126.0 nombra el caso.
