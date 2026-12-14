@@ -279,6 +279,42 @@ test('el scratchpad de la sesión se puede escribir, y sólo si cuelga del tempo
   blocked('workspace-boundary', write('/etc/a.txt', '/'), /fuera de las raíces/)
 })
 
+// Caso 732: en macOS Claude Code manda el scratchpad como `/private/tmp/claude-<uid>/…`, que no cuelga de
+// `os.tmpdir()`, y la prueba de arriba lo arma bajo `os.tmpdir()`. El guard juzga la ruta, así que nada se crea.
+test('el scratchpad bajo /tmp se puede escribir por su ruta real, y lo de al lado no', () => {
+  const root = outsideTempRoot('ops-hook-tmp-real-')
+  fs.mkdirSync(path.join(root, 'planning'))
+  fs.writeFileSync(path.join(root, 'ops.config.json'), JSON.stringify({ workspaceRoots: [] }))
+  const sessions = path.join(fs.realpathSync('/tmp'), `claude-${process.pid}-732`)
+  const scratch = path.join(sessions, 's', 'una', 'scratchpad')
+  const write = (file, dir) => ({ cwd: root, scratchpad_dir: dir, tool_input: { file_path: file } })
+  const shell = (file, dir) => ({ cwd: root, scratchpad_dir: dir, tool_input: { command: `echo x > ${file}` } })
+  const inside = path.join(scratch, 'sonda.mjs')
+  assert.doesNotThrow(() => execute('workspace-boundary', write(inside, scratch)), 'el Write en el scratchpad')
+  assert.doesNotThrow(() => execute('shell-boundary', shell(inside, scratch)), 'el > en el scratchpad')
+  // Y escrito como `/tmp/…`, que es como pasaba antes del caso.
+  const spelled = path.join('/tmp', path.relative(fs.realpathSync('/tmp'), scratch))
+  assert.doesNotThrow(() => execute('workspace-boundary', write(path.join(spelled, 'sonda.mjs'), spelled)),
+    'el Write en el scratchpad escrito como /tmp')
+
+  // Lo de al lado —el scratchpad de otra sesión— no se abre por venir el de ésta. En Linux `/tmp` es el temporal
+  // entero y ya pasaba; el freno se ve donde las dos bases son distintas.
+  if (fs.realpathSync('/tmp') !== fs.realpathSync(os.tmpdir())) {
+    const other = path.join(sessions, 's', 'otra', 'scratchpad', 'x.txt')
+    blocked('workspace-boundary', write(other, scratch), /fuera de las raíces/)
+    blocked('shell-boundary', shell(other, scratch), /fuera de las raíces/)
+  }
+
+  // Un scratchpad cuyo camino cuelga del temporal por texto y cae afuera por un enlace intermedio no abre nada:
+  // `linked` mira sólo el último tramo, y comparar por texto aceptaba lo que hay detrás del enlace.
+  const outside = outsideTempRoot('ops-hook-tmp-afuera-')
+  const via = tempRoot('ops-hook-tmp-enlace-')
+  fs.symlinkSync(outside, path.join(via, 'lk'))
+  // Con el texto de `os.tmpdir()`, que es la forma que el código viejo aceptaba: `tempRoot` da la ruta real.
+  const crossed = path.join(os.tmpdir(), path.relative(fs.realpathSync(os.tmpdir()), via), 'lk', 'zz')
+  blocked('workspace-boundary', write(path.join(crossed, 'a.txt'), crossed), /fuera de las raíces/)
+})
+
 // Caso 516: Gemini no deja escribir en `/tmp` y su único lugar desechable es su temporal de proyecto,
 // `~/.gemini/tmp/<proyecto>`, que llega a los hooks en `transcript_path`. Cuenta ese y sólo ése, con la forma exacta.
 test('el temporal de proyecto de Gemini se puede escribir, y sólo el de la sesión', () => {

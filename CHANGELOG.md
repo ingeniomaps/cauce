@@ -63,6 +63,14 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **En macOS, escribir en el scratchpad de la sesión de Claude Code ya no se frena** (caso 732). Claude Code lo pone
+  bajo `/private/tmp/claude-<uid>/…` —medido en la entrada de un hook con 2.1.337—, y los guards de límites lo
+  reconocían comparando el texto de la ruta contra `os.tmpdir()` y `/tmp`. En macOS no colgaba de ninguna de las dos,
+  así que `workspace-boundary` y `shell-boundary` frenaban cada sonda o copia de una mutación que el agente escribía
+  ahí. Ahora se compara por la ruta real. Se abre sólo el scratchpad de la sesión: el resto de `/tmp`, y los
+  scratchpads de otras sesiones que viven al lado, siguen frenando en macOS. Y en las dos plataformas, un scratchpad
+  cuyo camino pasa por un enlace que lleva afuera del temporal ya no se acepta: antes alcanzaba con que el texto
+  colgara del temporal, y escribir ahí caía detrás del enlace.
 - **En Antigravity, lo que pedís o confirmás en el chat pasa** (caso 706). El puente no registraba ningún mensaje de la
   persona, así que la respuesta a un bloqueo no destrababa nada: un «dale» a un `git clean -fd` frenado, o «subí feat/x
   a origin», frenaban igual, y la única salida era una línea en `planning/.ops-approval`, que vale hasta que alguien la
