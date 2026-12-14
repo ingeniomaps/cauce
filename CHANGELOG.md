@@ -174,6 +174,12 @@ diseño — eso vive en el commit y en el código.
   acción humana, y una revisión bloqueada se detiene (caso 653). Y con 0.125.0 el bloque de reglas pasó de 46,5 a 49,8 KB por
   agente: el 48,0 y el 48,4 que decían dos entradas eran pesos a mitad de la versión.
 
+- **`planning/OPERATING.md` dice una sola vez qué PR deja pasar un mensaje del chat** (caso 703). Lo decía en dos
+  lugares y cada uno contaba la mitad: arriba, que un mensaje sin número deja pasar «los de ese turno»; en «Aprobar
+  por el chat», que deja «cualquiera». Las dos eran ciertas y ninguna decía que un aviso del runner corta la orden:
+  después de uno pasa sólo el PR que nombraste. La regla queda entera en «Aprobar por el chat», y el párrafo de arriba
+  remite ahí. El guard no cambia.
+
 - **`cauce-learning.yml` arma bien el aviso de archivos de más en un `paste` de BSD.** Llamaba a `paste -sd ' '` sin
   archivo, que el `paste` de macOS rechaza; ahora lleva `-`, que funciona igual en GNU. En GitHub Actions corre en
   Linux y no cambia nada: lo nota quien prueba el workflow en una Mac. No hace falta hacer nada; el próximo `upgrade`

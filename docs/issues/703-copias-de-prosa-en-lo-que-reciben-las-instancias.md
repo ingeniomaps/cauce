@@ -31,9 +31,9 @@ Las más grandes:
   dicen cosas distintas en cada uno.
 - **Dentro de `template/planning/OPERATING.md`**, desde el caso 704: lo que se mudó de `AGENTS.md` repite lo que la
   guía ya decía en «Límites» y en «Aprobar por el chat». Son cuatro: la ruta entera que aprueba `.ops-approval`, la
-  lectura permanente con `read <ruta>`, el `push --force` sin salida y el mensaje que no nombra PR. En esta última
-  dicen la regla con palabras distintas: «pasan los de ese turno» contra «deja mergear, cerrar o reabrir
-  cualquiera». La puerta compara entre archivos y no las ve, así que no tienen entrada en el registro.
+  lectura permanente con `read <ruta>`, el `push --force` sin salida y el mensaje que no nombra PR. La puerta compara
+  entre archivos y no las ve, así que no tienen entrada en el registro. La del mensaje que no nombra PR ya se
+  arregló (ver «Avance»): quedan tres.
 - Documentos del molde que se repiten entre sí: `PROTOCOL.md` con `delivery/teamwork.md`, con `done/README.md` y con
   el ADR OPS-006; `delivery/tasks.md` con `teamwork.md`; las reglas de `rules/system/` entre ellas y con
   `rules/README.md`.
@@ -68,6 +68,17 @@ registro quedó en 100 pares de párrafos y 347 lugares con doce palabras repeti
 archivos. Las clases por forma (los archivos de cada runner, las
 reglas de negocio de plantilla) y los resúmenes a propósito (`AGENTS.md`, que se carga en cada sesión, con los
 procedimientos de `docs/agents/`) se aceptaron con su razón. Esto es lo que quedó.
+
+## Avance
+
+- **2026-12-14, el mensaje del chat que no nombra PR.** Las dos copias de `OPERATING.md` no sólo se repetían: cada una
+  contaba la mitad. Arriba decía «pasan los de ese turno»; «Aprobar por el chat», «deja mergear, cerrar o reabrir
+  cualquiera». Las dos son ciertas según `ordersPull` de `engine/hooks/orders.js` —sin número, el mensaje deja pasar
+  cualquier PR, y no cruza un aviso del runner (`relayed`), que es lo que ninguna decía—. La regla queda entera en
+  «Aprobar por el chat», con el aviso y los casos 280, 281 y 520, y el párrafo de arriba remite ahí. El texto viejo
+  no tiene que bajar ningún conteo: dos lugares del mismo archivo no estaban en el registro. Lo fija
+  `test/repo/operating.test.js`, «qué PR deja pasar el chat se dice una vez…», en rojo contra el texto anterior y
+  contra la regla sin el aviso. La conducta del guard ya la fijaba `test/hooks/delivery.test.js` y no cambia.
 
 ## Relacionados
 
