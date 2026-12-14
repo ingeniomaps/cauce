@@ -17,8 +17,7 @@ const SINCE = [0, 65, 0]
 
 const version = (raw) => String(raw || '').trim().split('.').map(Number)
 // El piso es un parámetro porque las dos exigencias no empezaron el mismo día: el contraste rige desde
-// 0.65.0 y la prueba nombrada desde 0.75.0. Retro-rellenar cualquiera de las dos sería escribir de
-// memoria lo que en su momento no se hizo.
+// 0.65.0 y la prueba nombrada desde 0.75.0, y cada una se aplica sólo desde la suya, por lo de `SINCE`.
 const reached = (v, from = SINCE) => v.length === 3 && !v.some(Number.isNaN)
   && (v[0] !== from[0] ? v[0] > from[0] : v[1] !== from[1] ? v[1] > from[1] : v[2] >= from[2])
 
@@ -51,9 +50,8 @@ test('un caso resuelto declara en qué versión se cerró', () => {
 // los cierres de 083, 084, 085 y 087 recorren su enumeración entera en la segunda forma y daban cero ítems.
 const ITEM = /^- |^\*\*.+?\*\*\s+—/gm
 
-// R15 dice que la enumeración que más se pierde es la que escribió la propia unidad de trabajo: lo que
-// es código se tacha solo, y la revisión pendiente o el borde que hay que mirar no dejan rastro de
-// haberse hecho ni de no haberse hecho. Cerrar por el diff los deja adentro del caso, cerrado.
+// Lo que R15 (`conduct.md`) dice de la enumeración que escribió la propia unidad de trabajo, en la parte
+// que se puede mecanizar.
 //
 // Esto no comprueba que el cierre sea honesto —eso lo lee quien revisa— y sí que exista, que es lo
 // único mecanizable. Vale lo mismo que dice R10 de sus seis: decir qué mide una puerta y qué no es
