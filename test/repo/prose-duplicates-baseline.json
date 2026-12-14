@@ -58,45 +58,37 @@
     },
     "docs/plans/large-teams.md::engine/cli/claims.js": {
       "count": 1,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/cli/planning.js": {
       "count": 1,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/cli/tasks-fresh.js": {
       "count": 1,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/cli/tasks-pace.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/cli/tasks-state.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/config/machine.js": {
       "count": 1,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/planning/personal-age.js": {
       "count": 1,
-      "kind": "pending"
-    },
-    "docs/plans/large-teams.md::template/planning/delivery/tasks.md": {
-      "count": 4,
-      "kind": "pending"
+      "kind": "decision"
     },
     "engine/cli/lines.js::template/planning/delivery/teamwork.md": {
       "count": 1,
       "kind": "audiences"
     },
     "engine/cli/tasks-migrate.js::template/planning/delivery/tasks.md": {
-      "count": 1,
-      "kind": "audiences"
-    },
-    "engine/cli/tasks-pace.js::template/planning/delivery/tasks.md": {
       "count": 1,
       "kind": "audiences"
     },
@@ -282,10 +274,6 @@
       "count": 2,
       "kind": "decision"
     },
-    "automatization/hooks/README.md::docs/plans/large-teams.md::template/planning/delivery/tasks.md": {
-      "count": 3,
-      "kind": "pending"
-    },
     "automatization/hooks/README.md::engine/hooks/chat.js": {
       "count": 2,
       "kind": "audiences"
@@ -402,77 +390,61 @@
       "count": 2,
       "kind": "audiences"
     },
-    "docs/plans/large-teams.md::docs/plans/large-teams.md": {
-      "count": 6,
-      "kind": "pending"
-    },
     "docs/plans/large-teams.md::engine/cli/claims-tree.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/cli/tasks-fresh.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/cli/tasks-mark.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/cli/tasks-publish.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/cli/tasks-state.js": {
       "count": 6,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/cli/tasks.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/config/machine.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/core/secret-scan.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/hooks/sync-launch.js": {
       "count": 4,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/planning/claim-age.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/planning/people.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/planning/personal-age.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::engine/planning/tree-check.js": {
       "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "docs/plans/large-teams.md::template/planning/delivery/tasks.md": {
-      "count": 28,
-      "kind": "pending"
-    },
-    "docs/plans/large-teams.md::template/planning/delivery/tasks.md::test/planning/tree-check.test.js": {
-      "count": 3,
-      "kind": "pending"
-    },
-    "docs/plans/large-teams.md::template/planning/delivery/teamwork.md": {
       "count": 2,
-      "kind": "pending"
-    },
-    "docs/plans/large-teams.md::test/planning/tree-check.test.js": {
-      "count": 2,
-      "kind": "pending"
+      "kind": "decision"
     },
     "engine/cli/contract.js::template/organization/workspace.md": {
       "count": 2,

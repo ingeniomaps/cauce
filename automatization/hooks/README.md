@@ -125,8 +125,8 @@ o engine/hooks/run.js (repositorio del toolkit)
 Los `guard-*.sh` son wrappers pequeños a propósito: ofrecen una entrada ejecutable estable para cada
 runner, mientras la lógica se prueba y mantiene una sola vez en `engine/hooks/run.js`.
 
-`tasks-sync.sh` no es un guard: en el fin de sesión y en el de turno lanza `ops tasks sync --background`
-despegado y vuelve, siempre con 0, y sin la clave `tasks` no hace nada (caso 615). La lógica vive en
+`tasks-sync.sh` no es un guard: cuándo corre y qué hace lo dice `template/planning/delivery/tasks.md`, que es
+lo que lee la instancia (caso 615). La lógica vive en
 `engine/hooks/sync-launch.js`, que Antigravity llama desde su puente, en `Stop`.
 
 ## Grupos por evento

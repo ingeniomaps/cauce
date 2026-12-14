@@ -190,6 +190,9 @@ diseño — eso vive en el commit y en el código.
   Y en otros cuatro documentos del molde, lo que se decía dos veces queda en un lugar y el otro remite: en
   `delivery/teamwork.md`, revisar desde otra máquina (va a `tasks.md`) y los recursos por agente; en `done/README.md`,
   qué guarda `critique:`; en `BACKLOG.md`, lo opcional de una línea; en `OPERATING.md`, el choque de `LESSONS.md`.
+  Y `delivery/tasks.md` dice tres cosas más: que `ops human` lista las acciones que leés sin su `for`; que, al contar el ritmo,
+  quien lidera agrupa por su propio día y un commit escrito a mano con la forma del motor cuenta igual; y que la línea
+  `OPS` pide traer lo que falta.
 
 - **`cauce-learning.yml` arma bien el aviso de archivos de más en un `paste` de BSD.** Llamaba a `paste -sd ' '` sin
   archivo, que el `paste` de macOS rechaza; ahora lleva `-`, que funciona igual en GNU. En GitHub Actions corre en

@@ -68,13 +68,13 @@ const KINDS = {
     + 'En el molde, lo que una instancia carga en cada agente —`AGENTS.md`, `PROTOCOL.md`— y los índices '
     + '—`rules/README.md`— resumen lo que otro documento explica entero, y lo nombran; el `README.md` del paquete es '
     + 'la entrada de quien lo instala y resume lo que el molde explica.',
-  decision: 'Un ADR registra lo que se decidió y por qué, y la guía viva lo explica para usarlo. El ADR no se '
-    + 'reescribe cuando la guía cambia: coinciden en la decisión, no en el texto que sigue.',
+  decision: 'Un ADR, o un plan de `docs/plans/`, registran lo que se diseñó y decidió y por qué; la guía viva lo '
+    + 'explica para usarlo, y el comentario del código que lo cumple, para mantenerlo. Coinciden en la decisión y cada '
+    + 'uno la dice para su lector; el registro no se mantiene al día cuando la guía o el código cambian después.',
   carried: 'Una regla que se carga en cada agente lleva a propósito lo esencial de otra que se abre sólo cuando hace '
     + 'falta, y lo declara: R9 con R29, y R17 con el criterio de R7.',
   audiences: 'Un documento y un comentario para dos lectores: el documento le dice a quien usa Cauce qué garantiza, '
     + 'y el comentario le dice a quien lo mantiene por qué el código lo cumple así.',
-  pending: 'Una copia que viaja a las instancias, o que salió de un plan, sin decidir cuál texto queda: caso 703.',
 }
 const BASELINE = require('./prose-duplicates-baseline.json')
 const ACCEPTED_PAIRS = BASELINE.pairs
