@@ -27,6 +27,12 @@ diseño — eso vive en el commit y en el código.
 
 ### Cambiado
 
+- **`automatization/AGENTS.md` habla de lo que tu instancia tiene** (caso 703). Era una copia recortada del que usa
+  Cauce para mantener sus runners: describía `runners/`, `workflows/` y `shared/`, que tu `automatization/` no recibe
+  —viajan con el paquete—, explicaba cómo agregar un runner, y mandaba a correr pruebas que no existen. Ahora dice
+  qué guards reemplaza `upgrade` y cuáles son tuyos, que lo instalado en `.claude/` y sus equivalentes se cambia
+  desde la fuente, dónde se declara un guard propio, cómo verificar y los límites. Lo reemplaza `upgrade`.
+
 - **Cambio que rompe: una fila de `planning/gate-known-red` sin una fecha que se lea ya no exime su gate** (caso 585).
   0.125.0 lo anunció: la fila sin `· vence AAAA-MM-DD`, con una fecha que no existe o con el vencimiento en el medio
   del motivo, ahora no cuenta. `verify` frena ese gate y dice que la fila no tiene fecha, y `check` la marca como
