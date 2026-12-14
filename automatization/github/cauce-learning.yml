@@ -383,7 +383,7 @@ jobs:
           esac
           # Lo que el ciclo no suele tocar —el AUTOMATION.md que guía la investigación siguiente, por ejemplo— se nombra.
           extra="$(git diff --cached --name-only | grep -vE '/learning/(reports|proposals)/|/learning/HISTORY\.md$|/evaluations/results/' || true)"
-          if [ -n "$extra" ]; then ask="$ask Además toca, y conviene mirarlo: $(printf '%s' "$extra" | paste -sd ' ')."; fi
+          if [ -n "$extra" ]; then ask="$ask Además toca, y conviene mirarlo: $(printf '%s' "$extra" | paste -sd ' ' -)."; fi
           git commit -q -m "chore(learning): $AGENT research for $(date -u +%Y-%m)"
           git push origin "$branch"
           gh pr create --base "$BASE" --head "$branch" --title "Aprendizaje de $AGENT ($(date -u +%Y-%m))" \

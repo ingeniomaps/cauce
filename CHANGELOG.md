@@ -33,6 +33,13 @@ diseño — eso vive en el commit y en el código.
   error, así que también falla `ops done`, que corre `check` al terminar. Qué hacer: agregale a cada fila
   `· vence AAAA-MM-DD` al final, o corregí la que tiene, con la fecha en que la vas a volver a decidir.
 
+### Corregido
+
+- **`cauce-learning.yml` arma bien el aviso de archivos de más en un `paste` de BSD.** Llamaba a `paste -sd ' '` sin
+  archivo, que el `paste` de macOS rechaza; ahora lleva `-`, que funciona igual en GNU. En GitHub Actions corre en
+  Linux y no cambia nada: lo nota quien prueba el workflow en una Mac. No hace falta hacer nada; el próximo `upgrade`
+  lo trae.
+
 ## [0.125.2] - 2026-12-12
 
 ### Corregido
