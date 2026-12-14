@@ -32,6 +32,17 @@ diseño — eso vive en el commit y en el código.
   del motivo, ahora no cuenta. `verify` frena ese gate y dice que la fila no tiene fecha, y `check` la marca como
   error, así que también falla `ops done`, que corre `check` al terminar. Qué hacer: agregale a cada fila
   `· vence AAAA-MM-DD` al final, o corregí la que tiene, con la fecha en que la vas a volver a decidir.
+- **`AGENTS.md` pesa 11 KB menos en cada agente** (caso 704). Tres partes que sirven a una sola clase de tarea pasaron a
+  documentos que se abren cuando hacen falta. Cómo se destraba un guard y las variables que lo apagan van a
+  `planning/OPERATING.md`. El aprendizaje de los cargos propios va a `organization/roles/README.md`. Lo de publicar y la
+  rama viva va a `planning/delivery/branches.md`. `AGENTS.md` nombra cada una con su sección, y sigue diciendo que lo que
+  pedís en el chat no se frena. El bloqueo de un guard nombra ahora la sección de `OPERATING.md` cuando la instancia la
+  tiene. Los cuatro archivos los reemplaza `upgrade`. Si editaste alguno, `upgrade` lo conserva y lo lista: ahí el
+  puntero de `AGENTS.md` apunta a una sección que tu copia no tiene. La repone `ops upgrade --force`, que también
+  descarta las demás ediciones que `upgrade` liste como conservadas.
+  Un efecto que se ve: `ANTHROPIC_API_KEY` y `CLAUDE_CODE_OAUTH_TOKEN` ya no están en `AGENTS.md`, así que si un
+  servicio tuyo declara una de ésas y ningún documento tuyo la nombra, el aviso de credenciales huérfanas ahora la
+  lista. Antes la callaba un texto del toolkit.
 
 ### Corregido
 

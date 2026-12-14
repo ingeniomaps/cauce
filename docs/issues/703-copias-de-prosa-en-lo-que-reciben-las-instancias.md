@@ -29,6 +29,11 @@ Las más grandes:
 - **`automatization/AGENTS.md` y `template/automatization/AGENTS.md`**: el mismo documento para dos públicos, el que
   mantiene Cauce y el que recibe la instancia. Ya se separaron: la tabla de rutas y la lista de campos del manifest
   dicen cosas distintas en cada uno.
+- **Dentro de `template/planning/OPERATING.md`**, desde el caso 704: lo que se mudó de `AGENTS.md` repite lo que la
+  guía ya decía en «Límites» y en «Aprobar por el chat». Son cuatro: la ruta entera que aprueba `.ops-approval`, la
+  lectura permanente con `read <ruta>`, el `push --force` sin salida y el mensaje que no nombra PR. En esta última
+  dicen la regla con palabras distintas: «pasan los de ese turno» contra «deja mergear, cerrar o reabrir
+  cualquiera». La puerta compara entre archivos y no las ve, así que no tienen entrada en el registro.
 - Documentos del molde que se repiten entre sí: `PROTOCOL.md` con `delivery/teamwork.md`, con `done/README.md` y con
   el ADR OPS-006; `delivery/tasks.md` con `teamwork.md`; las reglas de `rules/system/` entre ellas y con
   `rules/README.md`.

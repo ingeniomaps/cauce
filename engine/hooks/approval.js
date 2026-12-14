@@ -268,7 +268,13 @@ function HOW(variable, lines, input, pasteable = lines,
     ? `La variable ${variable}=1 sigue existiendo y apaga el guard para toda la sesión, que es por lo que no `
       + 'es la vía recomendada.'
     : ''
-  return ask + keep + refused + paste + unresolved + off
+  // Sólo donde hay una ruta que aprobar, que es lo que esa sección explica, y sólo si la instancia ya la tiene: una
+  // que todavía no corrió `upgrade` la nombraría sin poder abrirla (caso 704).
+  const guide = pasteable.length && root && fs.existsSync(path.join(root, 'planning', 'OPERATING.md'))
+    ? `Qué ruta aprueba qué y cómo funciona cada salida: ${path.join(root, 'planning', 'OPERATING.md')}, en «Cuando un `
+      + 'guard te frena con razón». '
+    : ''
+  return ask + keep + refused + paste + unresolved + guide + off
 }
 
 // La lectura que un proyecto necesita siempre —el token con que su regla manda autenticar— se preguntaba en

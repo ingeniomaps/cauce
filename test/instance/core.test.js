@@ -144,7 +144,9 @@ test('las llaves de runner que el molde nombra existen en el schema', () => {
   // una regla viaja a cada consumidor igual que `AGENTS.md`. Mirar sólo uno de los dos dejaba la mitad
   // de las mencionas sin atar, que es la forma en que este hueco vuelve.
   const rules = path.join(template, 'planning', 'rules', 'system')
-  const texts = [fs.readFileSync(path.join(template, 'AGENTS.md'), 'utf8')]
+  // Y la guía de ramas, que desde el caso 704 lleva lo que `AGENTS.md` decía de publicar y de la rama viva.
+  const texts = ['AGENTS.md', path.join('planning', 'delivery', 'branches.md')]
+    .map((file) => fs.readFileSync(path.join(template, file), 'utf8'))
     .concat(fs.readdirSync(rules).map((file) => fs.readFileSync(path.join(rules, file), 'utf8')))
   const named = texts.flatMap((text) => [...text.matchAll(/`runner\.([a-zA-Z]+)`/g)].map((m) => m[1]))
 

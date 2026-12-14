@@ -31,6 +31,100 @@ sobre una copia del índice: lo que mide es lo que se commitea, no tu árbol.
 
 `verify` no corre al empujar (caso 579, aplazado).
 
+## Cuando un guard te frena con razón
+
+Algunos bloqueos tienen salida, y conviene saber cuál antes de necesitarla — el momento en que un guard
+te frena es el peor para elegir bien.
+
+**Si lo pediste vos en el chat, no hace falta nada.** Los guards contienen al agente cuando decide solo o
+cuando trabaja dentro de un recorrido; lo que vos pedís directo no se frena. Nombrá lo que querés que
+toque —«borrá la prueba de altas», «reescribí la migración 004»— y pasa sin preguntarte de nuevo. Un merge
+se pide con tus palabras, las que sean: no hay una frase que haya que usar. Si nombrás PRs —«el #12 y el #14»—
+pasan ésos y ningún otro; si no nombrás ninguno —«dale con todos»— pasan los de ese turno. No pasa lo que
+negás o exceptuás, ni nada si tu mensaje pregunta o frena. Si tu
+pedido no lo nombraba y algo se frena, **en Claude Code se abre su diálogo de confirmación** para esa acción,
+con el motivo del guard: lo aprobás o lo rechazás ahí, sin palabras que elegir, y un mensaje tuyo sobre otra
+cosa no aprueba nada. El diálogo es sólo para lo que te toca decidir a vos —un merge, un deploy, leer una
+credencial, un borrado— y sólo cuando la llamada sale de tu conversación. Lo que el agente puede corregir
+solo —el guard le dice cómo— se bloquea sin preguntarte, y un subagente o un recorrido reciben el bloqueo en
+vez de dejarte un diálogo que nadie está mirando. En Codex y Gemini, que no tienen ese diálogo, y en los modos
+`plan` y `dontAsk` de Claude Code, el agente te dice qué se frenó y por qué:
+confirmalo con tus palabras —un «dale» alcanza, pero no hace falta esa palabra— y pasa exactamente eso. Si
+contestás negando, frenando o preguntando, no pasa. **Con los gates de un commit se pregunta cada vez**, como con publicar: gobernanza, los gates del
+stack y los lockfiles no heredan lo que autorizaste en un mensaje anterior, porque cada commit es otra
+operación. Y `plan-first` no te pide un plan cuando el cambio lo pediste vos: el plan es para el trabajo que va
+por tareas. Funciona en Claude Code, Codex y Gemini, que le avisan a Cauce cuando mandás un mensaje; en
+Antigravity, y cuando nadie está en el chat —CI, un recorrido—, queda el archivo de abajo. Si lo frenado
+lo hacía un subagente, tu confirmación le llega igual; un pedido tuyo que lo nombraba, no: ése vale sólo
+para el agente con el que hablás.
+
+**Sin chat, la salida de todos ellos es la misma**: escribir en `planning/.ops-approval` las rutas que
+autorizás, una por línea, y un comentario en su propia línea, empezando con `#`. En sidecar es el `planning/` de la
+instancia y no una carpeta al lado de tus proyectos; el bloqueo dice la ruta exacta. Es un solo archivo
+para todos los guards, porque lo que escribís son rutas y quién las mira lo decide qué guard esté
+juzgando esa ruta. Cada ruta va entera, como la nombra el bloqueo, para que valga en el repositorio que
+aprobaste y en ningún otro; por eso el archivo es tuyo y de tu máquina, y no se commitea. Lo escribís vos, o el agente con tu confirmación: si intenta escribírselo solo, un
+guard lo frena y te muestra qué iba a agregar.
+
+**Una lectura que necesitás siempre se aprueba una vez.** El «dale» o el clic en el diálogo de Claude Code
+duran la sesión, y aprueban leerla: escribirla se confirma aparte. Cuando el agente se
+frena leyendo una credencial —el token con el que una regla tuya manda autenticar—, te pregunta además si
+querés dejarla aprobada para siempre; si esa es tu intención, escribe en ese archivo `read <ruta>`, con quién lo
+aprobó y para qué, y ninguna sesión vuelve a preguntarlo. Esa línea aprueba leerla y no escribirla; la ruta sola
+aprueba las dos cosas. `check` la sigue nombrando mientras exista, como
+toda exención; se revoca borrando la línea.
+
+| lo que te frena | qué ruta aprobás |
+|---|---|
+| un commit que toca gobernanza —reglas, ADRs, el contrato de un cargo o lo que lo mide— | cada archivo gobernado que va en el commit |
+| SQL destructivo en una migración | la migración |
+| borrar o apagar una prueba | la prueba |
+| un manifiesto que va sin su lockfile, o al revés | el archivo que cambió |
+| los gates del stack en rojo, o una fuente sin regenerar | **todo** lo que está en el índice |
+| un cambio del producto sin plan escrito —el WIP en IDLE, o con la tarea puesta y ningún paso— | el archivo que vas a tocar |
+
+**Vale para ese conjunto y para ningún otro.** Si después sumás un archivo, ese archivo no está aprobado
+y el guard vuelve a frenarte nombrándolo. Eso es lo que la hace por operación sin fecha ni contador: no
+caduca, deja de coincidir. En la última fila es más visible —aprobás el índice entero, así que stagear
+una cosa más la invalida—, y es a propósito: commitear en rojo se autoriza para un commit concreto.
+
+No se borra sola, así que un commit frenado por otra cosa no te obliga a rehacerla. `check` te avisa
+mientras exista, y borrar **la línea que pediste para una operación ya terminada** es parte de terminar.
+La que dejaste puesta vos no se toca: el agente no borra una autorización que no escribió él.
+
+**Publicar un paquete o instalar algo global no se aprueba así**, porque ahí no hay ninguna ruta sobre
+la cual decidir. Esa sigue siendo una acción humana y su única llave es la variable de abajo.
+
+**Y la última fila tiene una pregunta antes**: ¿esto es trabajo de una tarea? Si lo es —aunque sea
+chico—, la salida no es aprobar la ruta sino escribir el WIP con su plan, y aprobar sería saltarse la
+fase que iba a mirarlo. Si no lo es —un typo en un README, un umbral que corregís de paso, «esto lo
+arreglo en dos minutos»—, aprobar la ruta **es** la respuesta correcta y no un rodeo.
+
+Lo que conviene saber antes de tomarla: ese cambio entra **sin entrada de DONE**, así que no tiene
+aceptación, ni evidencia, ni carril, ni revisión, y `planning/` no lo registra. Para un typo eso está
+bien y para lo demás casi nunca; el día que empiece a pasar seguido, el que está mal es el flujo y no
+quien aprueba la ruta.
+
+### Las variables siguen existiendo, y son de sesión
+
+Cada guard se puede apagar entero con su variable. Hay que decir su alcance porque no es el que uno
+espera: el guard la lee de **su propio proceso**, no del comando. Escribirla delante —`VAR=1 git
+commit`— no llega. La forma que sí funciona es exportarla en el entorno desde el que arranca tu runner,
+y eso lo deja apagado **hasta que cierres la sesión**, no para un comando.
+
+| variable | qué apaga |
+|---|---|
+| `OPS_GOVERNANCE_OVERRIDE=1` | el guard de gobernanza |
+| `OPS_MIGRATIONS_OVERRIDE=1` | el de migraciones |
+| `OPS_TEST_EVIDENCE_OVERRIDE=1` | el de evidencia de pruebas |
+| `OPS_DEPENDENCIES_OVERRIDE=1` | el de dependencias, incluido publicar e instalar global |
+| `OPS_PLAN_FIRST_OVERRIDE=1` | el que exige plan antes de cambiar el producto |
+| `OPS_SECRETS_READ_OVERRIDE=1` | el que frena leer una credencial con la herramienta del runner |
+| `OPS_SKIP_VERIFY=1` | el que corre los gates |
+
+Por eso la aprobación es la vía recomendada y esto es lo que queda cuando no alcanza: prendela para lo
+que hacía falta, apagala después, y que la razón quede escrita donde alguien la lea.
+
 ## Guards propios
 
 Se declaran en `guards` de `ops.config.json`, por evento: `pre-shell`, `pre-files`, `pre-read`, `pre-mcp` o `stop`.
