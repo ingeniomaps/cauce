@@ -6,7 +6,7 @@
 
 const { run, discard } = require('../support/environment')
 const { fakeCommand, fakeSecrets } = require('../support/fakes')
-const { WHO, git, ok, rev, status, write, commitAll, machines, publish } = require('../support/tasks-bench')
+const { WHO, git, ok, signWith, rev, status, write, commitAll, machines, publish } = require('../support/tasks-bench')
 const { spawnSync } = require('node:child_process')
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -74,8 +74,7 @@ test('con commit.gpgsign el commit sale firmado; si la firma falla, no se empuja
     + "printf -- '-----BEGIN PGP SIGNATURE-----\\n\\nfalsa\\n-----END PGP SIGNATURE-----\\n'\n")
   // Uno que falla siempre: sin firma no se publica.
   const fails = fakeCommand(bin, 'gpg-falla', '#!/bin/sh\nexit 1\n')
-  ok(at.one, 'config', 'commit.gpgsign', 'true')
-  ok(at.one, 'config', 'gpg.program', fails)
+  signWith(at.one, fails)
   write(at.a, 'people/ana/notes/m1.md', 'dos\n')
   const head = rev(at.a, 'HEAD')
   const refused = now(at.one)

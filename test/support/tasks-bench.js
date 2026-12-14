@@ -31,6 +31,14 @@ const write = (dir, rel, text) => {
   fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
   fs.writeFileSync(path.join(dir, rel), text)
 }
+// La firma de una prueba, con el programa que la simula. `gpg.format` va fijo porque `gpg.program` rige sólo el formato
+// openpgp: con la firma por SSH en la configuración global, git firmaba con la clave real de quien corría la suite,
+// nunca llamaba al programa falso, y la prueba de la firma rota salía roja en esa máquina y verde en el CI (caso 733).
+const signWith = (dir, program) => {
+  ok(dir, 'config', 'commit.gpgsign', 'true')
+  ok(dir, 'config', 'gpg.format', 'openpgp')
+  ok(dir, 'config', 'gpg.program', program)
+}
 const sync = (ops, extra = {}) => run(['tasks', 'sync', ops], ops, { ...WHO, ...extra })
 const commitAll = (dir, message) => { ok(dir, 'add', '-A'); ok(dir, 'commit', '-q', '-m', message) }
 
@@ -112,5 +120,5 @@ function publishedAfterFirstFetch(at, dirs, publish) {
   return won
 }
 
-module.exports = { WHO, git, ok, rev, status, write, sync, commitAll, machines, publish, snapshot, hang,
+module.exports = { WHO, git, ok, signWith, rev, status, write, sync, commitAll, machines, publish, snapshot, hang,
   publishedAfterFirstFetch }
