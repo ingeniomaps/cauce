@@ -399,8 +399,12 @@ function treeZone(input) {
 // no se vuelve escribible por venir ahí.
 function sessionScratch(input) {
   const given = input && typeof input.scratchpad_dir === 'string' ? path.resolve(input.scratchpad_dir) : ''
-  const disposable = [os.tmpdir(), '/tmp'].some((base) => given.startsWith(`${path.resolve(base)}${path.sep}`))
-  return given && disposable && !linked(given) ? [given] : []
+  if (!given || linked(given)) return []
+  // Por la ruta real y no por el texto: en macOS Claude Code lo manda como `/private/tmp/claude-<uid>/…`, que es `/tmp`
+  // resuelto, y comparado como texto no colgaba de ninguna de las dos bases (caso 732). Cuenta sólo el scratchpad y no
+  // `/tmp` entero: en macOS eso dejaría a una sesión borrar los scratchpads de las otras, que viven al lado.
+  const lands = landing(path.sep, given)
+  return [os.tmpdir(), '/tmp'].some((base) => lands.startsWith(`${landing(path.sep, base)}${path.sep}`)) ? [given] : []
 }
 
 // Si la carpeta es un enlace: el límite juzga por dónde cae la escritura, así que una carpeta de la sesión que apunta
