@@ -120,8 +120,8 @@ El caso, punto por punto:
 - **`npm run ci`** con todo stageado y `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1`: exit 0, 2846 pruebas,
   2845 en verde, 0 en rojo, 1 saltada, y la cobertura corrió. **`npm test` con la configuración global**: exit 0, con
   las mismas cuentas, así que en esta máquina ninguna otra prueba depende de ella. Después de las dos corridas
-  cambiaron sólo dos comentarios y este caso, y se repitieron las puertas del repo que los leen (issues, comments,
-  prose-duplicates, language, repo, doubles y verdicts): 41 de 41.
+  cambiaron sólo dos comentarios y este caso, y se repitieron las puertas del repo que los leen (`issues`, `comments`,
+  `prose-duplicates`, `language`, `repo`, `doubles` y `verdicts`): 41 de 41.
 
 **Sin probar:** una máquina con una clave de firma que pide frase, donde la dependencia que queda haría fallar otras
 pruebas; y un intento de reproducir la inestabilidad fuera de esta máquina, porque sólo se midió acá.
