@@ -932,7 +932,8 @@ const limits = bounds.length ? ` Límites del proyecto: ${bounds.join('; ')}.` :
 let governing = []
 // `QA.md` no está entre las reglas que lista `effectiveRules` ni lo nombra el contrato del cargo, y el preámbulo
 // le dice al subagente que no relea `PROTOCOL.md`, lo único que lo citaba: sin nombrarlo acá, no llegaba (caso 670).
-// Por título y no por número: una instancia sin `upgrade` tiene otro `QA.md`, y ahí los números son otros pasos.
+// Por título y no por número: una instancia con un `QA.md` editado lo conserva al actualizar (caso 711), y ahí los
+// números son otros pasos.
 const QA_STEPS = ['Elegir el ambiente por donde entra el usuario', 'Saber qué datos se gastan',
   'Elegir el tipo de evidencia por el criterio', 'Ir por el camino real', 'Devolver lo que se tocó',
   'Escribir el veredicto', 'Contrastar contra la enumeración']

@@ -290,6 +290,16 @@ test('el registro del sync despegado guarda qué devolvió, y context dice sólo
   // Un cierre perdido por no integrar (caso 642) pisa lo anterior: una publicación sana de la mañana lo callaría.
   const lost = settle({ integrated: { outcome: 'offline', reason: 'sin red' }, missed: true })
   assert.deepEqual(pick(lost), ['offline', 'sin red', true])
+  // Caso 712: la `urgent` que espera sin red. `urgentWaiting` lo pone `closing`; sin él no se sabe, y no se borra nada.
+  const offline712 = { outcome: 'offline', reason: 'sin red' }
+  assert.equal(settle({ integrated: offline712, missed: true, urgentWaiting: 1 }).result.urgent, false)
+  const waits = settle({ integrated: offline712, missed: false, urgentWaiting: 1 })
+  assert.deepEqual([...pick(waits), waits.result.urgent], ['offline', 'sin red', true, true])
+  assert.equal(settle({ integrated: offline712 }).result?.urgent, true, 'sin saber si espera, no se borra')
+  assert.equal(settle({ integrated: offline712, urgentWaiting: 0 }).result, null, 'ya no espera ninguna')
+  // Una `urgent` que salió no es un aviso de «no se publicó»: su `⚠` del commit de más sigue (revisión del 712).
+  settle({ integrated, cause: 'urgent', urgentWaiting: 0, published: { outcome: 'published', commit: '' } }, '⚠ quinto')
+  assert.equal(settle({ integrated, urgentWaiting: 0 }).result?.warning, '⚠ quinto', 'el sync vacío no lo borra')
   settle({ integrated, cause: 'hour', published: { outcome: 'refused', reason: 'r' } })
   const sent = settle({ integrated, cause: 'hour', published: { outcome: 'published', commit: '' } }, '⚠ quinto')
   assert.deepEqual([...pick(sent), sent.result.signed, sent.result.warning], ['published', '', true, false, '⚠ quinto'])

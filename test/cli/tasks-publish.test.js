@@ -450,3 +450,50 @@ test('un commit ajeno que alcanza otra ref de origin no se da por publicado: se 
   assert.match(refused.stderr, /trae people\/beto\/b1 \(es de beto/)
   assert.equal(shown(at.remote, 'tasks', 'people/beto/b1').stdout, 'base\n')
 })
+
+// Caso 714: la entrada propia de un slug que el árbol publicado tiene en el hito de otra persona no sale, y el motivo
+// nombra ese hito y no a quien la escribió.
+test('la entrada propia con el slug del hito de otra persona nombra ese hito, no «es de» quien la cerró', () => {
+  const at = bench('publish-same-name')
+  // De equipo y reclamado por beto: ana lo lee entre sus alcances, y aun así no es suyo.
+  write(at.b, 'teams/pagos/backlog/beto.bh.md', milestone('beto.bh', 'restar')
+    .replace('---\n\n', 'owner: beto\n---\n\n'))
+  write(at.b, 'claims/beto.bh.md', claim('beto', 'beto.bh'))
+  commitAll(at.b, 'hito de beto')
+  ok(at.b, 'push', '-q', 'origin', 'tasks')
+  write(at.a, 'people/ana/backlog/ah.md', milestone('ah', 'restar'))
+  write(at.a, 'done/restar.md', entry('restar', 'ana'))
+  const why = 'restar está en un hito de beto: esta entrada la cerraría también ahí'
+  const own = now(at.one)
+  assert.equal(own.status, 0, own.stderr)
+  assert.ok(own.stdout.includes(`    done/restar.md (${why}. Si es otra tarea con el mismo nombre, renombrá la tuya `
+    + 'en su hito y en done/)\n'), own.stdout)
+  assert.doesNotMatch(own.stdout, /done\/restar\.md \(es de/)
+  fs.rmSync(path.join(at.a, 'people/ana/backlog/ah.md'))
+  const alone = now(at.one)
+  assert.ok(alone.stdout.includes(`    done/restar.md (${why})\n`), alone.stdout)
+  assert.equal(shown(at.remote, 'tasks', 'done/restar.md').status, 128, 'no salió')
+})
+
+// Caso 719: el mismo slug en un hito publicado de cada persona, como lo deja una carrera entre dos `sync --now`.
+test('con el slug en un hito publicado de cada persona, la entrada de ninguna de las dos sale', () => {
+  const at = bench('publish-same-name-both')
+  const why = (other) => `    done/restar.md (restar está en un hito de ${other}: esta entrada la cerraría también `
+    + 'ahí. Si es otra tarea con el mismo nombre, renombrá la tuya en su hito y en done/)\n'
+  write(at.a, 'people/ana/backlog/ah.md', milestone('ah', 'restar'))
+  commitAll(at.a, 'hito de ana')
+  ok(at.a, 'push', '-q', 'origin', 'tasks')
+  ok(at.b, 'pull', '-q', 'origin', 'tasks')
+  write(at.b, 'people/beto/backlog/bh.md', milestone('bh', 'restar'))
+  commitAll(at.b, 'hito de beto')
+  ok(at.b, 'push', '-q', 'origin', 'tasks')
+  write(at.b, 'done/restar.md', entry('restar', 'beto'))
+  const second = now(at.two, { CAUCE_OWNER: 'beto@example.com' })
+  assert.ok(second.status === 0 && second.stdout.includes(why('ana')), `${second.stdout}${second.stderr}`)
+  assert.equal(shown(at.remote, 'tasks', 'done/restar.md').status, 128, 'la de beto no salió')
+  fs.rmSync(path.join(at.b, 'done/restar.md'))
+  write(at.a, 'done/restar.md', entry('restar', 'ana'))
+  const first = now(at.one)
+  assert.ok(first.status === 0 && first.stdout.includes(why('beto')), `${first.stdout}${first.stderr}`)
+  assert.equal(shown(at.remote, 'tasks', 'done/restar.md').status, 128, 'ni la de ana')
+})

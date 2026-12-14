@@ -27,7 +27,7 @@ const { landing } = require('../core/files')
 const { outsideRoots, opsRoot, configOf, treeZone, DECLARE_IT } = require('./input')
 const AP = require('./approval')
 const CHAT = require('./chat')
-const { byHand, ownerOfPath, milestoneRefused } = require('../planning/publishable')
+const { byHand, ownerOfPath, milestoneRefused, opensFolder } = require('../planning/publishable')
 const { readMilestones } = require('../planning/claims')
 
 const real = (file) => landing(path.sep, file)
@@ -76,13 +76,15 @@ function treeRel(zone, at) {
 }
 
 // Por qué una escritura a `raw` desde `base` queda afuera, o null si no queda. `lands` es dónde cae, y `removing` si
-// borra: en el árbol, borrar lo ajeno no es lo mismo que editarlo.
-function beyond(input, base, raw, allowed, lands = landing(base, raw), removing = false) {
+// borra: en el árbol, borrar lo ajeno no es lo mismo que editarlo. `folder` si crea una carpeta: lo que cae dentro del
+// árbol, también por un enlace, se juzga como carpeta donde cae, y lo que cae afuera, como cualquier escritura. Con
+// un `..` en la ruta escrita se juzga como archivo, porque `mkdir -p` crea también lo que va antes del `..`.
+function beyond(input, base, raw, allowed, lands = landing(base, raw), removing = false, folder = false) {
   const file = path.resolve(base, raw)
   const zone = treeZone(input)
   if (zone && under(zone.dir, lands)) {
     const rel = treeRel(zone, lands)
-    const why = inTree(zone, rel, read(lands), removing)
+    const why = inTree(zone, rel, read(lands), removing, folder && !raw.split('/').includes('..'))
     if (why) return { file, lands, tree: true, rel, why }
     // Lo escrito afuera de las raíces frena aunque caiga en el árbol, como cualquier otra escritura.
     return treeRel(zone, file) !== null || !outsideRoots(file, allowed) ? null : { file, lands: file }
@@ -103,13 +105,15 @@ const BY_COMMAND = {
   'command:archive': 'archive/ lo escriben ops tasks sync (cierre y consolidación) y ops offboard',
 }
 
-// Por qué la tabla no deja escribir `rel` a mano, o '' si deja.
-function inTree(zone, rel, before, removing) {
+// Por qué la tabla no deja escribir `rel` a mano, o '' si deja. Una carpeta que no abre dice de quién es su ruta o qué
+// comando la escribe, como un archivo, y si no, que es una carpeta.
+function inTree(zone, rel, before, removing, folder = false) {
   const { me } = zone
   if (!me) return 'no se sabe quién sos en organization/people.json, así que nada del árbol se abre'
+  if (folder && opensFolder(rel, me)) return ''
   const claims = new Map(readMilestones(zone.dir).map((one) => [one.milestone, one.owner]))
   const verdict = byHand(rel, { me, before, removing, tree: { claims } })
-  if (!['foreign', ...Object.keys(BY_COMMAND)].includes(verdict)) return ''
+  if (!folder && !['foreign', ...Object.keys(BY_COMMAND)].includes(verdict)) return ''
   if (BY_COMMAND[verdict]) return BY_COMMAND[verdict]
   const id = (rel.match(/^(?:teams\/[^/]+|global)\/backlog\/([^/]+)\.md$/) || [])[1]
   const holder = id && claims.get(id)
@@ -119,8 +123,11 @@ function inTree(zone, rel, before, removing) {
     return `lo de ${owner} lo borra su dueño, u ops offboard en una baja; quien lidera lo borra sin agente`
   }
   if (owner && owner !== me.key) return `es de ${owner}`
-  return milestoneRefused(rel, { me, before }) || 'ninguna fila de la tabla del árbol (plan, §7) la abre'
+  return milestoneRefused(rel, { me, before }) || (folder ? FOLDER_REFUSED
+    : 'ninguna fila de la tabla del árbol (plan, §7) la abre')
 }
+const FOLDER_REFUSED = 'es una carpeta que no forma ninguna ruta que la tabla del árbol (plan, §7) abra: se crean '
+  + 'people/<vos>/… y, en teams/<equipo>/ o global/, human/, backlog/ e inbox/<tema>/'
 
 // El mismo aviso en los dos guards: dónde cae, y por dónde se llegó si no es donde está escrito.
 const reached = ({ file, lands }) => (lands === file ? file : `${lands} (a donde lleva ${file})`)
@@ -149,10 +156,12 @@ const unconfirmed = (input, found) => confirmedOnly(input, [...new Set(found.map
 function refusal(input, found, where) {
   const held = unconfirmed(input, found)
   if (!held.length) return ''
+  // El inbox es la salida para un hito ajeno, no para lo demás que el árbol frena (caso 726).
+  const milestone = found.some(({ out }) => /^(?:teams\/[^/]+|global)\/backlog\/[^/]+\.md$/.test(out.rel || ''))
   // Declarar una raíz no abre el árbol, así que ahí mandar a declararla sería mandar a nada.
   const why = found.every((one) => one.out.tree) ? `${where(found)} dentro del árbol de tareas, donde se escribe sólo `
-    + `lo propio: ${found.map(({ out }) => (found.length > 1 ? `${out.rel}: ${out.why}` : out.why)).join('; ')}. `
-    + 'Para sumar algo a un hito ajeno se anota en el inbox de su alcance.'
+    + `lo propio: ${found.map(({ out }) => (found.length > 1 ? `${out.rel}: ${out.why}` : out.why)).join('; ')}.`
+    + (milestone ? ' Para sumar algo a un hito ajeno se anota en el inbox de su alcance.' : '')
     : `${where(found)}, fuera de las raíces declaradas en ops.config.json. ${DECLARE_IT}`
   return `${why}\n${AP.HOW(null, held, input, held, { turn: true })}`
 }

@@ -2,11 +2,12 @@
 
 // `ops tasks consolidate <ops-root> <hito>`: lleva a ops lo cerrado en un hito del árbol de tareas (caso 616; plan de
 // equipos grandes, sección 7). En orden: integra el árbol y el `main` de ops; se niega si el hito no lo tiene quien lo
-// corre, si le queda una tarea sin cerrar, o si una entrada no le toca —en uno personal, la de otra persona; en uno
-// compartido, la de alguien que nunca lo tuvo o de otra tarea con el mismo slug—, está retenida (caso 621) o choca con
-// otra de ops; archiva el hito y lo publica en el árbol, y si eso no sale se detiene; arma
-// `consolidate/<persona>/<hito>` sobre `origin/<main>` con plumbing —las entradas con el texto publicado y el cierre de
-// cada épica que ese PR completa—; y avisa si otra `consolidate/*` de origin trae historias de las mismas épicas.
+// corre, si le queda una tarea sin cerrar, o si una entrada no le toca —en uno personal, la de otra persona que no lo
+// tuvo antes de una baja; en uno compartido, la de alguien que nunca lo tuvo o de otra tarea con el mismo slug—, está
+// retenida (caso 621) o choca con otra de ops; archiva el hito y lo publica en el árbol, y si eso no sale se detiene;
+// arma `consolidate/<persona>/<hito>` sobre `origin/<main>` con plumbing —las entradas con el texto publicado y el
+// cierre de cada épica que ese PR completa—; y avisa si otra `consolidate/*` de origin trae historias de las mismas
+// épicas.
 //
 // No toca el checkout de ops ni empuja (decisión 1 del caso): publicar en ops es de la persona (R10), y la salida dice
 // el comando. Lo archivado no se deshace si el PR no se mergea: la unión de `done/` lee `archive/`, y volver a correrlo
@@ -69,7 +70,8 @@ function locate(view, id, branch) {
     }
     return { id, rel: `${one.scope}/${one.file}`, scope: one.scope, base: one.base, archived: false,
       tasks: live.flatMap((milestone) => milestone.tasks), claim: V.shared(one) ? `claims/${id}.md` : '',
-      shared: V.shared(one), holders: V.shared(one) ? holdersOf(dir, branch, id).all : new Set() }
+      shared: V.shared(one), holders: V.shared(one) ? holdersOf(dir, branch, id).all : new Set(),
+      from: new Set(live.flatMap((milestone) => milestone.from || [])) }
   }
   const at = (root) => scopesUnder(root).find((scope) => fs.existsSync(path.join(root, scope, 'backlog', `${id}.md`)))
   const elsewhere = at(dir)
@@ -100,8 +102,9 @@ function locate(view, id, branch) {
       refuse(`el hito ${id} lo tenía ${holders.latest} (el último claims/${id}.md publicado): lo consolida esa persona`)
     }
     const base = path.join(root, scope)
+    const read = BK.readBacklog(base).filter((one) => one.file === `backlog/${id}.md`)
     return { id, rel, scope, base, archived: true, claim: '', shared, holders: holders.all,
-      tasks: BK.readBacklog(base).filter((one) => one.file === `backlog/${id}.md`).flatMap((one) => one.tasks) }
+      tasks: read.flatMap((one) => one.tasks), from: new Set(read.flatMap((one) => one.from)) }
   }
   return refuse(`no hay un hito ${id} en el árbol de tareas, ni vivo ni archivado`)
 }
@@ -134,7 +137,7 @@ function opsAt(instance, base, prefix) {
 // falta junto, para que se corrija de una vez. En un hito compartido quien lo tiene lleva también lo que cerró quien
 // lo tuvo antes, con su `owner` (decisión del 2026-11-29): si no, un hito que cambió de manos no lo consolidaba nadie.
 function entries(view, milestone, ops, retained) {
-  const { tasks, shared, holders } = milestone
+  const { tasks, shared, holders, from } = milestone
   const elsewhere = shared ? DP.treeTasks(view).filter((one) => !(one.milestone === milestone.id
     && one.scope === milestone.scope)) : []
   const me = view.tree.me.key
@@ -149,7 +152,8 @@ function entries(view, milestone, ops, retained) {
     const found = ordered.map((source) => ({ source, entry: source.entries.find((one) => one.slug === slug) }))
       .find((one) => one.entry)
     const there = inOps.get(slug)
-    const closer = shared && found ? found.entry.owner : me
+    // Lo que cerró quien tuvo el hito personal antes de una baja (`from`, caso 708) es suyo, como en uno compartido.
+    const closer = found && (shared || from.has(found.entry.owner)) ? found.entry.owner : me
     if (there && (!there.owner || there.owner !== closer)) {
       problems.push(`${slug}: ops ya tiene planning/${there.source} de ${there.owner || 'nadie'}, que es otra tarea `
         + 'con ese nombre: renombrá la del árbol')
@@ -160,7 +164,9 @@ function entries(view, milestone, ops, retained) {
     const { source, entry } = found
     const rel = source.scope === 'tree' ? entry.source : `${source.scope}/${entry.source}`
     if (entry.owner !== me && !shared) {
-      problems.push(`${rel}: es de ${entry.owner || 'nadie'}, y se consolida sólo lo propio`)
+      if (!from.has(entry.owner)) {
+        problems.push(`${rel}: es de ${entry.owner || 'nadie'}, y se consolida sólo lo propio`)
+      }
     } else if (entry.owner !== me) {
       // `done/` del árbol es plano: una entrada ajena con el slug de una tarea de este hito puede ser de otra tarea.
       // Las dos defensas no se tapan: una mira quién tuvo el hito, la otra si el slug vive en otro hito.
@@ -217,9 +223,13 @@ function archiveAndPublish(instance, treeDir, found, bring) {
       fs.rmSync(claim)
     }
   }
+  // Borrar lo que nunca se publicó no le cambia nada a git, y `publishOwn` rechaza la ruta atómica que no sale (caso
+  // 707): el hito creado y cerrado el mismo día está sin trackear hasta el cierre.
+  const shipped = moved.map((one) => one.rel).filter((rel) => fs.existsSync(path.join(treeDir, rel))
+    || S.run(treeDir, ['cat-file', '-e', `HEAD:${rel}`]).status === 0)
   let result
   // Un error que tira `publishOwn` también deja el disco como estaba: el hito no queda movido sin haber salido.
-  try { result = TP.publishOwn(instance, { atomic: [...moved.map((one) => one.rel), ...pending], reason: 'now' }) }
+  try { result = TP.publishOwn(instance, { atomic: [...shipped, ...pending], reason: 'now' }) }
   catch (error) { result = { outcome: 'error', reason: error.message } }
   if (result.outcome !== 'published') {
     for (const { rel, text } of moved) {

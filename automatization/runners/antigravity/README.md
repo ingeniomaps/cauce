@@ -36,8 +36,11 @@ como siempre.
 
 `agy plugin validate .agents/plugins/cauce` comprueba el plugin del proyecto.
 
-El plugin aporta hooks `PreToolUse` y `Stop` —que en modo de tareas además lanza `ops tasks sync`—, reglas Cauce y los cinco recorridos —`/cauce:onboard`,
-`/cauce:flow`, `/cauce:autobuild`, `/cauce:integration-sync` y `/cauce:integration-promote`— más el
+El plugin aporta hooks `PreToolUse`, `PreInvocation` y `Stop` —que en modo de tareas además lanza `ops tasks sync`—.
+`PreInvocation` registra el mensaje de la persona, para que lo que pidió o confirmó en el chat pase sin aprobarlo a
+mano: `agy` lo manda como `lastUserInput`, y cuenta como mensaje nuevo cuando `invocationNum` vuelve a 0. Una
+conversación que no es la raíz (`rootConversationId`) no cuenta, y sus llamadas se juzgan como las de un subagente. El plugin trae además reglas Cauce y los cinco
+recorridos —`/cauce:onboard`, `/cauce:flow`, `/cauce:autobuild`, `/cauce:integration-sync` y `/cauce:integration-promote`— más el
 catálogo de cargos como skills. El bridge convierte el contrato JSON camelCase de Antigravity al motor
 compartido de guards y devuelve decisiones nativas `allow`, `deny` o `continue`.
 

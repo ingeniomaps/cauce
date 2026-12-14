@@ -104,10 +104,10 @@ Un guard existente **no se edita**: `upgrade` detecta el cambio y se detiene ant
 
 ### Cuando un guard te frena
 
-En Claude Code, Codex y Gemini, lo que pediste vos en el chat no se frena: nombrá lo que querés que toque y pasa. La
-excepción son los gates de un commit, que preguntan en cada commit. Ese pedido vale para el agente con el que hablás y
-no le llega a un subagente; tu confirmación después de un bloqueo, sí. En Antigravity, y donde nadie está en el chat,
-la salida es `planning/.ops-approval`. Lo que el agente decide solo, o lo que corre dentro de un recorrido, sí se frena,
+En Claude Code, Codex, Gemini y Antigravity, lo que pediste vos en el chat no se frena: nombrá lo que querés que toque
+y pasa. La excepción son los gates de un commit, que preguntan en cada commit. Ese pedido vale para el agente con el que
+hablás y no le llega a un subagente; tu confirmación después de un bloqueo, sí, salvo en Antigravity. Donde nadie está
+en el chat, la salida es `planning/.ops-approval`. Lo que el agente decide solo, o lo que corre dentro de un recorrido, sí se frena,
 y el bloqueo dice qué se frenó, por qué y cuál es su salida: confirmarlo, o la ruta exacta que se aprueba en ese
 archivo. Cómo funciona cada salida, qué ruta aprueba qué y las variables que apagan un guard para toda la sesión
 están en `planning/OPERATING.md`, en «Cuando un guard te frena con razón».

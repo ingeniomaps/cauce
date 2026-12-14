@@ -89,7 +89,7 @@ function adviceFor(changed) {
 // Qué le pasó a la instancia en esta actualización, contado a quien la corrió. Recibe el resultado
 // entero en vez de recalcular nada: lo que se informa es exactamente lo que ocurrió.
 function reportUpgrade({
-  root, from, to, system, retired, added, overrides, pinned, droppedBlocks,
+  root, from, to, system, retired, added, renewed = [], differing = [], overrides, pinned, droppedBlocks,
   discarded, keptFiles, pending,
 }) {
   console.log(`✓ Cauce ${from || '(previa)'} → ${to}`)
@@ -108,6 +108,18 @@ function reportUpgrade({
   // Nombrarlos importa tanto como crearlos: existen para que los completes, y uno que aparece sin
   // aviso no lo completa nadie.
   for (const relative of added) console.log(`+ ${relative}: lo agrega esta versión, completalo`)
+  for (const relative of renewed) {
+    console.log(`↻ ${relative}: era el que entregó una versión anterior y nadie lo editó; ahora es el de ésta`)
+  }
+  for (const relative of differing) {
+    const origin = path.join(PROJECT_ROOT, O.sourceOf(relative))
+    const shipped = origin.startsWith(`${root}${path.sep}`) ? path.relative(root, origin) : origin
+    console.log(`= conservado ${relative}: tiene cambios tuyos y no se reemplazó. Para traer lo nuevo, comparalo con `
+      + `${shipped}.`)
+    const notes = notesNaming(relative, from, to)
+    if (notes.length) console.log('  Las notas de esta actualización que lo nombran:')
+    for (const note of notes) console.log(`  · ${note}`)
+  }
   // Se dice porque explica un diff en un archivo que la empresa versiona, y que si no aparecería sin
   // autor.
   if (pinned === 'ilegible') console.log('  ⚠ package.json no se pudo leer: su versión quedó como estaba')
@@ -120,7 +132,11 @@ function reportUpgrade({
   }
   // Sólo cuando es cierto, y ahora lo decide lo que pasó y no una condición: se dice justo cuando no
   // se descartó nada, que incluye la corrida que conservó veinte archivos.
-  if (!discarded.length) console.log('  planning, organization y todo lo propio quedaron intactos')
+  if (!discarded.length) {
+    console.log('  planning, organization y todo lo propio quedaron intactos'
+      + (renewed.length ? `, salvo ${renewed.join(', ')}, que no tenía nada tuyo` : '')
+      + (differing.length ? `; ${differing.join(', ')} no recibió lo nuevo (arriba)` : ''))
+  }
   // No se borra: sin la dependencia declarada, quitarle `.ops/` la dejaría sin motor. Se avisa y
   // decide una persona.
   if (fs.existsSync(path.join(root, '.ops', 'engine'))) {
@@ -142,6 +158,21 @@ function reportUpgrade({
   // algo. Es además el momento en que alguien está mirando qué le trajo la actualización.
   const FK = require('../agents/fork')
   for (const entry of FK.drift(root)) console.log(`  ⚠ ${FK.driftLine(entry)}`)
+}
+
+// El título de cada entrada del CHANGELOG entre las dos versiones que nombra el archivo, con su caso. Es lo que separa
+// «difiere» de «esto es lo que no te llegó» para quien tiene que traerlo a mano.
+function notesNaming(relative, from, to) {
+  const named = [relative, `\`${path.basename(relative)}\``]
+  const found = []
+  for (const note of CL.between(CL.read(PROJECT_ROOT), from, to)) {
+    const items = note.body.split(/^(?=- |### )/m).map((item) => item.replace(/\s+/g, ' ').trim())
+    for (const item of items.filter((one) => one.startsWith('- ') && named.some((name) => one.includes(name)))) {
+      const head = item.match(/^- \*\*(.+?)\*\*(?:\s*(\(casos? [^)]*\)))?/)
+      found.push(head ? [head[1], head[2]].filter(Boolean).join(' ') : `${item.slice(2, 100)}…`)
+    }
+  }
+  return found
 }
 
 // Qué trae la versión nueva, leído del paquete: sin esto el reemplazo de system/ es a ciegas.

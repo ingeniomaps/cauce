@@ -27,6 +27,8 @@ const EXCLUDED = [
     + 'lo que respondió un cargo. Son más de 1500 archivos: medidos acá, la comparación de pares no terminó en diez '
     + 'minutos.'],
   [/^flows\//, 'El catálogo de flujos sale de una plantilla, como el de cargos.'],
+  [/^test\/support\/fixtures\//, 'Un fixture es la copia congelada de un documento publicado: repetirlo es su '
+    + 'función.'],
 ]
 const SIMILAR = 0.35
 const SEQUENCE = 12

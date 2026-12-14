@@ -16,10 +16,6 @@
       "count": 1,
       "kind": "audiences"
     },
-    "README.md::template/AGENTS.md": {
-      "count": 1,
-      "kind": "pending"
-    },
     "README.md::template/organization/README.md": {
       "count": 1,
       "kind": "pending"
@@ -152,6 +148,10 @@
       "count": 1,
       "kind": "audiences"
     },
+    "engine/planning/tree-check.js::template/planning/delivery/tasks.md": {
+      "count": 1,
+      "kind": "audiences"
+    },
     "engine/secrets/index.js::template/organization/README.md": {
       "count": 1,
       "kind": "audiences"
@@ -225,10 +225,6 @@
       "kind": "form"
     },
     "template/planning/delivery/branches.md::template/planning/delivery/teamwork.md": {
-      "count": 1,
-      "kind": "pending"
-    },
-    "template/planning/delivery/tasks.md::template/planning/delivery/tasks.md": {
       "count": 1,
       "kind": "pending"
     },
@@ -551,7 +547,7 @@
       "kind": "audiences"
     },
     "engine/hooks/project-guards.js::template/planning/OPERATING.md": {
-      "count": 5,
+      "count": 4,
       "kind": "audiences"
     },
     "engine/hooks/shell.js::template/planning/rules/system/commits.md": {

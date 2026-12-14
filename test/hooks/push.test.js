@@ -430,6 +430,8 @@ test('por shell se frena toda escritura sobre ops.config.json, que es lo único 
   blocked('ops-config-shell', sh(`cp /tmp/otra.json ${file}`), KEYS)
   // La ruta relativa se resuelve contra el cwd, igual que en el límite de raíces.
   blocked('ops-config-shell', sh('sed -i s/false/true/ ops.config.json'), KEYS)
+  // Caso 728: detrás de un blanco escapado, el `#` no es comentario ni esconde las comillas y la escritura que siguen.
+  blocked('ops-config-shell', sh(`ls a\\ #b 'q\nzz' ; echo k > ops.config.json ; echo '\n'`), KEYS)
   const stopped = messageOf('ops-config-shell', sh(`sed -i s/false/true/ ${file}`))
   assert.match(stopped, /no dice con qué va a quedar el archivo/)
 

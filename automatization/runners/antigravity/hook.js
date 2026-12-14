@@ -136,8 +136,15 @@ function normalize(input, root, markers = MARKERS) {
   const file = args.TargetFile || args.AbsolutePath || args.Path || ''
   const content = args.CodeContent || args.ReplacementContent
     || (args.ReplacementChunks && JSON.stringify(args.ReplacementChunks)) || args.Content || args.Replacement || ''
+  // Una conversación hija no registra mensaje (`recordMessage`): sin esto la nota de `unrecorded.js` le pedía a la
+  // persona abrir una sesión nueva en cada freno. Con `agent_id` se juzga como un subagente, así que tampoco publica:
+  // ni un push con su línea en `.ops-approval` o con `allowPush`, ni `ops tasks sync` ni los demás que publican el
+  // árbol de tareas, salvo `claim`, `done` y `review`. Lo que no se midió es qué abre agy como hija, ni si debería
+  // heredar lo que confirmó la raíz.
+  const child = Boolean(input.rootConversationId) && input.rootConversationId !== input.conversationId
   return {
-    sessionId: input.conversationId,
+    session_id: input.conversationId,
+    ...(child ? { agent_id: input.conversationId } : {}),
     cwd: cwdFor(args, root, markers),
     tool_input: {
       command: args.CommandLine || '',
@@ -240,6 +247,24 @@ function pendingNotices(input) {
   return text ? { injectSteps: [{ ephemeralMessage: `Aviso de un guard del proyecto:\n${text}` }] } : {}
 }
 
+// El mensaje de la persona, que Antigravity no manda por un evento propio: lo trae cada `PreInvocation` como
+// `lastUserInput`, y `invocationNum` vuelve a 0 sólo cuando ella escribe. Medido en agy 1.5.29 el 2026-12-11 (caso
+// 706): en una continuación pedida por `Stop`, `invocationNum` sigue subiendo, y registrarla repetiría su último
+// «dale» sobre lo que se frenó después. Una conversación que no es la raíz no la abrió ella —cuál la abre no se
+// midió— y no cuenta, y tampoco una sin `rootConversationId`, que no dice cuál es: un agy que no lo mande deja el chat
+// cerrado, que es la dirección segura.
+function recordMessage(input, markers = MARKERS) {
+  if (input.invocationNum !== 0 || typeof input.lastUserInput !== 'string') return
+  if (!input.rootConversationId || input.rootConversationId !== input.conversationId) return
+  if (elsewhere(input, markers)) return
+  try {
+    const root = findRoot(input, markers)
+    process.env.OPS_ROOT = root
+    runtimeAt(root).executeAll(['prompt'],
+      { session_id: input.conversationId, prompt: input.lastUserInput, cwd: workspaceOf(root, markers) })
+  } catch { /* sin registro, los guards frenan como antes */ }
+}
+
 // Antigravity no tiene fin de sesión: su `Stop` es el fin de turno que lanza el sync del árbol de tareas (caso 615). Lo
 // que falle ahí no cambia lo que contesta el puente. Con la entrada vacía no lanza: es la sonda de `doctor` o una
 // invocación a mano, no un turno que terminó.
@@ -288,9 +313,10 @@ async function main(event = process.argv[2]) {
     // no juzga nada: sin entrada, no hay aviso que entregar.
     return respond(event === 'pre-invocation' ? {} : refusal(event, error.message, false))
   }
+  if (event === 'pre-invocation') recordMessage(input)
   respond(event === 'pre-invocation' ? pendingNotices(input) : evaluate(event, input))
 }
 
 if (require.main === module) main()
 
-module.exports = { evaluate, findRoot, normalize, inputReader, keepNotices, pendingNotices }
+module.exports = { evaluate, findRoot, normalize, inputReader, keepNotices, pendingNotices, recordMessage }

@@ -13,7 +13,7 @@ const { spawnSync } = require('node:child_process')
 const { atomicWrite } = require('../core/files')
 const {
   isoDate, proposalFiles, proposalState, assertWritable, lastOfPeriod, undecided, SIGNED, fingerprint, approval,
-  inApproval, NOT_APPLIED,
+  inApproval, NOT_APPLIED, REASON_LINE,
 } = require('./learning-files')
 const { section } = require('../planning/parser')
 const ownership = require('../core/ownership')
@@ -37,6 +37,14 @@ function seal(root, agent, period = '', kind = 'agent', { note = true } = {}) {
   const dir = path.dirname(file)
   const text = fs.readFileSync(file, 'utf8')
   const state = proposalState(text)
+  // Archivada ya se decidió: sellarla escribía `applied` sobre «Estado: archivada» y la sacaba de lo que el informe
+  // siguiente lee como cerrado. `agent-promote` la corta antes; `ops learn --applied` a mano, de un cargo o un
+  // recorrido, no (caso 716).
+  if (state === 'archived') {
+    const reason = ((approval(text).match(REASON_LINE) || [])[1] || 'sin motivo escrito').trim()
+    throw new Error(`${path.basename(file)} está archivada (${reason}): no se aplica. Si se decidió aplicarla igual, `
+      + 'es una propuesta nueva.')
+  }
   // Sellado es el documento entero, no su frontmatter. Mirando sólo `status` la salida temprana daba
   // por hecho lo que faltaba: si algo movió el campo antes que el sello —quien aplica edita archivos, y
   // mover `status` se le parece a su trabajo— el cuerpo se quedaba en «aprobada» para siempre, que es

@@ -133,7 +133,8 @@ test('sin cola en ops no hay nada que migrar, y un archivo de backlog/ con dos h
   fs.rmSync(path.join(at.planning, 'backlog', 'envios.md'))
   const empty = migrate(at, '--to', 'people/ana')
   assert.equal(empty.status, 0, said(empty))
-  assert.match(empty.stdout, /no tiene hitos en cola, entradas de inbox ni acciones humanas pendientes: no hay nada /)
+  // Caso 715: ya no afirma que no quedan acciones humanas, que no miraba la tabla; lo que se queda lo dice aparte.
+  assert.match(empty.stdout, /^= no hay nada que migrar del planning\/ de ops$/m)
   const second = '\n## Hito otro — Otro\n\n- [ ] **otra** [lite] — Hace. _Aceptación: anda._\n'
   write(at.planning, 'backlog/doble.md', `${SHIPPING}${second}`)
   const doubled = migrate(at, '--to', 'people/ana')

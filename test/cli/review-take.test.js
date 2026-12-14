@@ -308,6 +308,49 @@ test('con --line, review-take escribe el WIP del runner de la línea y se niega 
   assert.ok(!fs.existsSync(path.join(at.p2, 'wip', 'b1.md')), 'no escribe el WIP de la principal')
 })
 
+// Caso 709: la orden se sigue tal como sale impresa, que es lo que hace quien revisa a mano.
+test('con --line, la orden de cierre que dictan review-take, context y la ayuda lleva la línea', () => {
+  const at = reviewBench('709-line-closing', 'sidecar')
+  assert.equal(as(REVIEWER, at.two, ['line', at.two, 'pagos', 'api']).status, 0)
+  const taken = as(REVIEWER, at.two, ['review-take', at.p2, 'dividir', '--line', 'pagos'])
+  assert.equal(taken.status, 0, said(taken))
+  const dictated = (/cerrala con (ops done .* --reviewer);/.exec(taken.stdout) || [])[1]
+  assert.equal(dictated, 'ops done <planning> dividir --fields <archivo> --line pagos --reviewer', taken.stdout)
+  const shown = as(REVIEWER, at.two, ['context', at.p2, '--line', 'pagos']).stdout
+  assert.ok(shown.includes(`\nCLAIM  en Review de ana: cerrala con ${dictated}\n`), shown)
+  const fields = path.join(at.root, 'campos.txt')
+  fs.writeFileSync(fields, FIELDS)
+  const args = dictated.split(' ').slice(1).map((word) => ({ '<planning>': at.p2, '<archivo>': fields })[word] || word)
+  const closed = as(REVIEWER, at.two, args)
+  assert.equal(closed.status, 0, said(closed))
+  assert.match(fs.readFileSync(path.join(at.p2, 'wip', 'b1-line-pagos.md'), 'utf8'), /^status: IDLE$/m)
+  assert.ok(!fs.existsSync(at.tree), 'el árbol de la revisión, retirado')
+  assert.doesNotMatch(said(closed), /sigue en .*-dividir|Dejá el WIP en status: IDLE/)
+  assert.match(run(['help']).stdout, /^ {2}ops review-take <planning-dir> <tarea> \[--line <nombre>\] \[--json\]$/m)
+})
+
+test('con la línea en CAUCE_RUNNER y sin la bandera, la orden también la nombra y done la acepta', () => {
+  const at = reviewBench('709-line-held', 'sidecar')
+  assert.equal(as(REVIEWER, at.two, ['line', at.two, 'pagos', 'api']).status, 0)
+  const held = { ...REVIEWER, CAUCE_RUNNER: 'b1#line/pagos' }
+  const taken = as(held, at.two, ['review-take', at.p2, 'dividir'])
+  assert.equal(taken.status, 0, said(taken))
+  assert.match(taken.stdout, /cerrala con ops done <planning> dividir --fields <archivo> --line pagos --reviewer;/)
+  const fields = path.join(at.root, 'campos.txt')
+  fs.writeFileSync(fields, FIELDS)
+  const closed = as(held, at.two, ['done', at.p2, 'dividir', '--fields', fields, '--line', 'pagos', '--reviewer'])
+  assert.equal(closed.status, 0, said(closed))
+  assert.match(fs.readFileSync(path.join(at.p2, 'wip', 'b1-line-pagos.md'), 'utf8'), /^status: IDLE$/m)
+})
+
+test('sin la rama en origin, el mensaje con --line manda a cerrar con la línea', () => {
+  const at = reviewBench('709-line-fork', 'sidecar', { push: false })
+  assert.equal(as(REVIEWER, at.two, ['line', at.two, 'pagos', 'api']).status, 0)
+  const refused = as(REVIEWER, at.two, ['review-take', at.p2, 'dividir', '--line', 'pagos'])
+  assert.equal(refused.status, 1, said(refused))
+  assert.match(refused.stderr, /cerrala con ops done <planning> dividir --fields <archivo> --line pagos --reviewer\./)
+})
+
 test('review-take ve la reserva que pasó a Review sin que quien revisa haya integrado', () => {
   const at = reviewBench('641-take-fresh', 'sidecar', { review: false })
   const moved = as(ANA, at.one, ['review', at.p1, 'dividir', '--pr', 'https://example.com/pr/7'])

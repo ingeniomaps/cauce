@@ -200,7 +200,7 @@ function usage() {
   ops release <planning-dir> <tarea>|<hito> [--line <nombre>]
   ops done <planning-dir> <tarea> --fields <archivo> [--line <nombre>] [--skip-roots] [--reviewer]
   ops review <planning-dir> <tarea> --pr <url> [--branch <rama>]
-  ops review-take <planning-dir> <tarea> [--json]
+  ops review-take <planning-dir> <tarea> [--line <nombre>] [--json]
   ops metrics <planning-dir> <hito> [--json]
   ops mask [archivo]
   ops governed <planning-dir> <archivo>... [--service <dir>] [--json]
@@ -296,6 +296,11 @@ async function run(cli) {
       fail(`--runner-root necesita una carpeta que exista: ${JSON.stringify(given)}.`, USAGE)
     }
     require('../planning/claims').baseAt(dir)
+  }
+  // Después de las dos de arriba, que explican mejor qué id o qué carpeta faltan.
+  const missing = cli.missing()
+  if (missing.length) {
+    fail(`${command}: ${missing.join(', ')} necesita${missing.length > 1 ? 'n' : ''} un valor.`, USAGE)
   }
   const arg = cli.positional
   // De acá sale el huso con que se fecha: el porqué, junto a `TODAY`.

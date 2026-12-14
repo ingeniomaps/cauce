@@ -54,7 +54,9 @@ function planned(instance, scope) {
   const lines = new Set(Object.keys(LT.declared(instance)))
   const result = MG.plan({ scope, me: me.key, queue: P.read(path.join(root, 'BACKLOG.md')), files, lines,
     busy: busyTasks(root), has: (rel) => fs.existsSync(path.join(treeDir, rel)), ...notes(root) })
-  return { ...result, root, treeDir, me }
+  // Las filas de `HUMAN_ACTIONS.md` no se llevan (caso 638): es un agregado. Se cuentan para nombrarlas (caso 715).
+  const table = HA.read(root).filter((row) => !row.file && !row.resolved).length
+  return { ...result, root, treeDir, me, table }
 }
 
 // El inbox y las acciones humanas de ops, como los lee el plan: `INBOX.md`, los archivos de cada sección de `inbox/` y
@@ -81,7 +83,9 @@ function described(move) {
 const stays = (found) => [
   ...(found.unnamed ? [`${found.unnamed} viñeta(s) sin nombre quedan en INBOX.md: ponéles nombre para llevarlas`] : []),
   ...(found.nameless ? [`${found.nameless} archivo(s) de inbox/ sin una entrada con nombre quedan en ops`] : []),
-  ...(found.resolved ? [`${found.resolved} acción(es) resuelta(s) quedan en ops: se archivan con ops archive`] : [])]
+  ...(found.resolved ? [`${found.resolved} acción(es) resuelta(s) quedan en ops: se archivan con ops archive`] : []),
+  ...(found.table ? [`${found.table} fila(s) pendiente(s) de HUMAN_ACTIONS.md quedan en ops: siguen bloqueando y se `
+    + 'resuelven ahí, por PR'] : [])]
 
 // Escribe los archivos en el árbol y los publica juntos. `publishOwn` se niega antes de publicar si alguno no sale, así
 // que `published` dice que salieron todos; `left` es lo propio pendiente que no era de esto, y va como aviso.
@@ -122,8 +126,7 @@ function migrate(dir, cli) {
   if (found.refuse) fail(`ops tasks migrate: ${found.refuse}. No se escribió nada.`, REFUSED)
   if (found.errors.length) fail(`ops tasks migrate: ${found.errors.join('; ')}. No se escribió nada.`, REFUSED)
   if (!found.moves.length) {
-    return console.log(['= el planning/ de ops no tiene hitos en cola, entradas de inbox ni acciones humanas '
-      + 'pendientes: no hay nada que migrar', ...stays(found)].join('\n'))
+    return console.log(['= no hay nada que migrar del planning/ de ops', ...stays(found)].join('\n'))
   }
   const lines = found.moves.map(described)
   if (!cli.has('--apply')) {

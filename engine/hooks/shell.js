@@ -377,12 +377,12 @@ function shellBoundary(input) {
     const off = !out && LS.strayed(input, file, lands)
     if (off) strayed.push(off)
   }
-  for (const { base, verb, lands, named } of changes) {
+  for (const { base, verb, lands, named, folder } of changes) {
     const at = lands(base || '/', named)
     if (inTemp(at)) continue
     if (GI.internal(at)) inner.push(`${verb} ${at}`)
     if (!allowed) continue
-    const out = beyond(input, base || '/', named, allowed, at, verb === 'borra')
+    const out = beyond(input, base || '/', named, allowed, at, verb === 'borra', folder)
     if (out) found.push({ verb, out })
     const off = !out && LS.strayed(input, path.resolve(base || '/', named), at)
     if (off) strayed.push(off)

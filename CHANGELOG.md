@@ -52,6 +52,134 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **En Antigravity, lo que pedís o confirmás en el chat pasa** (caso 706). El puente no registraba ningún mensaje de la
+  persona, así que la respuesta a un bloqueo no destrababa nada: un «dale» a un `git clean -fd` frenado, o «subí feat/x
+  a origin», frenaban igual, y la única salida era una línea en `planning/.ops-approval`, que vale hasta que alguien la
+  borre. 0.125.0 decía lo contrario —en las entradas de los casos 658 y 666—, y también el freno de un push, que
+  ofrecía el chat. Ahora el puente registra `lastUserInput` en el primer `PreInvocation` de cada mensaje, medido en
+  `agy` 1.5.29: una continuación del mismo turno no cuenta como mensaje nuevo, y una conversación que no es la raíz,
+  tampoco; sus llamadas se juzgan como las de un subagente, así que desde ahí un push ya no sale ni con su línea en
+  `.ops-approval` ni con `allowPush`, y no corren ni `ops tasks sync` ni los demás que publican el árbol de tareas, salvo `claim`, `done` y `review`. Qué abre `agy` como conversación hija
+  no se midió. Donde no hay a quién preguntarle, el freno de un push lo dice y ya no ofrece el chat. El puente se instala
+  con el runner: hace falta `automation install . antigravity`.
+
+- **Un blanco escapado antes de un `#` ya no esconde el resto del comando** (caso 728). Los guards tomaban `a\ #b`
+  como el comienzo de un comentario, y se perdía lo que seguía: `git status a\ #b; git push origin tasks` publicaba
+  la rama del árbol de tareas y `ls a\ #b; rm -rf <fuera de las raíces>` borraba afuera, sin freno. Lo mismo pasaba
+  en la lectura de lo entrecomillado: con una cadena entre comillas que sigue en la línea de abajo,
+  `ls a\ #b 'x…' ; cat .env` leía una credencial y `… ; echo k > ops.config.json` escribía la configuración sin
+  que `secrets-shell` ni `ops-config-shell` lo vieran.
+  Ahora un blanco con una cantidad impar de barras delante no abre comentario, como en bash, y frenan `tree-publish`,
+  `shell-boundary`, `secrets-shell`, `ops-config-shell` y los demás que leen el comando por tramos o entre comillas.
+  `a\\ #b` sigue siendo un comentario.
+
+- **Un heredoc detrás de `)#` ya no esconde lo que corre** (caso 718). Para bash, un `#` detrás del `)` que cierra un
+  subshell o un `case` abre un comentario: en `(true)#x <<EOF` no hay heredoc y los renglones que siguen corren. Los
+  guards lo leían como heredoc y quitaban esos renglones, así que `(true)#x <<EOF⏎git push --force origin main⏎EOF`
+  pasaba `destructive`. Ahora frena. Detrás del `)` de `$(…)`, `$((…))`, `<(…)` o `>(…)`, o de un `\)`, el `#` sigue
+  la palabra y el heredoc se abre, como antes y como en bash. Un `case` dentro de una sustitución
+  (`$(case a in a)#x <<EOF…`) sigue escondiendo el cuerpo, como antes.
+
+- **`mkdir` de una carpeta compartida del árbol de tareas ya no frena** (caso 726). El guard de shell juzgaba la
+  carpeta como si fuera un archivo, y `mkdir -p teams/<equipo>/human`, `global/human`, `backlog` o `inbox/<tema>`
+  frenaban con «ninguna fila de la tabla del árbol la abre», aunque existieran: justo donde `autobuild` y `flow` dictan
+  escribir una acción para otra persona (caso 713), y el `mkdir -p … && cat > …` corriente quedaba frenado entero.
+  Ahora pasa la carpeta que forma una ruta que la tabla abre —`people/<vos>/…` y, en `teams/<equipo>/` o `global/`,
+  `human/`, `backlog/` e `inbox/<tema>/`— y lo que se escriba adentro se sigue juzgando por su ruta. Las demás frenan
+  diciendo que es una carpeta y cuáles se crean; `people/<otro>/…`, `claims/`, `done/` y `archive/` frenan como antes. Y
+  el consejo «para sumar algo a un hito ajeno se anota en el inbox de su alcance» acompaña sólo al freno sobre un hito.
+
+- **Una bandera con valor que llega sin valor falla nombrándola** (caso 710). Al final de la línea, vacía —`--commit
+  "$SHA"` con la variable sin definir— o seguida de otra bandera, se leía como si no se hubiera pasado, y el comando
+  hacía otra cosa sin avisar: `ops copy --commit` copiaba el árbol vivo, `--line` resolvía el runner principal y
+  `governed --service --json` tomaba `--json` por el servicio. Ahora sale con «`<comando>`: `--commit` necesita un
+  valor.» y exit 2. La única que puede ir sin valor es `--record`, que a secas sigue siendo «hoy» y ya no se come la
+  bandera que la sigue. Un valor que empiece con `--` deja de aceptarse, y quien tipeaba una bandera vacía para que
+  tomara su valor por defecto —`--max-mb`, `--mode`— la saca.
+
+- **`ops tasks consolidate` consolida un hito personal que nunca se publicó** (caso 707). `claim` y `done` de un hito
+  personal salen con el cierre del día, así que el hito creado y cerrado el mismo día no estaba en el árbol publicado.
+  `consolidate` pedía publicar su borrado junto con la copia archivada, `sync` lo rechazaba con «no cambió» y el hito
+  volvía a su lugar con exit 1. Ahora del hito movido salen sólo las rutas que estaban publicadas o siguen en disco: el
+  original sin publicar no tiene borrado que publicar. El de un hito publicado sigue saliendo con su copia o no sale
+  ninguno.
+
+- **Quien recibe un hito por una baja ya no queda con `check` en error ni sin poder consolidarlo** (caso 708). Lo que
+  cerró quien se fue en ese hito, ya consolidado en ops a su nombre, se leía como otra tarea con el mismo nombre: error
+  «nace hecha; renombrala» en `check`, el `done` siguiente salía en 1 y `consolidate` se negaba. Ahora `ops offboard`
+  deja `from: <persona>` en el frontmatter del hito que pasa, y `check` y `consolidate` cuentan a esa persona como
+  dueña anterior: se ve «cerrada, pendiente de archivar» y `consolidate` lo saltea si ops ya lo tiene, o lo lleva con
+  su `owner` si el PR de la baja todavía no se mergeó. El reuso del nombre por otra persona sigue en error. Un hito que
+  pasó con una baja de antes de esta versión no tiene la marca: agregale `from: <persona>` a mano, con la clave de
+  quien se fue, y el error se va. Un nombre en `from` que no tiene `left` en `people.json` lo avisa `check`.
+
+- **`sync` dice por qué deja afuera una entrada propia con el nombre de una tarea de otra persona** (caso 714). Cuando
+  el árbol publicado tiene ese slug en el hito de otra persona, la entrada de `done/` no sale, porque la cerraría
+  también ahí; el motivo decía «es de <vos>: no se publica desde esta máquina». Ahora dice «<slug> está en un hito de
+  <quien lo tiene>: esta entrada la cerraría también ahí», y si tenés un hito con ese nombre, que renombres la tuya en
+  su hito y en `done/`. Qué se publica no cambia.
+
+- **Con el mismo slug en un hito publicado de cada persona, `sync` ya no deja salir el cierre de ninguna** (caso 719).
+  Si los dos hitos llegaron al árbol —una carrera entre dos `sync --now`—, salía la entrada de `done/` de quien tenía
+  el último por orden de ruta, y como `done/` se nombra por slug cerraba también la tarea de la otra persona: en su
+  máquina, `claim` contestaba «ya está cerrada». El mismo orden decidía también contra los hitos compartidos: tu
+  entrada salía con el slug también en un hito global sin reclamar o reclamado por otra persona, y salía con el slug
+  en un hito de equipo que reclamaste vos, aunque también estuviera en el personal de otra persona. Ahora la entrada
+  no sale mientras el slug esté en un hito de otra persona o en uno compartido que nadie reclamó, aunque también esté
+  en el tuyo, con el motivo del caso 714: «<slug> está en un hito de <quien>: esta entrada la cerraría también ahí. Si es
+  otra tarea con el mismo nombre, renombrá la tuya en su hito y en done/». El cierre de quien revisa tampoco sale si
+  el slug está además en otro hito, y lo dice: «<slug> está en el hito de <quien> y en <el otro>: este cierre la
+  cerraría también ahí. Si son tareas distintas con el mismo nombre, hay que renombrarlas, en su hito y en done/, hasta
+  que quede en un solo hito».
+
+- **La orden para cerrar una revisión tomada con `--line` lleva la línea** (caso 709). `review-take --line`, la línea
+  `CLAIM` de `context --line` y el mensaje de una rama que no está en origin decían `ops done … --reviewer` sin
+  `--line`. Seguida tal cual, `done` cerraba la tarea con el runner principal y dejaba el WIP de la línea en `phase:
+  Review` y el árbol de la revisión sin retirar. Ahora dicen `ops done <planning> <tarea> --fields <archivo> --line
+  <línea> --reviewer`, y `ops help` lista `--line` en `review-take`.
+
+- **Sin red, `context` dice que una `urgent` no salió** (caso 712). El sync despegado que no integraba antes de la hora
+  de cierre no dejaba nada anotado, y la línea `SYNC` que promete la guía no salía: quien había escrito la acción no
+  sabía que la otra persona seguía sin recibirla. Ahora sale «`SYNC   lo que otra persona espera de las HH:MM no se
+  publicó: sin red; corré ops tasks sync --now`», también desde el fin de turno, y se va cuando ya no queda ninguna
+  `urgent` esperando, aunque siga sin red. Si además se perdió el cierre del día, la línea nombra el cierre.
+
+- **Una acción para otra persona se dicta en el `human/` de un equipo de quien la recibe** (caso 713). `autobuild` y
+  `flow` le decían al agente que la escribiera en el `human/` de su propio equipo, y cada persona lee sólo los de sus
+  equipos: la acción se publicaba y quien la tenía que hacer no la veía nunca. Ahora dictan «un equipo de quien la
+  recibe» o `global/human/`, como la guía, y el error de una `urgent` en la carpeta personal dice lo mismo. Además,
+  `check` avisa cuando nadie a quien va dirigida una acción pendiente lee ese `human/` —una persona de otro equipo, un
+  rol o un equipo sin ningún miembro ahí— y dice dónde va: «carla no lee teams/pagos/human/: va en teams/envios/human/ o
+  en global/human/». Las acciones ya escritas con la forma vieja no se mueven solas: el aviso las muestra.
+
+- **`ops tasks migrate` nombra las filas pendientes de `HUMAN_ACTIONS.md` que se quedan en ops** (caso 715). No las
+  lleva al árbol, como decidió el caso 638, pero sin nada más que mover contestaba que no quedaban «acciones humanas
+  pendientes» sin haber mirado la tabla. Ahora dice «no hay nada que migrar del planning/ de ops» y, en las tres
+  salidas, «N fila(s) pendiente(s) de HUMAN_ACTIONS.md quedan en ops: siguen bloqueando y se resuelven ahí, por PR». La
+  guía de tareas aclara que `check` avisa de lo que `migrate` llevaría, no de esas filas.
+- **`upgrade` trae el `planning/QA.md` nuevo si el tuyo es uno que entregó Cauce** (caso 711). Lo creaba sólo si
+  faltaba, así que una instancia de antes de 0.125.0 se quedaba con el de su `init` aunque 0.125.0 anunciara que los
+  cambios de los casos 662, 669, 672, 679, 683 y 688 bajaban con `upgrade`. Ahora, si el tuyo es exactamente el de una
+  versión publicada, aunque tenga CRLF, se reemplaza y se dice con `↻`. Si lo editaste, se conserva y `upgrade` nombra en cada corrida el del paquete
+  para comparar; en la corrida que cambia de versión, también las notas que lo tocan. `upgrade --check` anticipa el
+  reemplazo y la conservación sin escribir. Desde acá
+  queda anotado en `.cauce/manifest.json`.
+
+- **`ops learn --applied` se niega sobre una propuesta archivada** (caso 716). Sobre una descartada, o una no aplicada
+  del caso 632, salía con exit 0 y dejaba `status: applied` con «Estado: archivada» en el cuerpo; en un recorrido sumaba
+  una fila «aplicada» en `HISTORY.md`, y la propuesta salía de lo que el informe siguiente lee como cerrado, así que el
+  hallazgo volvía a recomendarse. Ahora sale con exit 2, nombra el «Motivo» con que se archivó y no toca nada: si se
+  decidió aplicarla igual, es una propuesta nueva. Vale para cargos y recorridos.
+
+- **Siete entradas de 0.125.0 prometían más de lo que hace el motor, y quedaron corregidas en su lugar** (casos 729,
+  705 y 717). El motor no cambia. Con la clave `tasks`, el guard del árbol de tareas sigue frenando un `$` entre comillas
+  simples o escapado, o una llave entre comillas o escapada, que el de push deja pasar (casos 692 y 698). Por el shell,
+  escribir `.env` y `.env.local` no se confirma, y concedida su lectura pasa también un `sed -i` (caso 658); el
+  `planning/OPERATING.md` que llega con `upgrade` lo dice desde esta versión. El aviso de `check` cuenta lo que `migrate` llevaría,
+  no lo que se queda en ops (caso 638). Sobre una superficie crítica, lo que quien revisa marca como decisión va a una
+  acción humana, y una revisión bloqueada se detiene (caso 653). Y con 0.125.0 el bloque de reglas pasó de 46,5 a 49,8 KB por
+  agente: el 48,0 y el 48,4 que decían dos entradas eran pesos a mitad de la versión.
+
 - **`planning/OPERATING.md` dice una sola vez qué PR deja pasar un mensaje del chat** (caso 703). Lo decía en dos
   lugares y cada uno contaba la mitad: arriba, que un mensaje sin número deja pasar «los de ese turno»; en «Aprobar
   por el chat», que deja «cualquiera». Las dos eran ciertas y ninguna decía que un aviso del runner corta la orden:
@@ -153,8 +281,10 @@ diseño — eso vive en el commit y en el código.
 - **`ops tasks migrate` lleva también el inbox y las acciones humanas** (caso 638): las entradas de `inbox/<sección>/`,
   las viñetas con nombre de `INBOX.md` (cada una a su archivo) y las acciones pendientes de `human/`, al mismo alcance
   y en la misma publicación que los hitos. A una acción sin `for:` le pone el de quien migra, y lo dice. La prosa de
-  `INBOX.md`, sus viñetas sin nombre, `HUMAN_ACTIONS.md` y las acciones resueltas se quedan en ops. `check` las cuenta
-  en su aviso mientras queden.
+  `INBOX.md`, sus viñetas sin nombre, `HUMAN_ACTIONS.md` y las acciones resueltas se quedan en ops, y `migrate` nombra
+  lo que deja salvo la prosa; las filas de `HUMAN_ACTIONS.md` las nombra desde 0.126.0 (caso 715). El aviso de `check`
+  cuenta lo que `migrate` llevaría, mientras quede, y no lo que se queda. Hasta 0.126.0 decía que `check` contaba lo
+  que se queda (caso 717).
 - **Una guía del árbol de tareas en el molde,** `planning/delivery/tasks.md` (caso 639): cómo se prende, las carpetas y
   quién escribe qué, reclamar y reservar, cuándo se publica, lo que muestra `ops context`, la revisión por otra persona,
   las acciones `urgent`, consolidar, los reclamos viejos, el archivo personal, la baja de una persona y el modelo de
@@ -177,7 +307,9 @@ diseño — eso vive en el commit y en el código.
 - **Dos frases en R15 y R16, y un párrafo en R10** (casos 562 y 563). Lo que se manda a otra parte nombra la unidad
   que lo lleva, y esa unidad existe; un informe de un subagente se escribe en su destino apenas vuelve; y si un guard
   cuida un paso, se intenta antes de preguntar, porque un sí dado antes no aprueba nada. Vale sólo donde se sabe que un
-  guard frena esa forma del comando; donde no, se sigue preguntando antes. El bloque de reglas pasa a pesar 48,0 KB por agente.
+  guard frena esa forma del comando; donde no, se sigue preguntando antes. El bloque de reglas crece 1,6 KB por agente,
+  y con todo 0.125.0 pasa de 46,5 a 49,8 KB. Hasta 0.126.0 decía «pasa a pesar 48,0 KB», el peso a mitad de la versión
+  (caso 717).
 
 - **Si `organization/people.json` existe, `check` lo valida** (caso 566). Es el registro de personas que va a usar el
   modo de tareas compartido: la clave de cada persona, sus emails o identidades, sus equipos, quién lidera cada alcance
@@ -224,7 +356,8 @@ diseño — eso vive en el commit y en el código.
   firmado si la configuración lo pide. Ese push corre dentro del motor, donde ningún guard lo ve, y por eso R10 suma un
   tercer canal: la clave `tasks` autoriza a los comandos de `ops` que publican el árbol a empujarlo a su repositorio y
   su rama, y a nada más. Es una regla del sistema, así que llega a todas las instancias con su próximo `upgrade`, y el
-  bloque de reglas pasa de 48,1 a 48,4 KB por agente. `check` valida también el árbol entero: lo propio roto frena, y lo
+  bloque de reglas crece 0,3 KB por agente (hasta 0.126.0 decía «de 48,1 a 48,4 KB», el peso a mitad de la versión;
+  caso 717). `check` valida también el árbol entero: lo propio roto frena, y lo
   de otra persona sale como un solo aviso con su dueño, así que no frena la sesión de nadie más. Los nombres del árbol
   son únicos, entre hitos y tareas y contra el `done/` de ops: una tarea con el nombre de una ya consolidada es error
   para su dueño, porque nacería hecha, y un nombre repetido entre dos personas es un aviso para las dos. `check` avisa
@@ -360,7 +493,9 @@ diseño — eso vive en el commit y en el código.
   cambia, con `archivo:línea`; lo declarado viaja como condición a quien construye y a quien revisa, y quien revisa
   declara en `callers` los que encontró buscando por su cuenta, que llegan a `done/`.
 - **Un hallazgo dice si ya estaba antes de la entrega** (caso 653). Un bloqueante de Review con `preExisting` no manda
-  a corregir: va al INBOX marcado `[ya estaba]`. Sobre una superficie crítica corrige igual.
+  a corregir: va al INBOX marcado `[ya estaba]`. Sobre una superficie crítica corrige igual, salvo que quien revisa lo
+  marque como decisión, que va a una acción humana, o bloquee la revisión, que para como siempre. Hasta 0.126.0 la
+  entrada no traía la salvedad (caso 717).
 - **La crítica del plan busca modos de fallo nombrados** (caso 654): alcance achicado, premisas sin abrir, consumidores
   que faltan, pruebas que no se pondrían rojas, estados intermedios, pasos de más y tareas que son dos.
 - **`fixable` pide haber comprobado la corrección** contra el código, no sólo haberla escrito entera (caso 655).
@@ -368,7 +503,8 @@ diseño — eso vive en el commit y en el código.
   sistema que corre no se afirma leyendo su código, y la urgencia se mide por lo que está vivo. R29: una mutación se
   deshace con un respaldo y no con `git checkout`. R24: en un documento que vive el ancla es `archivo` → `símbolo`.
   R18: el doble de un sistema externo sale de una respuesta real guardada. Y `QA.md`: una verificación no se pasa
-  fabricando la credencial. Bajan a las instancias en su próximo `upgrade`.
+  fabricando la credencial. Las cuatro reglas bajan a las instancias en su próximo `upgrade`; `QA.md`, desde 0.126.0
+  y sólo si no se editó (caso 711).
 - **Tres arreglos chicos de la instancia** (caso 663). `init` siembra un `dependabot.yml` junto al CI, para que las
   acciones fijadas por SHA reciban actualizaciones. El `Makefile` incluye `Makefile.local` si existe, que `upgrade`
   no toca, y el aviso de `upgrade` sobre un `Makefile` editado manda los atajos ahí en vez de decir que no tienen
@@ -454,10 +590,13 @@ diseño — eso vive en el commit y en el código.
   —leer o escribir una credencial, borrar o apagar una prueba, una migración destructiva, un destructivo del shell como
   `git clean -fd` o `docker compose down`, un deploy, un workflow, una release, un PR a otro repositorio, un push o un
   commit a la rama viva, cualquier línea que el agente agregue a `.ops-approval`—: en Claude Code lo confirma la persona
-  con un clic, y en los demás runners y modos con su respuesta al bloqueo, que para lo que publica vale ese turno y
+  con un clic, y en los demás runners y modos con su respuesta al bloqueo —en Antigravity, recién desde 0.126.0 (caso
+  706)—, que para lo que publica vale ese turno y
   para lo demás la sesión. Mergear un PR por su número sigue pasando por orden. Leer una credencial confirmada queda
   concedido el resto de la sesión —el clic, por un `PostToolUse` nuevo, `secrets-granted`—, y escribirla no: antes, el
-  «dale» a leerla abría también escribirla. La línea que el agente ofrece dejar en `.ops-approval` para no volver a
+  «dale» a leerla abría también escribirla. Por el shell, `.env` y `.env.local` no se confirman al escribir —armarlos
+  desde su plantilla es el setup de casi todo repositorio (caso 417)—: `>>` y `cp` pasan siempre, y concedida su
+  lectura pasa también un `sed -i`. Hasta 0.126.0 la entrada no traía la salvedad (caso 705). La línea que el agente ofrece dejar en `.ops-approval` para no volver a
   preguntarla es `read <ruta>`, que aprueba leer y no escribir; la ruta sola sigue aprobando las dos cosas. Una línea de `.ops-approval` se confirma viéndola porque vale hasta que
   alguien la borre, y por eso ya no hace falta distinguir cuál de las que se llaman igual se pidió. Una orden de push a
   una rama de trabajo ya no exige un verbo de publicar: nombrar el remoto y la rama alcanza. Bajo un `cd` que no se
@@ -472,6 +611,7 @@ diseño — eso vive en el commit y en el código.
 - **En Antigravity, lo irreversible se sigue confirmando con la respuesta al bloqueo** (caso 666). Se decidió no pedir
   el diálogo con `force_ask`: medido en `agy` 1.5.25, el modo `toolPermission: always-proceed` lo aprueba sin preguntar
   y el hook no ve en qué modo corre, así que ahí dejaría pasar todo lo que hoy frena. `deny` frenó en los tres modos.
+  La respuesta al bloqueo no contaba en Antigravity hasta 0.126.0 (caso 706).
 - **El push a la rama viva se confirma con tu clic o tu sí** (caso 668). «Subí main a origin» frenaba y ni la respuesta
   ni el clic lo destrababan: había que pegar una línea en `.ops-approval` o nombrar la rama en
   `runner.pushToLiveBranches`. Ahora frena una vez, nombrando remoto y repositorio, y pasa con el clic o con tu
@@ -517,7 +657,10 @@ diseño — eso vive en el commit y en el código.
   "$(git branch --show-current)"`, `$B` o un backtick publicaban lo que el shell resolviera, también la rama viva o la
   del árbol de tareas. Ahora se confirman como la rama viva, sin línea de `.ops-approval` que los apruebe, y un destino
   con comodín —`'refs/heads/*:refs/heads/*'`— se lee como `--all`. El origen de un refspec, las comillas simples y un
-  escape no cuentan.
+  escape no cuentan para el guard de push. Con la clave `tasks`, el del árbol de tareas sigue frenando como expansión
+  un `$` entre comillas simples o escapado, y una llave entre comillas o escapada, porque lee las palabras ya sin
+  comillas; el caso 698 decidió dejarlo así. El origen de un refspec tampoco cuenta ahí. Hasta 0.126.0 la entrada no
+  traía la salvedad (caso 729).
 - **El force y el borrado se ven en banderas cortas juntas** (caso 693). Con `allowPush`, `git push -qf` reescribía
   historia publicada; ahora frena como `-f`. Y `-4d` se marca como borrado, igual que `-d`.
 - **Un push armado ya no esconde la rama viva** (caso 691). Una comilla abierta antes del `git push`, un patrón
@@ -533,14 +676,17 @@ diseño — eso vive en el commit y en el código.
 - **El comentario de un push dentro de `bash -c` o `eval` se corta como lo corta su shell** (caso 697). `bash -c 'git
   push origin feat/x # main'` frenaba por `main`. El push de afuera de la cadena se sigue leyendo aparte.
 - **Una llave o un paréntesis escapados no se leen como expansión** (caso 698). `git push origin \{a,b\}` publica una
-  rama con ese nombre, y se confirmaba como si pudiera ser la rama viva.
+  rama con ese nombre, y se confirmaba como si pudiera ser la rama viva. Con la clave `tasks`, el guard del árbol de
+  tareas sigue frenando la llave escapada como si pudiera ser su rama; el paréntesis escapado, no. Hasta 0.126.0 la
+  entrada no traía la salvedad (caso 729).
 - **El bloqueo de un push que expande el shell nombra la salida que lo destraba** (caso 699). Separa la rama viva
   («main, la rama viva») de lo que puede serlo, ya no ofrece pedirlo por el chat ni un permiso permanente que no lo
   destraban, y con `git push $c` ya no dice «en undefined». Con `--all` dice «todas las ramas, entre ellas la rama
   viva» y ofrece publicar rama por rama, en vez de `pushToLiveBranches`, que no lo destraba.
 - **El paso 2 de `planning/QA.md` nombra las entradas una sola vez** (caso 688). La lista de arriba decía «el job» y
   la de la excepción de una biblioteca, «el comando»; un worker o un CLI caían en una y no en la otra. Ahora la de
-  arriba trae las cuatro y la excepción remite a ella. Baja a cada instancia con `upgrade`.
+  arriba trae las cuatro y la excepción remite a ella. Baja con `upgrade` desde 0.126.0, y sólo a la instancia que no
+  editó su `QA.md` (caso 711).
 - **Lo que el bloqueo manda pegar en `.ops-approval` destraba también un comando con `#`** (caso 676). El archivo
   cortaba como comentario todo lo que seguía a un `#`, y la línea pegada de un comando que lo traía —un comentario al
   final, una URL, un argumento entre comillas— no coincidía y volvía a frenar. Ahora comentario es sólo la línea que

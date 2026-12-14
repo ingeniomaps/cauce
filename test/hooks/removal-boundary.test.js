@@ -90,9 +90,16 @@ test('un borrado o una escritura escondidos detrás de otro comando frenan como 
     `bash -c -o pipefail 'rm -rf ${OUT}/sub'`, `env --chdir ${OUT} rm -rf sub`,
     `bash -co pipefail 'rm -rf ${OUT}/sub'`, `bash -oc pipefail 'rm -rf ${OUT}/sub'`,
     `bash -xoc pipefail 'rm -rf ${OUT}/sub'`, `builtin eval 'rm -rf ${OUT}/sub'`,
-    `if eval 'cd ${OUT}'; then rm -rf sub; fi`]) {
+    `if eval 'cd ${OUT}'; then rm -rf sub; fi`,
+    // Caso 728: un blanco escapado antes de un `#` no abre comentario, y el borrado de después corre.
+    `ls a\\ #b; rm -rf ${OUT}/sub`, `ls a\\\t#b; rm -rf ${OUT}/sub`]) {
     refuses(command, /fuera-de-las-raices.*fuera de las raíces/s)
   }
+  refuses(`ls a\\ #b; mkdir ${OUT}/sub`, /escribe en .*fuera-de-las-raices/)
+  // Con la barra escapada, el blanco no lo está: lo que sigue es un comentario, como para bash.
+  passes(`ls a\\\\ #b; rm -rf ${OUT}/sub`)
+  // Lo mismo en la lectura por tramos (`line-continuation.test.js`).
+  refuses(`ls # c\\\n# it's\nrm -rf ${OUT}/sub\necho 'y'`, /fuera-de-las-raices.*fuera de las raíces/s)
   for (const command of [`sh -c 'echo x > ${OUT}/f'`, `bash -c 'tee ${OUT}/f'`, `eval 'cp a ${OUT}/f'`,
     `sh -c 'cd ${OUT} && echo x > f'`]) {
     refuses(command, /escribe en .*fuera-de-las-raices/)

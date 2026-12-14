@@ -50,12 +50,16 @@ function milestonesIn(text, file) {
   return milestones
 }
 
-// Un hito de `backlog/` puede declarar de qué línea es (caso 239); los de `BACKLOG.md` no son de ninguna.
+// Quienes tuvieron el hito antes de una baja, de `from:` (caso 708): una o varias claves separadas por comas.
+const previousOwners = (text) => P.frontmatter(text)('from').split(',').map((one) => one.trim()).filter(Boolean)
+
+// Un hito de `backlog/` puede declarar de qué línea es (caso 239) y de quién venía (`from`); los de `BACKLOG.md` no.
 function readBacklog(dir) {
   return backlogFiles(dir).flatMap((file) => {
     const text = P.read(path.join(dir, file))
     const line = file === 'BACKLOG.md' ? '' : P.frontmatter(text)('line')
-    return milestonesIn(P.withoutComments(text), file).map((milestone) => ({ ...milestone, line }))
+    const from = file === 'BACKLOG.md' ? [] : previousOwners(text)
+    return milestonesIn(P.withoutComments(text), file).map((milestone) => ({ ...milestone, line, from }))
   })
 }
 
@@ -104,4 +108,4 @@ function splitBacklog(text) {
   return { backlog: `${keep.join('\n').trimEnd()}\n`, files }
 }
 
-module.exports = { backlogFiles, readBacklog, splitBacklog }
+module.exports = { backlogFiles, readBacklog, splitBacklog, previousOwners }

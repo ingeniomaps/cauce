@@ -181,3 +181,38 @@ test('el plan: el nombre del archivo sale de la entrada, sin doble prefijo, y un
   const kept = plan('people/ana', { human: [{ file: 'human/c.md', text: '---\nstatus: pendiente\nfor: beto\n---\n' }] })
   assert.equal(kept.moves[0].text, '---\nstatus: pendiente\nfor: beto\n---\n')
 })
+
+// Caso 715: en las tres salidas, la vista previa, el --apply y la que ya no tiene nada que mover.
+test('migrate nombra las filas pendientes de HUMAN_ACTIONS.md que se quedan en ops, sin afirmar que no hay', () => {
+  const at = bench('715-table')
+  const table = path.join(at.planning, 'HUMAN_ACTIONS.md')
+  fs.appendFileSync(table, '| cobrar | pendiente | Ready | Abrir la cuenta del proveedor. |\n'
+    + '| cobrar | resuelta | Ready | Ya se abrió. |\n')
+  commitAll(at.one, 'una fila pendiente y una resuelta en la tabla')
+  const stays = new RegExp('^1 fila\\(s\\) pendiente\\(s\\) de HUMAN_ACTIONS\\.md quedan en ops: siguen bloqueando '
+    + 'y se resuelven ahí, por PR$', 'm')
+  const preview = migrate(at, '--to', 'people/ana')
+  assert.equal(preview.status, 0, said(preview))
+  assert.match(preview.stdout, stays, 'la vista previa')
+  const applied = migrate(at, '--to', 'people/ana', '--apply')
+  assert.equal(applied.status, 0, said(applied))
+  assert.match(applied.stdout, stays, 'el --apply')
+  commitAll(at.one, 'migrado')
+  const after = migrate(at, '--to', 'people/ana')
+  assert.equal(after.status, 0, said(after))
+  assert.match(after.stdout, stays, 'sin nada que mover')
+  assert.doesNotMatch(after.stdout, /ni acciones humanas pendientes/, 'no afirma lo que no miró')
+  assert.match(fs.readFileSync(table, 'utf8'), /\| cobrar \| pendiente \| Ready \| Abrir la cuenta/,
+    'la fila no se mueve')
+})
+
+// Revisión del 715: una fila con un estado fuera del vocabulario también bloquea (`pendingHumanActions`), y se cuenta.
+test('migrate cuenta también la fila de HUMAN_ACTIONS.md con un estado fuera del vocabulario', () => {
+  const at = bench('715-table-unknown')
+  fs.appendFileSync(path.join(at.planning, 'HUMAN_ACTIONS.md'), '| cobrar | pendiente | Ready | Abrir la cuenta. |\n'
+    + '| pagar | en espera | Ready | Firmar el contrato. |\n| cerrar | resuelta | Ready | Ya se cerró. |\n')
+  commitAll(at.one, 'tres filas en la tabla')
+  const preview = migrate(at, '--to', 'people/ana')
+  assert.equal(preview.status, 0, said(preview))
+  assert.match(preview.stdout, /^2 fila\(s\) pendiente\(s\) de HUMAN_ACTIONS\.md quedan en ops/m, preview.stdout)
+})
