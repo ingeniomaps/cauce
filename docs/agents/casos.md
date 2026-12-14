@@ -69,8 +69,8 @@ actual sobre el mismo caso, incluido el rojo previo.
 
 **Cerrar es un acto con su propio contraste, no la consecuencia de que el código esté listo.** Un caso
 enumera qué haría falta —y no sólo en «Fix propuesto»: contra qué se recorre lo dice el README de esa
-carpeta—, y lo que de eso no es código no se tacha solo. Por qué se pierde lo dice R15, en el párrafo de
-la enumeración que escribió la propia unidad de trabajo; acá está sólo qué hacer.
+carpeta—, y lo que de eso no es código no se tacha solo. Por qué se pierde lo dice R30 (`closing.md`); acá está sólo
+qué hacer.
 
 Un caso resuelto lleva una sección `## Cierre` que recorre su propia enumeración, **ítem por ítem**, con
 qué pasó con cada uno. Los cuatro destinos posibles son: se hizo; se hizo distinto, con la razón; se

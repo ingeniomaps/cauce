@@ -12,6 +12,8 @@
 - `system/proof.md` — R29: cómo se ve que una prueba cuida lo que nombra y cómo se prueba una quita.
   Declara `aplica:`, así que el bloque la nombra y no la carga: se lee al escribir o revisar una aceptación,
   una prueba, o un cambio que quita o reemplaza algo (caso 440).
+- `system/closing.md` — R30: el recorrido del cierre y las marcas que derivan trabajo. Como `proof.md`,
+  se nombra con su `aplica:` y se lee al cerrar; lo que no admite excepción lo carga R15 (caso 731).
 - `system/conduct.md` — R12..R15, R19, R23, R24: trato con sistemas externos, lo que llega de ellos, lo
   que se afirma del propio código, lo que se destruye, y la obligación de entregar al negarse.
 

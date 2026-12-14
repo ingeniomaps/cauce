@@ -32,6 +32,7 @@ test('las reglas vigentes son las propias y las del sistema que el proyecto no s
   fs.mkdirSync(path.join(target, 'planning', 'rules', 'borradores'))
   fs.writeFileSync(path.join(target, 'planning', 'rules', 'borradores', 'x.md'), '# x\n')
   assert.deepEqual(O.effectiveRules(target), [
+    'planning/rules/system/closing.md',
     'planning/rules/system/commits.md',
     'planning/rules/system/conduct.md',
     'planning/rules/system/process.md',
@@ -225,7 +226,8 @@ test('install declara lo que el bloque de reglas va a pesar en cada agente', () 
   // dónde se frena lo que se escribe por MCP (caso 541), y 48,0 al decir en R15 que lo devuelto nombra su unidad, en
   // R16 que un informe se escribe al volver (caso 562) y en R10 que lo cuidado se intenta antes de preguntar (caso
   // 563), y 49,7 al decir en R14 que el estado de lo que corre no se afirma leyendo código, en R24 qué ancla aguanta y
-  // en R18 de dónde sale el doble de un sistema externo (caso 662)— y la ventana se deja
+  // en R18 de dónde sale el doble de un sistema externo (caso 662), y 48,2 al nombrar en vez de cargar cómo se
+  // recorre al cerrar lo que la unidad enumeró, R30 (caso 731)— y la ventana se deja
   // angosta a propósito: que esta prueba falle en cada edición de una regla **es** la función, y es lo único que
   // obliga a medir lo que cada agente paga antes de moverla.
   //
@@ -233,7 +235,7 @@ test('install declara lo que el bloque de reglas va a pesar en cada agente', () 
   // creada no puede cruzar el umbral por más que nuestro piso crezca. Antes era una consecuencia
   // aritmética que había que recalcular; ahora es una invariante y por eso se asercia.
   assert.match(output.stdout,
-    /claude: el bloque de reglas carga 5 archivo\(s\), 49\.\d KB en cada agente \(0\.0 KB propias\)/,
+    /claude: el bloque de reglas carga 5 archivo\(s\), 48\.\d KB en cada agente \(0\.0 KB propias\)/,
     'declara cuántas, cuánto pesan y cuánto de eso puso el proyecto')
 })
 
@@ -289,11 +291,33 @@ test('R9 carga las exigencias de R29 que no admiten excepción', () => {
 test('R29 se nombra en el bloque y no se carga, y R9 la señala', () => {
   const { target } = installedProject('cauce-rules-r29-')
   const { named, loaded } = R.split(target)
-  assert.deepEqual(named.map((one) => one.file), ['planning/rules/system/proof.md'])
-  assert.match(named[0].surface, /al escribir o revisar una aceptación, una prueba/)
+  const proof = named.find((one) => one.file === 'planning/rules/system/proof.md')
+  assert.ok(proof, 'no se nombra')
+  assert.match(proof.surface, /al escribir o revisar una aceptación, una prueba/)
   assert.ok(!loaded.includes('planning/rules/system/proof.md'), 'la carga en cada agente')
   assert.match(read(path.join(target, 'planning', 'rules', 'system', 'commits.md')),
     /viven\s+en\s+R29\s+\(`proof\.md`\)/)
+})
+
+// Cómo se recorre al cerrar lo que la unidad enumeró se lee al cerrar, no en cada arranque (caso 731). Lo que no
+// admite excepción sigue cargado en R15, por la misma razón que R9 carga lo de R29.
+test('R30 se nombra en el bloque y no se carga, y R15 carga lo que no admite excepción', () => {
+  const { target } = installedProject('cauce-rules-r30-')
+  const { named, loaded } = R.split(target)
+  const closing = named.find((one) => one.file === 'planning/rules/system/closing.md')
+  assert.ok(closing, 'no se nombra')
+  assert.match(closing.surface, /al cerrar una unidad de trabajo/)
+  assert.ok(!loaded.includes('planning/rules/system/closing.md'), 'la carga en cada agente')
+
+  const text = loaded.map((file) => read(path.join(target, file))).join('\n')
+  assert.match(text, /no\s+se\s+cierra\s+sin\s+recorrer\s+lo\s+que\s+ella\s+misma\s+enumeró/,
+    'no se carga: una unidad no se cierra sin recorrer su enumeración')
+  assert.match(text, /lo\s+que\s+se\s+manda\s+a\s+otra\s+parte\s+nombra\s+la\s+unidad\s+que\s+lo\s+lleva/,
+    'no se carga: lo mandado a otra parte nombra su unidad')
+  assert.match(text, /viven\s+en\s+R30\s+\(`closing\.md`\)/, 'R15 no dice dónde está R30')
+  // La mitad de ausencia: el porqué largo ya no viaja en el arranque.
+  assert.doesNotMatch(text, /Una\s+línea\s+del\s+tipo\s+«vale\s+la\s+pena\s+mirar\s+si…»\s+es\s+una\s+dimensión/,
+    'el recorrido sigue en una regla que se carga')
 })
 
 test('check avisa cuando el bloque se pasa del umbral, y calla en una instancia limpia', () => {

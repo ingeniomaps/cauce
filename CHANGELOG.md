@@ -49,6 +49,17 @@ diseño — eso vive en el commit y en el código.
   Un efecto que se ve: `ANTHROPIC_API_KEY` y `CLAUDE_CODE_OAUTH_TOKEN` ya no están en `AGENTS.md`, así que si un
   servicio tuyo declara una de ésas y ningún documento tuyo la nombra, el aviso de credenciales huérfanas ahora la
   lista. Antes la callaba un texto del toolkit.
+- **R15 pesa 1,6 KB menos en cada agente** (caso 731). Cómo se recorre, al cerrar una tarea o un caso, lo que la
+  propia unidad enumeró pasó a R30, en `planning/rules/system/closing.md`, que declara `aplica:`: el bloque de reglas
+  la nombra y no la carga, y se lee al cerrar o al mandar algo de una unidad a otra. R15 sigue cargando lo que no
+  admite excepción: una unidad no se cierra sin recorrer su enumeración, y lo que se manda a otra parte nombra la
+  unidad que lo lleva. El bloque baja de 49,8 a 48,2 KB. Lo reemplaza `upgrade`, y el próximo `automation install`
+  reescribe el bloque con la regla nueva; hasta entonces `check` y `doctor` avisan que el bloque no es el vigente.
+  **Al actualizar**: si sobrescribiste `conduct.md`, tu copia todavía trae R15 entera y R30 repite su segunda mitad;
+  sacala de ahí o sobrescribí también `closing.md`. Se midió con seis sesiones reales y un «cerrá el issue» con un
+  «vale la pena mirar si…» pendiente. Con R15 entera, dos de tres cerraron dejándolo «para un issue aparte» sin
+  escribirlo, y una preguntó. Con R30 nombrada, las tres abrieron `closing.md`: una cerró con el issue nuevo escrito
+  y dos preguntaron. Son tres sesiones por grupo: es un indicio, no un efecto medido.
 
 ### Corregido
 
