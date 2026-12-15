@@ -63,6 +63,10 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **La salida del CLI y de los guards llega entera por un pipe en macOS.** Ahí node escribe asíncrono a un pipe, y
+  el CLI termina con `process.exit`: quien leía `ops check` desde otro programa, más lento de lo que se escribía,
+  perdía las líneas `✗` del final y el resumen, y podía dar por bueno un `check` con errores. No hay nada que hacer
+  en la instancia: el arreglo llega con el `npm ci` del upgrade.
 - **En macOS, escribir en el scratchpad de la sesión de Claude Code ya no se frena** (caso 732). Claude Code lo pone
   bajo `/private/tmp/claude-<uid>/…` —medido en la entrada de un hook con 2.1.337—, y los guards de límites lo
   reconocían comparando el texto de la ruta contra `os.tmpdir()` y `/tmp`. En macOS no colgaba de ninguna de las dos,
@@ -221,15 +225,6 @@ diseño — eso vive en el commit y en el código.
   archivo, que el `paste` de macOS rechaza; ahora lleva `-`, que funciona igual en GNU. En GitHub Actions corre en
   Linux y no cambia nada: lo nota quien prueba el workflow en una Mac. No hace falta hacer nada; el próximo `upgrade`
   lo trae.
-
-## [0.125.2] - 2026-12-12
-
-### Corregido
-
-- **La salida del CLI y de los guards llega entera por un pipe en macOS.** Ahí node escribe asíncrono a un pipe, y
-  el CLI termina con `process.exit`: quien leía `ops check` desde otro programa, más lento de lo que se escribía,
-  perdía las líneas `✗` del final y el resumen, y podía dar por bueno un `check` con errores. No hay nada que hacer
-  en la instancia: el arreglo llega con el `npm ci` del upgrade.
 
 ## [0.125.1] - 2026-12-11
 
