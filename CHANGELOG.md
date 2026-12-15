@@ -27,6 +27,14 @@ diseño — eso vive en el commit y en el código.
 
 ### Cambiado
 
+- **Con varias líneas de trabajo, el fin de turno de cada sesión frena sólo por lo de su línea** (caso 730). Un
+  cierre en dos commits deja a la vista de todas las sesiones un estado a medias —la épica con todo hecho y todavía
+  `active`, la tarea nueva sin su historia—, y hasta acá `planning-drift` frenaba a todas, también a la principal, por
+  algo que sólo la sesión de esa línea puede arreglar. Ahora lo de otra línea frena sólo a la sesión de esa línea, y
+  la principal frena por lo que no es de ninguna. De qué línea es cada cosa lo dicen el `line:` del hito y la sección
+  `## Hitos` de la épica; lo que no dice de quién es, o nombra una línea que no está declarada, frena a todas. `check`
+  corrido a mano o en CI juzga todo como antes. Sin líneas no cambia nada.
+
 - **`automatization/AGENTS.md` habla de lo que tu instancia tiene** (caso 703). Era una copia recortada del que usa
   Cauce para mantener sus runners: describía `runners/`, `workflows/` y `shared/`, que tu `automatization/` no recibe
   —viajan con el paquete—, explicaba cómo agregar un runner, y mandaba a correr pruebas que no existen. Ahora dice
