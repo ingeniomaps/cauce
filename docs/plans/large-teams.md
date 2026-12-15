@@ -1,9 +1,12 @@
 # Plan — el árbol de tareas compartido
 
-Estado: **en construcción** (propuesto el 2026-11-23). Hecha la fase 0, construidas las tandas 1a y 1b, y completa la
-1c el 2026-12-01 con los casos 618, 619 y 624; sigue la fase 2, los guards. Cada fase de «Qué construir» entra como
-casos propios en `docs/issues/` cuando se tome; el paso 1 de cada caso —reproducir contra el fuente— es donde se
-encuentran las interacciones con el motor que este documento no alcance a ver.
+Estado: **construido** (propuesto el 2026-11-23). Hechas las fases 0 a 5: la fase 1 el 2026-12-01 (la tanda 1c con los
+casos 618, 619 y 624), las fases 2 y 3 el 2026-12-03, y la 4 el 2026-12-04 con el caso 638. Entró a `main` con el PR
+#1082 el 2026-12-05 y salió en 0.125.0; los casos 730 a 739 repartieron por línea el `check` de cada sesión y sumaron el
+sync al fin de turno de Codex, para 0.126.0. Queda lo que no se construye todavía, cada cosa con su condición: `ops
+tasks move`, `repoint` y `leave`, cuando una instancia los pida (fase 4, punto 18), y el piloto con un equipo real, que
+es donde se mide lo que el banco no puede, como la tasa de `urgent` (sección 2). Cada punto de «Qué construir» cita los
+casos que lo construyeron; el detalle de lo que el modo hace vive en la guía, `template/planning/delivery/tasks.md`.
 
 Está escrito en el modelo de Cauce: hitos (`backlog/<hito>.md`), tareas con slug, `(depende: slug)`, `claims/<hito>.md`,
 `done/<slug>.md`, las secciones de inbox y `human/`. Los nombres nuevos van en inglés porque los lee el código
