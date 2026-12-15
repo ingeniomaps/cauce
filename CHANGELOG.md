@@ -38,7 +38,10 @@ diseño — eso vive en el commit y en el código.
 - **El cierre de `autobuild` en una línea juzga sólo lo de su línea** (caso 734). Corría `check` sobre todo el
   planning, así que lo que otra línea tenía a medias lo ponía en rojo y lanzaba la reparación del cierre, que podía
   tocar la épica de la otra línea o dejar una acción humana por algo que no era de esta corrida. Ahora el cierre corre
-  `check --by-line` con la línea de la corrida, como el fin de turno desde el caso 730: lo ajeno llega como aviso.
+  `check --by-line` con la línea de la corrida, como el fin de turno desde el caso 730: lo ajeno llega como aviso. Las
+  instrucciones que lee el modelo para cerrar una tarea —el paso 6 de «Definición de terminado» en `AGENTS.md`, el
+  paso 14 de `planning/PROTOCOL.md` y el `AGENTS.md` de Codex— piden lo mismo: `check planning --by-line`, con
+  `--line` en una sesión de línea. Llegan con el próximo `upgrade`, y el de Codex con `automation install`.
 
 - **`automatization/AGENTS.md` habla de lo que tu instancia tiene** (caso 703). Era una copia recortada del que usa
   Cauce para mantener sus runners: describía `runners/`, `workflows/` y `shared/`, que tu `automatization/` no recibe
@@ -75,6 +78,13 @@ diseño — eso vive en el commit y en el código.
   y dos preguntaron. Son tres sesiones por grupo: es un indicio, no un efecto medido.
 
 ### Corregido
+
+- **La corrida principal de `autobuild` en un `sidecar` ya no se corta al entrar en Review** (caso 735). Los pasos que
+  listan lo que hay sin commitear y lo que la tarea cambió, y el del commit, pedían «el repositorio git dueño de
+  <servicio>» sin decir dónde está; el agente arranca en `ops/`, y en un sidecar el producto está al lado: lo buscó en
+  `ops/<servicio>`, no lo encontró y la corrida paró con el trabajo sin commitear. Ahora esos pedidos, y los de las demás
+  fases que miran el trabajo, nombran la raíz que declara `workspaceRoots`. Las corridas de una línea ya la recibían,
+  con la ruta de su árbol.
 
 - **En macOS, escribir en el scratchpad de la sesión de Claude Code ya no se frena** (caso 732). Claude Code lo pone
   bajo `/private/tmp/claude-<uid>/…` —medido en la entrada de un hook con 2.1.337—, y los guards de límites lo

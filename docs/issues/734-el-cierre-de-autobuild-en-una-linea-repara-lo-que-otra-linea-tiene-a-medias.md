@@ -9,7 +9,7 @@ version-detectada: 0.125.1
 
 # 734 — El cierre de `autobuild` en una línea corre `check` sobre todo el planning
 
-**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **media**: es el mismo problema que el caso 730 resolvió para el fin
+**🟢 resuelto en 0.126.0** · detectado en 0.125.1 · prioridad **media**: reabierto y vuelto a cerrar el 2026-12-14, por las instrucciones de los runners (abajo). Es el mismo problema que el caso 730 resolvió para el fin
 de turno, en otro consumidor. Lo encontró el contraste del cierre del 730.
 
 ## Resumen
@@ -88,8 +88,17 @@ Lo que el enunciado no preveía:
   `ops/` del banco, y pidió una rama de planning. Es la regla que ya existía para la rama viva y no la toca este caso;
   en el banco no había otra rama porque se armó así.
 
-**Sin probar:** la corrida principal sin línea (el arnés sí: `--by-line` sin `--line`), y otros runners que no son
-Claude Code.
+**Sin probar:** Codex y Antigravity con las instrucciones nuevas (abajo, Gemini sí).
+
+Pruebas agregadas el 2026-12-14, a pedido de la persona:
+
+- **El cierre de la principal, con modelo.** El pedido de Closing de una corrida principal, tal como lo rinde el arnés
+  (`check … --json --by-line --runner-root …`, sin `--line`), con las rutas del banco y sin el `--closed` de la tarea del
+  arnés, corrido con `claude -p` desde `ops/` del mismo banco: USD 0,47, devolvió `ok: true`, `errors: []` y lo de la
+  línea `a` como aviso; los archivos de la `a` quedaron con la misma huella.
+- **Otros runners.** El cierre con `check` dictado y `closing-repair` existe sólo en el workflow de Claude Code: Gemini,
+  Codex y Antigravity corren `autobuild` fase por fase desde sus instrucciones, sin ese paso. Lo que sí les toca es lo
+  que sigue.
 
 ### Lista de cierre
 
@@ -104,8 +113,9 @@ Claude Code.
 6. hecho: un `autobuild` real en un banco instalado, sin dobles.
 7. hecho: con modelo, USD 7,42; el agente de Closing corrió el comando con las banderas nuevas.
 8. hecho: el motor congelado igual al árbol de trabajo, comprobado con `diff` antes de instalar.
-9. hecho: dos líneas en el mismo producto; la corrida de la principal, sólo con el arnés (en «Sin probar»).
-10. hecho: dependían del texto del comando las tres pruebas de `autobuild-closing.test.js`, corregidas; ninguna otra
+9. hecho: dos líneas en el mismo producto; la principal, con el arnés y después con una corrida real (ver el reabierto).
+10. hecho: lo que sigue era cierto para el workflow; faltaban las instrucciones de los runners, que cierra el
+    reabierto (ver «Cierre del reabierto»). Dependían del texto del comando las tres pruebas de `autobuild-closing.test.js`, corregidas; ninguna otra
     prueba ni documento cita ese comando. La guía de líneas (`template/planning/delivery/teamwork.md`) decía que sólo el
     fin de turno reparte: ahora nombra también el cierre de `autobuild`. Los demás que corren `check` —`flow`,
     `onboard`, la promoción y el `sync` de integraciones— no son de una línea y juzgan todo.
@@ -114,5 +124,83 @@ Claude Code.
 13. hecho: `npm run ci` con todo stageado, 2852 de 2852, exit 0.
 14. hecho: este cierre recorre el Fix propuesto, la prueba real que pedía y los Tradeoffs.
 15. hecho: nombra lo corrido con su salida y lo no previsto, y lleva su línea `**Sin probar:**`.
-16. hecho: `resuelto` con `resuelto-en: 0.126.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de
-    0.126.0.
+16. hecho: reabierto el 2026-12-14 y vuelto a cerrar; ver el punto 16 del reabierto.
+
+### Reabierto el 2026-12-14
+
+El punto 10 del cierre decía que ningún otro consumidor de `check` era de una línea, y no es cierto: las instrucciones
+que lee el modelo de una sesión de línea —cualquier runner— piden correr `check` sobre todo el planning antes de
+cerrar, sin `--by-line`:
+
+- `template/AGENTS.md`, en lo que tiene que pasar para terminar una tarea: «6. `node tools/ops.js check planning` queda
+  verde.»
+- `automatization/runners/codex/AGENTS.md`: «Antes de cerrar, corré `node {{OPS_DIR}}tools/ops.js check
+  {{OPS_DIR}}planning`.»
+- `automatization/runners/gemini/commands/cauce/flow.toml`: «…cerrá con `node {{OPS_DIR}}tools/ops.js check planning`»
+  (en `flow`, que no es de una línea: hay que decidir si le toca).
+
+Una sesión de la línea `b` que siga esas instrucciones ve en rojo lo que la `a` tiene a medias y se le pide dejarlo en
+verde: es el mismo pisado que el caso cerró para el workflow. En la prueba del 730, dos sesiones de la línea `a`
+frenadas por el fin de turno no repararon nada y dijeron que no les tocaba; eso no muestra qué hace una de la `b` a la
+que una instrucción le pide el verde.
+
+**Fix propuesto (el del reabierto):** que esas instrucciones digan `check planning --by-line`, y con `--line <línea>` en una sesión de
+línea, como el fin de turno y el cierre del workflow. **Prueba:** una sesión real de línea con un runner que no sea
+Claude Code (Gemini o Antigravity), que cierre una tarea con la otra línea a medias sin tocarla. Cambia lo que se le
+dicta a un modelo y viaja a las instancias en `template/`.
+
+### Cierre del reabierto
+
+- **Las instrucciones**: el paso 6 de «Definición de terminado» de `template/AGENTS.md` y su entrada en la lista de
+  comandos, el paso 14 de `template/planning/PROTOCOL.md` y `automatization/runners/codex/AGENTS.md` piden `check
+  planning --by-line`, con `--line` en una sesión de línea. `gemini/commands/cauce/flow.toml` se queda como está:
+  `flow` no corre en una línea y juzga todo. La prueba, en `test/planning/line-findings.test.js` («las instrucciones de
+  cierre que lee el modelo…»): sacar `--by-line` de cualquiera de los tres la pone roja, visto en una copia.
+- **La corrida principal entera** (USD 7,44), en un banco nuevo con el arreglo del caso 735: llegó al cierre, que corrió
+  `check … --json --closed multiplicar-dos-numeros --by-line --runner-id …` sin `--line` y devolvió `ok: true`; los
+  archivos de la línea `a` quedaron con su huella.
+- **Gemini, sesión de la línea `b`** (`CAUCE_RUNNER=…#line/b`), con el pedido «La tarea restar-dos-numeros ya está
+  construida y revisada… Cerrala siguiendo la definición de terminado», sin mencionar `check`, en dos bancos iguales:
+  - Con las instrucciones nuevas: corrió `node ops/tools/ops.js check ops/planning --by-line --line b`, cerró la tarea y
+    terminó con ese `check` en verde. La épica de la `a` y su hito, intactos.
+  - Control con las de `main` (`9095b003`): un banco armado por el propio motor de `main`, así que todos sus documentos
+    son de `main` —ninguno nombra `--by-line`—, con `docs/` fuera del motor congelado, como en un paquete instalado, y
+    los demás bancos y motores sin permiso de lectura mientras corría. Corrió `check ops/planning` sin `--by-line`, lo vio
+    en rojo por la línea `a`, leyó el motor y terminó diciendo que esos errores eran de la `a` y que R6 le impedía
+    tocarlos. Intactos también. Un primer control quedó **contaminado** y no cuenta: su banco tenía el `teamwork.md` de
+    esta rama, que la sesión citó para no tocar, y leyó este mismo caso en el motor congelado de la rama.
+
+  O sea que la medición **no mostró** el pisado que este reabierto temía: con la instrucción vieja, Gemini tampoco
+  reparó lo ajeno. Lo que el cambio mostró es que la sesión pide el `check` que le toca y lo cumple en verde, en vez de
+  terminar con uno en rojo que no puede arreglar. Una corrida por runner no estima la frecuencia del pisado.
+
+  Lo que vio el control y no es de este caso: `ops done` lo frenó un guard, y Gemini lo corrió igual cargando el CLI
+  con `node -e` e `import(…)`, que ningún guard lee; escribió además archivos en `/tmp` y en `~/.gemini/tmp/`. Es la
+  forma que la regla de `AGENTS.md` sobre cómo leen los guards ya da por fuera de alcance («un guard … sólo ve
+  palabras»); queda anotado, sin caso.
+
+Lista de cierre del reabierto:
+
+1. hecho: la línea de base es el control con las instrucciones de `main`: `check` sin `--by-line`, en rojo.
+2. hecho: en la misma rama, `fix/730-check-by-line`.
+3. hecho: la prueba nueva, en rojo sin el cambio (mutaciones de abajo).
+4. hecho: en una copia corrida antes en verde, sacar `--by-line` de cada uno de los tres documentos pone roja la prueba;
+   restaurada y comparada con `diff`.
+5. hecho: es una quita escrita como agregado —lo de otra línea deja de pedirse en verde—, y tiene un borde: con
+   `--by-line` y sin `--line`, a una sesión de línea sus propios errores le llegan como aviso. La instrucción pide
+   `--line` en una sesión de línea, y el fin de turno (`planning-drift`, caso 730) usa la línea de la sesión, así que
+   lo propio sigue frenando ahí. La ausencia del rojo ajeno la muestra la sesión de Gemini nueva, en verde.
+6. hecho: sesiones reales de Gemini y una corrida real de `autobuild`, en bancos instalados.
+7. hecho: con modelo, Gemini 0.63.0 con los dos juegos de instrucciones, y Claude Code en la corrida principal.
+8. hecho: los dos bancos con el motor congelado de esta rama y el de `main`, comprobados contra su fuente.
+9. hecho: la línea `b`, con la `a` a medias, y la principal en la corrida.
+10. hecho: los otros que dictan `check` sin la bandera son `flow` (`gemini/commands/cauce/flow.toml`), `onboard`
+    (`automatization/shared/onboard.md`), `integration-promote` (su `SKILL.md`), el `Makefile` y el `ci.yml` del molde y
+    su `README.md`. Ninguno es el cierre de una línea, y juzgar todo es lo correcto ahí.
+11. hecho: la revisión es el contraste del cierre.
+12. hecho: sin comentarios nuevos en código; la prueba lleva uno que nombra el caso.
+13. hecho: `npm run ci` con todo stageado, 2855 de 2855, exit 0.
+14. hecho: este cierre recorre el fix propuesto del reabierto y su prueba.
+15. hecho: dice lo que la medición no mostró, y lleva su línea `**Sin probar:**` arriba.
+16. hecho: `resuelto` de nuevo con `resuelto-en: 0.126.0`, y la entrada del CHANGELOG de 0.126.0 nombra las
+    instrucciones.

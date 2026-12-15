@@ -170,9 +170,22 @@ Queda anotado, sin peso para un caso propio:
 - En modo de tareas, lo propio del árbol lo juzga `tree-check.js` por persona y no por línea: dos líneas de la misma
   persona en el árbol se siguen frenando entre sí por lo del árbol. Lo de `planning/` de ops sí se reparte.
 
-**Sin probar:** el guard corrió por los shims de Claude Code con la entrada que manda ese runner, no dentro de una
-sesión real; con Codex, Gemini y Antigravity no se corrió, aunque los tres llaman al mismo `planning-drift` con el mismo
-`session_id`.
+**Sin probar:** Codex, que en esta máquina no se corre salvo pedido expreso y la última vez respondió 401 por falta de
+`codex login`; llama al mismo `guard-planning-drift.sh` en su `Stop`.
+
+Pruebas agregadas el 2026-12-14, a pedido de la persona, en sesiones reales sobre el banco `/var/tmp/cauce-run-734`
+(dos líneas; la épica 001 de la `a` a medio cerrar), con el motor de esta rama instalado:
+
+- **Claude Code**, `claude -p` con `--debug hooks` (USD 1,22 las cuatro): la principal y la `b` por `CAUCE_RUNNER`
+  terminan con `Hooks: Stop [… guard-planning-drift.sh] finished with status 0`; la `a` por `CAUCE_RUNNER`, con status 2
+  y después 0 —frena una vez por sesión—, y la `a` anotada por el pedido `/autobuild a` (con `Workflow` deshabilitado,
+  para que no corra) igual, con `{"root":"/var/tmp/cauce-run-734/ops","line":"a"}` en su registro. Las dos de la `a`
+  contestaron que los errores no eran de su sesión y no tocaron nada.
+- **Gemini CLI 0.63.0**, `gemini -p`: la `a` frena en `AfterAgent` con los dos `✗`; la principal y la `b` pasan, y que el
+  hook corrió en esas dos lo dice una envoltura de medición puesta en el banco, que anotó `exit=0` para cada sesión.
+- **Antigravity 1.5.29**, `agy -p`: su `Stop` corre el motor en proceso desde `hook.js`. Con un registro agregado ahí
+  en el banco, la principal y la `b` pasan sin avisos; la `a` dejó la marca de freno de su sesión y contestó dos
+  veces, que es el freno seguido del segundo fin de turno.
 
 ### Lista de cierre
 
