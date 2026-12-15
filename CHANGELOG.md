@@ -204,7 +204,7 @@ diseño — eso vive en el commit y en el código.
   `CLAIM` de `context --line` y el mensaje de una rama que no está en origin decían `ops done … --reviewer` sin
   `--line`. Seguida tal cual, `done` cerraba la tarea con el runner principal y dejaba el WIP de la línea en `phase:
   Review` y el árbol de la revisión sin retirar. Ahora dicen `ops done <planning> <tarea> --fields <archivo> --line
-  <línea> --reviewer`, y `ops help` lista `--line` en `review-take`.
+  <línea> --reviewer`, y la ayuda de `ops` lista `--line` en `review-take`.
 
 - **Sin red, `context` dice que una `urgent` no salió** (caso 712). El sync despegado que no integraba antes de la hora
   de cierre no dejaba nada anotado, y la línea `SYNC` que promete la guía no salía: quien había escrito la acción no

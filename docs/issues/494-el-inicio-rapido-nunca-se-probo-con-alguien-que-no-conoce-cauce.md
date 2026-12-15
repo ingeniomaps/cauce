@@ -229,3 +229,29 @@ Contrastado contra su `.jsonl` y contra el paquete:
   <tarball> cauce init`; `--install` iría al registro, así que instaló el motor con `npm install <tarball>` y quedó un
   `file:` en `ops/package.json`; las preguntas de `init` y de `onboard`, y la tarea, las eligió la sesión porque el
   pedido era de punta a punta.
+
+## Corrida del 2026-12-15, antes de 0.126.0
+
+Repetida por la regla de `AGENTS.md`: 0.126.0 toca el README, el párrafo de `planning/QA.md` en `upgrade`. Se usó el
+paquete de la rama `release/0.126.0` (`62948ee4`), empaquetado con `npm pack` desde un `git archive`, en
+`/var/tmp/ciego-126`, un proyecto Node de dos archivos con git. El pedido nombró la ruta del tarball. La consulta de
+control con `--setting-sources project,local --strict-mcp-config` contestó «NO». USD 1,79, 27 turnos, 2,4 minutos.
+Instaló en `ops/`, corrió `/onboard` como workflow y llevó «rechazar una nota vacía» de punta a punta, todo en verde:
+la prueba en rojo (6 de 7), el arreglo, la mutación en rojo, QA por `require`, el commit en rama, `ops done` y `check`.
+El informe quedó en `/tmp/INFORME-CIEGO-126.md`, con 16 puntos.
+
+Contrastado contra su `.jsonl` y contra el paquete:
+- **Nada nuevo de 0.126.0.** Ningún punto sale de un cambio de esta versión.
+- **Bloqueos del diseño de la prueba, repetidos:**
+  - el commit de la instalación lo frenó la gobernanza, y la sesión no se aprobó a sí misma;
+  - no intentó `/autobuild`: lo descartó por el aviso de `install` de que los subagentes llegan en una sesión nueva;
+  - el tarball, con `file:` en `ops/package.json` e `--no-install`.
+- **Artefacto de esta corrida:** `/onboard` como skill pidió `Skill(onboard)` porque `--allowedTools` no lo incluía.
+  Lo corrió como workflow.
+- **Menores, repetidos:**
+  - `ops promote` no está en el README ni en `PROTOCOL.md` del paquete;
+  - la sintaxis de los campos de `ops done` se aprende del error;
+  - las `unlistedQuestions` de `/onboard` no dicen qué hacer con ellas;
+  - `check` sigue avisando de una acción humana resuelta mientras su commit no existe.
+- **Guards, como en las corridas anteriores:** frenaron `git add -A`, stagear y commitear en un mismo comando, y la
+  firma de IA. Los tres dijeron la salida y la sesión la tomó a la primera.
