@@ -56,7 +56,8 @@ test('cada adaptador instala el disparo en sus eventos, y el comando instalado l
       Stop: 'turn-end' } },
     gemini: { file: '.gemini/settings.json', at: (one) => one.hooks, events: { SessionEnd: 'session-end',
       AfterAgent: 'turn-end' } },
-    codex: { file: '.codex/hooks.json', at: (one) => one.hooks, events: { SessionEnd: 'session-end' } },
+    codex: { file: '.codex/hooks.json', at: (one) => one.hooks, events: { SessionEnd: 'session-end',
+      Stop: 'turn-end' } },
   }
   for (const [runner, { file, at: hooksOf, events }] of Object.entries(expected)) {
     const installed = run(['automation', 'install', at.one, runner], workspace, env)

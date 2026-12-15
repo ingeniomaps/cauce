@@ -379,7 +379,8 @@ test('el adaptador de Codex usa la ruta y los nombres de herramienta que Codex l
   assert.deepEqual(matchers, ['Bash', 'apply_patch|Edit|Write'])
   // El drift va en `Stop`, y `SessionEnd` no se mueve: el porqué está en el README del adaptador (caso 737).
   const commands = (event) => config.hooks[event].flatMap((group) => group.hooks.map((hook) => hook.command))
-  assert.deepEqual(commands('Stop'), ['{{OPS_ROOT}}/automatization/hooks/guard-planning-drift.sh'])
+  assert.deepEqual(commands('Stop'), ['{{OPS_ROOT}}/automatization/hooks/guard-planning-drift.sh',
+    '{{OPS_ROOT}}/automatization/hooks/tasks-sync.sh turn-end'])
   assert.deepEqual(commands('SessionEnd'), ['{{OPS_ROOT}}/automatization/hooks/guard-planning-drift.sh',
     '{{OPS_ROOT}}/automatization/hooks/tasks-sync.sh session-end'])
   // Y el comando va anclado: Codex corre el hook con el cwd de la sesión, así que una ruta relativa

@@ -91,12 +91,12 @@ test('doctor da error con los hooks de Codex sin confiar, y calla cuando están 
 
   const untrusted = runCli(['automation', 'doctor', target, 'codex'])
   assert.notEqual(untrusted.status, 0)
-  assert.match(`${untrusted.stdout}${untrusted.stderr}`, /6 hook\(s\) de .*hooks\.json sin confiar en .*config\.toml/)
+  assert.match(`${untrusted.stdout}${untrusted.stderr}`, /7 hook\(s\) de .*hooks\.json sin confiar en .*config\.toml/)
 
-  // Confiados los seis como los anota Codex —una entrada por hook, con su evento en snake_case—, calla. Con uno
+  // Confiados los siete como los anota Codex —una entrada por hook, con su evento en snake_case—, calla. Con uno
   // de menos, lo cuenta.
-  const keys = ['pre_tool_use:0:0', 'pre_tool_use:1:0', 'user_prompt_submit:0:0', 'stop:0:0', 'session_end:0:0',
-    'session_end:0:1']
+  const keys = ['pre_tool_use:0:0', 'pre_tool_use:1:0', 'user_prompt_submit:0:0', 'stop:0:0', 'stop:0:1',
+    'session_end:0:0', 'session_end:0:1']
   const entry = (key) => `[hooks.state."${hooks}:${key}"]\ntrusted_hash = "sha256:x"\n`
   const project = `[projects."${workspace}"]\ntrust_level = "trusted"\n`
   fs.writeFileSync(path.join(codexHome, 'config.toml'), keys.map(entry).join('\n'))
