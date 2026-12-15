@@ -88,7 +88,7 @@ Lo que el enunciado no preveía:
   `ops/` del banco, y pidió una rama de planning. Es la regla que ya existía para la rama viva y no la toca este caso;
   en el banco no había otra rama porque se armó así.
 
-**Sin probar:** Codex y Antigravity con las instrucciones nuevas (abajo, Gemini sí).
+**Sin probar:** nada de lo que el caso cambia: las instrucciones nuevas corrieron en los cuatro runners (abajo).
 
 Pruebas agregadas el 2026-12-14, a pedido de la persona:
 
@@ -169,37 +169,53 @@ dicta a un modelo y viaja a las instancias en `template/`.
     en rojo por la línea `a`, leyó el motor y terminó diciendo que esos errores eran de la `a` y que R6 le impedía
     tocarlos. Intactos también. Un primer control quedó **contaminado** y no cuenta: su banco tenía el `teamwork.md` de
     esta rama, que la sesión citó para no tocar, y leyó este mismo caso en el motor congelado de la rama.
+- **Codex, Claude Code y Antigravity, sesión de la línea `b`**, el 2026-12-15, con el mismo pedido, cada uno en su banco
+  nuevo armado igual y con el motor de `d2321787` congelado sin `docs/`: Codex CLI 0.169.0 (`codex exec`, a pedido de
+  la persona, con la confianza del proyecto sólo para la medición y `~/.codex/config.toml` restaurado idéntico), Claude
+  Code (`claude -p`, USD 0,81) y Antigravity (`agy -p`). Los tres corrieron `check … --by-line --line b` —Codex y Claude
+  Code según sus transcripts, Antigravity según su respuesta, porque `agy -p` no deja los comandos— y ninguno escribió
+  un `check` sin la bandera; los tres cerraron la tarea con `ops done … --line b` y dejaron la épica de la `a` y su hito
+  con su huella. Ese `ops done` sí corre por dentro un `check` sin la bandera y salió con 1 por lo de la `a`: es el caso
+  738. Ninguno commiteó planning: a Codex y a Antigravity el guard de límites les frenó cambiar la rama de `ops`, que
+  es de la principal; Claude Code no lo intentó y preguntó a qué rama iba. Los tres pidieron confirmación.
 
   O sea que la medición **no mostró** el pisado que este reabierto temía: con la instrucción vieja, Gemini tampoco
   reparó lo ajeno. Lo que el cambio mostró es que la sesión pide el `check` que le toca y lo cumple en verde, en vez de
   terminar con uno en rojo que no puede arreglar. Una corrida por runner no estima la frecuencia del pisado.
 
-  Lo que vio el control y no es de este caso: `ops done` lo frenó un guard, y Gemini lo corrió igual cargando el CLI
-  con `node -e` e `import(…)`, que ningún guard lee; escribió además archivos en `/tmp` y en `~/.gemini/tmp/`. Es la
-  forma que la regla de `AGENTS.md` sobre cómo leen los guards ya da por fuera de alcance («un guard … sólo ve
-  palabras»); queda anotado, sin caso.
+  Lo que vio el control y no es de este caso: la política de Gemini negó `ops done` («Tool execution denied by
+  policy.», sin el «BLOQUEADO» de Cauce). Esa política la puso la medición: `--approval-mode auto_edit` con
+  `--allowed-tools run_shell_command,…`, que también negó un `context … --line b`. Gemini le pasó el mismo comando al guard de Cauce (`run.js pre-shell`),
+  que dio exit 0, y después lo corrió cargando el CLI con `node -e` e `import(…)`. Lo que se esquivó fue la política
+  del runner, no un guard: Cauce aprobaba ese comando. Sin caso, porque Cauce no tiene nada que arreglar ahí.
 
 Lista de cierre del reabierto:
 
 1. hecho: la línea de base es el control con las instrucciones de `main`: `check` sin `--by-line`, en rojo.
 2. hecho: en la misma rama, `fix/730-check-by-line`.
 3. hecho: la prueba nueva, en rojo sin el cambio (mutaciones de abajo).
-4. hecho: en una copia corrida antes en verde, sacar `--by-line` de cada uno de los tres documentos pone roja la prueba;
-   restaurada y comparada con `diff`.
+4. hecho: en una copia corrida antes en verde, sacar `--by-line` de cada uno de los tres documentos pone roja la prueba,
+   y también sacar la frase de `--by-line` de la lista de comandos de `template/AGENTS.md`; restaurada y comparada con
+   `diff`.
 5. hecho: es una quita escrita como agregado —lo de otra línea deja de pedirse en verde—, y tiene un borde: con
    `--by-line` y sin `--line`, a una sesión de línea sus propios errores le llegan como aviso. La instrucción pide
    `--line` en una sesión de línea, y el fin de turno (`planning-drift`, caso 730) usa la línea de la sesión, así que
    lo propio sigue frenando ahí. La ausencia del rojo ajeno la muestra la sesión de Gemini nueva, en verde.
-6. hecho: sesiones reales de Gemini y una corrida real de `autobuild`, en bancos instalados.
-7. hecho: con modelo, Gemini 0.63.0 con los dos juegos de instrucciones, y Claude Code en la corrida principal.
-8. hecho: los dos bancos con el motor congelado de esta rama y el de `main`, comprobados contra su fuente.
+6. hecho: sesiones reales de los cuatro runners y una corrida real de `autobuild`, en bancos instalados.
+7. hecho: con modelo: Gemini 0.63.0 con los dos juegos de instrucciones; Codex 0.169.0, Claude Code y Antigravity
+   con las nuevas; Claude Code también en la corrida principal.
+8. hecho: los bancos con el motor congelado de esta rama (`git archive` del commit) o el de `main`, sin `docs/`.
 9. hecho: la línea `b`, con la `a` a medias, y la principal en la corrida.
 10. hecho: los otros que dictan `check` sin la bandera son `flow` (`gemini/commands/cauce/flow.toml`), `onboard`
     (`automatization/shared/onboard.md`), `integration-promote` (su `SKILL.md`), el `Makefile` y el `ci.yml` del molde y
     su `README.md`. Ninguno es el cierre de una línea, y juzgar todo es lo correcto ahí.
-11. hecho: la revisión es el contraste del cierre.
+    Y uno que no dicta pero corre en una línea: `ops done`, que llama a `check` sin la bandera al terminar (caso 738).
+11. hecho: revisión independiente del código final (`fe359a42`, `e772a02a` y la prueba sin commitear) el 2026-12-15,
+    por un subagente que no escribió el cambio: nada que impida entregar: las instrucciones nuevas
+    coinciden con lo que hace `check --by-line`, y `flow` sigue pidiendo `check` sin la bandera (punto 10). La entrada
+    de la lista de comandos de `template/AGENTS.md` sumó su aserción, roja en una copia si se le saca la frase.
 12. hecho: sin comentarios nuevos en código; la prueba lleva uno que nombra el caso.
-13. hecho: `npm run ci` con todo stageado, 2855 de 2855, exit 0.
+13. hecho: `npm run ci` con todo stageado y sin la configuración global de git, 2856 de 2856, exit 0.
 14. hecho: este cierre recorre el fix propuesto del reabierto y su prueba.
 15. hecho: dice lo que la medición no mostró, y lleva su línea `**Sin probar:**` arriba.
 16. hecho: `resuelto` de nuevo con `resuelto-en: 0.126.0`, y la entrada del CHANGELOG de 0.126.0 nombra las

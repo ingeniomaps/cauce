@@ -104,6 +104,7 @@ deja ese estado intermedio a la vista de las demás sesiones.
 - 422 — la sesión de una línea escribe en el checkout de la principal: el mismo reparto, del lado de las escrituras.
 - 347 — el checkpoint y las acciones humanas son un archivo por instancia y dos líneas chocan.
 - 589 — el reparto por dueño de `tree-check.js`.
+- 737 — en Codex, este guard corre en `SessionEnd`, donde su veredicto no llega a nadie.
 
 ## Cierre
 
@@ -170,8 +171,7 @@ Queda anotado, sin peso para un caso propio:
 - En modo de tareas, lo propio del árbol lo juzga `tree-check.js` por persona y no por línea: dos líneas de la misma
   persona en el árbol se siguen frenando entre sí por lo del árbol. Lo de `planning/` de ops sí se reparte.
 
-**Sin probar:** Codex, que en esta máquina no se corre salvo pedido expreso y la última vez respondió 401 por falta de
-`codex login`; llama al mismo `guard-planning-drift.sh` en su `Stop`.
+**Sin probar:** nada de lo que el caso cambia. Codex se probó el 2026-12-15 (abajo).
 
 Pruebas agregadas el 2026-12-14, a pedido de la persona, en sesiones reales sobre el banco `/var/tmp/cauce-run-734`
 (dos líneas; la épica 001 de la `a` a medio cerrar), con el motor de esta rama instalado:
@@ -186,6 +186,11 @@ Pruebas agregadas el 2026-12-14, a pedido de la persona, en sesiones reales sobr
 - **Antigravity 1.5.29**, `agy -p`: su `Stop` corre el motor en proceso desde `hook.js`. Con un registro agregado ahí
   en el banco, la principal y la `b` pasan sin avisos; la `a` dejó la marca de freno de su sesión y contestó dos
   veces, que es el freno seguido del segundo fin de turno.
+- **Codex CLI 0.169.0**, el 2026-12-15, a pedido de la persona: `codex exec` en el mismo banco, con la confianza del
+  proyecto y `--dangerously-bypass-hook-trust` sólo para la medición, y `~/.codex/config.toml` restaurado después y
+  comparado con `cmp`. Codex corre el guard en `SessionEnd`, y una envoltura de medición en el banco anotó su salida: la
+  principal y la `b` salen con 0, y la `a` con 2 y los dos `✗` de su épica. En Codex ese 2 no frena nada ni se ve:
+  la sesión ya terminó, y ni `codex exec` ni su `--json` lo muestran. Eso no es de este caso: es el 737.
 
 ### Lista de cierre
 
@@ -198,16 +203,17 @@ Pruebas agregadas el 2026-12-14, a pedido de la persona, en sesiones reales sobr
    pasan, roja si `planning-drift` deja de pasar `--by-line`; y `check` sin `--by-line`, lado a lado con `main`, igual.
 6. hecho: los hooks instalados en un banco real, sin dobles, con la línea anotada por el pedido real.
 7. hecho: el guard no depende de un modelo; corrió por los shims instalados de Claude Code, con la entrada que manda
-   ese runner. Los otros runners quedan dichos en «Sin probar».
+   ese runner, y después en sesiones reales de Gemini, Antigravity y Codex (las pruebas agregadas, arriba).
 8. hecho: la prueba real y la comparación corrieron con el motor final, comprobado igual al árbol de trabajo; la
    primera corrida, con un motor que no lo era, se repitió. Corrieron la línea anotada por el pedido y la dicha por
-   `CAUCE_RUNNER` (ésta en la prueba); no corrieron otros runners.
-9. hecho: dos líneas y la principal, una épica de dos líneas y una tarea repetida en dos; un solo runner.
+   `CAUCE_RUNNER` (ésta en la prueba); los otros tres runners, con la dicha por `CAUCE_RUNNER`.
+9. hecho: dos líneas y la principal, una épica de dos líneas y una tarea repetida en dos; los cuatro runners.
 10. hecho: dependían `planning-drift` (corregido), la ayuda del CLI (corregida) y la guía de líneas
     (`template/planning/delivery/teamwork.md`, con un párrafo nuevo); `lines-join.js` corre `check` sin `--by-line` y
     juzga todo, como antes; el cierre de `autobuild` salió como caso 734; los demás que corren `check` —`onboard`,
     `flow`, las integraciones, el `Makefile` del molde y `ci.yml`— no son de una línea y juzgan todo, que es lo
-    correcto.
+    correcto. Faltó uno que sí corre en una línea: `ops done` (y `done --review`) corre `check` sin `--by-line` y sale
+    con 1 por lo de otra línea; lo encontró el contraste de 734 el 2026-12-15 y es el caso 738.
 11. hecho: dos pasadas de revisión independiente; la primera encontró la línea sin declarar, la tarea repetida y los
     errores de estructura de un hito, y la segunda, sin nada que impida entregar.
 12. hecho: pasada de comentarios; la puerta encontró el encabezado de la prueba repitiendo el del módulo, y el contraste
