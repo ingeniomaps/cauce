@@ -47,6 +47,8 @@ const V = require('../planning/view')
 const ST = require('../planning/state')
 const RV = require('../planning/reviews')
 const TC = require('../planning/tree-check')
+const LF = require('../planning/line-findings')
+const LT = require('../core/line-trees')
 const OW = require('../automation/own-workflows')
 const CT = require('./contract')
 const HF = require('./hotfix-return')
@@ -325,6 +327,18 @@ function check(dir, cli) {
       remote })
     errors.push(...tree.errors)
     warnings.push(...tree.warnings)
+  }
+
+  // El fin de turno de una sesión reparte por línea (caso 730): lo de otra línea no tiene quién lo arregle acá. A
+  // mano y en CI se juzga todo. Una línea que no está declarada no reparte: no hay de quién sería lo demás.
+  if (cli.has('--by-line')) {
+    const line = cli.value('--line')
+    const declared = LT.declared(path.resolve(root, '..'))
+    if (!line || Object.hasOwn(declared, line)) {
+      const split = LF.split(errors, { epics, milestones, line, declared })
+      errors.splice(0, errors.length, ...split.errors)
+      warnings.push(...split.warnings)
+    }
   }
 
   if (cli.has('--json')) {

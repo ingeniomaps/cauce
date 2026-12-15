@@ -684,6 +684,11 @@
     "branches": 93,
     "functions": 100
   },
+  "engine/planning/line-findings.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/planning/parser.js": {
     "lines": 100,
     "branches": 93,

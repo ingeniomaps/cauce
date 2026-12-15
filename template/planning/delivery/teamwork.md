@@ -159,6 +159,13 @@ un `container_name`, una IP, un puerto— choca además con cualquier nombre de 
 lado del producto: `COMPOSE_PROJECT_NAME` en el `.env` del árbol para lo primero, y el nombre de la línea en lo fijo
 para lo segundo. Cauce no reescribe el compose.
 
+Las sesiones comparten el planning, así que un cierre en dos commits deja a la vista de todas un estado a medias —la
+épica con todo hecho y todavía `active`, la tarea nueva sin su historia—. El fin de turno de cada sesión frena sólo por
+lo de su línea, y la principal por lo que no es de ninguna: lo de otra línea lo frena a la sesión de esa línea, que es
+la que lo puede arreglar sin pisar a nadie. De qué línea es cada cosa lo dicen el `line:` del hito y la sección
+`## Hitos` de la épica; lo que no dice de quién es frena a todas. `node tools/ops.js check planning`, a mano o en CI,
+sigue juzgando todo.
+
 Lo que git ignora tampoco llega al árbol, y ahí suele estar el `.env`. `ops line` nombra los `.env*` que el checkout de
 siempre tiene y el árbol no; `ops line … --env` los copia sin pisar ninguno y deja el `COMPOSE_PROJECT_NAME` de la
 línea; `ops lines env <ops-root> <línea>` dice qué clave envejeció, sin mostrar valores, y con `--apply` copia el
