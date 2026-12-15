@@ -39,6 +39,11 @@ persona. Eso lo frenan `workspace-boundary` y `shell-boundary` hasta que la pers
 Los `matcher` filtran el **nombre de la herramienta**: los comandos de shell llegan como `Bash` y las
 ediciones como `apply_patch`, `Edit` o `Write`. No son los nombres internos del protocolo.
 
+`planning-drift` corre en `Stop`, el fin de turno: ahí un exit 2 hace que Codex siga el turno con el aviso, medido con
+`codex-cli` 0.169.0 (caso 737). En `SessionEnd`, donde estuvo solo hasta 0.126.0, la sesión ya terminó y el aviso no lo
+ve nadie. Sigue también ahí, en su lugar, porque Codex guarda la confianza de cada hook con una clave que es su posición en
+`hooks.json`: sacarlo correría `tasks-sync` a la clave que se confió para el guard.
+
 `UserPromptSubmit` registra el mensaje de la persona, para que lo que pidió en el chat pase sin aprobarlo
 a mano. Codex le pasa a cada herramienta el `turn_id` del mensaje que la originó, que es lo que ata la
 llamada al pedido.

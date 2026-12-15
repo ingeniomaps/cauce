@@ -21,6 +21,13 @@
         ]
       }
     ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "{{OPS_ROOT}}/automatization/hooks/guard-planning-drift.sh" }
+        ]
+      }
+    ],
     "SessionEnd": [
       {
         "hooks": [
