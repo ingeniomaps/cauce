@@ -120,8 +120,15 @@ function closeReviewed(dir, slug, cli, { writeEntry, laneOf }) {
   report({ slug, owner: found.owner, treeDir: view.tree.dir, branch, target, mine }, result)
   const retired = reviewed ? RT.retire(path.resolve(root, '..'), slug, reviewed) : ''
   if (retired) console.log(retired)
-  VA.check(dir, { has: (flag) => flag === '--skip-roots' && cli.has('--skip-roots'),
-    value: (flag) => (flag === '--closed' ? slug : '') })
+  closedCheck(dir, slug, cli)
 }
 
-module.exports = { ASK, foreign, closeReviewed, TRANSIENT }
+// El `check` con que termina un cierre: lo de la tarea cerrada, y repartido por la línea de la sesión como su fin de
+// turno (caso 738). Sin reparto, una sesión de línea veía su cierre en rojo por lo que otra línea tiene a medias.
+function closedCheck(dir, slug, cli) {
+  const line = LN.sessionLine(planningRoot(dir), cli.value('--line')).line || ''
+  VA.check(dir, { has: (flag) => flag === '--by-line' || (flag === '--skip-roots' && cli.has('--skip-roots')),
+    value: (flag) => (flag === '--closed' ? slug : flag === '--line' ? line : '') })
+}
+
+module.exports = { ASK, foreign, closeReviewed, closedCheck, TRANSIENT }

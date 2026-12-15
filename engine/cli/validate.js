@@ -329,8 +329,9 @@ function check(dir, cli) {
     warnings.push(...tree.warnings)
   }
 
-  // El fin de turno de una sesión reparte por línea (caso 730): lo de otra línea no tiene quién lo arregle acá. A
-  // mano y en CI se juzga todo. Una línea que no está declarada no reparte: no hay de quién sería lo demás.
+  // El fin de turno y el cierre de una sesión reparten por línea (casos 730 y 738): lo de otra línea no tiene quién
+  // lo arregle acá. Un `check` a mano y el de CI juzgan todo. Una línea que no está declarada no reparte: no hay de
+  // quién sería lo demás.
   if (cli.has('--by-line')) {
     const line = cli.value('--line')
     const declared = LT.declared(path.resolve(root, '..'))

@@ -160,9 +160,9 @@ lado del producto: `COMPOSE_PROJECT_NAME` en el `.env` del árbol para lo primer
 para lo segundo. Cauce no reescribe el compose.
 
 Las sesiones comparten el planning, así que un cierre en dos commits deja a la vista de todas un estado a medias —la
-épica con todo hecho y todavía `active`, la tarea nueva sin su historia—. El fin de turno de cada sesión, y el cierre de
-su `autobuild`, frenan sólo por lo de su línea, y los de la principal por lo que no es de ninguna: lo de otra línea lo frena a la sesión de esa línea, que es
-la que lo puede arreglar sin pisar a nadie. De qué línea es cada cosa lo dicen el `line:` del hito y la sección
+épica con todo hecho y todavía `active`, la tarea nueva sin su historia—. El fin de turno de cada sesión, el cierre de
+su `autobuild` y su `ops done` frenan sólo por lo de su línea, y los de la principal por lo que no es de ninguna: lo de
+otra línea lo frena a la sesión de esa línea, que es la que lo puede arreglar sin pisar a nadie. De qué línea es cada cosa lo dicen el `line:` del hito y la sección
 `## Hitos` de la épica; lo que no dice de quién es frena a todas. `node tools/ops.js check planning`, a mano o en CI,
 sigue juzgando todo.
 

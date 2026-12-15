@@ -161,6 +161,32 @@ test('planning-drift frena a la sesión de la línea dueña y deja cerrar a la p
   }
 })
 
+// Caso 738: `ops done` termina con el `check` de la sesión que cierra, repartido como su fin de turno.
+test('ops done de una línea no sale en rojo por lo que otra tiene a medias, y a la dueña la sigue frenando', () => {
+  const { planning } = instance('line-findings-done')
+  write(path.join(planning, 'backlog', 'h-b.md'), '---\norder: 2\nline: b\n---\n\n## Hito h-b — Restas\n\n'
+    + '- [ ] **restar** [lite] — Restar. _Aceptación: devuelve 2._ (service: app)\n')
+  const fields = path.join(planning, '..', 'fields.txt')
+  write(fields, 'done: resta\nqa: a mano, exit 0\ntests: n/a — prueba\ncommit: n/a — prueba\nreview: n/a — prueba\n'
+    + 'critique: n/a — lite\n')
+  const other = run(['done', planning, 'restar', '--fields', fields, '--line', 'b'])
+  assert.equal(other.status, 0, other.stderr)
+  assert.match(other.stdout, /✓ done\/restar\.md/)
+  assert.match(other.stderr, /⚠ de la línea a, frena sólo a su sesión: roadmap\/epic-001-cobros\.md: /)
+  assert.doesNotMatch(other.stderr, /✗/)
+  // La principal tampoco: lo de la línea `a` le sale como aviso, igual que en su fin de turno.
+  write(path.join(planning, 'backlog', 'h-p.md'), '---\norder: 4\n---\n\n## Hito h-p — Principal\n\n'
+    + '- [ ] **sumar** [lite] — Sumar. _Aceptación: devuelve 5._ (service: app)\n')
+  const principal = run(['done', planning, 'sumar', '--fields', fields])
+  assert.equal(principal.status, 0, principal.stderr)
+  assert.match(principal.stderr, /⚠ de la línea a, frena sólo a su sesión: /)
+  write(path.join(planning, 'backlog', 'h-a2.md'), '---\norder: 3\nline: a\n---\n\n## Hito h-a2 — Más cobros\n\n'
+    + '- [ ] **anular** [lite] — Anular. _Aceptación: devuelve 200._ (service: app)\n')
+  const own = run(['done', planning, 'anular', '--fields', fields, '--line', 'a'])
+  assert.equal(own.status, 1, 'a la línea dueña la sigue frenando')
+  assert.match(own.stderr, /✗ roadmap\/epic-001-cobros\.md: active sin historias pendientes/)
+})
+
 // Caso 734, reabierto: el modelo de cualquier runner cierra siguiendo estas instrucciones, y sin `--by-line` se le pide
 // dejar en verde lo que otra línea tiene a medias.
 test('las instrucciones de cierre que lee el modelo piden check --by-line', () => {
