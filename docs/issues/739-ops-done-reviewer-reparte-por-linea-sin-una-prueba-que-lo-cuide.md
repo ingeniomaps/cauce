@@ -83,8 +83,8 @@ el 2026-12-15.
 - **No hace falta código**: `closeReviewed` ya llamaba a `closedCheck` desde 738. Este caso agrega la prueba que le
   faltaba.
 
-**Sin probar:** una sesión real de quien revisa en modo de tareas desde una línea. El caso pedía la prueba, y la
-conducta es la de `closedCheck`, que la sesión real de 738 ejerció con `ops done`.
+**Sin probar:** al cerrar, una sesión real de quien revisa en modo de tareas desde una línea. Se corrió el 2026-12-15
+(abajo).
 
 ### Lista de cierre
 
@@ -109,3 +109,17 @@ conducta es la de `closedCheck`, que la sesión real de 738 ejerció con `ops do
 15. hecho: nombra lo corrido con su salida y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.126.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de
     0.126.0.
+
+### Medido después del cierre (2026-12-15)
+
+La sesión real de quien revisa (`real739-run.js` en el scratchpad de la sesión). Usa el banco de la prueba
+(`reviewBench`, sidecar, modo de tareas) con la línea `revisa` de beto, la épica 009 de la principal a medio cerrar, y
+`dividir` de ana en Review con su prueba. Lo corrió el motor congelado en `/var/tmp/cauce-engine-741`, con el adaptador
+de Claude instalado. Se le pidió a `claude -p`, como beto en su línea, que cerrara la revisión aprobada.
+
+- Cerró con `ops done … --reviewer --line revisa`, exit 0. La entrada quedó en `acme-ops-tasks/done/dividir.md` con
+  `owner: ana` y `reviewer: beto`, publicada en el árbol de tareas.
+- La salida dijo `⚠ de la principal, frena sólo a su sesión: roadmap/epic-009-cobros.md: active sin historias
+  pendientes; debe cerrar`, sin ningún `✗`, y la épica de la principal quedó intacta.
+- USD 0,76. Un intento anterior, de USD 0,79, no llegó al `check`: el banco no traía prueba de `dividir`, y el cierre
+  frenó antes por `tests:`, con razón. El revisor se negó a inventarla. Ese intento no cuenta.

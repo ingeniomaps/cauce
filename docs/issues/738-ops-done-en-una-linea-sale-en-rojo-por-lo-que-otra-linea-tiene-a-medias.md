@@ -103,7 +103,7 @@ El contraste del cierre de 734, sobre las sesiones de Codex, Claude Code y Antig
 **Sin probar:** el reparto de `ops done --reviewer`. Llama a la misma `closedCheck`, pero ninguna prueba pasa por ahí
 con líneas: devolverle el `check` viejo deja `done-reviewer.test.js` y las demás en verde (55 de 55). `--reviewer` es
 de modo de tareas, donde las líneas son por persona, y la prueba que lo cuide es el caso 739. El caso pedía la sesión
-real de `ops done`, y esa corrió.
+real de `ops done`, y esa corrió. (El 739 agregó esa prueba y la sesión real de quien revisa.)
 
 ### Lista de cierre
 

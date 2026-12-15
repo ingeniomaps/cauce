@@ -110,9 +110,8 @@ La revisión independiente que pide el punto 11 del cierre de 735, sobre `fe359a
   que Review diga haber abierto bajo esa ruta. Queda sin cambio: es la misma ruta que ya usan `check` y `worktree`, y
   sólo pasa con un enlace en el camino.
 
-**Sin probar:** la raíz por servicio (`api → ../api`) en una corrida real con este motor. Se corrió con el arreglo de
-735, la cubren las dos pruebas, y la resuelve la misma `repoOf`. Tampoco se probó la instancia abierta por un enlace
-(ver Tradeoffs).
+**Sin probar:** al cerrar, la raíz por servicio (`api → ../api`) en una corrida real con este motor, y la instancia
+abierta por un enlace. Las dos se midieron el 2026-12-15 (abajo).
 
 ### Lista de cierre
 
@@ -163,3 +162,21 @@ La revisión independiente que pide el punto 11 del cierre de 735, sobre `fe359a
 15. hecho: nombra lo corrido con su salida y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.126.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de
     0.126.0.
+
+### Medido después del cierre (2026-12-15)
+
+Lo que el cierre dejó sin probar, corrido con el motor de la rama congelado del índice en `/var/tmp/cauce-engine-741`:
+
+- **La raíz por servicio, en una corrida real.** El banco `/var/tmp/cauce-run-741-named` es el de 736 con la raíz
+  declarada `app → ../app` (`bench741.sh` en el scratchpad de la sesión). Se lanzó `claude -p "/autobuild"` desde un
+  enlace a ese banco, `/var/tmp/cauce-run-741-vista`, y terminó con exit 0 por USD 7,31. Cerró
+  `multiplicar-dos-numeros` con el commit `4014ea9` en `app`, la entrada de DONE y el checkpoint del hito.
+  `ops context --json` le dio `home` = `/var/tmp/cauce-run-741-named/app`.
+- **La instancia abierta por un enlace.** El tradeoff no ocurre en la práctica. Claude Code abrió la sesión en la ruta
+  real: su directorio principal fue `…-741-named`, y el enlace quedó sólo como directorio adicional. Node también
+  resuelve el directorio de trabajo, así que `ops context planning` contesta la ruta real aunque se lo llame desde el
+  enlace. La ruta del enlace sale sólo si se le pasa a mano la ruta absoluta de la vista. `home` y los pasos usan la
+  misma ruta, así que no hay prefijo que recortar.
+
+  Se probó un arreglo que devolvía la ruta de la vista, con prueba y tres mutaciones en rojo. Se retiró sin
+  commitearlo: cubría un caso que ningún runner produce (R5).

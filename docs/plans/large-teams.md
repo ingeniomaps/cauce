@@ -913,8 +913,11 @@ publica con ningún permiso» en `template/AGENTS.md`.
   viejo— se confirman en el piloto. La espera del cierre (5 s por persona) quedó medida (sección 2).
 - **El reclamo bajo concurrencia y la tasa real de `urgent`:** la fase 0 midió 10 reclamos sueltos y supuso las
   `urgent`; se miden en el piloto (sección 2).
-- **Si el hook de fin de sesión de Codex corre fuera de su sandbox:** se comprueba cuando haya un Codex con sesión
-  iniciada; mientras tanto rige la decisión de `danger-full-access`.
+- **Si el hook de fin de sesión de Codex corre fuera de su sandbox:** sí, comprobado el 2026-12-15 con `codex-cli`
+  0.169.0 (caso 737). En una sesión con `-s read-only` en la que el modelo sólo contestó, el sync que lanzan `Stop` y
+  `SessionEnd` escribió su log en el git-dir del árbol de tareas, y la pantalla de confianza de Codex lo dice: «Hooks
+  can run outside the sandbox after you trust them.» La decisión de `danger-full-access` sigue: es para que el agente
+  reclame y cierre, no para el hook.
 
 ## Anexo — Las mediciones de la fase 0 (2026-11-23)
 
