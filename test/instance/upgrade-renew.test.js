@@ -227,5 +227,14 @@ test('cada archivo que upgrade crea si falta se renueva o declara por qué no', 
   assert.deepEqual(unclassified, [], 'sumalo a RENEWABLE o a KEPT, con su razón')
   const stale = Object.keys(KEPT).filter((one) => !O.addedPaths().includes(one))
   assert.deepEqual(stale, [], 'KEPT nombra algo que upgrade ya no crea')
+  assert.deepEqual(Object.keys(KEPT).filter((one) => one in O.RENEWABLE), [], 'un archivo no va en los dos lados')
 })
 
+test('las lecciones que escribió el cierre de autobuild no hacen avisar a upgrade', () => {
+  const target = instance('cauce-renew-lessons-')
+  fs.appendFileSync(path.join(target, 'planning/LESSONS.md'), '| R5 | propuesta | a, b | 2026-12-15 |\n')
+  const upgraded = run(['upgrade', target])
+  assert.equal(upgraded.status, 0, upgraded.stderr)
+  assert.doesNotMatch(upgraded.stdout, /LESSONS\.md/, 'ni conservado ni sin recibir lo nuevo')
+  assert.match(fs.readFileSync(path.join(target, 'planning/LESSONS.md'), 'utf8'), /\| R5 \| propuesta/)
+})

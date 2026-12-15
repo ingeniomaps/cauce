@@ -1,8 +1,8 @@
 'use strict'
 
-// Una función de una línea escrita igual en más de un archivo del motor es lo que ya existía y se volvió a escribir
-// (caso 723). Es un trinquete: lo que había el 2026-12-15 quedó contado en `duplicate-helpers-baseline.json`, una copia
-// nueva o una definición repetida nueva falla, y juntar las que hay baja su conteo ahí.
+// Una función de una línea escrita igual en más de un archivo del motor o de la automatización es lo que ya existía y
+// se volvió a escribir (caso 723). Es un trinquete: lo que había el 2026-12-15 quedó contado en
+// `duplicate-helpers-baseline.json`, una copia o una definición repetida nueva falla, y juntarlas baja su conteo ahí.
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -13,7 +13,8 @@ const { tempRoot } = require('../support/environment')
 
 const ROOT = path.resolve(__dirname, '..', '..')
 const BASELINE = path.join(__dirname, 'duplicate-helpers-baseline.json')
-// Una flecha de una línea con cuerpo: las de dos o tres caracteres —`(a) => a`— no son una pieza que reusar.
+const inRepo = () => spawnSync('git', ['-C', ROOT, 'rev-parse', '--git-dir']).status === 0
+// Una flecha de una línea con diez caracteres de cuerpo o más: `(a) => a` no es una pieza que reusar.
 const ONE_LINER = /^const [A-Za-z0-9_$]+ = (\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*) => .{10,}$/
 
 // Cuántos archivos definen cada línea, normalizada en sus espacios; sólo las que viven en más de uno.
@@ -32,12 +33,12 @@ function repeated(files) {
 
 function sources() {
   const listed = spawnSync('git', ['-C', ROOT, 'ls-files', '-co', '--exclude-standard', '--', 'engine',
-    'automatization/guards'], { encoding: 'utf8' }).stdout.split('\n')
+    'automatization'], { encoding: 'utf8' }).stdout.split('\n')
   return listed.filter((one) => one.endsWith('.js') && fs.existsSync(path.join(ROOT, one)))
     .map((one) => path.join(ROOT, one))
 }
 
-test('ninguna función de una línea se copia en un archivo más que los que ya la tenían', () => {
+test('ninguna función de una línea se copia en un archivo más que los que ya la tenían', { skip: !inRepo() }, () => {
   const now = repeated(sources())
   const known = JSON.parse(fs.readFileSync(BASELINE, 'utf8'))
   const grown = Object.entries(now).filter(([line, count]) => count > (known[line] || 0))
