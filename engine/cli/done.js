@@ -17,7 +17,6 @@ const DR = require('./done-review')
 const LN = require('../planning/lines')
 const ST = require('../planning/state')
 const V = require('../planning/view')
-const VA = require('./validate')
 const R = require('../core/repos')
 const F = require('./tasks-fresh')
 const S = require('./tasks-sync')
@@ -228,8 +227,7 @@ function done(dir, slug, cli) {
   for (const one of touched) console.log(`✓ ${one}`)
   if (tree) publishClosed(root, slug, state.done.set, touched.length > 0)
   else if (touched.length) console.log('Commitealo con el estado de planning, en su rama de trabajo.')
-  VA.check(dir, { has: (flag) => flag === '--skip-roots' && cli.has('--skip-roots'),
-    value: (flag) => (flag === '--closed' ? slug : '') })
+  DR.closedCheck(dir, slug, cli)
 }
 
 module.exports = { done }

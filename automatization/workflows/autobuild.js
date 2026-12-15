@@ -94,6 +94,8 @@ const CONTEXT = {
     hasTask: { type: 'boolean' }, wipActive: { type: 'boolean' },
     queued: { type: 'integer' }, slug: { type: 'string' }, hito: { type: 'string' },
     service: { type: 'string' }, acceptance: { type: 'string' }, epic: { type: 'string' },
+    // El repositorio del servicio, absoluto, que resuelve el motor; vacío si no es uno solo (caso 736).
+    home: { type: 'string' },
     // El archivo de la cola donde vive la tarea, relativo al planning: `BACKLOG.md` o `backlog/<hito>.md`.
     file: { type: 'string' },
     // Sólo con árbol de tareas (caso 569).
@@ -1129,10 +1131,11 @@ const readPlanning = () => clerk(
   `pending y phase tal cual si viene —y ` +
   `omitilo entero si wip es null, sin inventar ceros—, y lane ` +
   `de task.tier; copiá slug, ` +
-  `hito, service, acceptance, ` +
-  `epic, cast, description, file, base y doneFile de task —base y doneFile vacíos si no vienen—, writeTo tal cual ` +
-  `—vacío si no viene—, epicContext de epic.context —vacío si no hay épica—, reviewOf de review.owner —vacío si no `
-  + `viene—, waiting con slug, dep y owner de cada entrada, taken con slug, owner, milestone, away, machine y reserved `
+  `hito, service, home, acceptance, ` +
+  `epic, cast, description, file, base y doneFile de task —home, base y doneFile vacíos si no vienen—, ` +
+  `writeTo tal cual —vacío si no viene—, epicContext de epic.context —vacío si no hay épica—, ` +
+  `reviewOf de review.owner —vacío si no viene—, waiting con slug, dep y owner de cada entrada, taken con slug, ` +
+  `owner, milestone, away, machine y reserved `
   + `de cada entrada —milestone y machine vacíos y away y reserved false si no vienen—, strandedWip tal cual si viene `
   + `—omitilo si no—, manual, manualHeld e inbox tal `
   + `cual. surfaces sale de surfaces.declared, una entrada por fila con la forma "<surface> (<lives>)", y `
@@ -1350,7 +1353,7 @@ while (rounds++ < MAX_TASKS) {
   // Lo que la crítica cambió del plan, que Review comprueba sobre el diff igual que las condiciones (caso 436).
   let critiqueChanges = []
   const task = {
-    id: planning.slug, hito: planning.hito, service: planning.service,
+    id: planning.slug, hito: planning.hito, service: planning.service, home: planning.home || '',
     acceptance: planning.acceptance, epic: planning.epic, epicContext: planning.epicContext || '',
     description: planning.description || '',
   }
@@ -1663,12 +1666,16 @@ while (rounds++ < MAX_TASKS) {
   // Y git va con `-C`: un `cd <árbol> && git …` lo frena el permiso de Claude Code, «This command changes directory
   // before running a version-control command» (corrida real del caso 605, 2026-11-28).
   const GIT_HERE = () => ` Todo git va con git -C ${tree.path}, nunca con cd ${tree.path} && git.`
+  // Sin árbol, el repositorio no está donde arranca el agente: en un sidecar el producto está al lado de ops, y los
+  // pasos de Review lo buscaron en `ops/<servicio>` y cortaron la corrida (caso 735).
+  const home = !tree && task.home
   const WHERE = crossed ? ` Lo que revisás de ${task.id} está en ${tree.work}, un árbol suelto de ${tree.repo} en el `
     + `commit ${crossed.commit} de la rama ${crossed.branch}, traído de origin: el diff, las pruebas y QA son ahí y no `
     + `en el checkout de esta máquina, y ahí no se commitea nada.${GIT_HERE()}`
     : tree ? ` El trabajo de ${task.id} está en ${tree.work}, un árbol de trabajo de ${tree.repo} en ` +
     `la rama ${tree.branch}: el diff, las pruebas y el commit son ahí y no en el checkout compartido, que no ` +
-    `se toca.${GIT_HERE()}` : ''
+    `se toca.${GIT_HERE()}` : home ? ` El repositorio git de ${task.service} está en ${home}: todo git va con git -C `
+    + `${home}.` : ''
   const resumedFromWip = Boolean(planning.wipActive)
   if (!planning.wipActive) {
     if (!mechanical || !vouched) {
@@ -2797,8 +2804,8 @@ while (rounds++ < MAX_TASKS) {
     `${asRole(OWNERS.commit)}Encontrá el repositorio git dueño de ${task.service}, inspeccioná status y diff, ` +
     `stageá por nombre los archivos de la tarea, creá un solo Conventional Commit con el footer ` +
     `"Task: ${task.id}" y después verificá log y status. ${NO_REWRITE} Reportá lo que quedó suelto ` +
-    `y no era de la tarea. En repo, la salida de git rev-parse --show-toplevel en ese repositorio. Si un guard ` +
-    `frena el commit pidiendo la aprobación de una persona, no la pidas ni la ` +
+    `y no era de la tarea. En repo, la salida de git rev-parse --show-toplevel en ese repositorio.` +
+    `${tree ? '' : WHERE} Si un guard frena el commit pidiendo la aprobación de una persona, no la pidas ni la ` +
     `esquives: committed en false, y en needsApproval las rutas que nombra.` +
     `${TWO_COMMANDS}${MESSAGE_OF(task.id)}${BRANCHED(task.id, tree, usedBranches)}${OPERATOR()}`,
     { schema: COMMIT, label: 'commit' },
@@ -3014,9 +3021,10 @@ const CHECKED = {
         tasks: { type: 'array', items: { type: 'string' } }, reopened: { type: 'boolean' } } } },
   },
 }
-// `--closed` le dice a check qué cerró esta corrida (caso 463).
-const closedFlag = completed.length ? ` --closed ${completed.join(',')}` : ''
-const checkedBy = `Corré "node tools/ops.js check ${P} --json${closedFlag}${runnerFlag()}" `
+// `--closed` le dice a check qué cerró esta corrida (caso 463). Y `--by-line` con la línea de la corrida, como el fin
+// de turno (caso 734): lo que otra línea tiene a medias no la pone en rojo ni la manda a reparar lo ajeno.
+const checkFlags = `${completed.length ? ` --closed ${completed.join(',')}` : ''} --by-line${ON_LINE}`
+const checkedBy = `Corré "node tools/ops.js check ${P} --json${checkFlags}${runnerFlag()}" `
   + `desde ${ROOT} y copiá de su salida ok, `
   + 'errors y warnings tal cual, sin resumir ni reordenar. Que salga con un código distinto de 0 no es una falla tuya: '
   + 'es lo que hay que devolver.'
@@ -3034,7 +3042,7 @@ const failures = (verdict) => (verdict.errors || []).join(' | ') || 'check sali�
 if (!closing.ok) {
   const broken = failures(closing)
   const repaired = await write(
-    `"node tools/ops.js check ${P}${closedFlag}${runnerFlag()}" ` +
+    `"node tools/ops.js check ${P}${checkFlags}${runnerFlag()}" ` +
     `salió en rojo al cerrar la corrida, con estos errores: ${broken}. ` +
     'Reparás sólo estado derivado determinista —un formato, un campo que se deduce de otro, una referencia que quedó ' +
     'vieja—; nunca reescribas aceptación, evidencia ni decisiones para forzar el verde, y si un error pide eso ' +
@@ -3058,7 +3066,7 @@ if (!closing.ok) {
     const noted = await registerHuman(
       `Registrá en ${HUMAN} una fila: al cerrar la corrida` +
       `${currentMilestone ? ` del hito ${currentMilestone}` : ''}, ` +
-      `"node tools/ops.js check ${P}${closedFlag}${runnerFlag()}" ` +
+      `"node tools/ops.js check ${P}${checkFlags}${runnerFlag()}" ` +
       `quedó en rojo y repararlo pedía algo que no es estado derivado. ` +
       `Los errores, textuales: ${left}. El task es autobuild, nunca una tarea: esto no frena ninguna en ` +
       'particular. Decí qué lo cierra —quien pueda aportar lo que falta, o decidir qué se hace con la entrada— ' +

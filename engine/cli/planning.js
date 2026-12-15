@@ -21,6 +21,7 @@ const LN = require('../planning/lines')
 const CK = require('../planning/checkpoints')
 const O = require('../core/ownership')
 const V = require('../planning/view')
+const R = require('../core/repos')
 const DP = require('../planning/dependents')
 const RV = require('../planning/reviews')
 const K = require('./tasks-kept')
@@ -188,6 +189,8 @@ function context(dir, cli) {
     checkpoints: holding.map((one) => one.file),
     task: task && {
       slug: task.slug, hito: task.hito, tier: task.tier, cast: task.cast, service: task.service,
+      // El repositorio que `autobuild` le dicta a cada paso sin árbol de línea (caso 736).
+      home: R.repoOf(path.resolve(root, '..'), task.service),
       // En qué archivo de la cola vive, que es donde se clasifica, se parte y se cierra (caso 212).
       file: task.file,
       // De un hito propio del árbol, `file` es relativo a su carpeta y la entrada va a la raíz del árbol (caso 569).
@@ -201,8 +204,7 @@ function context(dir, cli) {
       acceptance: task.acceptance || criteria.map((criterion) => criterion.text).join(' '),
       // Las decisiones que la línea ya tomó. Viaja con la tarea y no aparte porque es de ella: quien la
       // reciba tiene que poder leerla al lado de su aceptación, que es contra lo que se contrasta.
-      description: task.description || '',
-      epic: task.epic,
+      description: task.description || '', epic: task.epic,
     },
     criteria,
     // El título nombra el tema; el contexto dice contra qué se construye, que es lo que separa cumplir
@@ -238,9 +240,7 @@ function context(dir, cli) {
     otherLines: lined.hidden.map((one) => one.slug),
     // Dónde anota la persona su inbox y sus acciones humanas en modo de tareas: su carpeta del árbol (caso 569).
     ...(self && self.me ? { writeTo: path.join(self.dir, 'people', self.me.key) } : {}),
-    claimed,
-    taken,
-    waiting,
+    claimed, taken, waiting,
     // Lo que la cola tiene y no ofrece porque lo hace la sesión (caso 380): sin nombrarlo, la cola con sólo
     // eso se lee como terminada.
     manual,

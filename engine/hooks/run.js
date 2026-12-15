@@ -55,7 +55,10 @@ function planningDrift(input) {
   const source = path.join(root, 'engine', 'cli', 'ops.js')
   const cli = fs.existsSync(local) ? local : source
   if (!fs.existsSync(cli)) return
-  const result = shell.run(process.execPath, [cli, 'check', path.join(root, 'planning')], root)
+  // Con la línea de la sesión, para el reparto de `check --by-line` (caso 730).
+  const line = LS.lineOf(input, root)
+  const result = shell.run(process.execPath,
+    [cli, 'check', path.join(root, 'planning'), '--by-line', ...(line ? ['--line', line] : [])], root)
   const session = String(input.session_id || input.sessionId || 'nosession').replace(/[^a-zA-Z0-9_-]/g, '_')
   const marker = path.join(os.tmpdir(), `cauce-drift-${session}`)
   if (result.ok) {

@@ -27,6 +27,22 @@ diseño — eso vive en el commit y en el código.
 
 ### Cambiado
 
+- **Con varias líneas de trabajo, el fin de turno de cada sesión frena sólo por lo de su línea** (caso 730). Un
+  cierre en dos commits deja a la vista de todas las sesiones un estado a medias —la épica con todo hecho y todavía
+  `active`, la tarea nueva sin su historia—, y hasta acá `planning-drift` frenaba a todas, también a la principal, por
+  algo que sólo la sesión de esa línea puede arreglar. Ahora lo de otra línea frena sólo a la sesión de esa línea, y
+  la principal frena por lo que no es de ninguna. De qué línea es cada cosa lo dicen el `line:` del hito y la sección
+  `## Hitos` de la épica; lo que no dice de quién es, o nombra una línea que no está declarada, frena a todas. `check`
+  corrido a mano o en CI juzga todo como antes. Sin líneas no cambia nada.
+
+- **El cierre de `autobuild` en una línea juzga sólo lo de su línea** (caso 734). Corría `check` sobre todo el
+  planning, así que lo que otra línea tenía a medias lo ponía en rojo y lanzaba la reparación del cierre, que podía
+  tocar la épica de la otra línea o dejar una acción humana por algo que no era de esta corrida. Ahora el cierre corre
+  `check --by-line` con la línea de la corrida, como el fin de turno desde el caso 730: lo ajeno llega como aviso. Las
+  instrucciones que lee el modelo para cerrar una tarea —el paso 6 de «Definición de terminado» en `AGENTS.md`, el
+  paso 14 de `planning/PROTOCOL.md` y el `AGENTS.md` de Codex— piden lo mismo: `check planning --by-line`, con
+  `--line` en una sesión de línea. Llegan con el próximo `upgrade`, y el de Codex con `automation install`.
+
 - **`automatization/AGENTS.md` habla de lo que tu instancia tiene** (caso 703). Era una copia recortada del que usa
   Cauce para mantener sus runners: describía `runners/`, `workflows/` y `shared/`, que tu `automatization/` no recibe
   —viajan con el paquete—, explicaba cómo agregar un runner, y mandaba a correr pruebas que no existen. Ahora dice
@@ -62,6 +78,31 @@ diseño — eso vive en el commit y en el código.
   y dos preguntaron. Son tres sesiones por grupo: es un indicio, no un efecto medido.
 
 ### Corregido
+
+- **En Codex, `planning-drift` frena al terminar el turno** (caso 737). Corría sólo en `SessionEnd`, cuando la sesión ya
+  había terminado: salía con 2 y no lo veía nadie, ni el modelo ni quien la corría. Ahora corre también en `Stop`, donde
+  Codex sigue el turno con el aviso, como los otros runners. El fin de turno lanza también el sync de las tareas
+  (`tasks-sync.sh turn-end`), con el mismo tope de una vez cada 30 minutos que en Claude Code y Gemini. Después del
+  `upgrade` y de `automation install . codex`, los dos hooks nuevos quedan sin confiar hasta abrir `codex` y
+  confiarlos con `/hooks`, y `automation doctor` lo avisa. Los que ya estaban siguen confiados.
+
+- **`ops done` en una sesión de línea ya no sale en rojo por lo que otra línea tiene a medias** (caso 738). Al terminar
+  corría `check` sobre todo planning: escribía el cierre y salía con 1 por los errores de la otra línea, que la sesión no
+  puede arreglar. Ahora corre `check --by-line` con la línea de la sesión, como su fin de turno; lo de otra línea sale
+  como aviso. Vale también para `ops done --reviewer` desde una línea en modo de tareas (caso 739).
+
+- **La corrida principal de `autobuild` en un `sidecar` ya no se corta al entrar en Review** (caso 735). Los pasos que
+  listan lo que hay sin commitear y lo que la tarea cambió, y el del commit, pedían «el repositorio git dueño de
+  <servicio>» sin decir dónde está; el agente arranca en `ops/`, y en un sidecar el producto está al lado: lo buscó en
+  `ops/<servicio>`, no lo encontró y la corrida paró con el trabajo sin commitear. Ahora esos pedidos, y los de las demás
+  fases que miran el trabajo, nombran el repositorio del servicio. Las corridas de una línea ya la recibían, con la ruta de
+  su árbol.
+
+- **También con un servicio que vive dentro de una raíz con varios repositorios** (caso 736). El arreglo de 735 buscaba
+  el servicio sólo por el nombre de la raíz, así que con `productos → ..` y `service: api` los pedidos seguían sin
+  ruta. Ahora el repositorio lo resuelve el motor, como para `check` y `worktree`, y `ops context --json` lo trae en
+  `task.home`: el de la carpeta del servicio dentro de la raíz o el de la raíz que se llama como él, y ninguno si son
+  dos o si esa carpeta no es un repositorio.
 
 - **La salida del CLI y de los guards llega entera por un pipe en macOS.** Ahí node escribe asíncrono a un pipe, y
   el CLI termina con `process.exit`: quien leía `ops check` desde otro programa, más lento de lo que se escribía,

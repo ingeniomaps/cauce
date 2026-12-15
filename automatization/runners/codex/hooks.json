@@ -21,6 +21,14 @@
         ]
       }
     ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "{{OPS_ROOT}}/automatization/hooks/guard-planning-drift.sh" },
+          { "type": "command", "command": "{{OPS_ROOT}}/automatization/hooks/tasks-sync.sh turn-end" }
+        ]
+      }
+    ],
     "SessionEnd": [
       {
         "hooks": [

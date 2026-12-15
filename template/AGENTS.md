@@ -127,7 +127,8 @@ muta nada.
   `delivery/teamwork.md` cuenta cómo se arma y se lleva una.
 - `node tools/ops.js recurring planning [--promote <qué>]` — qué trabajo recurrente venció y con
   qué línea se promueve. Emite esa línea; escribirla en `BACKLOG.md` es de una persona.
-- `node tools/ops.js check planning` — validación de contratos y trazabilidad.
+- `node tools/ops.js check planning` — validación de contratos y trazabilidad. Con `--by-line` juzga lo de tu
+  sesión —con `--line <línea>` si es de una— y lo de otra línea sale como aviso.
 - `node tools/ops.js evidence planning [--task <slug>]` — contrasta la evidencia de una entrada de DONE
   contra lo que no escribió su autor: si el artefacto que `tests:` nombra existe en las raíces de
   código, y qué gates corrió `verify` al commitear, con su código de salida. Al cerrar una tarea, es la
@@ -219,4 +220,5 @@ publicación tampoco se decide ahí: la deciden `allowPush` y `pushToLiveBranche
 5. El cambio se commitea en el repo del servicio —uno por naturaleza del diff, y una tarea suele
    tener una sola— y el hash real queda en la evidencia de la tarea, `planning/done/<slug>.md`; con el árbol de
    tareas, en el `done/` del árbol.
-6. `node tools/ops.js check planning` queda verde.
+6. `node tools/ops.js check planning --by-line` queda verde, con `--line <línea>` si la sesión es de una: lo que otra
+   línea tiene a medias no es tuyo de arreglar, y frena a la sesión de esa línea (`planning/delivery/teamwork.md`).

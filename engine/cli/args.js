@@ -28,7 +28,7 @@ const FLAGS = {
   init: ['--name', '--mode', '--force', '--runner', '--integration', '--install', '--no-install'],
   scan: ['--json'],
   onboard: ['--json'],
-  check: ['--json', '--skip-roots', '--closed'],
+  check: ['--json', '--skip-roots', '--closed', '--by-line', '--line'],
   tree: ['--json', '--no-color'],
   context: ['--json', '--hito', '--line', '--sync-every'],
   contract: ['--json'],

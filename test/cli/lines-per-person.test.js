@@ -178,3 +178,33 @@ test('line-trees en modo de tareas: sin saber quién soy no hay líneas, y lo ma
     else process.env.CAUCE_OWNER = saved
   }
 })
+
+// Caso 739: el cierre de quien revisa desde su línea deja pasar lo de la principal como aviso; sin línea, frena.
+function halfClosed(label) {
+  const at = reviewBench(label, 'sidecar')
+  const made = as(REVIEWER, at.two, ['line', at.two, 'revisa', 'api'])
+  assert.equal(made.status, 0, said(made))
+  write(at.two, 'planning/roadmap/epic-009-cobros.md', '---\nepic: 009\ntitle: Cobros\nstatus: active\n'
+    + 'service: api\n---\n\n# Épica 009 — Cobros\n\n## Resultado\n\nSe cobra.\n\n## Criterios\n\n'
+    + '- **C1** — Cuando se cobra 10, la api devuelve 200.\n\n## Contexto relevante\n\n- api/cobrar.js.\n\n'
+    + '## Historias\n\n- [ ] **cobrar** (→ C1) — Cobrar. _Aceptación: devuelve 200._ (service: api)\n\n'
+    + '## Hitos\n\n- **h-z** — Cobros\n  - cobrar\n')
+  write(at.two, 'planning/done/cobrar.md', '- [x] **cobrar** (epic: 009) — Cobrar\n  acept: devuelve 200.\n'
+    + '  fecha: 2026-12-14\n  done: cobra\n  qa: a mano\n  tests: C1 → api/test.js › «cobra» — 10\n'
+    + '  commit: n/a — prueba\n  lane: lite\n  review: n/a — prueba\n  critique: n/a — lite\n  owner: beto\n')
+  const fields = path.join(at.root, 'campos-739.txt')
+  fs.writeFileSync(fields, 'done: hecho; npm test → exit 0\nqa: se miró por el camino del consumidor\n'
+    + 'tests: n/a — prueba sin repositorio\ncommit: n/a — prueba sin repositorio\nreview: n/a — prueba sin revisor\n'
+    + 'critique: n/a — lite no corre crítica\n')
+  return (...extra) => as(REVIEWER, at.two, ['done', at.p2, 'dividir', '--fields', fields, '--reviewer', ...extra])
+}
+
+test('done --reviewer desde una línea deja como aviso lo de la principal, y sin línea frena', () => {
+  const fromLine = halfClosed('739-reviewer-line')('--line', 'revisa')
+  assert.equal(fromLine.status, 0, said(fromLine))
+  assert.match(said(fromLine), /⚠ de la principal, frena sólo a su sesión: roadmap\/epic-009-cobros\.md: /)
+  assert.doesNotMatch(said(fromLine), /✗/)
+  const principal = halfClosed('739-reviewer-principal')()
+  assert.equal(principal.status, 1, said(principal))
+  assert.match(said(principal), /✗ roadmap\/epic-009-cobros\.md: /)
+})

@@ -171,7 +171,7 @@ function usage() {
            [--runner claude|codex|gemini|antigravity] [--integration <proveedor>] [--install|--no-install]
   ops scan [workspace] [--json]
   ops onboard [ops-root] [--json]
-  ops check <planning-dir> [--json] [--skip-roots] [--closed <tarea>[,<tarea>]]
+  ops check <planning-dir> [--json] [--skip-roots] [--closed <tarea>[,<tarea>]] [--by-line [--line <nombre>]]
   ops tree <planning-dir> [--no-color] [--json]
   ops context <planning-dir> [--hito <slug>] [--line <nombre>] [--sync-every <45s|10m>] [--json]
   ops contract <ops-root> [--json]

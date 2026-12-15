@@ -444,7 +444,7 @@ publicar (`tasks.md`); publicar sí commitea, y sólo en tres momentos:
 Cómo se dispara:
 
 - **Al cerrar la sesión,** en el evento de fin de sesión de cada runner: `SessionEnd` en Claude Code —documentado en su
-  referencia de hooks—, en Codex, que ya lo instala (`automatization/runners/codex/hooks.json:24`), y en Gemini CLI,
+  referencia de hooks—, en Codex, que ya lo instala (`automatization/runners/codex/hooks.json` → `SessionEnd`), y en Gemini CLI,
   cuya referencia oficial lo documenta como «cuando el CLI sale o se limpia la sesión»; el adaptador de Cauce lo suma
   desde el caso 615. Integra, y publica si pasó la hora de cierre o hay algo de un día
   anterior. **El hook despega `sync` y vuelve:** Claude Code cancela un hook de fin de sesión a los 1.500 ms
@@ -453,8 +453,8 @@ Cómo se dispara:
   sesión, con pid = pgid = sid (caso 615). Corre al cerrar la terminal y con `SIGTERM`; con `SIGKILL`
   no, y lo cubre el sync siguiente. Dos fines de sesión a la vez en un worktree los ordena el candado.
 - **Al fin de turno, en segundo plano,** donde no hay fin de sesión —`Stop` en Antigravity
-  (`automatization/runners/antigravity/hooks.json:26`)— y como respaldo en los demás salvo Codex, que sólo tiene
-  `SessionEnd` (sección 14), sólo si pasaron 30 minutos desde el último, salvo una `urgent` pendiente, que no espera
+  (`automatization/runners/antigravity/hooks.json` → `Stop`)— y como respaldo en los demás, Codex incluido desde el
+  caso 737, sólo si pasaron 30 minutos desde el último, salvo una `urgent` pendiente, que no espera
   —una vez por contenido: la que no puede salir no vuelve a saltear la espera hasta que cambia (caso 611)—.
   Hace lo mismo que el fin de sesión.
 - **No corre como guard:** ningún guard escribe en el repositorio (`approval.js:15-16`, R26), y el error de un guard de
@@ -638,8 +638,8 @@ comandos que escriben (caso 568), que son los únicos que lo usan.
    `sync`. Con ellos se mide la firma desde el proceso despegado, que puede no tener agente de gpg ni pinentry (caso 598).
    **Hecho** en el caso 615: `automatization/hooks/tasks-sync.sh` llama a `engine/hooks/sync-launch.js`, que lanza
    `ops tasks sync --background` despegado y vuelve. Claude Code y Gemini lo instalan en `SessionEnd` —el de Claude Code
-   tampoco estaba— y en su fin de turno; Codex, en `SessionEnd`; Antigravity, en el `Stop` de su puente. Lo que devolvió
-   queda en `<git-dir>/cauce-sync.background`, y `ops context` dice `SYNC` si el cierre no salió. La firma se midió:
+   tampoco estaba— y en su fin de turno; Codex, en `SessionEnd` —y en `Stop` desde el caso 737—; Antigravity, en el
+   `Stop` de su puente. Lo que devolvió queda en `<git-dir>/cauce-sync.background`, y `ops context` dice `SYNC` si el cierre no salió. La firma se midió:
    firma con la frase en la caché de gpg-agent y con ssh-agent, y sin caché `pinentry-curses` falla sin terminal.
 10. La consolidación de `done/` y del cierre de épicas en ops por PR, con `status: consolidated` escrito por cada dueño:
     sin ella, en el piloto ninguna épica se cierra. **Hecha** la consolidación en el caso 616: `ops tasks consolidate`,
@@ -792,6 +792,9 @@ publica con ningún permiso» en `template/AGENTS.md`.
 - **2026-11-29 — `ops done` integra antes de decidir quién espera** (caso 614). Cuesta una integración por cierre; sin
   ella, quien espera podía esperar hasta el cierre del día de quien cerró.
 - **2026-11-29 — Codex sincroniza sólo en `SessionEnd`** hasta comprobar si tiene un evento de fin de turno (caso 615).
+  El 2026-12-15 se comprobó que lo tiene: `Stop`, que con exit 2 sigue el turno (caso 737, `codex-cli` 0.169.0), y
+  `planning-drift` pasó ahí, y `tasks-sync.sh turn-end` también, como en los otros runners: el fin de turno lanza a lo
+  sumo un sync cada 30 minutos, salvo que alguien espere una acción humana propia (`engine/hooks/sync-launch.js`).
   Y el hook despega con `spawn` de node y `detached: true`, no con `setsid(1)`, que no existe en macOS ni en Windows:
   en Linux da pid = pgid = sid, comprobado con Node 24.18.
 - **2026-11-29 — `ops tasks consolidate` arma la rama de ops y no empuja ni abre el PR** (caso 616): publicar en ops es
@@ -910,8 +913,11 @@ publica con ningún permiso» en `template/AGENTS.md`.
   viejo— se confirman en el piloto. La espera del cierre (5 s por persona) quedó medida (sección 2).
 - **El reclamo bajo concurrencia y la tasa real de `urgent`:** la fase 0 midió 10 reclamos sueltos y supuso las
   `urgent`; se miden en el piloto (sección 2).
-- **Si el hook de fin de sesión de Codex corre fuera de su sandbox:** se comprueba cuando haya un Codex con sesión
-  iniciada; mientras tanto rige la decisión de `danger-full-access`.
+- **Si el hook de fin de sesión de Codex corre fuera de su sandbox:** sí, comprobado el 2026-12-15 con `codex-cli`
+  0.169.0 (caso 737). En una sesión con `-s read-only` en la que el modelo sólo contestó, el sync que lanzan `Stop` y
+  `SessionEnd` escribió su log en el git-dir del árbol de tareas, y la pantalla de confianza de Codex lo dice: «Hooks
+  can run outside the sandbox after you trust them.» La decisión de `danger-full-access` sigue: es para que el agente
+  reclame y cierre, no para el hook.
 
 ## Anexo — Las mediciones de la fase 0 (2026-11-23)
 
