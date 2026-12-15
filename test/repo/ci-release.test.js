@@ -173,16 +173,19 @@ test('la release extrae su entrada del CHANGELOG y se detiene si falta', { skip:
   assert.ok(step.length, 'no se encontró el paso que extrae la entrada')
 
   const repo = tempRoot('cauce-notes-')
+  const temp = tempRoot('cauce-notes-temp-')
   fs.writeFileSync(path.join(repo, 'CHANGELOG.md'), [
     '# Changelog', '', '## [1.2.3] - 2099-01-01', '', '### Cambiado', '', '- lo de esta versión', '',
     '## [1.2.2] - 2098-12-31', '', '- lo de la anterior', '',
   ].join('\n'))
   const run = (version) => spawnSync('bash', ['-c', step], {
-    cwd: repo, encoding: 'utf8', env: { ...process.env, VERSION: version },
+    cwd: repo, encoding: 'utf8', env: { ...process.env, VERSION: version, RUNNER_TEMP: temp },
   })
 
   assert.equal(run('1.2.3').status, 0)
-  const notes = fs.readFileSync(path.join(repo, 'notes.md'), 'utf8')
+  // Caso 740: en el checkout, la puerta que corre `npm publish` la leía como un documento propio y frenó 0.126.0.
+  assert.deepEqual(fs.readdirSync(repo), ['CHANGELOG.md'], 'la nota no queda en el checkout')
+  const notes = fs.readFileSync(path.join(temp, 'notes.md'), 'utf8')
   assert.match(notes, /lo de esta versión/, 'trae su propia entrada')
   assert.equal(notes.includes('lo de la anterior'), false, 'y se corta en la versión siguiente')
   assert.equal(notes.includes('## [1.2.3]'), false, 'sin repetir el encabezado que la release ya pone')
@@ -190,6 +193,7 @@ test('la release extrae su entrada del CHANGELOG y se detiene si falta', { skip:
   const missing = run('4.5.6')
   assert.notEqual(missing.status, 0, 'una versión sin entrada no se publica')
   assert.match(missing.stderr, /no tiene entrada/, 'y dice por qué')
+  assert.match(workflow('release'), /--notes-file "\$RUNNER_TEMP\/notes\.md"/, 'la release lee la nota de ahí')
 })
 
 // Publicar sin NPM_TOKEN es el punto: la credencial es el token OIDC que GitHub emite para esa
