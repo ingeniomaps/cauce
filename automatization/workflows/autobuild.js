@@ -3014,9 +3014,10 @@ const CHECKED = {
         tasks: { type: 'array', items: { type: 'string' } }, reopened: { type: 'boolean' } } } },
   },
 }
-// `--closed` le dice a check qué cerró esta corrida (caso 463).
-const closedFlag = completed.length ? ` --closed ${completed.join(',')}` : ''
-const checkedBy = `Corré "node tools/ops.js check ${P} --json${closedFlag}${runnerFlag()}" `
+// `--closed` le dice a check qué cerró esta corrida (caso 463). Y `--by-line` con la línea de la corrida, como el fin
+// de turno (caso 734): lo que otra línea tiene a medias no la pone en rojo ni la manda a reparar lo ajeno.
+const checkFlags = `${completed.length ? ` --closed ${completed.join(',')}` : ''} --by-line${ON_LINE}`
+const checkedBy = `Corré "node tools/ops.js check ${P} --json${checkFlags}${runnerFlag()}" `
   + `desde ${ROOT} y copiá de su salida ok, `
   + 'errors y warnings tal cual, sin resumir ni reordenar. Que salga con un código distinto de 0 no es una falla tuya: '
   + 'es lo que hay que devolver.'
@@ -3034,7 +3035,7 @@ const failures = (verdict) => (verdict.errors || []).join(' | ') || 'check sali�
 if (!closing.ok) {
   const broken = failures(closing)
   const repaired = await write(
-    `"node tools/ops.js check ${P}${closedFlag}${runnerFlag()}" ` +
+    `"node tools/ops.js check ${P}${checkFlags}${runnerFlag()}" ` +
     `salió en rojo al cerrar la corrida, con estos errores: ${broken}. ` +
     'Reparás sólo estado derivado determinista —un formato, un campo que se deduce de otro, una referencia que quedó ' +
     'vieja—; nunca reescribas aceptación, evidencia ni decisiones para forzar el verde, y si un error pide eso ' +
@@ -3058,7 +3059,7 @@ if (!closing.ok) {
     const noted = await registerHuman(
       `Registrá en ${HUMAN} una fila: al cerrar la corrida` +
       `${currentMilestone ? ` del hito ${currentMilestone}` : ''}, ` +
-      `"node tools/ops.js check ${P}${closedFlag}${runnerFlag()}" ` +
+      `"node tools/ops.js check ${P}${checkFlags}${runnerFlag()}" ` +
       `quedó en rojo y repararlo pedía algo que no es estado derivado. ` +
       `Los errores, textuales: ${left}. El task es autobuild, nunca una tarea: esto no frena ninguna en ` +
       'particular. Decí qué lo cierra —quien pueda aportar lo que falta, o decidir qué se hace con la entrada— ' +
