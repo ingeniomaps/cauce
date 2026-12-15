@@ -79,12 +79,30 @@ diseño — eso vive en el commit y en el código.
 
 ### Corregido
 
+- **En Codex, `planning-drift` frena al terminar el turno** (caso 737). Corría sólo en `SessionEnd`, cuando la sesión ya
+  había terminado: salía con 2 y no lo veía nadie, ni el modelo ni quien la corría. Ahora corre también en `Stop`, donde
+  Codex sigue el turno con el aviso, como los otros runners. Después del `upgrade` y de `automation install . codex` el
+  hook nuevo queda sin confiar hasta abrir `codex` y confiarlo con `/hooks`; `automation doctor` lo avisa. Los de
+  `SessionEnd` no se movieron, así que conservan su clave; si `/hooks` pide confiarlos de nuevo, se confían también:
+  `doctor` mira que la clave exista, no su hash.
+
+- **`ops done` en una sesión de línea ya no sale en rojo por lo que otra línea tiene a medias** (caso 738). Al terminar
+  corría `check` sobre todo planning: escribía el cierre y salía con 1 por los errores de la otra línea, que la sesión no
+  puede arreglar. Ahora corre `check --by-line` con la línea de la sesión, como su fin de turno; lo de otra línea sale
+  como aviso. `ops done --reviewer` corre el mismo `check`; si el reparto le alcanza en modo de tareas queda en el caso 739.
+
 - **La corrida principal de `autobuild` en un `sidecar` ya no se corta al entrar en Review** (caso 735). Los pasos que
   listan lo que hay sin commitear y lo que la tarea cambió, y el del commit, pedían «el repositorio git dueño de
   <servicio>» sin decir dónde está; el agente arranca en `ops/`, y en un sidecar el producto está al lado: lo buscó en
   `ops/<servicio>`, no lo encontró y la corrida paró con el trabajo sin commitear. Ahora esos pedidos, y los de las demás
-  fases que miran el trabajo, nombran la raíz que declara `workspaceRoots`. Las corridas de una línea ya la recibían,
-  con la ruta de su árbol.
+  fases que miran el trabajo, nombran el repositorio del servicio. Las corridas de una línea ya la recibían, con la ruta de
+  su árbol.
+
+- **También con un servicio que vive dentro de una raíz con varios repositorios** (caso 736). El arreglo de 735 buscaba
+  el servicio sólo por el nombre de la raíz, así que con `productos → ..` y `service: api` los pedidos seguían sin
+  ruta. Ahora el repositorio lo resuelve el motor, como para `check` y `worktree`, y `ops context --json` lo trae en
+  `task.home`: el de la carpeta del servicio dentro de la raíz o el de la raíz que se llama como él, y ninguno si son
+  dos o si esa carpeta no es un repositorio.
 
 - **En macOS, escribir en el scratchpad de la sesión de Claude Code ya no se frena** (caso 732). Claude Code lo pone
   bajo `/private/tmp/claude-<uid>/…` —medido en la entrada de un hook con 2.1.337—, y los guards de límites lo

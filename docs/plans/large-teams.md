@@ -444,7 +444,7 @@ publicar (`tasks.md`); publicar sí commitea, y sólo en tres momentos:
 Cómo se dispara:
 
 - **Al cerrar la sesión,** en el evento de fin de sesión de cada runner: `SessionEnd` en Claude Code —documentado en su
-  referencia de hooks—, en Codex, que ya lo instala (`automatization/runners/codex/hooks.json:24`), y en Gemini CLI,
+  referencia de hooks—, en Codex, que ya lo instala (`automatization/runners/codex/hooks.json` → `SessionEnd`), y en Gemini CLI,
   cuya referencia oficial lo documenta como «cuando el CLI sale o se limpia la sesión»; el adaptador de Cauce lo suma
   desde el caso 615. Integra, y publica si pasó la hora de cierre o hay algo de un día
   anterior. **El hook despega `sync` y vuelve:** Claude Code cancela un hook de fin de sesión a los 1.500 ms
@@ -792,6 +792,8 @@ publica con ningún permiso» en `template/AGENTS.md`.
 - **2026-11-29 — `ops done` integra antes de decidir quién espera** (caso 614). Cuesta una integración por cierre; sin
   ella, quien espera podía esperar hasta el cierre del día de quien cerró.
 - **2026-11-29 — Codex sincroniza sólo en `SessionEnd`** hasta comprobar si tiene un evento de fin de turno (caso 615).
+  El 2026-12-15 se comprobó que lo tiene: `Stop`, que con exit 2 sigue el turno (caso 737, `codex-cli` 0.169.0), y
+  `planning-drift` pasó ahí. Si `tasks-sync` también va, queda por decidir: sumaría un sync por turno.
   Y el hook despega con `spawn` de node y `detached: true`, no con `setsid(1)`, que no existe en macOS ni en Windows:
   en Linux da pid = pgid = sid, comprobado con Node 24.18.
 - **2026-11-29 — `ops tasks consolidate` arma la rama de ops y no empuja ni abre el PR** (caso 616): publicar en ops es
