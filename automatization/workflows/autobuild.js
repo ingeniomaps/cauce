@@ -94,6 +94,8 @@ const CONTEXT = {
     hasTask: { type: 'boolean' }, wipActive: { type: 'boolean' },
     queued: { type: 'integer' }, slug: { type: 'string' }, hito: { type: 'string' },
     service: { type: 'string' }, acceptance: { type: 'string' }, epic: { type: 'string' },
+    // El repositorio del servicio, absoluto, que resuelve el motor; vacío si no es uno solo (caso 736).
+    home: { type: 'string' },
     // El archivo de la cola donde vive la tarea, relativo al planning: `BACKLOG.md` o `backlog/<hito>.md`.
     file: { type: 'string' },
     // Sólo con árbol de tareas (caso 569).
@@ -972,13 +974,6 @@ const resolved = (given) => (given.startsWith('/') ? given : `${ROOT}/${given}`)
 const homes = () => [[P, 'planning'], ...contract.workspaceRoots.filter((one) => one.includes(' → '))
   .map((one) => [`/${resolved(one.slice(one.lastIndexOf(' → ') + 3))}`, one.slice(0, one.lastIndexOf(' → '))]),
 [ROOT, '']].filter(([from]) => from.length > 1).sort((a, b) => b[0].length - a[0].length)
-// La raíz de un servicio por su nombre en `workspaceRoots`, absoluta cuando la instancia lo es; null si no se declaró.
-const serviceHome = (name) => {
-  const declared = contract.workspaceRoots.find((one) => one.slice(0, one.lastIndexOf(' → ')) === name)
-  if (!declared) return null
-  const given = declared.slice(declared.lastIndexOf(' → ') + 3)
-  return ROOT.startsWith('/') ? `/${resolved(given)}` : `${ROOT}/${given}`
-}
 const local = (text) => (ROOT.startsWith('/') ? homes().reduce((out, [from, to]) => out.replace(
   new RegExp(`(^|[\\s'"=(])${from.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&')}(?:/|(?=$|[\\s'"):,;]))`, 'g'),
   (whole, lead) => `${lead}${whole.endsWith('/') ? to && `${to}/` : to || '.'}`), text) : text)
@@ -1136,10 +1131,11 @@ const readPlanning = () => clerk(
   `pending y phase tal cual si viene —y ` +
   `omitilo entero si wip es null, sin inventar ceros—, y lane ` +
   `de task.tier; copiá slug, ` +
-  `hito, service, acceptance, ` +
-  `epic, cast, description, file, base y doneFile de task —base y doneFile vacíos si no vienen—, writeTo tal cual ` +
-  `—vacío si no viene—, epicContext de epic.context —vacío si no hay épica—, reviewOf de review.owner —vacío si no `
-  + `viene—, waiting con slug, dep y owner de cada entrada, taken con slug, owner, milestone, away, machine y reserved `
+  `hito, service, home, acceptance, ` +
+  `epic, cast, description, file, base y doneFile de task —home, base y doneFile vacíos si no vienen—, ` +
+  `writeTo tal cual —vacío si no viene—, epicContext de epic.context —vacío si no hay épica—, ` +
+  `reviewOf de review.owner —vacío si no viene—, waiting con slug, dep y owner de cada entrada, taken con slug, ` +
+  `owner, milestone, away, machine y reserved `
   + `de cada entrada —milestone y machine vacíos y away y reserved false si no vienen—, strandedWip tal cual si viene `
   + `—omitilo si no—, manual, manualHeld e inbox tal `
   + `cual. surfaces sale de surfaces.declared, una entrada por fila con la forma "<surface> (<lives>)", y `
@@ -1357,7 +1353,7 @@ while (rounds++ < MAX_TASKS) {
   // Lo que la crítica cambió del plan, que Review comprueba sobre el diff igual que las condiciones (caso 436).
   let critiqueChanges = []
   const task = {
-    id: planning.slug, hito: planning.hito, service: planning.service,
+    id: planning.slug, hito: planning.hito, service: planning.service, home: planning.home || '',
     acceptance: planning.acceptance, epic: planning.epic, epicContext: planning.epicContext || '',
     description: planning.description || '',
   }
@@ -1672,7 +1668,7 @@ while (rounds++ < MAX_TASKS) {
   const GIT_HERE = () => ` Todo git va con git -C ${tree.path}, nunca con cd ${tree.path} && git.`
   // Sin árbol, el repositorio no está donde arranca el agente: en un sidecar el producto está al lado de ops, y los
   // pasos de Review lo buscaron en `ops/<servicio>` y cortaron la corrida (caso 735).
-  const home = !tree && serviceHome(task.service)
+  const home = !tree && task.home
   const WHERE = crossed ? ` Lo que revisás de ${task.id} está en ${tree.work}, un árbol suelto de ${tree.repo} en el `
     + `commit ${crossed.commit} de la rama ${crossed.branch}, traído de origin: el diff, las pruebas y QA son ahí y no `
     + `en el checkout de esta máquina, y ahí no se commitea nada.${GIT_HERE()}`
