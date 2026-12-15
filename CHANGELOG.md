@@ -35,6 +35,11 @@ diseño — eso vive en el commit y en el código.
   `## Hitos` de la épica; lo que no dice de quién es, o nombra una línea que no está declarada, frena a todas. `check`
   corrido a mano o en CI juzga todo como antes. Sin líneas no cambia nada.
 
+- **El cierre de `autobuild` en una línea juzga sólo lo de su línea** (caso 734). Corría `check` sobre todo el
+  planning, así que lo que otra línea tenía a medias lo ponía en rojo y lanzaba la reparación del cierre, que podía
+  tocar la épica de la otra línea o dejar una acción humana por algo que no era de esta corrida. Ahora el cierre corre
+  `check --by-line` con la línea de la corrida, como el fin de turno desde el caso 730: lo ajeno llega como aviso.
+
 - **`automatization/AGENTS.md` habla de lo que tu instancia tiene** (caso 703). Era una copia recortada del que usa
   Cauce para mantener sus runners: describía `runners/`, `workflows/` y `shared/`, que tu `automatization/` no recibe
   —viajan con el paquete—, explicaba cómo agregar un runner, y mandaba a correr pruebas que no existen. Ahora dice
