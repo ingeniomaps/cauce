@@ -160,3 +160,16 @@ test('planning-drift frena a la sesión de la línea dueña y deja cerrar a la p
     else process.env.OPS_ROOT = before
   }
 })
+
+// Caso 734, reabierto: el modelo de cualquier runner cierra siguiendo estas instrucciones, y sin `--by-line` se le pide
+// dejar en verde lo que otra línea tiene a medias.
+test('las instrucciones de cierre que lee el modelo piden check --by-line', () => {
+  const read = (file) => fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8')
+  const asks = {
+    'template/AGENTS.md': /^6\. `node tools\/ops\.js check planning --by-line` queda verde, con `--line <línea>`/m,
+    'template/planning/PROTOCOL.md': /^14\. Cierre: `check --by-line` verde —con `--line` en una sesión de línea—/m,
+    'automatization/runners/codex/AGENTS.md':
+      /^Antes de cerrar, corré `node \{\{OPS_DIR\}\}tools\/ops\.js check \S+planning --by-line`, más `--line`/m,
+  }
+  for (const [file, form] of Object.entries(asks)) assert.match(read(file), form, file)
+})

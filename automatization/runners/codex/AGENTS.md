@@ -25,7 +25,7 @@ siguiendo el protocolo.
 —el de tu línea en `{{OPS_DIR}}planning/checkpoints/` o `{{OPS_DIR}}planning/AWAITING_REVIEW.md`, que frena a todas— bloquea una
 corrida nueva hasta que un humano revise. Nada se promueve desde `INBOX.md` sin aprobación.
 
-Antes de cerrar, corré `node {{OPS_DIR}}tools/ops.js check {{OPS_DIR}}planning`.
+Antes de cerrar, corré `node {{OPS_DIR}}tools/ops.js check {{OPS_DIR}}planning --by-line`, más `--line` en una línea.
 
 ## Los cargos
 
