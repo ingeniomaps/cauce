@@ -1,14 +1,15 @@
 ---
 caso: 739
 titulo: ops done --reviewer reparte el check por línea y ninguna prueba lo cuida
-estado: abierto
+estado: resuelto
+resuelto-en: 0.126.0
 prioridad: baja
 version-detectada: 0.126.0
 ---
 
 # 739 — El reparto por línea de `ops done --reviewer` no tiene prueba
 
-**🔴 abierto** · detectado en 0.126.0 (sin publicar) · prioridad **baja**: el código hace lo mismo que `ops done`, que
+**🟢 resuelto en 0.126.0** · detectado en 0.126.0 (sin publicar) · prioridad **baja**: el código hace lo mismo que `ops done`, que
 sí está probado; lo que falta es la prueba del camino de quien revisa. Lo encontró el contraste del cierre de 738, el
 2026-12-15.
 
@@ -64,3 +65,47 @@ el 2026-12-15.
 - 738 — el reparto por línea en el cierre de `ops done`.
 - 601 — `ops done --reviewer`.
 - 633 — las líneas por persona en modo de tareas.
+
+## Cierre
+
+- **Lo que establece el código**: en modo de tareas, `LT.declared` lee sólo las líneas propias del árbol
+  (`people/<yo>/lines/`), así que lo de la línea de otra persona no está entre las `declared` de quien revisa, y
+  `split` (`engine/planning/line-findings.js`) lo deja frenando (`real` da falso). Lo que el reparto sí cambia en
+  `--reviewer` es lo de la principal: desde una línea pasa a aviso, y sin línea sigue frenando. El camino ocurre, y
+  eso es lo que la prueba cuida.
+- **La prueba**: `test/cli/lines-per-person.test.js`, «done --reviewer desde una línea deja como aviso lo de la
+  principal, y sin línea frena». Usa el banco de revisión de dos máquinas (`reviewBench`). beto declara su línea
+  `revisa` con `ops line`, y en su instancia queda una épica de la principal a medio cerrar (`epic-009`, con `cobrar`
+  en `done/` y sin tachar). Hay dos bancos iguales, porque el primer cierre ya escribe la entrada:
+  - `done dividir --reviewer --line revisa` sale con 0, con «⚠ de la principal, frena sólo a su sesión:
+    roadmap/epic-009-cobros.md: …» y sin `✗`;
+  - `done dividir --reviewer` sin línea sale con 1 y con `✗ roadmap/epic-009-cobros.md`.
+- **No hace falta código**: `closeReviewed` ya llamaba a `closedCheck` desde 738. Este caso agrega la prueba que le
+  faltaba.
+
+**Sin probar:** una sesión real de quien revisa en modo de tareas desde una línea. El caso pedía la prueba, y la
+conducta es la de `closedCheck`, que la sesión real de 738 ejerció con `ops done`.
+
+### Lista de cierre
+
+1. hecho: la línea de base es la mutación de la reproducción: con `closeReviewed` devuelto al `check` viejo, las
+   pruebas daban 55 de 55 en verde.
+2. hecho: en la rama `fix/730-check-by-line`, con 738, porque cubre su arreglo.
+3. hecho: la prueba nueva se vio en rojo con el código de antes de 738 en `closeReviewed` (punto 4). Sobre HEAD pasa,
+   porque HEAD ya trae el arreglo.
+4. hecho: en una copia de `ops copy` corrida antes en verde (30 de 30 entre `lines-per-person.test.js` y
+   `done-reviewer.test.js`), devolver `closeReviewed` al `check` viejo pone en rojo la prueba nueva (29 y 1). Restaurada desde el respaldo y comparada con `diff`.
+5. no aplica: no quita nada; agrega una prueba.
+6. hecho: la prueba corre el CLI, git y dos máquinas sobre un bare reales, sin dobles.
+7. no aplica: no depende de un modelo ni de un runner.
+8. hecho: no hubo cambios de código después de la prueba.
+9. hecho: dos sesiones, la de línea y la principal, cada una en su banco.
+10. hecho: lo que dependía de este hueco era la entrada de 738 en el CHANGELOG, que ahora dice que vale para
+    `--reviewer` desde una línea. El cierre de 738 lo había mandado acá.
+11. hecho: revisión independiente de la prueba final, junto con la reapertura de 737, el 2026-12-15.
+12. hecho: un comentario nuevo encabeza el armado del banco de la prueba (`halfClosed`), con el caso y lo que cuida.
+13. hecho: `npm run ci` con todo stageado y sin la configuración global de git, exit 0.
+14. hecho: este cierre recorre el fix propuesto: establece primero si el camino ocurre y después lo prueba.
+15. hecho: nombra lo corrido con su salida y lleva su línea `**Sin probar:**`.
+16. hecho: `resuelto` con `resuelto-en: 0.126.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de
+    0.126.0.

@@ -81,15 +81,15 @@ diseño — eso vive en el commit y en el código.
 
 - **En Codex, `planning-drift` frena al terminar el turno** (caso 737). Corría sólo en `SessionEnd`, cuando la sesión ya
   había terminado: salía con 2 y no lo veía nadie, ni el modelo ni quien la corría. Ahora corre también en `Stop`, donde
-  Codex sigue el turno con el aviso, como los otros runners. Después del `upgrade` y de `automation install . codex` el
-  hook nuevo queda sin confiar hasta abrir `codex` y confiarlo con `/hooks`; `automation doctor` lo avisa. Los de
-  `SessionEnd` no se movieron, así que conservan su clave; si `/hooks` pide confiarlos de nuevo, se confían también:
-  `doctor` mira que la clave exista, no su hash.
+  Codex sigue el turno con el aviso, como los otros runners. El fin de turno lanza también el sync de las tareas
+  (`tasks-sync.sh turn-end`), con el mismo tope de una vez cada 30 minutos que en Claude Code y Gemini. Después del
+  `upgrade` y de `automation install . codex`, los dos hooks nuevos quedan sin confiar hasta abrir `codex` y
+  confiarlos con `/hooks`, y `automation doctor` lo avisa. Los que ya estaban siguen confiados.
 
 - **`ops done` en una sesión de línea ya no sale en rojo por lo que otra línea tiene a medias** (caso 738). Al terminar
   corría `check` sobre todo planning: escribía el cierre y salía con 1 por los errores de la otra línea, que la sesión no
   puede arreglar. Ahora corre `check --by-line` con la línea de la sesión, como su fin de turno; lo de otra línea sale
-  como aviso. `ops done --reviewer` corre el mismo `check`; si el reparto le alcanza en modo de tareas queda en el caso 739.
+  como aviso. Vale también para `ops done --reviewer` desde una línea en modo de tareas (caso 739).
 
 - **La corrida principal de `autobuild` en un `sidecar` ya no se corta al entrar en Review** (caso 735). Los pasos que
   listan lo que hay sin commitear y lo que la tarea cambió, y el del commit, pedían «el repositorio git dueño de

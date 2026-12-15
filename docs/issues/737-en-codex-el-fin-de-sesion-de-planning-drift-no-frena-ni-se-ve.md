@@ -113,7 +113,7 @@ La prueba real del caso 730 en Codex, pedida por la persona el 2026-12-15: la l�
   depende del hash de Codex, y el CHANGELOG dice que se confíen si `/hooks` los pide, porque `doctor` mira la clave y no
   el hash. El segundo se resolvió dejando `SessionEnd` quieto. El tercero es el que se buscaba, y la sesión de la línea `a` lo muestra.
 
-**Sin probar:** confiar el hook nuevo con `/hooks` en una sesión interactiva después de un `upgrade`, y si los cinco de
+**Sin probar:** (al cerrar; el reabierto de abajo lo midió) confiar el hook nuevo con `/hooks` en una sesión interactiva después de un `upgrade`, y si los cinco de
 antes siguen confiados. Las sesiones de medición saltean la confianza con `--dangerously-bypass-hook-trust`, `/hooks`
 es una pantalla de la TUI, y `codex` 0.169.0 no trae un comando que confíe hooks sin ella. El caso no pedía esta
 corrida.
@@ -151,3 +151,106 @@ que el modelo dice. Es lo mismo que en los otros runners.
 15. hecho: nombra lo corrido con su salida y lleva su línea `**Sin probar:**`.
 16. hecho: `resuelto` con `resuelto-en: 0.126.0` en el frontmatter y en el encabezado; entrada en el CHANGELOG de
     0.126.0.
+
+### Reabierto el 2026-12-15
+
+El cierre dejó dos cosas abiertas:
+
+- **La confianza de los cinco hooks de antes, en hipótesis.** El cierre no podía decir si, después de reinstalar,
+  Codex pedía volver a confiar sólo el hook nuevo o también los demás, porque depende de su `trusted_hash`.
+- **`tasks-sync` en `Stop`, como decisión abierta.** El plan de equipos dejaba a Codex sincronizando sólo en
+  `SessionEnd` «hasta comprobar si tiene un evento de fin de turno», y el cierre anotó que sumarlo «sumaría un sync por
+  turno». Eso es falso: `turn-end` lanza a lo sumo uno cada 30 minutos, salvo que alguien espere una acción humana
+  propia (`engine/hooks/sync-launch.js` → `TURN_EVERY_MS`), y Claude Code y Gemini ya lo lanzan en su fin de turno.
+  La condición del plan quedó cumplida con este caso, así que no quedaba nada por decidir.
+
+**Fix propuesto (el del reabierto):** medir la confianza en la TUI de Codex, y sumar `tasks-sync.sh turn-end` al
+`Stop` de Codex, detrás del guard, como en los otros runners. **Prueba:** que el adaptador lo instale y que el hook
+lance `turn-end`, y una sesión real de Codex en modo de tareas.
+
+### Cierre del reabierto
+
+- **La confianza, medida** (`codex-cli` 0.169.0, banco `/var/tmp/cauce-run-736-trust`, `~/.codex/config.toml`
+  copiado antes y restaurado después, `cmp` igual):
+  - Con el adaptador del motor de `d2321787`, sin `Stop`, Codex se abrió en tmux. Pidió confiar la carpeta y dijo «5
+    hooks are new or changed», y se confiaron los cinco. Quedaron cinco entradas `hooks.state`, de
+    `pre_tool_use:0:0` a `user_prompt_submit:0:0`.
+  - Después se reenlazó el motor de la instancia al de esta rama y se corrió `automation install ops codex`, como hace
+    un `upgrade`. `doctor` contó 1 hook sin confiar.
+  - Al abrir Codex otra vez dijo «1 hook is new or changed». En `/hooks`, `SessionEnd` tenía 2 instalados y 2 activos,
+    sin nada que revisar, y `Stop` tenía 1 instalado, 0 activos y 1 para revisar. Se confió con `t`.
+  - Una sesión `codex exec` de la línea `a`, **sin** `--dangerously-bypass-hook-trust`, dio `Stop exit=2`, después
+    `Stop exit=0` y `SessionEnd exit=0` (`trust737-calls.log`).
+
+  Esa medición fue con el `Stop` de un solo hook, antes de sumarle el sync, y se repitió con el adaptador final
+  (`/var/tmp/cauce-engine-737`, banco `/var/tmp/cauce-run-735-trust2`). Desde el adaptador viejo con sus cinco hooks
+  confiados, después del reenlace y el `install`, `doctor` contó 2 sin confiar y Codex dijo «2 hooks are new or
+  changed». En `/hooks`, `SessionEnd` tenía 2 instalados y 2 activos, y `Stop` 2 instalados, 0 activos y 2 para
+  revisar. Confiados con `t`, `doctor` no avisó nada, y la sesión de la línea `a` sin bypass dio `Stop exit=2`,
+  `Stop exit=0` y `SessionEnd exit=0` (`trust737b-calls.log`). `config.toml` se restauró con `cmp` igual.
+
+  O sea: agregar un grupo no mueve la confianza de los demás, y quien actualiza confía sólo lo nuevo. El CHANGELOG lo
+  dice así.
+- **El sync en `Stop`**: `automatization/runners/codex/hooks.json` queda con `Stop` = [`guard-planning-drift.sh`,
+  `tasks-sync.sh turn-end`]. Las pruebas:
+  - `test/wiring/tasks-sync-hooks.test.js` instala Codex, dispara el comando de su `Stop` y exige que lance
+    `turn-end`;
+  - `runners.test.js` exige los dos comandos;
+  - `registration.test.js` y `instance.test.js` cuentan siete hooks y la clave `stop:0:1`.
+
+  Las cuatro se vieron en rojo antes del cambio.
+- **La sesión real del sync** (`codex/sync737.sh` y `sync737-run.js` en el scratchpad de la sesión, motor de esta rama
+  congelado del índice en `/var/tmp/cauce-engine-737`). El banco es el de dos máquinas de las pruebas (`machines()`),
+  con `tasks` y su bare, y el adaptador lo instaló ese motor. Una sesión `codex exec` en la carpeta del espacio de
+  trabajo dejó en el git-dir del árbol:
+
+  ```
+  — 2026-12-15T15:28:36.652Z turn-end
+  ✓ el árbol de tareas ya estaba al día
+  — 2026-12-15T15:28:38.598Z session-end
+  ✓ el árbol de tareas ya estaba al día
+  ```
+
+  Es el mismo doble lanzamiento que el caso 615 anotó para Claude Code con `-p`: el `SessionEnd` no mira lo reciente
+  y el candado los ordena. En esa sesión el guard salió con 2 en el mismo `Stop`, por la `people.json` que el banco no
+  tiene, y el sync salió igual. Codex lanza a la vez los hooks de un evento, y uno no frena al siguiente. Eso es
+  Documentado en su página de hooks (learn.chatgpt.com/docs/hooks, sin versión): «Multiple matching command hooks for
+  the same event are launched concurrently».
+  Dos intentos anteriores no cuentan. En el primero, el banco se borró al salir el proceso que lo armó, el `cd` falló y
+  `codex exec` corrió en el repositorio de Cauce, en sandbox de sólo lectura. Sólo contestó «listo», `git status`
+  quedó igual, y un `rm -f "$gd/…"` con `gd` vacío no borró nada. En el segundo, el `CODEX_HOME` de las pruebas dejó a
+  Codex sin login. El script ahora corre dentro del proceso del banco, se niega si no existen sus rutas y quita las
+  variables de las pruebas.
+- El plan de equipos dice que Codex lanza el sync también en `Stop` desde este caso, y la decisión del 2026-11-29 queda
+  cumplida.
+
+**Sin probar:** del reabierto, nada de lo que pedía.
+
+Lista de cierre del reabierto:
+
+1. hecho: la línea de base de la confianza es el banco con el adaptador viejo (cinco hooks confiados). La del sync es
+   `tasks-sync-hooks.test.js` en rojo sin el cambio.
+2. hecho: en la misma rama, `fix/730-check-by-line`.
+3. hecho: las cuatro pruebas tocadas, en rojo antes de cambiar `hooks.json` (33 y 4); con el cambio pasan.
+4. hecho: la mutación es el `hooks.json` de antes: el rojo del punto 3 es ese mismo estado.
+5. no aplica: no quita nada; agrega un hook.
+6. hecho: Codex real en dos bancos instalados por el motor de esta rama, sin dobles; la envoltura sólo anota.
+7. hecho: con Codex 0.169.0, interactivo para la confianza y `codex exec` para el freno y el sync.
+8. hecho: después del motor congelado no cambió código; sólo docs y el CHANGELOG. La confianza, medida primero con el
+   adaptador de seis hooks, se repitió con el final de siete.
+9. hecho: la confianza en dos bancos (de cinco a seis y de cinco a siete hooks), y el sync de fin de turno y de fin
+   de sesión.
+10. hecho: dependientes:
+    - el README de Codex nombra el sync en `Stop` y lo medido de la confianza;
+    - el plan, en el punto 9 de la sección 8, en «Al fin de turno» —que decía «salvo Codex»— y en la decisión del
+      2026-11-29;
+    - el CHANGELOG ya no habla de volver a confiar los de antes.
+
+    `registration.js` → `trustProblems` sigue diciendo que el hash no está medido, y es cierto: lo medido es que
+    agregar un grupo no lo cambia para los demás.
+11. hecho: revisión independiente del cambio final junto con 739, el 2026-12-15.
+12. hecho: sin comentarios nuevos en el código.
+13. hecho: `npm run ci` con todo stageado y sin la configuración global de git, exit 0.
+14. hecho: recorre las dos cosas que el cierre había dejado abiertas.
+15. hecho: nombra lo corrido con su salida y lleva su línea `**Sin probar:**`.
+16. hecho: sigue `resuelto` en 0.126.0, que no salió; la entrada del CHANGELOG está corregida.
