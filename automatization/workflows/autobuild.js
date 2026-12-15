@@ -972,6 +972,13 @@ const resolved = (given) => (given.startsWith('/') ? given : `${ROOT}/${given}`)
 const homes = () => [[P, 'planning'], ...contract.workspaceRoots.filter((one) => one.includes(' → '))
   .map((one) => [`/${resolved(one.slice(one.lastIndexOf(' → ') + 3))}`, one.slice(0, one.lastIndexOf(' → '))]),
 [ROOT, '']].filter(([from]) => from.length > 1).sort((a, b) => b[0].length - a[0].length)
+// La raíz de un servicio por su nombre en `workspaceRoots`, absoluta cuando la instancia lo es; null si no se declaró.
+const serviceHome = (name) => {
+  const declared = contract.workspaceRoots.find((one) => one.slice(0, one.lastIndexOf(' → ')) === name)
+  if (!declared) return null
+  const given = declared.slice(declared.lastIndexOf(' → ') + 3)
+  return ROOT.startsWith('/') ? `/${resolved(given)}` : `${ROOT}/${given}`
+}
 const local = (text) => (ROOT.startsWith('/') ? homes().reduce((out, [from, to]) => out.replace(
   new RegExp(`(^|[\\s'"=(])${from.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&')}(?:/|(?=$|[\\s'"):,;]))`, 'g'),
   (whole, lead) => `${lead}${whole.endsWith('/') ? to && `${to}/` : to || '.'}`), text) : text)
@@ -1663,12 +1670,16 @@ while (rounds++ < MAX_TASKS) {
   // Y git va con `-C`: un `cd <árbol> && git …` lo frena el permiso de Claude Code, «This command changes directory
   // before running a version-control command» (corrida real del caso 605, 2026-11-28).
   const GIT_HERE = () => ` Todo git va con git -C ${tree.path}, nunca con cd ${tree.path} && git.`
+  // Sin árbol, el repositorio no está donde arranca el agente: en un sidecar el producto está al lado de ops, y los
+  // pasos de Review lo buscaron en `ops/<servicio>` y cortaron la corrida (caso 735).
+  const home = !tree && serviceHome(task.service)
   const WHERE = crossed ? ` Lo que revisás de ${task.id} está en ${tree.work}, un árbol suelto de ${tree.repo} en el `
     + `commit ${crossed.commit} de la rama ${crossed.branch}, traído de origin: el diff, las pruebas y QA son ahí y no `
     + `en el checkout de esta máquina, y ahí no se commitea nada.${GIT_HERE()}`
     : tree ? ` El trabajo de ${task.id} está en ${tree.work}, un árbol de trabajo de ${tree.repo} en ` +
     `la rama ${tree.branch}: el diff, las pruebas y el commit son ahí y no en el checkout compartido, que no ` +
-    `se toca.${GIT_HERE()}` : ''
+    `se toca.${GIT_HERE()}` : home ? ` El repositorio git de ${task.service} está en ${home}: todo git va con git -C `
+    + `${home}.` : ''
   const resumedFromWip = Boolean(planning.wipActive)
   if (!planning.wipActive) {
     if (!mechanical || !vouched) {
@@ -2797,8 +2808,8 @@ while (rounds++ < MAX_TASKS) {
     `${asRole(OWNERS.commit)}Encontrá el repositorio git dueño de ${task.service}, inspeccioná status y diff, ` +
     `stageá por nombre los archivos de la tarea, creá un solo Conventional Commit con el footer ` +
     `"Task: ${task.id}" y después verificá log y status. ${NO_REWRITE} Reportá lo que quedó suelto ` +
-    `y no era de la tarea. En repo, la salida de git rev-parse --show-toplevel en ese repositorio. Si un guard ` +
-    `frena el commit pidiendo la aprobación de una persona, no la pidas ni la ` +
+    `y no era de la tarea. En repo, la salida de git rev-parse --show-toplevel en ese repositorio.` +
+    `${tree ? '' : WHERE} Si un guard frena el commit pidiendo la aprobación de una persona, no la pidas ni la ` +
     `esquives: committed en false, y en needsApproval las rutas que nombra.` +
     `${TWO_COMMANDS}${MESSAGE_OF(task.id)}${BRANCHED(task.id, tree, usedBranches)}${OPERATOR()}`,
     { schema: COMMIT, label: 'commit' },
