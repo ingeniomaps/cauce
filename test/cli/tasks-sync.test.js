@@ -6,7 +6,7 @@
 const { outsideTempRoot, run } = require('../support/environment')
 const { fakeCommand } = require('../support/fakes')
 const {
-  WHO, git, ok, rev, status, write, sync, commitAll, machines, publish, snapshot,
+  WHO, git, ok, signWith, rev, status, write, sync, commitAll, machines, publish, snapshot,
 } = require('../support/tasks-bench')
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -191,8 +191,7 @@ test('un commit local con commit.gpgsign se rehace firmado, y si la firma falla 
     + "printf -- '-----BEGIN PGP SIGNATURE-----\\n\\nfalsa\\n-----END PGP SIGNATURE-----\\n'\n")
   // Uno que falla siempre: sin firma no se publica, así que el rebase tampoco cae a un commit sin firmar.
   const fails = fakeCommand(bin, 'gpg-falla', '#!/bin/sh\nexit 1\n')
-  ok(bench.a, 'config', 'commit.gpgsign', 'true')
-  ok(bench.a, 'config', 'gpg.program', fails)
+  signWith(bench.a, fails)
   const head = rev(bench.a, 'HEAD')
   const refused = sync(bench.one)
   assert.equal(refused.status, 1)

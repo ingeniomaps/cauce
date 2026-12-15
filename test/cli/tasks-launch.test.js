@@ -5,7 +5,7 @@
 // y, sin esto, a la suite.
 
 const { linkEngine, outsideTempRoot, run } = require('../support/environment')
-const { WHO, git, ok, write, machines } = require('../support/tasks-bench')
+const { WHO, git, ok, signWith, write, machines } = require('../support/tasks-bench')
 const { fakeCommand } = require('../support/fakes')
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -216,8 +216,7 @@ test('un sync despegado que falla deja su error, y context lo muestra hasta que 
   const failing = (why, launched = false) => fakeCommand(path.join(at.root, 'bin'), 'gpg', `#!/bin/sh\n${launched
     ? 'echo "[GNUPG:] PINENTRY_LAUNCHED 1 gnome3 1.3.2 - xterm - - 1000/1000 -" >&2\n' : ''}`
     + `echo "gpg: signing failed: ${why}" >&2\nexit 2\n`)
-  ok(at.a, 'config', 'commit.gpgsign', 'true')
-  ok(at.a, 'config', 'gpg.program', failing('No pinentry'))
+  signWith(at.a, failing('No pinentry'))
   const context = () => run(['context', path.join(at.one, 'planning')], at.one, { ...WHO, ...ANA })
   const sync = () => {
     assert.equal(hook(at, 'session-end').status, 0)
@@ -250,7 +249,8 @@ test('un sync despegado que falla deja su error, y context lo muestra hasta que 
   assert.match(seen.stdout, new RegExp(`${SIGN}No secret key\\); corré ops tasks sync --now en una terminal$`, 'm'),
     seen.stdout)
   // Un cierre en primer plano sale, y lo propio nuevo no despierta el aviso viejo (revisión 1).
-  ok(at.a, 'config', '--unset', 'commit.gpgsign')
+  // En `false` y no borrada: borrada, rige la de la configuración global, que puede firmar (caso 733).
+  ok(at.a, 'config', 'commit.gpgsign', 'false')
   assert.equal(run(['tasks', 'sync', at.one], at.one, { ...WHO, ...ANA }).status, 0)
   assert.doesNotMatch(context().stdout, /^SYNC/m)
   write(at.a, 'people/ana/notes/m2.md', 'otra\n')

@@ -71,6 +71,10 @@ diseño — eso vive en el commit y en el código.
   scratchpads de otras sesiones que viven al lado, siguen frenando en macOS. Y en las dos plataformas, un scratchpad
   cuyo camino pasa por un enlace que lleva afuera del temporal ya no se acepta: antes alcanzaba con que el texto
   colgara del temporal, y escribir ahí caía detrás del enlace.
+- **Las pruebas de la firma de `ops tasks` ya no dependen de la configuración global de git** (caso 733). Simulaban
+  la firma con un `gpg.program` falso, que git no usa con `gpg.format=ssh`: en una máquina que firma por SSH salían
+  rojas, y `tasks-launch.test.js` parecía inestable. Ahora fijan el formato y apagan la firma en `false`. Sólo
+  toca pruebas.
 - **En Antigravity, lo que pedís o confirmás en el chat pasa** (caso 706). El puente no registraba ningún mensaje de la
   persona, así que la respuesta a un bloqueo no destrababa nada: un «dale» a un `git clean -fd` frenado, o «subí feat/x
   a origin», frenaban igual, y la única salida era una línea en `planning/.ops-approval`, que vale hasta que alguien la
