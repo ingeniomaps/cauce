@@ -313,9 +313,8 @@ const RENEWABLE = {
   'planning/QA.md': ['93137fa53d836dbe'],
   // Los de 0.100.0 y 0.108.0; el segundo describía las líneas de trabajo de antes de 0.111.0 (caso 725).
   'planning/backlog/README.md': ['bb0d537393938d09', '299ccea13d6cbda7'],
-  // Una sola versión publicada todavía: entran para que su primer cambio exija la huella de la anterior.
+  // Una sola versión publicada todavía: entra para que su primer cambio exija la huella de la anterior.
   'planning/inbox/README.md': [],
-  'planning/LESSONS.md': [],
 }
 
 // Lo que `upgrade` crea si falta, derivado de la declaración de arriba para que no haya dos listas que

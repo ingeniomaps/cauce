@@ -219,6 +219,7 @@ const KEPT = {
   'organization/workspace.md': 'lo completa el proyecto: el Mapa real y lo que no se toca',
   'planning/RECURRING.md': 'lo completa el proyecto, y su marcador lleva la fecha: no hay una forma publicada fija',
   '.gitattributes': 'el proyecto le suma líneas: renovarlo le daría un aviso en cada upgrade sin que nada esté mal',
+  'planning/LESSONS.md': 'el cierre de autobuild le escribe el Registro: renovarlo avisaría en cada upgrade',
 }
 
 test('cada archivo que upgrade crea si falta se renueva o declara por qué no', () => {
@@ -227,3 +228,4 @@ test('cada archivo que upgrade crea si falta se renueva o declara por qué no', 
   const stale = Object.keys(KEPT).filter((one) => !O.addedPaths().includes(one))
   assert.deepEqual(stale, [], 'KEPT nombra algo que upgrade ya no crea')
 })
+

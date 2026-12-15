@@ -281,8 +281,8 @@ empresa: el protocolo, la metodología, el flujo, los moldes, la guía de entreg
 y los README de cada directorio. Se reemplazan enteros para que las mejoras lleguen, y lo que un
 proyecto decide distinto va donde sí es suyo —una ADR propia, una regla propia,
 `planning/delivery/project.md`—. Lo que lleva tu contenido no se toca: roadmap, backlog, WIP, done,
-inbox, acciones humanas, informes y `organization/`. `planning/QA.md`, `planning/LESSONS.md` y los README de
-`planning/backlog/` y `planning/inbox/` son tuyos, y por eso quedan en medio: mientras cada uno sea exactamente uno que
+inbox, acciones humanas, informes y `organization/`. `planning/QA.md` y los README de `planning/backlog/` y
+`planning/inbox/` son tuyos, y por eso quedan en medio: mientras cada uno sea exactamente uno que
 entregó Cauce, salvo los fines de línea, `upgrade` lo reemplaza por el nuevo; si lo editaste, lo conserva y te dice con
 qué compararlo.
 
