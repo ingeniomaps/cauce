@@ -9,7 +9,7 @@ const VALUED_FLAGS = new Set([
   '--name', '--mode', '--fixture', '--payload', '--period', '--record', '--runner', '--integration',
   '--task', '--promote', '--hito', '--reason', '--service', '--line', '--hash', '--closed', '--fields', '--max-mb',
   '--files', '--label', '--session', '--case', '--pr', '--branch', '--runner-id', '--runner-root', '--resolve',
-  '--sync-every', '--to', '--commit', '--older-than', '--rules',
+  '--sync-every', '--to', '--commit', '--older-than', '--rules', '--function', '--exit', '--phase', '--stop', '--usage',
 ])
 
 // Las que pueden ir sin valor, cada una con su razón: el resto, sin valor, se niega (caso 710). `--record` a secas es
@@ -37,6 +37,7 @@ const FLAGS = {
   recurring: ['--json', '--promote'],
   lessons: ['--json'],
   debt: ['--json'],
+  runs: ['--json', '--function', '--task', '--exit', '--phase', '--stop', '--usage'],
   inbox: ['--json'],
   human: ['--json'],
   'split-backlog': [],

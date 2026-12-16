@@ -24,6 +24,16 @@ diseño — eso vive en el commit y en el código.
   repositorios de `workspaceRoots` —o en los que haya dentro, si la raíz es la carpeta que los contiene—, en sólo
   lectura, y señala las que no dicen qué las reabre y las que no tienen una entrada en «## Deuda» que nombre su
   archivo. Es un informe, no una puerta: no frena nada. Para usarlo, marcá así el próximo atajo.
+- **Se pueden declarar las funciones, las máquinas y las cuentas de los cargos que trabajan solos, y `ops runs` les
+  pone un tope de consumo** (casos 727, 742 y 743: la primera tanda de `docs/plans/autonomous-roles.md`). Un JSON por
+  cosa en `organization/functions/`, `organization/machines/` y `organization/accounts/`, y `check` los valida si
+  están: que cada función corra en una máquina declarada, que el cargo exista, que el nivel vaya del 1 al 4, y otras.
+  Tu lanzador corre `ops runs start <ops-root> --function <f>` antes de lanzar: si lo gastado hoy más la reserva no
+  cabe en la parte de la cuenta que declaraste para las funciones, sale con 1 y no se lanza. Después corre
+  `ops runs finish <ops-root> <id> --exit <n> --usage <json>` con lo que devolvió `claude -p --output-format json`; si
+  el runner murió sin dejarlo, sin `--usage`, y se cierra con la reserva. Todo queda en `planning/.run-log`, que no
+  viaja, y `ops runs` muestra lo gastado hoy. Es una estimación: el cupo del plan no se puede leer. Sin las carpetas no
+  cambia nada. Todavía nada despierta solo: eso es la fase siguiente.
 
 ### Corregido
 

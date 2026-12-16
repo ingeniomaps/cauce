@@ -1024,6 +1024,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/cli/runs.js": {
+    "lines": 98,
+    "branches": 63,
+    "functions": 96
+  },
   "engine/planning/staffing.js": {
     "lines": 100,
     "branches": 70,

@@ -181,6 +181,9 @@ function usage() {
   ops recurring <planning-dir> [--promote <qué>] [--json]
   ops lessons <planning-dir> [--json]
   ops debt <ops-root> [--json]
+  ops runs <ops-root> [--json]
+  ops runs start <ops-root> --function <nombre> [--task <tarea>] [--json]
+  ops runs finish <ops-root> <corrida> --exit <n> [--usage <json>] [--phase <fase>] [--stop <parada>]
   ops inbox <planning-dir> [--json]
   ops human <planning-dir> [--json]
   ops split-backlog <planning-dir>
@@ -318,6 +321,7 @@ async function run(cli) {
   else if (command === 'recurring') PL.recurring(arg[1], cli)
   else if (command === 'lessons') PL.lessons(arg[1], cli)
   else if (command === 'debt') require('./debt').debt(arg[1], cli)
+  else if (command === 'runs') require('./runs').runs(arg[1], arg[2], arg.slice(3), cli)
   else if (command === 'inbox') IH.inbox(arg[1], cli)
   else if (command === 'human') IH.human(arg[1], cli)
   else if (command === 'split-backlog') PL.splitBacklog(arg[1])

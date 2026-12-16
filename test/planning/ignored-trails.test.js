@@ -68,9 +68,9 @@ test('check nombra el rastro que git no está ignorando', () => {
   git(target, 'init', '-q')
 
   const said = warnings(planning)
-  assert.equal(said.length, 1, `un solo aviso, con los cinco adentro: ${JSON.stringify(said)}`)
+  assert.equal(said.length, 1, `un solo aviso, con los seis adentro: ${JSON.stringify(said)}`)
   for (const trail of ['planning/.verify-log', 'planning/.push-log', 'planning/.grant-log', 'planning/.block-log',
-    'planning/.ops-approval']) {
+    'planning/.run-log', 'planning/.ops-approval']) {
     assert.match(said[0], new RegExp(trail.replace(/[.*]/g, '\\$&')), `nombra ${trail}`)
   }
   assert.match(said[0], /próximo upgrade/)
