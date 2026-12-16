@@ -20,8 +20,8 @@ const S = require('./tasks-sync')
 const TP = require('./tasks-publish')
 const CS = require('./tasks-consolidate')
 const { fail, opsRoot, REFUSED, TODAY, USAGE } = require('./io')
+const { isObject } = require('../core/values')
 
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 const short = (sha) => (sha ? sha.slice(0, 8) : '')
 const refuse = (text) => { throw new CS.Refusal(text) }
 

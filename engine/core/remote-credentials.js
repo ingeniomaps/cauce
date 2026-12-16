@@ -9,10 +9,8 @@
 // alguien lo teclee.
 
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const { shellWord } = require('./files')
-
-const git = (dir, ...args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
+const { git } = require('./git')
 
 // Lo que va entre `//` y `@`. Es credencial si trae contraseña (`usuario:clave`) o si es un token suelto, que es como
 // GitHub y GitLab aceptan uno (`https://<token>@github.com/…`). Un usuario solo (`https://ana@host/…`) no lo es: git

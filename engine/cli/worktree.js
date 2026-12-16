@@ -10,7 +10,6 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const ST = require('../planning/state')
 const V = require('../planning/view')
 const CL = require('../planning/claims')
@@ -22,8 +21,7 @@ const LN = require('../planning/lines')
 const LN_CLI = require('./lines')
 const F = require('./tasks-fresh')
 const { fail, planningRoot, shellWord, USAGE, REFUSED } = require('./io')
-
-const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' })
+const { gitIn: git } = require('../core/git')
 
 // El árbol que ya existe para esa rama, si existe. `--porcelain` lista bloques de `worktree <ruta>` y
 // `branch refs/heads/<nombre>`, y se lee así para no depender del formato humano, que cambia.

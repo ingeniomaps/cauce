@@ -19,6 +19,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const { isObject, readJson } = require('./values')
 
 const DIR = 'lines'
 const BRANCH = 'line/'
@@ -31,9 +32,7 @@ function config(root) {
 // La carpeta de sesión de una instancia sidecar, o '' si no es sidecar.
 const sessionOf = (root, read = config(root)) => (read.mode === 'sidecar' ? path.resolve(root, '..') : '')
 
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 const tasksMode = (read) => isObject(read.tasks)
-const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
 const list = (dir) => { try { return fs.readdirSync(dir) } catch { return [] } }
 
 // Lo que no tiene la forma se deja afuera: `check` es quien lo dice, y acá una entrada rota no puede abrir ni cerrar

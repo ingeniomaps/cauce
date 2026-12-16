@@ -10,9 +10,9 @@
 // para pegar, en `ops-config.js`).
 
 const M = require('../core/migrations')
+const { list } = require('../core/values')
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-const list = (value) => (Array.isArray(value) ? value : [])
 const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
 const text = (value) => (typeof value === 'string' ? value : JSON.stringify(value))
 const added = (before, after) => list(after).filter((one) => !list(before).some((old) => same(old, one)))

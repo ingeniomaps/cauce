@@ -8,8 +8,8 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { workspaceRoots } = require('../core/scan')
+const { realOf: real } = require('../core/files')
 
-const real = (dir) => { try { return fs.realpathSync(dir) } catch { return path.resolve(dir) } }
 // Nombrado desde donde se abre la sesión: en un sidecar es el workspace, y el documento está en la raíz ops.
 const DOC = path.join('planning', 'OPERATING.md')
 const where = (root, install) => `«Lo que Cauce no cubre», en ${path.join(path.relative(install, root), DOC)}`

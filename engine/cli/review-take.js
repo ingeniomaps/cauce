@@ -9,7 +9,6 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const P = require('../planning/parser')
 const CL = require('../planning/claims')
 const ST = require('../planning/state')
@@ -24,8 +23,8 @@ const S = require('./tasks-sync')
 const F = require('./tasks-fresh')
 const { branchProblem } = require('./review')
 const { fail, planningRoot, TODAY, USAGE, REFUSED } = require('./io')
+const { git } = require('../core/git')
 
-const git = (cwd, ...args) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' })
 const said = (result) => String(result.stderr || result.stdout || '').trim().split('\n')[0]
 
 // La tarea ajena en Review, o el motivo por el que no se puede tomar.

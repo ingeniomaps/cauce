@@ -93,6 +93,13 @@ function shellWord(value) {
   return /^[\w./#:@%+=,-]+$/.test(text) ? text : `'${text.replace(/'/g, "'\\''")}'`
 }
 
+// La ruta real, o la resuelta si todavía no existe: para comparar rutas que pueden pasar por un enlace.
+const realOf = (where) => { try { return fs.realpathSync(where) } catch { return path.resolve(where) } }
+// Si `at` es `dir` o cuelga de él, comparando el texto: a diferencia de `isWithin`, las dos ya vienen resueltas.
+const under = (dir, at) => at === dir || at.startsWith(`${dir}${path.sep}`)
+// Dónde cae en el disco una ruta absoluta, siguiendo cada enlace desde la raíz.
+const landed = (file) => landing(path.sep, file)
+
 module.exports = {
   shellWord,
   removeFile,
@@ -101,4 +108,7 @@ module.exports = {
   atomicWrite,
   atomicWriteJson,
   landing,
+  landed,
+  realOf,
+  under,
 }

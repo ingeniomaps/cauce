@@ -11,8 +11,8 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const V = require('../planning/view')
 const { fail, opsRoot, REFUSED, USAGE } = require('./io')
+const { isObject } = require('../core/values')
 
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 // Sin pregunta de credenciales y con tope: un remoto que pide usuario no deja `init` colgado esperando.
 const NETWORK_MS = 60000
 // Sin las variables que atan git a un repositorio (`git rev-parse --local-env-vars`): desde un hook de git, `GIT_DIR`

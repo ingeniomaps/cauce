@@ -18,17 +18,12 @@
 // - Ni en CI: ahí no hay a quién pedírselo, y el pipeline commitea en la rama que él mismo preparó.
 
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const { block, commandOf, cwdOf, isCommit, gitDirectory, owns, opsRoot, configOf } = require('./input')
 const CHAT = require('./chat')
 const CF = require('./confirm')
 const AP = require('./approval')
 const { liveBranches } = require('./push')
-
-function git(dir, args) {
-  const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
-  return result.status === 0 ? result.stdout.trim() : ''
-}
+const { gitText: git } = require('../core/git')
 
 // El comando puede cambiar de rama antes de commitear —`git switch -c feat/x && git commit …`—, y entonces
 // la rama que cuenta es ésa y no la que hay ahora. Se toma el último cambio escrito: su primera palabra que

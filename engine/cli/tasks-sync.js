@@ -32,6 +32,8 @@ const K = require('./tasks-kept')
 const M = require('./tasks-mark')
 const ST = require('./tasks-state')
 const { fail, opsRoot, REFUSED, TODAY, USAGE } = require('./io')
+const { isObject } = require('../core/values')
+const { realOf } = require('../core/files')
 
 // Los topes que el caso 590 propone, a ajustar en el piloto (plan, sección 14). Las variables existen para que las
 // pruebas no esperen un minuto; no apagan nada, sólo acortan o alargan la espera.
@@ -43,7 +45,6 @@ const ATTEMPTS = 3
 // El índice lo puede tener tomado un `git add` de otra sesión: se reintenta un momento antes de deshacer.
 const INDEX_TRIES = 3
 
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 const run = (dir, args, { input, network = false, extra = {} } = {}) => spawnSync('git', ['-C', dir, ...args],
   { encoding: input instanceof Buffer ? 'buffer' : 'utf8', input, env: { ...env(), ...extra },
     maxBuffer: 256 * 1024 * 1024, ...(network ? { timeout: network === true ? networkMs() : network } : {}) })
@@ -54,7 +55,6 @@ const out = (dir, args) => {
 // Un objeto JSON con las claves ordenadas: dos `tasks` iguales escritos en otro orden no son un cambio sin commitear.
 const canonical = (value) => JSON.stringify(value, (key, one) => (isObject(one)
   ? Object.fromEntries(Object.keys(one).sort().map((name) => [name, one[name]])) : one))
-const realOf = (where) => { try { return fs.realpathSync(where) } catch { return path.resolve(where) } }
 const resolved = (url, base) => (V.local(url) ? realOf(path.resolve(base, url)) : url)
 const short = (sha) => (sha ? sha.slice(0, 8) : '(nada)')
 

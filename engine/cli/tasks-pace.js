@@ -13,6 +13,7 @@ const HA = require('../planning/human-actions')
 const PE = require('../planning/people')
 const S = require('./tasks-sync')
 const ST = require('./tasks-state')
+const { dayOf } = require('../core/time')
 
 // Por qué salió en ese momento, al final del mensaje (caso 612). Lo pedido a mano no lleva sufijo.
 const SUFFIX = { waits: ' (someone waits)', closing: ' (day close)' }
@@ -62,9 +63,6 @@ function message(reason, me, sent, atomic) {
   }).filter(Boolean)
   return `publish ${me}: ${counts.join(', ')}${SUFFIX[reason] || ''}`
 }
-
-const dayOf = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-  .map((part) => String(part).padStart(2, '0')).join('-')
 
 const startOf = (now, days) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1))
 

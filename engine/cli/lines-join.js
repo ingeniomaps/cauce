@@ -17,8 +17,8 @@ const LT = require('../core/line-trees')
 const LE = require('./line-env')
 const LN = require('./lines')
 const C = require('../planning/claims')
+const { git } = require('../core/git')
 
-const git = (cwd, ...args) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' })
 const branchExists = (cwd, name) => git(cwd, 'rev-parse', '--verify', '--quiet', `refs/heads/${name}`).status === 0
 
 // Una línea por su nombre, o una rama cualquiera por el suyo: desde una línea, lo que se trae es la principal.

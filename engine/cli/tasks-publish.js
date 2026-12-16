@@ -31,6 +31,8 @@ const K = require('./tasks-kept')
 const ST = require('./tasks-state')
 const { firstLine, GITIGNORE } = require('./tasks')
 const { TODAY } = require('./io')
+const { short } = require('../core/git')
+const { pause } = require('../core/time')
 
 // Cuántas veces se vuelve al `fetch` cuando el push llega junto con el de otra máquina: el tope acota lo que se gasta
 // reintentando con muchas máquinas empujando a la vez.
@@ -39,8 +41,6 @@ const INDEX_TRIES = 3
 const REASONS = ['claim', 'waits', 'now', 'closing']
 
 const split0 = (text) => text.split('\0').filter(Boolean)
-const short = (sha) => sha.slice(0, 8)
-const pause = (millis) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, millis)
 
 // El árbol integrado, de `HEAD`: el blob de cada ruta, y lo que `publishable` coteja de los reclamos, los hitos y las
 // reservas. Con `ages`, también lo que juzga si un reclamo ajeno está viejo (caso 618), que lee además `done/`.

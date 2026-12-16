@@ -8,6 +8,7 @@ const path = require('node:path')
 const PE = require('./people')
 const CA = require('../agents/catalog')
 const { SHAPE } = require('../config/machine')
+const { isObject } = require('../core/values')
 
 const KINDS = ['functions', 'machines', 'accounts']
 // Las fases de `autobuild` que una función puede tomar o dejar. Quedan afuera las que no son trabajo de un cargo, y
@@ -46,7 +47,7 @@ function errors(instance) {
   const declared = read(instance)
   const found = [...declared.errors]
   const registry = (PE.read(instance) || {}).registry
-  const people = PE.isObject(registry) && PE.isObject(registry.people) ? registry.people : {}
+  const people = isObject(registry) && isObject(registry.people) ? registry.people : {}
   const ownerOf = (where, owner) => {
     if (owner !== undefined && !Object.hasOwn(people, owner)) {
       found.push(`${where}: owner «${owner}» no está en people.json`)
@@ -55,7 +56,7 @@ function errors(instance) {
   for (const [name, account] of Object.entries(declared.accounts)) {
     const where = `organization/accounts/${name}.json`
     if (!KEY.test(name)) found.push(`${where}: el nombre va en minúsculas, dígitos y guiones`)
-    if (!PE.isObject(account)) { found.push(`${where}: tiene que ser un objeto`); continue }
+    if (!isObject(account)) { found.push(`${where}: tiene que ser un objeto`); continue }
     if (!positive(account.dailyTokens)) found.push(`${where}: dailyTokens tiene que ser un número mayor que 0`)
     if (!(Number.isFinite(account.share) && account.share >= 0 && account.share <= 1)) {
       found.push(`${where}: share tiene que estar entre 0 y 1: es la parte del tope que pueden usar las funciones`)
@@ -68,7 +69,7 @@ function errors(instance) {
     if (!SHAPE.test(name)) {
       found.push(`${where}: el nombre es el id de la máquina, de 3 a 40 minúsculas, dígitos o guiones`)
     }
-    if (!PE.isObject(machine)) { found.push(`${where}: tiene que ser un objeto`); continue }
+    if (!isObject(machine)) { found.push(`${where}: tiene que ser un objeto`); continue }
     if (!MODES.includes(machine.mode)) found.push(`${where}: mode tiene que ser intermittent u on`)
     if (!Object.hasOwn(declared.accounts, machine.account)) {
       found.push(`${where}: account «${machine.account}» no está declarada en organization/accounts/`)
@@ -78,7 +79,7 @@ function errors(instance) {
   for (const [name, one] of Object.entries(declared.functions)) {
     const where = `organization/functions/${name}.json`
     if (!KEY.test(name)) found.push(`${where}: el nombre va en minúsculas, dígitos y guiones`)
-    if (!PE.isObject(one)) { found.push(`${where}: tiene que ser un objeto`); continue }
+    if (!isObject(one)) { found.push(`${where}: tiene que ser un objeto`); continue }
     if (typeof one.role !== 'string' || !exists(instance, one.role)) {
       found.push(`${where}: role «${one.role}» no es un cargo del catálogo ni de agents/`)
     }
@@ -97,7 +98,7 @@ function errors(instance) {
     else if (!Object.hasOwn(declared.machines, one.machine)) {
       found.push(`${where}: machine «${one.machine}» no está declarada en organization/machines/`)
     }
-    const limit = PE.isObject(one.limit) ? one.limit : {}
+    const limit = isObject(one.limit) ? one.limit : {}
     for (const field of ['runsPerDay', 'reserveTokens']) {
       if (limit[field] !== undefined && !positive(limit[field])) {
         found.push(`${where}: limit.${field} tiene que ser un número mayor que 0`)

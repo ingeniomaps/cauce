@@ -9,12 +9,12 @@ const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
 const { LOCAL_CONFIG } = require('./paths')
+const { isObject } = require('../core/values')
 
 // Va en nombres de archivo (`notes/<máquina>.md`) y en el frontmatter del reclamo: minúsculas, dígitos y guiones.
 const SHAPE = /^[a-z0-9][a-z0-9-]{2,39}$/
 // Cuánto espera a otra sesión que está creando el id: escribir un archivo chico tarda milisegundos.
 const LOCK_MS = 2000
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
 function readFile(file) {
   let text

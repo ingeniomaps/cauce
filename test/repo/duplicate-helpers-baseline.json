@@ -1,17 +1,1 @@
-{
-  "const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)": 12,
-  "const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' })": 4,
-  "const git = (cwd, ...args) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' })": 3,
-  "const realOf = (where) => { try { return fs.realpathSync(where) } catch { return path.resolve(where) } }": 3,
-  "const under = (dir, at) => at === dir || at.startsWith(`${dir}${path.sep}`)": 3,
-  "const dayOf = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]": 2,
-  "const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`))": 2,
-  "const git = (dir, ...args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' })": 2,
-  "const isLeader = (word) => LEADING.has(word) || VALUED.has(word)": 2,
-  "const list = (value) => (Array.isArray(value) ? value : [])": 2,
-  "const pause = (millis) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, millis)": 2,
-  "const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }": 2,
-  "const real = (dir) => { try { return fs.realpathSync(dir) } catch { return path.resolve(dir) } }": 2,
-  "const real = (file) => landing(path.sep, file)": 2,
-  "const short = (sha) => sha.slice(0, 8)": 2
-}
+{}

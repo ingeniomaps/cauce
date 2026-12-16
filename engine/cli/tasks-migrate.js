@@ -19,8 +19,7 @@ const TP = require('./tasks-publish')
 const { DIR: CLAIMS } = require('../planning/claims')
 const HA = require('../planning/human-actions')
 const { fail, opsRoot, REFUSED, USAGE } = require('./io')
-
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+const { isObject } = require('../core/values')
 
 // Por qué `scope` no es un alcance donde `me` puede crear hitos, o ''.
 function scopeError(scope, me) {

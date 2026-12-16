@@ -27,9 +27,9 @@ const PACE = require('./tasks-pace')
 const K = require('./tasks-kept')
 const { firstLine } = require('./tasks')
 const { fail, opsRoot, REFUSED, TODAY, USAGE } = require('./io')
+const { isObject } = require('../core/values')
+const { short } = require('../core/git')
 
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-const short = (sha) => sha.slice(0, 8)
 const dirs = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter((one) => one.isDirectory())
   .map((one) => one.name).sort() } catch { return [] } }
 const scopesUnder = (dir) => [...dirs(path.join(dir, 'people')).map((one) => `people/${one}`),

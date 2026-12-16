@@ -10,8 +10,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { textOf, TOO_LARGE } = require('./readable')
 const O = require('./ownership')
-
-const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' })
+const { gitIn: git } = require('./git')
 
 // Los repositorios cuyo árbol contiene el servicio, resuelto como lo resuelve `check` para juzgar si
 // existe. Devuelve la raíz git de cada uno, que no siempre es la raíz declarada: `workspaceRoots` puede

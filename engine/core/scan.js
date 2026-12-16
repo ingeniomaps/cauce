@@ -8,6 +8,8 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+// Rutas reales: una raíz declarada por un enlace y la misma vista desde la de arriba tienen que coincidir.
+const { realOf: real } = require('./files')
 
 // Lo que nunca es un servicio del proyecto. `node_modules` es el que hace la diferencia entre
 // milisegundos y minutos: adentro hay un manifiesto por dependencia. Los directorios ocultos se saltean
@@ -135,9 +137,6 @@ function expectedEnv(dir) {
 // Servicios candidatos bajo `root`, sin entrar en `skip` —típicamente la raíz ops, que no es un
 // servicio del proyecto—. El resultado es una lista, no un veredicto: decidir cuál es el producto y
 // cuál quedó muerto sigue siendo trabajo de una persona o de un cargo.
-// Rutas reales: una raíz declarada por un enlace y la misma vista desde la de arriba tienen que coincidir.
-const real = (dir) => { try { return fs.realpathSync(dir) } catch { return path.resolve(dir) } }
-
 // `skip` es una ruta o varias: la raíz ops y, desde `inventory`, las raíces declaradas que ésta contiene.
 function services(root, skip = '') {
   const found = []

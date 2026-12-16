@@ -1033,5 +1033,20 @@
     "lines": 100,
     "branches": 70,
     "functions": 100
+  },
+  "engine/core/git.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/core/time.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/core/values.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
   }
 }
