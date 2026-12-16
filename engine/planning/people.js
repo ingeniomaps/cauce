@@ -146,4 +146,4 @@ function departed(registry) {
     .map(([key, one]) => [key, listOf(one.teams)]))
 }
 
-module.exports = { FILE, GLOBAL, KEY, read, errors, resolve, matches, person, covers, leadsAny, departed }
+module.exports = { FILE, GLOBAL, KEY, isObject, read, errors, resolve, matches, person, covers, leadsAny, departed }

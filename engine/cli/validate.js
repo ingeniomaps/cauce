@@ -316,6 +316,8 @@ function check(dir, cli) {
   // El que no se puede leer ya lo dijo el árbol, arriba, si el modo está prendido.
   const found = people ? (people.error ? [people.error] : PE.errors(people.registry)) : []
   errors.push(...found.filter((one) => !errors.includes(one)))
+  // Como el registro de personas: nada exige la declaración de funciones, y si está se valida (caso 742).
+  errors.push(...require('../planning/staffing').errors(path.resolve(root, '..')))
   // Sin «yo» no hay reparto entre lo propio y lo ajeno, y lo que lo impide ya es un error de arriba.
   if (view.tree && view.tree.mounted && view.tree.me) {
     const remote = () => {
