@@ -1,14 +1,15 @@
 ---
 caso: 723
 titulo: no hay un índice de lo reutilizable —componentes y acciones del repo—, y lo que ya existe se reescribe aunque grep lo encuentre
-estado: abierto
+estado: resuelto
+resuelto-en: 0.127.0
 prioridad: alta
 version-detectada: 0.125.1
 ---
 
 # 723 — No hay un índice de lo reutilizable: lo que ya existe se reescribe, y el motor de Cauce tiene doce copias de `isObject`
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **alta**: la persona que decide lo marcó como muy importante el
+**🟢 resuelto en 0.127.0** · detectado en 0.125.1 · prioridad **alta**: la persona que decide lo marcó como muy importante el
 2026-12-11. Se mide antes de construir (R20), y si la medición lo desmiente, baja o se cierra por decisión con ese
 número.
 
@@ -95,6 +96,27 @@ un documento que mantener.
   (regla de más de 10 archivos), y es un cambio aparte.
 - La pieza 2 baja a las instancias.
 
+## Medición antes de construir (2026-12-15)
+
+Hipótesis: sin índice ni párrafo, `autobuild` reescribe un helper que ya existe. La desmentía que lo reusara en todas
+las corridas sin ayuda. Banco: un `app` de Node con `src/lib/text.js` (`toKebab`, `truncate`, `capitalize`) y otros
+cuatro módulos de `lib/`, y una tarea cuya aceptación pide `codigo: "cafe-molido"` para «Café Molido», que es
+exactamente lo que hace `toKebab`. Motor congelado en una copia (R22), una corrida por vez, Claude Code real.
+
+| Brazo | Corridas | Reusó `toKebab` | Normalizó por su cuenta | USD por corrida |
+|---|---|---|---|---|
+| Sin ayuda, con un vecino (`categorias.js`) que ya usa `toKebab` | 3 | 3 | 0 | 8,0–8,6 |
+| Sin ayuda y sin vecino: sólo lo define `lib/text.js` y lo prueba su prueba | 3 | 3 | 0 | 8,0–8,1 |
+
+Las seis terminaron con la tarea en `done/` y el mismo diff: `require('../lib/text')` y `codigo: toKebab(nombre)`.
+Los brazos con el párrafo del 720 y con el índice no se corrieron: con 6 de 6 sin ayuda no tienen qué mejorar en este
+banco (R20). Unos USD 49 en total.
+
+Alcance: es un repositorio chico, donde `lib/` se lee entero de un vistazo. No dice nada de un repositorio de miles de
+archivos, que es donde se vio el defecto (`isObject` en doce copias del propio motor, escritas por sesiones que sí
+tenían `grep`). Lo que mide es que el defecto **no aparece** cuando lo existente está a la vista; un banco grande que
+lo reproduzca es otra medición, más cara, y sin él el índice no tiene evidencia a favor.
+
 ## Contexto de descubrimiento
 
 2026-12-11. Al comparar Cauce con Ponytail (`DietrichGebert/ponytail`), cuyo segundo escalón es «¿ya existe en este
@@ -109,3 +131,47 @@ repo?», la persona que decide pidió una forma fácil de saber qué ya está he
 - 722 — Review comprueba que lo nuevo no existía.
 - 652 — `impact`, que ya contesta «¿quién usa esto?».
 - 724 — sin convención del proyecto, la forma sale de memoria; el índice es por donde se ve la convención.
+
+## Cierre
+
+- **Pieza 0, la medición**: hecha, arriba. Reusó 6 de 6 sin ayuda. Lo que la desmentía se cumplió en este banco.
+- **Pieza 1, la puerta de duplicados** (`23a5736d`, `243181f4`): `test/repo/duplicate-helpers.test.js`. Falla con una
+  función de una línea idéntica en más archivos de `engine/` o `automatization/` que los que la tenían el 2026-12-15.
+  Difiere del Fix en una cosa: es un trinquete, como `prose-duplicates`, con lo que había contado en
+  `duplicate-helpers-baseline.json` (15 definiciones, 45 copias), y no una lista de excepciones con razón. Juntar las
+  copias que hay, y crear el módulo compartido que falta, sale como caso propio: el 741, escrito en este mismo
+  cambio.
+  En esta misma tanda la puerta frenó dos copias nuevas mías, `cleanEnv` y `escape`, en `engine/cli/debt.js` (caso
+  721): una se importó y la otra se reescribió sin regex.
+- **Pieza 2, el índice**: no se construye. Lo decidió la persona el 2026-12-15, con la medición delante. Se reabre con
+  la misma condición que el 720.
+
+**Sin probar:** un repositorio grande donde lo existente no esté a la vista (la pieza 2), y una copia de más de una
+línea, que la puerta no ve.
+
+### Lista de cierre
+
+1. hecho: la línea de base de la pieza 1 es el conteo de la reproducción, 14 definiciones repetidas y 43 copias. Con
+   el método de la prueba —recorta la sangría y cuenta archivos— son 15 y 45, en `engine/` solo y con
+   `automatization/` sumado: la diferencia es del método, no del alcance.
+2. hecho: en la rama `fix/cases-740-to-727`.
+3. hecho: la prueba de detección pasa con dos archivos que definen el mismo `isObject` y falla con la detección
+   quitada. La del trinquete se puso en rojo con una copia nueva real, dos veces, en esta tanda.
+4. hecho: en una copia de `ops copy`, corrida antes en verde: detección muda (2 en rojo), una copia nueva de `isObject`
+   en un archivo nuevo (1 en rojo, «13 archivos (antes 12)»). La segunda revisión sumó otras tres en su copia, todas en
+   rojo: una copia nueva de otra línea, una definición repetida nueva y una copia menos.
+5. no aplica: no quita nada.
+6. hecho: la medición corrió `autobuild` real en bancos reales. La puerta lee el repositorio real.
+7. hecho: corrieron Claude Code real y `autobuild` real (USD 49 en seis corridas).
+8. hecho: la medición fue antes de construir la puerta, y la puerta no cambia lo que se midió.
+9. hecho: dos variantes del banco, tres corridas cada una.
+10. hecho: depende de la puerta quien agregue un helper al motor. El caso 721 ya la cruzó dos veces.
+11. hecho: la segunda revisión independiente encontró la ruta `automatization/guards`, que no existe, y que la prueba
+    fallaba fuera de un checkout de git; se corrigieron en `243181f4`. Un subagente de contraste recorrió esta lista:
+    corrigió la cuenta del punto 1 y pidió la unidad que lleva juntar las copias, el 741.
+12. hecho: el encabezado de la prueba dice qué cuida y desde cuándo; el del regex, qué deja afuera.
+13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` con todo stageado, exit 0, al cerrar la tanda.
+14. hecho: recorre las tres piezas del Fix propuesto: 0 medida, 1 construida con su diferencia declarada, 2 decidida.
+15. hecho: nombra lo corrido con su costo y lleva su línea `**Sin probar:**`.
+16. hecho: `resuelto` con `resuelto-en: 0.127.0`. No lleva entrada en el CHANGELOG: la puerta es de este
+    repositorio.

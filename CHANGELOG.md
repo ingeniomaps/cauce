@@ -14,6 +14,25 @@ desde este repositorio no va, porque el que lee no puede actuar sobre eso. Cuand
 unas pocas líneas casi siempre es porque cuenta cómo se descubrió el problema o por qué se eligió el
 diseño — eso vive en el commit y en el código.
 
+## [0.127.0] - 2026-12-15
+
+### Agregado
+
+- **Los atajos tomados a sabiendas tienen una marca, y `ops debt` los junta** (caso 721). R11 le da forma a «qué quedó
+  a medias» cuando es una decisión: una línea que es sólo el comentario y empieza con
+  `shortcut: <el límite>, <qué lo reabre>`. `node tools/ops.js debt .` lista las marcas de lo trackeado en los
+  repositorios de `workspaceRoots` —o en los que haya dentro, si la raíz es la carpeta que los contiene—, en sólo
+  lectura, y señala las que no dicen qué las reabre y las que no tienen una entrada en «## Deuda» que nombre su
+  archivo. Es un informe, no una puerta: no frena nada. Para usarlo, marcá así el próximo atajo.
+
+### Corregido
+
+- **`upgrade` renueva el `planning/backlog/README.md` que entregó una versión anterior y nadie editó** (caso 725). Se
+  creaba si faltaba y no se volvía a tocar, así que una instancia de antes de 0.111.0 seguía leyendo que una línea de
+  trabajo es un árbol en la rama `line/<nombre>`. Ahora se reemplaza mientras sea exactamente uno que entregó Cauce,
+  como `planning/QA.md`; si lo editaste, se conserva y `upgrade` te dice con qué compararlo. `planning/inbox/README.md`
+  sigue la misma regla desde ahora. No hay nada que hacer.
+
 ## [0.126.0] - 2026-12-12
 
 ### Agregado

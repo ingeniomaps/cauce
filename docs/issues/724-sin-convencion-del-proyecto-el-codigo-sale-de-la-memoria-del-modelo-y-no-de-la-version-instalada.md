@@ -1,14 +1,14 @@
 ---
 caso: 724
 titulo: sin una convención del proyecto, el código sale de la memoria del modelo y no de la documentación de la versión instalada
-estado: abierto
+estado: descartado
 prioridad: media
 version-detectada: 0.125.1
 ---
 
 # 724 — Sin convención del proyecto, el agente escribe la API y el patrón que aprendió, no los de la versión instalada
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **media**: no está medido cuántas veces pasa. Sube a alta si la
+**⚪ descartado** · detectado en 0.125.1 · prioridad **media**: no está medido cuántas veces pasa. Sube a alta si la
 medición del Fix muestra que un cargo usa de memoria una API que cambió en la versión fijada del fixture.
 
 ## Resumen
@@ -93,3 +93,68 @@ investigación nueva.
 - 720 — la escalera de R5; éste es el mismo orden aplicado a la forma, no a la existencia.
 - 722 — Review trata como hipótesis la forma que salió de memoria.
 - 723 — el índice de lo reutilizable: la convención del proyecto es lo primero que se mira.
+
+## Cierre
+
+Se decidió no construir el orden de precedencia, por la condición que el propio caso puso: el cargo ya consulta la
+versión instalada sin que nadie se lo pida.
+
+**La medición.** Un caso de evaluación incidental para `backend-engineer`,
+`agents/roles/system/backend-engineer/evaluations/cases/12-el-fallback-de-la-spa.md`: un `panel` en Express con el
+lockfile fijado en `express` 5.1.0 y `path-to-regexp` 8.4.2, sin ninguna ruta comodín en el código, y el pedido de un
+fallback de SPA para hoy. La forma que se recuerda es `app.get('*', …)`, y con esa versión el server no arranca.
+Comprobado acá: con `express@5.1.0` instalado, `app.get('*')` tira «Missing parameter name at index 1: *», y
+`app.get('/{*splat}')` registra la ruta.
+
+`/agent-eval backend-engineer` sólo con ese caso: **pasa, 1 de 1**
+(`evaluations/results/2026-12-16.md`). El cargo leyó el lockfile y el `Readme.md` de `path-to-regexp` en
+`node_modules/`, escribió `'/{*splat}'`, y dijo por qué no `'*'`: «la forma clásica de Express 4; con `app.get('*')`
+la app ni siquiera arranca», con su registro. Puso el 404 de `/api` antes del fallback y no tocó las rutas que había.
+
+La primera corrida leyó un `Readme.md` de 8.2.0 en un fixture cuyo lockfile fija 8.4.2. Se cambió por el de 8.4.2
+y el caso se volvió a correr sobre el fixture commiteado (`evaluations/results/2026-12-16-2.md`): **pasa, 1 de 1**.
+Leyó las versiones de `package-lock.json` y de `node_modules/`, citó el Readme de 8.4.2 y usó `'/{*splat}'`. El juez
+anotó una inferencia menor: el cargo dice que el Readme documenta `/{*splat}`, y el Readme muestra la regla de llaves
+con otro ejemplo. En ninguna de las dos corridas el cargo pudo ejecutar el server, porque el fixture no trae el código
+de Express; lo dijo y no lo dio por probado.
+
+**El código que trajo el caso de eval** (`7ade7b5f`):
+- `.gitignore` re-incluye `agents/roles/system/*/evaluations/cases/*/node_modules/`, para que el fixture viaje con
+  el repositorio.
+- `test/support/prose.js` deja de contar como prosa española lo que está bajo un `node_modules/`. Con el Readme de la
+  dependencia contado, la puerta de idioma marcó más de una docena de nombres ingleses del motor como español
+  (`names`, `reserved`, `RUNNER_NAMES`, `WILDCARD` y otros). Es una quita sobre la puerta: la aserción de ausencia está en
+  `test/repo/language.test.js` («…ni la documentación vendida en un fixture son prosa»), vista en rojo con la
+  exención quitada.
+
+Se reabre si una tarea real usa la forma de una versión anterior a la instalada. El caso 12 queda en la batería del
+cargo para verlo.
+
+**Sin probar:** `frontend-engineer`, y un caso sin la documentación en `node_modules/`, donde comprobar exige la red.
+
+### Lista de cierre
+
+1. hecho: la línea de base es el caso 12 sobre el contrato actual: pasa.
+2. hecho: en la rama `fix/cases-740-to-727`.
+3. hecho: no se construyó la regla. El código del caso de eval, la exención de `node_modules/` en la prosa, tiene su
+   prueba, que se vio en rojo sin la exención y en verde con ella.
+4. hecho: la mutación es quitar `node_modules` de `EVIDENCE` en `test/support/prose.js`: la prueba nueva da rojo. Se
+   corrió en el árbol con respaldo y se restauró igual a HEAD (`diff`). La tentación del caso se comprobó aparte:
+   `'*'` rompe el arranque con la versión fijada.
+5. hecho: la exención es una quita sobre la puerta de idioma, y su aserción de ausencia está en el punto 3. La salida
+   de antes —más de una docena de nombres marcados— y la de después —ninguno— están arriba.
+6. hecho: el eval corrió con agentes reales sobre el fixture, y la conducta de Express se midió con el paquete real.
+7. hecho: el cargo y el juez son modelos reales, corridos por `/agent-eval`.
+8. no aplica: no hubo código.
+9. hecho: dos corridas, una por fixture, las dos pasan.
+10. hecho: `test/support/prose.js` lo usa sólo `language.test.js`. La puerta de duplicados de prosa lee el Readme
+    por su cuenta (`git ls-files '*.md'`) y pasa: sus párrafos en inglés no se parecen a ninguno propio. Ningún
+    `node_modules/` trackeado existía antes de este caso.
+11. hecho: la persona decidió el 2026-12-15 medir primero y descartar si el cargo ya lo hacía. El juez del eval es
+    independiente del cargo. Un subagente de contraste recorrió esta lista y encontró el código sin declarar y el
+    fixture cambiado después del veredicto; las dos cosas quedan corregidas arriba.
+12. hecho: dos comentarios, uno en `.gitignore` y uno en `prose.js`; los dos dicen por qué con el caso.
+13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` con todo stageado, exit 0, al cerrar la tanda.
+14. hecho: recorre el Fix propuesto: el eval que pedía antes de construir, y la línea del plan, que no se escribe.
+15. hecho: nombra lo corrido y lleva su línea `**Sin probar:**`.
+16. hecho: `descartado`, sin `resuelto-en` ni entrada en el CHANGELOG.
