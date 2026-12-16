@@ -282,3 +282,25 @@ test('un lanzador que ya cerró su corrida no se cuenta dos veces: ops work lo d
   assert.match(JSON.parse(done.stdout).stop, /^ops runs finish falló: .*ya terminó/)
   assert.deepEqual(log(root).filter((one) => one.event === 'finished').map((one) => one.tokens), [10])
 })
+
+test('un retrabajo cortado no consume la devolución: el encendido siguiente la retoma por returned', () => {
+  const only = (wakeOn) => ({ constructor: { role: 'backend-engineer', takes: 'Ready', leaves: ['Review'], wakeOn } })
+  const root = instance('cauce-work-returned-cut-', { functions: only(['task']) })
+  work(root, ['build', 'return'])
+  // El retrabajo arrancó y la máquina se apagó: el encendido siguiente lo cierra como huérfano.
+  run(['runs', 'start', root, '--function', 'constructor', '--task', 'cobrar', '--json'])
+  write(root, 'organization/functions/constructor.json', { level: 2, machine: MACHINE, limit: { reserveTokens: 100 },
+    ...only(['returned']).constructor })
+  const out = JSON.parse(work(root, ['build', 'approve']).stdout)
+  assert.equal(out.closed.length, 1)
+  assert.deepEqual(out.rounds.map((one) => one.role), ['build', 'review'])
+})
+
+test('un retrabajo terminado sí consume la devolución: lo que queda ya no despierta por returned', () => {
+  const root = instance('cauce-work-returned-used-')
+  // Devuelta, y el retrabajo terminó sin moverla: para trabada.
+  assert.match(JSON.parse(work(root, ['build', 'return', 'noop']).stdout).stop, /no avanzó/)
+  write(root, 'organization/functions/constructor.json', { level: 2, machine: MACHINE, limit: { reserveTokens: 100 },
+    role: 'backend-engineer', takes: 'Ready', leaves: ['Review'], wakeOn: ['returned'] })
+  assert.equal(JSON.parse(work(root, ['build']).stdout).stop, 'constructor no despierta con task (wakeOn)')
+})

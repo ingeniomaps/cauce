@@ -43,10 +43,11 @@ const mark = (ctx) => {
   return JSON.stringify([(ctx && ctx.task && ctx.task.slug) || '', wip.phase || '', wip.complete || 0])
 }
 
-// Lo devuelto en un encendido anterior también despierta por `returned`: el último evento de la tarea lo dice.
+// Lo devuelto en un encendido anterior también despierta por `returned`: el último evento de la tarea lo dice. Sólo un
+// retrabajo terminado lo consume; uno cortado —la máquina se apagó a mitad— deja la devolución pendiente.
 function returnedBefore(root, task, maker) {
   const mine = events(root).filter((one) => one.task === task
-    && (one.event === 'returned' || (CLOSED.includes(one.event) && one.function === maker)))
+    && (one.event === 'returned' || (one.event === 'finished' && one.function === maker)))
   return mine.length > 0 && mine.at(-1).event === 'returned'
 }
 
@@ -131,7 +132,7 @@ function loop({ root, planning, runner, launch, by, out, base }) {
   let returned = false
   for (let round = 0; round < ROUNDS; round += 1) {
     const ctx = context(planning, runner)
-    if (!ctx) return end('ops context no devolvió JSON')
+    if (!ctx) return trouble('ops context no devolvió JSON')
     if (ctx.blocked) return end(`planning frenado: ${ctx.blocked}`)
     const wip = ctx.wip
     const review = Boolean(wip) && /^review$/i.test(String(wip.phase))
@@ -149,7 +150,9 @@ function loop({ root, planning, runner, launch, by, out, base }) {
     const started = ops(['runs', 'start', root, '--function', fn.name, '--task', task, '--json'])
     if (started.status === REFUSED) return stop('limit-reached', started.stderr.trim())
     if (started.status !== 0) return trouble(`ops runs start falló: ${started.stderr.trim()}`)
-    const { run } = JSON.parse(started.stdout)
+    let run = ''
+    try { run = JSON.parse(started.stdout).run } catch { run = '' }
+    if (!run) return trouble(`ops runs start no devolvió el id de la corrida: ${started.stdout.trim()}`)
     const ran = launchOne(root, launch, role, { CAUCE_RUNNER: runner, CAUCE_FUNCTION: fn.name, CAUCE_RUN: run })
     const after = context(planning, runner)
     const phase = (after && after.wip && after.wip.phase) || ''
