@@ -204,3 +204,14 @@ test('un rol que no existe para antes de gastar un agente, en vez de correr ente
   assert.equal(run.result.reason, 'role-unknown')
   assert.deepEqual(run.asked, [])
 })
+
+test('quien revisa cierra el hito sólo si no le queda otra tarea en la cola (caso 754)', async () => {
+  const gated = { [KEY.contract]: { ...baseScript()[KEY.contract], humanCheckpoint: true } }
+  const gate = (run) => run.written.some((text) => text.includes('planning/checkpoints/H1.md'))
+  const next = (milestone) => ({ ...base(), slug: 'T-2', hito: milestone })
+  const open = await reviewing(gated, [inPhase('Review'), next('H1')])
+  ranToEnd(open.result)
+  assert.ok(!gate(open), 'con T-2 del mismo hito en la cola, el hito no terminó')
+  assert.ok(gate(await reviewing(gated, [inPhase('Review'), NO_TASK])), 'la cola vacía cierra el hito')
+  assert.ok(gate(await reviewing(gated, [inPhase('Review'), next('H2')])), 'lo que sigue es de otro hito')
+})

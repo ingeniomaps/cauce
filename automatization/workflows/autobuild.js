@@ -1228,7 +1228,12 @@ while (rounds++ < MAX_TASKS) {
         ? ` --task ${planning.slug}` : ''}.`)
   }
   if (ROLE === 'review') {
-    if (completed.length) break
+    // Una revisión cierra una sola tarea: si el hito tiene otra en la cola, no terminó, y el checkpoint frenaría a
+    // `ops work` después de cada tarea (caso 754).
+    if (completed.length) {
+      cut = Boolean(planning.hasTask && planning.hito === currentMilestone)
+      break
+    }
     // Un WIP que dejó `review-take` es la revisión de una tarea ajena, y sin --task no se toma nada ajeno (decisión 1
     // del caso): seguir por el camino de una sola máquina la cerraba sin --reviewer y devolvía escribiendo el WIP.
     if (!NAMED_TASK && unquoted(planning.reviewOf)) {
