@@ -79,15 +79,17 @@ se pone roja; sin cerrar las corridas huérfanas, la del encendido que retoma se
 
 - 727 — el pedido.
 - `docs/plans/autonomous-roles.md` — el plan.
+- 752, 753 y 754 — lo que las pruebas reales encontraron en `autobuild`, del que `ops work` depende.
 
 ## Cierre
 
-`ops work` (`engine/cli/work.js`) en cinco commits:
+`ops work` (`engine/cli/work.js`) en siete commits:
 
 - `6260c2e7`: el comando, la clave `work.launch`, `wakeOn`, `limit-reached` y el aviso de equipo sin líder.
 - `2e74f62b`: lanza donde está instalado el runner.
 - `629d240c`: cuenta los tokens de los subagentes.
 - `d0510000` y `e71ace1e`: los hallazgos de las dos revisiones.
+- `995fd095` y `951a8075`: los del contraste, la prueba del tope y lo que deja afuera `usage`.
 
 El diseño es el de arriba, con dos cosas que el enunciado no preveía y que salieron de correrlo de verdad.
 
@@ -105,15 +107,13 @@ El diseño es el de arriba, con dos cosas que el enunciado no preveía y que sal
 
 - `wakeOn` (`task`, `returned`): hecho. `check` lo valida en `staffing.js`. Una devolución de un encendido anterior
   despierta por `returned` hasta que un retrabajo **terminado** la consume.
-- `returned` y `blocked`: hechos, en `planning/.run-log`, con máquina y cuenta. En el banco se emitió `returned`;
-  `blocked` lo ejercen sólo las pruebas.
+- `returned` y `blocked`: hechos, en `planning/.run-log`, con máquina y cuenta. Los dos se emitieron en el banco.
 - `guard-stopped`: va al 747. Un guard frena dentro de la corrida del runner y `ops work` sólo ve el exit y el JSON. El
   747 lo lleva en su «Lo que trae del 727», escrito en este mismo cambio.
 - `limit-reached` como parada de `PROTOCOL.md`: hecho. Está en la familia Cola, y `autobuild-stops.test.js` ahora lee
   también `work.js`. `budget-low` sigue deprecada con `milestone-too-long` de reemplazo; cambiarle el reemplazo no le
   tocaba a este caso.
-- Lo vencido de `RECURRING.md`: se muestra en `due` y no se promueve. Tiene su prueba; en el banco no había nada
-  vencido.
+- Lo vencido de `RECURRING.md`: se muestra en `due` y no se promueve. También en el banco, con una fila vencida.
 - Un equipo sin quien lo lidere: es un aviso de `check`, sólo con funciones declaradas. Quien lidera `global` cubre a
   todos.
 
@@ -151,6 +151,30 @@ Hubo diez lanzamientos sobre tres tareas:
 Las seis corridas con JSON guardado costaron USD 22,24. Las cuatro primeras se lanzaron antes del `tee` que guarda el
 JSON, así que se midió su consumo en tokens y no en dólares: 2,12 M, 0,15 M, 1,66 M y 3,71 M, sumando las sesiones y sus
 subagentes. Al terminar no quedaron procesos huérfanos.
+
+**Las pruebas reales que faltaban**, pedidas después del cierre, en un banco nuevo
+(`/var/tmp/cauce-bench-744b`) con el motor congelado en `8432247f`. Fueron 37 corridas y USD 122,39:
+
+- `limit-reached`:
+  - Sin gastar nada, con una cuenta de 100 tokens diarios, y `ops work` salió con 1 sin lanzar.
+  - A mitad de un encendido, con el tope calculado para que entrara una construcción y no la revisión. La construcción
+    de `op-mul` terminó, y la revisión se negó: «gastó 34258008 de 31920000 tokens hoy, y revisor reserva 2373939».
+- `blocked`: el mismo lanzador con `--model modelo-que-no-existe`. El runner terminó a los 2 segundos con exit 1, y el
+  worker anotó `interrupted` y `blocked` y salió con 1.
+- Lo vencido de `RECURRING.md`: una fila de enero apareció en `due` en cada encendido y nunca llegó al BACKLOG.
+- Una tarea vaga («el módulo queda mejor»): `autobuild` escribió la acción humana, y el worker paró en
+  `planning frenado: blocked-on-human`. No anota `blocked`, porque la vuelta sí movió algo: una acción humana.
+- El retrabajo cortado de `e71ace1e`, dos veces:
+  - la revisión devolvió y quien construye arrancó el retrabajo;
+  - se mató el grupo del worker un minuto después;
+  - el encendido siguiente, con `wakeOn: ["returned"]`, cerró la huérfana y despertó a quien construye por `returned`.
+  La corrida del runner no lo entregó: eso es el 752, y lo que pasa después de que una persona commitea el arreglo es el
+  753. Los dos son de `autobuild`.
+- El tope de vueltas: un encendido de 20 vueltas, 10 tareas construidas y revisadas en dos hitos, paró con «20 vueltas
+  en un encendido» y exit 1. Para llegar hubo que apagar el checkpoint entre hitos del banco: con él prendido, la
+  revisión cierra el hito después de cada tarea aunque le queden otras, y el worker para ahí. Eso es el 754, y en una
+  instancia con el molde frena a `ops work` después de cada tarea de un hito con más de una.
+- En las 37 corridas el registro anotó exacto la suma de `modelUsage` del JSON.
 
 **Las pruebas** son `test/cli/work.test.js`, 18 casos con un lanzador falso que sigue un guion y escribe en el planning
 lo que dejaría la corrida real. Más casos en `runs.test.js` (`modelUsage`), `staffing.test.js` (`wakeOn`, el aviso con y
@@ -197,13 +221,11 @@ Dos sobrevivieron, y se contestaron:
 
 **Sin probar:** tres cosas, que no corrieron en real.
 
-- Lo que cambió `e71ace1e` después de la última corrida real: el consumo de una devolución cortada, y los exits de
-  `context` y de `runs start` ilegibles. El camino feliz no los alcanza, así que otra corrida de USD 9 no movería ese
-  veredicto (R20). Los cuidan sus pruebas.
-- El `boot_id` después de un reinicio real de la máquina: probado con un candado que trae otro `boot_id`.
+- Los exits de `context` y de `runs start` ilegibles: ninguna entrada real los provoca (se probaron cuatro). Los cuidan
+  sus pruebas.
+- El `boot_id` después de un reinicio real de la máquina: reiniciar corta la sesión que mide. Lo prueba un candado que
+  trae otro `boot_id`.
 - Una revisión que devuelve sin un defecto plantado: depende del modelo y no se puede forzar sin plantarlo.
-- En el banco no hubo una vuelta trabada (`blocked`), ni nada vencido en `RECURRING.md`, ni el tope de 20 vueltas, ni
-  `limit-reached`: los cuidan sus pruebas.
 
 ### Lista de cierre
 
@@ -216,13 +238,13 @@ Dos sobrevivieron, y se contestaron:
    respaldo y `diff` al restaurar, no en una copia de `ops copy`: ninguna apaga una defensa que pueda borrar algo.
 5. hecho: no quita nada. El único reemplazo es cómo cuenta `runs finish`, de `usage` a `modelUsage`, y está lado a lado
    en el banco sobre la misma sesión: 227.594 contra 3.333.902, y el segundo igual a la suma de los transcriptos.
-6. hecho: diez lanzamientos reales sobre tres tareas, sin dobles. Lo viejo que se fue es el conteo sin subagentes: en
-   las seis corridas con JSON el registro anota exacto la suma de `modelUsage`.
+6. hecho: 47 lanzamientos reales en dos bancos, sin dobles. Lo viejo que se fue es el conteo sin subagentes: en
+   las 43 corridas con JSON el registro anota exacto la suma de `modelUsage`.
 7. hecho: el runner real es Claude Code 2.1.348 con `autobuild`, y lo que el caso pide —apagar y retomar, la devolución
    en la misma vuelta— corrió ahí.
 8. hecho: corrieron construir, revisar, retomar tras un apagado, cerrar huérfanas, la devolución con su retrabajo y el
-   checkpoint del hito. No corrieron en real `blocked`, lo vencido de `RECURRING.md`, el tope de vueltas ni
-   `limit-reached`. El último commit no tiene corrida real propia, por la razón de «Sin probar».
+   checkpoint del hito. Y en la tanda pedida después: `limit-reached`, `blocked`, lo vencido, la tarea vaga, el
+   retrabajo cortado de `e71ace1e` y el tope de vueltas, sobre el motor de `8432247f`, que es todo el código del caso.
 9. hecho: dos funciones con un mismo id de runner, dos encendidos sobre la misma tarea, y tres tareas en hitos distintos.
 10. hecho: dependían de lo cambiado:
     - los lanzadores que siguen el contrato de 742 y 743: `runs finish` cuenta distinto con el mismo JSON. Está en la
