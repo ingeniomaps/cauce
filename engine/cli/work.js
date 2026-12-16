@@ -17,6 +17,7 @@ const { machine } = require('../config/machine')
 const { isObject, readJson } = require('../core/values')
 const { WORK_LOCK } = require('../core/trails')
 const { alive } = require('../hooks/machine-lock')
+const { installRoot } = require('../automation/runners')
 const { fail, NOW, TODAY, useRoot, REFUSED, USAGE } = require('./io')
 const { record, events, CLOSED } = require('./runs')
 
@@ -159,13 +160,14 @@ function loop({ root, planning, runner, launch, by, out, base }) {
 }
 
 // El pedido va al final del comando de la instancia; el JSON del runner sale por stdout y queda en un archivo para
-// `runs finish --usage`. stderr se ve, porque es lo que alguien mira si algo sale mal.
+// `runs finish --usage`. stderr se ve, porque es lo que alguien mira si algo sale mal. Corre donde está instalado el
+// runner, que en sidecar es la carpeta de arriba: desde la raíz ops no encontraría `/autobuild`.
 function launchOne(root, launch, role, env) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cauce-work-'))
   const file = path.join(dir, 'usage.json')
   const fd = fs.openSync(file, 'w')
   const done = spawnSync(launch[0], [...launch.slice(1), `/autobuild --role ${role}`],
-    { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', fd, 'inherit'] })
+    { cwd: installRoot(root), env: { ...process.env, ...env }, stdio: ['ignore', fd, 'inherit'] })
   fs.closeSync(fd)
   const exit = Number.isInteger(done.status) ? done.status : 128 + (os.constants.signals[done.signal] || 1)
   let usage = ''

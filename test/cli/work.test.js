@@ -27,7 +27,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const CL = require(${JSON.stringify(path.join(ENGINE, 'planning', 'claims'))})
 const P = require(${JSON.stringify(path.join(ENGINE, 'planning', 'parser'))})
-const root = process.cwd()
+const root = fs.existsSync('ops.config.json') ? process.cwd() : path.join(process.cwd(), 'demo-ops')
 const planning = path.join(root, 'planning')
 const runner = process.env.CAUCE_RUNNER
 const wip = path.join(planning, 'wip', P.wipName(runner) + '.md')
@@ -36,7 +36,7 @@ const action = plan.shift()
 fs.writeFileSync(path.join(root, 'fake-plan.json'), JSON.stringify(plan))
 const role = process.argv[process.argv.length - 1]
 const before = fs.existsSync(wip) ? (fs.readFileSync(wip, 'utf8').match(/\\[x\\]/g) || []).length : 0
-fs.appendFileSync(path.join(root, 'fake-calls.log'), role + ' ' + before + ' ' + runner + '\\n')
+fs.appendFileSync(path.join(root, 'fake-calls.log'), role + ' ' + before + ' ' + runner + ' ' + process.cwd() + '\\n')
 const plan2 = (phase, steps) => '---\\ntask: cobrar\\nphase: ' + phase + '\\nservice: app\\nlane: lite\\n---\\n\\n'
   + '## Plan aprobado\\n'
   + steps.map((done, i) => (i + 1) + '. [' + (done ? 'x' : ' ') + '] Paso ' + (i + 1)).join('\\n') + '\\n'
@@ -115,7 +115,8 @@ test('una tarea devuelta por quien revisa despierta a quien construye en el mism
   assert.equal(out.stop, 'la cola está vacía')
   // El mismo id para las dos: es el que deja a quien revisa tomar el WIP en Review.
   assert.deepEqual(calls(root).map((line) => line.split(' ')[2]), ['build', 'review', 'build', 'review'])
-  assert.ok(calls(root).every((line) => line.endsWith(` ${RUNNER}`)), calls(root).join('\n'))
+  // En sidecar, desde donde está instalado el runner: la carpeta de arriba de la raíz ops.
+  assert.ok(calls(root).every((line) => line.endsWith(` ${RUNNER} ${path.dirname(root)}`)), calls(root).join('\n'))
   const events = log(root)
   assert.deepEqual(events.filter((one) => one.event === 'returned').map((one) => [one.function, one.task]),
     [['revisor', 'cobrar']])
@@ -140,7 +141,7 @@ test('apagar a mitad de una tarea y volver a prender la retoma sin empezar de ce
   write(root, 'fake-plan.json', ['die'])
   const launcher = JSON.parse(fs.readFileSync(path.join(root, 'ops.config.json'), 'utf8')).work.launch
   require('node:child_process').spawnSync(launcher[0], [...launcher.slice(1), '/autobuild --role build'],
-    { cwd: root, env: { ...process.env, CAUCE_RUNNER: RUNNER } })
+    { cwd: path.dirname(root), env: { ...process.env, CAUCE_RUNNER: RUNNER } })
 
   const done = work(root, ['build', 'approve'])
   assert.equal(done.status, 0, done.stderr)
@@ -149,7 +150,7 @@ test('apagar a mitad de una tarea y volver a prender la retoma sin empezar de ce
   const closed = log(root).find((one) => one.run === orphan && one.event === 'interrupted')
   assert.equal(closed.estimated, true)
   // El primer lanzamiento de este encendido encontró el paso que ya estaba hecho: retomó.
-  assert.equal(calls(root)[1], `/autobuild --role build 1 ${RUNNER}`)
+  assert.equal(calls(root)[1], `/autobuild --role build 1 ${RUNNER} ${path.dirname(root)}`)
   assert.deepEqual(out.rounds.map((one) => one.role), ['build', 'review'])
 })
 
