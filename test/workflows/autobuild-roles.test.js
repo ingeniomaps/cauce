@@ -208,13 +208,17 @@ test('un rol que no existe para antes de gastar un agente, en vez de correr ente
 test('quien revisa cierra el hito sólo si no le queda ninguna tarea abierta (caso 754)', async () => {
   const gated = { [KEY.contract]: { ...baseScript()[KEY.contract], humanCheckpoint: true } }
   const gate = (run) => run.written.some((text) => text.includes('planning/checkpoints/H1.md'))
-  const left = (answer) => reviewing({ ...gated, 'Pick|milestone-left': answer }, [inPhase('Review'), NO_TASK])
+  const left = (answer, base = gated) =>
+    reviewing({ ...base, 'Pick|milestone-left': answer }, [inPhase('Review'), NO_TASK])
   // Lo que queda puede no ser la tarea que ofrece la cola: una en espera de una dependencia deja `task` en null.
-  const open = await left({ readOk: true, exists: true, queued: 1 })
+  const open = await left({ readOk: true, queued: 1, manual: 0 })
   ranToEnd(open.result)
   assert.ok(!gate(open), 'con una tarea abierta del hito, no terminó')
   assert.match(open.prompts.find((one) => one.key === 'Pick|milestone-left').prompt, /context \S+ .*--hito H1 --json/)
-  assert.ok(gate(await left({ readOk: true, exists: true, queued: 0 })), 'sin nada abierto, terminó')
-  assert.ok(gate(await left({ readOk: true, exists: false, queued: 0 })), 'el hito que ya no está en la cola, terminó')
-  assert.ok(gate(await left({ readOk: false, exists: false, queued: 0 })), 'sin poder leerlo, se escribe igual')
+  assert.ok(gate(await left({ readOk: true, queued: 0, manual: 0 })), 'sin nada abierto, terminó')
+  assert.ok(gate(await left({ readOk: true, queued: 2, manual: 2 })), 'las manuales las cierra la sesión')
+  assert.ok(gate(await left({ readOk: false, queued: 2, manual: 0 })), 'sin poder leerlo, se escribe igual')
+  // Sin checkpoint configurado no hay nada que decidir, y no se gasta el agente.
+  const off = await left({ readOk: true, queued: 1, manual: 0 }, {})
+  assert.ok(!off.asked.includes('Pick|milestone-left'), off.asked.join(', '))
 })

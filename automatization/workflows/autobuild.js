@@ -73,10 +73,10 @@ const CHECKPOINT_HELD = {
     checkpoints: { type: 'array', items: { type: 'string' } } },
 }
 
-// Lo que le queda abierto a un hito, de `context --hito`: manuales, en espera y reservadas por otro incluidas.
+// Lo que le queda abierto a un hito, de `context --hito`: `queued` cuenta también las manuales, y `manual` las nombra.
 const MILESTONE_LEFT = {
-  type: 'object', additionalProperties: false, required: ['readOk', 'exists', 'queued'],
-  properties: { readOk: { type: 'boolean' }, exists: { type: 'boolean' }, queued: { type: 'integer' } },
+  type: 'object', additionalProperties: false, required: ['readOk', 'queued', 'manual'],
+  properties: { readOk: { type: 'boolean' }, queued: { type: 'integer' }, manual: { type: 'integer' } },
 }
 
 const CONTEXT = {
@@ -1235,15 +1235,17 @@ while (rounds++ < MAX_TASKS) {
   }
   if (ROLE === 'review') {
     // Una revisión cierra una sola tarea, y el checkpoint frenaría a `ops work` después de cada una (caso 754). La
-    // tarea que ofrece la cola no alcanza para saber si el hito terminó: deja afuera las manuales, las que esperan una
-    // dependencia y las reservadas por otro. Si no se puede leer, se escribe: uno de más frena, uno de menos no revisa.
+    // tarea que ofrece la cola no alcanza para saber si el hito terminó: deja afuera las que esperan una dependencia y
+    // las reservadas por otro. Las manuales no cuentan, como sin rol: las cierra la sesión y ninguna revisión
+    // llegaría a escribirlo. Si no se puede leer, se escribe: uno de más frena, uno de menos no revisa.
     if (completed.length) {
-      const left = currentMilestone ? await clerk(`Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}`
-        + `${runnerFlag()} --hito ${shellArg(currentMilestone)} --json" desde ${ROOT}. Si sale diciendo que el hito `
-        + 'no existe, exists=false, queued=0 y readOk=true. Si imprime el JSON, exists=true y queued de su campo '
-        + 'queued, tal cual. Si falla por otra cosa, readOk=false.',
-      { schema: MILESTONE_LEFT, label: 'milestone-left' }) : null
-      cut = Boolean(left && left.readOk && left.exists && left.queued > 0)
+      const left = currentMilestone && contract.humanCheckpoint && !crossed
+        ? await clerk(`Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}`
+          + `${runnerFlag()} --hito ${shellArg(currentMilestone)} --json" desde ${ROOT}. Si sale diciendo que el hito `
+          + 'no existe, readOk=true, queued=0 y manual=0. Si imprime el JSON, readOk=true, queued de su campo queued '
+          + 'tal cual y manual con cuántos slugs trae su campo manual. Si falla por otra cosa, readOk=false.',
+        { schema: MILESTONE_LEFT, label: 'milestone-left' }) : null
+      cut = Boolean(left && left.readOk && left.queued > left.manual)
       break
     }
     // Un WIP que dejó `review-take` es la revisión de una tarea ajena, y sin --task no se toma nada ajeno (decisión 1
