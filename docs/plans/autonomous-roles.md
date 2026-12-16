@@ -120,7 +120,9 @@ Una declaración que `check` rechaza no lanza ninguna función, aunque el error 
 frenar todo hace que se corrija en vez de convivir. La función de otra máquina, o una máquina sin id, sale con 2.
 
 **Después**, `ops runs finish <ops-root> <id> --exit <n> [--phase <fase>] [--stop <motivo>] --usage <archivo>`.
-`--usage` es el JSON que devolvió el runner; de Claude se leen los cuatro campos de `usage`. Escribe `finished`, o
+`--usage` es el JSON que devolvió el runner; de Claude se suman los cuatro campos de cada modelo de `modelUsage`, que
+incluye a los subagentes, o los de `usage` si no viene (`usage` los deja afuera: en las corridas reales del caso 744
+contó entre la cuarta y la cuadragésima octava parte de lo gastado). Escribe `finished`, o
 `interrupted` si el exit no es 0, con los tokens. El motivo sale del vocabulario de paradas de `PROTOCOL.md`. Un
 runner que murió sin dejar JSON —matado, sin memoria, la máquina apagada— se cierra con exit distinto de 0 y sin
 `--usage`: queda `interrupted` con la reserva como lo gastado y `estimated: true`. Sin eso su reserva pesaría hasta el
