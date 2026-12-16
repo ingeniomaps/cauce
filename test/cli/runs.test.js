@@ -204,3 +204,20 @@ test('lo gastado cae en el día en que la corrida terminó, no en el que empezó
   assert.notEqual(finished.day, '2020-01-01')
   assert.deepEqual(JSON.parse(run(['runs', root, '--json']).stdout).accounts['ana-plan'].used, 200)
 })
+
+// Copiado de una corrida real con un subagente (Claude Code 2.1.348, 2026-12-16): ahí `usage` traía sólo la sesión
+// principal y `modelUsage` sumaba también al subagente.
+test('con modelUsage, lo gastado suma a los subagentes de todos los modelos, no sólo la sesión principal', () => {
+  const root = instance('cauce-runs-models-')
+  const id = start(root).stdout.trim()
+  write(root, 'usage-models.json', { subtype: 'success', total_cost_usd: 0.28,
+    usage: { input_tokens: 4, output_tokens: 203, cache_read_input_tokens: 43084, cache_creation_input_tokens: 19669 },
+    modelUsage: {
+      'claude-opus-5-5': { inputTokens: 6, outputTokens: 206, cacheReadInputTokens: 43084,
+        cacheCreationInputTokens: 42060, costUSD: 0.28 },
+      'claude-haiku-5-5': { inputTokens: 10, outputTokens: 20, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 },
+    } })
+  const done = run(['runs', 'finish', root, id, '--exit', '0', '--usage', path.join(root, 'usage-models.json')])
+  assert.equal(done.status, 0, done.stderr)
+  assert.equal(log(root).at(-1).tokens, 6 + 206 + 43084 + 42060 + 10 + 20)
+})

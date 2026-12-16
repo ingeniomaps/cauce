@@ -102,9 +102,21 @@ function start(root, cli) {
 
 // Los cuatro campos de `usage` que devuelve `claude -p --output-format json`. Los de caché cuentan igual: el cupo de
 // un plan no dice cuánto pesa cada uno, y contar de más es la dirección segura. Sin entrada ni salida no es un usage.
+// `usage` es sólo la sesión principal; `modelUsage` suma además a los subagentes, que en un `autobuild` gastan varias
+// veces más (caso 744), así que manda cuando viene.
+const MODEL_FIELDS = ['inputTokens', 'outputTokens', 'cacheReadInputTokens', 'cacheCreationInputTokens']
+function modelTokens(byModel) {
+  if (!byModel || typeof byModel !== 'object') return null
+  const values = Object.values(byModel).flatMap((one) => MODEL_FIELDS.map((field) => (one || {})[field]))
+    .filter(Number.isFinite)
+  return values.length ? values.reduce((sum, value) => sum + value, 0) : null
+}
+
 function tokensOf(file) {
   let parsed
   try { parsed = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8')) } catch { return null }
+  const counted = modelTokens(parsed && parsed.modelUsage)
+  if (counted !== null) return counted
   const usage = parsed && parsed.usage
   if (!usage || typeof usage !== 'object') return null
   if (!Number.isFinite(usage.input_tokens) && !Number.isFinite(usage.output_tokens)) return null
