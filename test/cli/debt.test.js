@@ -4,6 +4,7 @@
 // reabre y cuáles no tienen su entrada en «## Deuda».
 
 const { tempRoot, run } = require('../support/environment')
+const { machines, WHO } = require('../support/tasks-bench')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -169,4 +170,29 @@ test('fuera de una instancia lo dice con la ruta resuelta, y sin marcas lo dice 
   const empty = run(['debt', ops])
   assert.equal(empty.status, 0, empty.stderr)
   assert.match(empty.stdout, /^= ninguna marca `shortcut:`/)
+})
+
+test('con la clave `tasks`, cuenta la Deuda de la carpeta propia y la global del árbol, no la de otra persona', () => {
+  const at = machines('cauce-debt-tree-', 'sidecar',
+    { people: { people: { ana: { ids: ['ana@example.com'] }, beto: { ids: ['beto@example.com'] } } } })
+  const app = path.join(at.root, 'm1', 'app')
+  write(app, 'src/cache.js', '// shortcut: en memoria, se pasa a Redis\n')
+  write(app, 'src/sync.js', '// shortcut: copia entera, se hace incremental\n')
+  write(app, 'src/cola.js', '// shortcut: sin cola, se agrega con más de un worker\n')
+  git(app, 'init', '-q')
+  git(app, 'add', '--', 'src')
+  git(app, 'commit', '-q', '-m', 'app')
+  const config = path.join(at.one, 'ops.config.json')
+  fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(config, 'utf8')),
+    workspaceRoots: [{ name: 'app', path: '../app' }] }))
+  const entry = (file) => `# INBOX\n\n## Deuda\n\n- **una** — Lo de \`${file}\`.\n`
+  write(at.a, 'people/ana/INBOX.md', entry('src/cache.js'))
+  write(at.a, 'global/INBOX.md', entry('src/sync.js'))
+  write(at.a, 'people/beto/INBOX.md', entry('src/cola.js'))
+  const listed = run(['debt', at.one, '--json'], at.one, { ...WHO, CAUCE_OWNER: 'ana@example.com' })
+  assert.equal(listed.status, 0, listed.stderr)
+  const signals = (file) => JSON.parse(listed.stdout).marks.find((one) => one.file === file).signals
+  assert.deepEqual(signals('app/src/cache.js'), [])
+  assert.deepEqual(signals('app/src/sync.js'), [])
+  assert.deepEqual(signals('app/src/cola.js'), ['sin-deuda'])
 })
