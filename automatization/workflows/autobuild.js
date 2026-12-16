@@ -1242,8 +1242,9 @@ while (rounds++ < MAX_TASKS) {
       const left = currentMilestone && contract.humanCheckpoint && !crossed
         ? await clerk(`Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}`
           + `${runnerFlag()} --hito ${shellArg(currentMilestone)} --json" desde ${ROOT}. Si sale diciendo que el hito `
-          + 'no existe, readOk=true, queued=0 y manual=0. Si imprime el JSON, readOk=true, queued de su campo queued '
-          + 'tal cual y manual con cuántos slugs trae su campo manual. Si falla por otra cosa, readOk=false.',
+          + 'no existe, readOk=true, queued=0 y manual=0. Si imprime el JSON con su campo milestoneSkipped vacío, '
+          + 'readOk=true, queued de su campo queued tal cual y manual con cuántos slugs trae su campo manual. Si '
+          + 'milestoneSkipped no viene vacío, o falla por otra cosa, readOk=false.',
         { schema: MILESTONE_LEFT, label: 'milestone-left' }) : null
       cut = Boolean(left && left.readOk && left.queued > left.manual)
       break

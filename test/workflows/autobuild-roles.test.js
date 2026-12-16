@@ -214,7 +214,10 @@ test('quien revisa cierra el hito sólo si no le queda ninguna tarea abierta (ca
   const open = await left({ readOk: true, queued: 1, manual: 0 })
   ranToEnd(open.result)
   assert.ok(!gate(open), 'con una tarea abierta del hito, no terminó')
-  assert.match(open.prompts.find((one) => one.key === 'Pick|milestone-left').prompt, /context \S+ .*--hito H1 --json/)
+  const asked = open.prompts.find((one) => one.key === 'Pick|milestone-left').prompt
+  assert.match(asked, /context \S+ .*--hito H1 --json/)
+  // Con un reclamo propio el hito no se aplica y `queued` es de toda la cola: se lee como no leído, y se escribe.
+  assert.match(asked, /milestoneSkipped no viene vacío, o falla por otra cosa, readOk=false/)
   assert.ok(gate(await left({ readOk: true, queued: 0, manual: 0 })), 'sin nada abierto, terminó')
   assert.ok(gate(await left({ readOk: true, queued: 2, manual: 2 })), 'las manuales las cierra la sesión')
   assert.ok(gate(await left({ readOk: false, queued: 2, manual: 0 })), 'sin poder leerlo, se escribe igual')
