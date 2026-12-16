@@ -150,3 +150,23 @@ test('un repositorio con muchas líneas que dicen «shortcut:» sin ser marcas s
   assert.equal(listed.stderr, '')
   assert.equal(JSON.parse(listed.stdout).marks.length, 3)
 })
+
+test('una entrada de Deuda en su propio archivo de inbox/deuda/ cuenta igual que una de INBOX.md', () => {
+  const { ops } = bench('cauce-debt-folder-entry-')
+  write(path.join(ops, 'planning'), 'inbox/deuda/sync-completo.md',
+    '- **sync-completo** — La copia completa de `scripts/sync.sh`.\n')
+  const found = JSON.parse(run(['debt', ops, '--json']).stdout).marks
+  assert.deepEqual(found.find((one) => one.file === 'app/scripts/sync.sh').signals, [])
+})
+
+test('fuera de una instancia lo dice con la ruta resuelta, y sin marcas lo dice en vez de callar', () => {
+  const { ops, app } = bench('cauce-debt-edges-')
+  const outside = run(['debt', app])
+  assert.notEqual(outside.status, 0)
+  assert.match(outside.stderr, /no es la raíz de una instancia: falta ops\.config\.json/)
+  git(app, 'rm', '-q', '--', 'src/cache.js', 'scripts/sync.sh')
+  git(app, 'commit', '-q', '-m', 'sin atajos')
+  const empty = run(['debt', ops])
+  assert.equal(empty.status, 0, empty.stderr)
+  assert.match(empty.stdout, /^= ninguna marca `shortcut:`/)
+})
