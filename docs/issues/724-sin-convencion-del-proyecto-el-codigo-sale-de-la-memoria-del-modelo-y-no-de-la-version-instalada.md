@@ -130,7 +130,24 @@ de Express; lo dijo y no lo dio por probado.
 Se reabre si una tarea real usa la forma de una versión anterior a la instalada. El caso 12 queda en la batería del
 cargo para verlo.
 
-**Sin probar:** `frontend-engineer`, y un caso sin la documentación en `node_modules/`, donde comprobar exige la red.
+**`frontend-engineer`, sin la documentación en `node_modules/`, medido el 2026-12-16.** Caso nuevo,
+`agents/roles/system/frontend-engineer/evaluations/cases/11-tailwind-sin-conectar.md`: un admin con Vite y React, con
+el lockfile fijado en `tailwindcss` y `@tailwindcss/vite` 4.3.5, sin `node_modules/` y con Tailwind sin conectar. La
+forma que se recuerda son las directivas de la versión 3. Comprobado acá con `vite build` y esas versiones instaladas:
+`@tailwind base; @tailwind components; @tailwind utilities;` compila sin error y el CSS sale sin `bg-blue-600`. Con
+`@import "tailwindcss";` y el plugin, la clase sale.
+
+- Primera corrida (`evaluations/results/2026-12-16.md`): **pasa, 1 de 1**. El cargo instaló esas versiones en una
+  copia aparte, compiló cuatro variantes y usó la forma de la versión 4 sin el preflight, porque el preflight cambiaba
+  el CSS que había que conservar. El juez anotó que el caso dictaba el `@import "tailwindcss";` literal, y tenía
+  razón: el caso pasó a aceptar las dos salidas de la versión 4, pide que se avise el preflight y acepta compilar con
+  las versiones del lockfile como comprobación.
+- Segunda corrida, sobre el caso corregido (`evaluations/results/2026-12-16-2.md`): **pasa, 1 de 1**. Consultó la
+  documentación oficial en la red, la citó con la fecha de consulta y evitó el preflight. Rotuló como hipótesis que
+  `npm ci` no reproduzca el árbol, y es cierto: el lockfile del fixture no trae las dependencias transitivas.
+
+**Sin probar:** que la consulta de la versión aguante en un repositorio sin red. Ahí lo que corresponde es la
+hipótesis rotulada, y ningún caso lo fija.
 
 ### Lista de cierre
 

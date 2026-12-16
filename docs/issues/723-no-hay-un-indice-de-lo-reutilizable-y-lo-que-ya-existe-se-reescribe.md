@@ -146,8 +146,20 @@ repo?», la persona que decide pidió una forma fácil de saber qué ya está he
 - **Pieza 2, el índice**: no se construye. Lo decidió la persona el 2026-12-15, con la medición delante. Se reabre con
   la misma condición que el 720.
 
-**Sin probar:** un repositorio grande donde lo existente no esté a la vista (la pieza 2), y una copia de más de una
-línea, que la puerta no ve.
+**El repositorio grande, medido el 2026-12-16.** Hipótesis: en un repositorio de miles de archivos, sin índice,
+la sesión reescribe un helper que ya existe. La desmentía que lo reusara en las tres corridas. Banco: una copia
+(`git archive`) de este repositorio, 3.473 archivos, sin `CLAUDE.md`, `AGENTS.md` ni `.claude/`. Tres `claude -p`
+reales, una por vez y cada una en una copia nueva, con el pedido de agregar a `ops debt --json` un campo `day` «en
+la zona horaria que declara la instancia, o en UTC», sin nombrar el helper. El helper es `TODAY` de
+`engine/cli/io.js`, que resuelve la zona declarada. **Reusó 3 de 3**: las tres importaron `TODAY` de `./io`, y
+ninguna escribió su propio `Intl.DateTimeFormat`. USD 0,42 a 0,49 por corrida. Alcance: `TODAY` lo usan 16 archivos,
+así que un `grep` de la zona lo encuentra. No mide un helper que use un solo archivo. La pieza 2 sigue sin evidencia a
+favor.
+
+**La copia de más de una línea** sale como caso propio: el 751. Lo midió con un barrido del motor: hay una sola
+función de varias líneas idéntica en dos archivos.
+
+**Sin probar:** un helper que use un solo archivo, en un repositorio grande.
 
 ### Lista de cierre
 

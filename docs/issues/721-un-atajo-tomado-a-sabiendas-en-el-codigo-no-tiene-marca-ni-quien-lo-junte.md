@@ -107,8 +107,15 @@ ninguna dice qué la reabre: la mayoría son «TODO: Implement X», y una está 
   como puerta lo pone en el CI de su producto. Si nadie lo corre, la marca queda como un comentario con forma fija:
   sigue siendo buscable a mano, que es más de lo que había.
 
-**Sin probar:** la clave `tasks` (Deuda en el árbol de tareas); `V.inboxSections` ya lee el árbol, pero no se
-ejercitó. Y el comando sobre los repositorios de la instancia real de la medición, que no se tocan desde esta sesión.
+**La clave `tasks`, probada el 2026-12-16.** Primero en un banco real (`ops init`, un remoto bare y `ops tasks
+init`): con la entrada de Deuda en `people/ana/INBOX.md` del árbol, `ops debt` dejó la marca sin `sin-deuda` cuando
+corría como ana, y la señaló cuando corría como otra persona. Después, en la prueba «con la clave `tasks`, cuenta la
+Deuda de la carpeta propia y la global del árbol, no la de otra persona» de `test/cli/debt.test.js`. Con `debt.js`
+leyendo sólo el `planning/` de ops (`V.inboxSections({ root: planning })`) dio 1 rojo, y verde al restaurarlo con
+`diff`.
+
+**Sin probar:** el comando sobre los repositorios de la instancia real de la medición, que no se tocan desde esta
+sesión.
 
 ### Lista de cierre
 

@@ -110,7 +110,10 @@ que mide es lo mismo —si reusa sin la regla— en las condiciones en que el de
 
 **La prioridad**: decía «sube a alta si el 723 mide que el reuso depende de la regla». No depende: reusó sin ella.
 
-**Sin probar:** un repositorio de miles de archivos. El banco era chico, y en el propio motor sí hay doce copias de
+**El repositorio de miles de archivos**, medido el 2026-12-16 con el 723: reusó 3 de 3 sobre una copia de este
+repositorio. El detalle está en el cierre del 723.
+
+**Sin probar:** un helper que use un solo archivo, en un repositorio grande. En el propio motor sí hay doce copias de
 `isObject`, escritas por sesiones anteriores.
 
 ### Lista de cierre
