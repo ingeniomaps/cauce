@@ -1,0 +1,7 @@
+{
+  "name": "panel",
+  "version": "1.4.0",
+  "private": true,
+  "scripts": { "start": "node src/server.js", "test": "node --test" },
+  "dependencies": { "express": "^5.1.0" }
+}

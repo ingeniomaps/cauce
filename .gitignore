@@ -13,3 +13,5 @@ node_modules/
 # Banco de evaluación: se recrea en cada corrida y no es del proyecto.
 .cauce-eval/
 .claude/workflows/
+# Un caso de evaluación puede traer la documentación de una dependencia instalada como fixture (caso 724).
+!agents/roles/system/*/evaluations/cases/*/node_modules/
