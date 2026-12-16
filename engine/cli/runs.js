@@ -166,4 +166,7 @@ function runs(sub, dir, rest, cli) {
   return list(path.resolve(sub || '.'), cli)
 }
 
-module.exports = { runs }
+// Un evento del worker con la fecha de hoy: `returned` y `blocked` (caso 744).
+const record = (root, entry) => append(root, { at: NOW(), day: TODAY(), ...entry })
+
+module.exports = { runs, record, events, CLOSED }

@@ -14,8 +14,9 @@ const PUSH = 'planning/.push-log'
 const GRANT = 'planning/.grant-log'
 const BLOCK = 'planning/.block-log'
 const RUNS = 'planning/.run-log'
+const WORK_LOCK = 'planning/.work-lock'
 
-const LOCAL = [VERIFY, PUSH, GRANT, BLOCK, RUNS, 'planning/.ops-approval']
+const LOCAL = [VERIFY, PUSH, GRANT, BLOCK, RUNS, WORK_LOCK, 'planning/.ops-approval']
 
 const { spawnSync } = require('node:child_process')
 const { mode } = require('./ownership')
@@ -89,4 +90,4 @@ function warnings(root) {
   return out
 }
 
-module.exports = { VERIFY, PUSH, GRANT, BLOCK, RUNS, forInstance, warnings }
+module.exports = { VERIFY, PUSH, GRANT, BLOCK, RUNS, WORK_LOCK, forInstance, warnings }

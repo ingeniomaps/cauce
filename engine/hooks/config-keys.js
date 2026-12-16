@@ -61,6 +61,11 @@ const target = (before, after) => {
   // Con el modo ya prendido, sacar el destino o dejarlo a medias no publica en ningún lado: no afloja.
   return was.repo !== now.repo || was.branch !== now.branch ? to : []
 }
+// El comando con que `ops work` lanza un runner sin nadie mirando: cambiarlo cambia lo que corre (caso 744).
+const launcher = (before, after) => {
+  const now = object(after).launch
+  return Array.isArray(now) && !same(object(before).launch, now) ? [now.join(' ')] : []
+}
 const toolkit = (before, after) => (after === 'toolkit' && before !== 'toolkit' ? ['toolkit'] : [])
 
 // La llave, qué frena, y con qué cambio deja de frenarlo. `null` es que no frena nada, o que lo cuida este mismo guard.
@@ -83,6 +88,7 @@ const KEYS = {
   migrations: uncovered, // migrations
   mode: toolkit, // en `toolkit` no corre engine-writes
   tasks: target, // el destino del push del árbol de tareas
+  work: launcher, // ops work: el comando que lanza un runner
   // Los cuida este mismo guard: el permiso de push (caso 114) y las raíces (caso 373).
   'runner.allowPush': null,
   'runner.pushToLiveBranches': null,

@@ -2,7 +2,7 @@
 
 // Qué rechaza `check` de la declaración de funciones del caso 742, y que sin ella nada cambia.
 
-const { tempRoot, run, linkEngine } = require('../support/environment')
+const { tempRoot, run, linkEngine, discard } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -60,6 +60,9 @@ for (const [name, file, change, expected] of [
     (one) => ({ ...one, leaves: undefined }), /revisor\.json: leaves tiene que ser la lista de fases/],
   ['una función con un tope que no es un número positivo', 'organization/functions/revisor.json',
     (one) => ({ ...one, limit: { runsPerDay: 0 } }), /functions\/revisor\.json: limit\.runsPerDay tiene que ser/],
+  ['una función que despierta con algo que no es una tarea ni una devolución', 'organization/functions/revisor.json',
+    (one) => ({ ...one, wakeOn: ['task', 'siempre'] }),
+    /revisor\.json: wakeOn tiene que ser una lista con task o returned/],
   ['una máquina con una cuenta que no existe', `organization/machines/${MACHINE}.json`,
     (one) => ({ ...one, account: 'beto-plan' }), /machines\/maq-ana-01\.json: account «beto-plan» no está declarada/],
   ['una máquina con un modo que no es uno de los dos', `organization/machines/${MACHINE}.json`,
@@ -136,4 +139,19 @@ test('cada fase de autobuild es tomable por una función o está declarada como 
       `${phase}: o la toma una función o va en NOT_A_ROLE con su razón`)
   }
   for (const phase of Object.keys(NOT_A_ROLE)) assert.ok(titles.includes(phase), `${phase} ya no es una fase`)
+})
+
+test('con funciones, un equipo sin quien lo lidere es un aviso de check, y sin funciones no se dice', () => {
+  const root = instance('cauce-staffing-leader-')
+  edit(root, 'organization/people.json', (one) => ({ people: { ...one.people, beto: { teams: ['pagos'] } } }))
+  const warned = check(root)
+  assert.equal(warned.status, 0, warned.stdout + warned.stderr)
+  assert.match(warned.stdout + warned.stderr, /el equipo pagos no tiene quien lo lidere en leads/)
+  edit(root, 'organization/people.json', (one) => ({ ...one, leads: { pagos: ['beto'] } }))
+  assert.doesNotMatch(check(root).stdout, /no tiene quien lo lidere/)
+  edit(root, 'organization/people.json', (one) => ({ ...one, leads: undefined }))
+  discard(path.join(root, 'organization', 'functions'))
+  const bare = check(root)
+  assert.equal(bare.status, 0)
+  assert.doesNotMatch(bare.stdout + bare.stderr, /no tiene quien lo lidere/)
 })

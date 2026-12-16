@@ -26,6 +26,9 @@ planning/.block-log
 # corrió en una máquina se pregunta en esa máquina, y el tope se cuenta con lo de ella.
 planning/.run-log
 
+# Si `ops work` corre en esta máquina (caso 744): un pid local no dice nada en otra.
+planning/.work-lock
+
 # Las aprobaciones que una persona escribe a mano para destrabar un guard. Son de quien las dio, en su máquina,
 # para una operación: versionadas, autorizaban en el clon de otro lo que ella aprobó para otra cosa. Y nombran
 # rutas absolutas, que no viajan entre máquinas. Lo que el equipo quiera permitir siempre va en ops.config.json.

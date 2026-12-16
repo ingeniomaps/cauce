@@ -122,6 +122,19 @@ test('la clave tasks pide repo y rama, y una hora de cierre con forma de hora', 
   ])
 })
 
+test('la clave work pide launch, una lista no vacía con el programa y sus argumentos', () => {
+  const { validateOpsConfig } = require('../../engine/config/validate')
+  const base = { project: 'x', mode: 'sidecar', workspaceRoots: [{ name: 'app', path: '../app' }] }
+  const errors = (work) => validateOpsConfig({ ...base, work }).filter((one) => one.includes('work'))
+  assert.deepEqual(errors({ launch: ['claude', '-p', '--output-format', 'json'] }), [])
+  assert.deepEqual(errors('claude -p'), ['ops.config.json: work debe ser un objeto con launch'])
+  assert.deepEqual(errors({ launch: 'claude -p', shell: true }), [
+    'ops.config.json: work.shell no está permitido',
+    'ops.config.json: work.launch debe ser una lista no vacía con el programa y sus argumentos',
+  ])
+  assert.equal(errors({ launch: [] }).length, 1)
+})
+
 test('context ofrece la tarea de un hito compartido libre, y la de uno que reclamó otra persona sale tomada', () => {
   const { planning, tree } = instance('view-context')
   const offered = JSON.parse(run(['context', planning, '--json'], undefined, ANA).stdout)

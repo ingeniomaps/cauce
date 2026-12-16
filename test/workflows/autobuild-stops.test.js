@@ -12,11 +12,14 @@ const P = require('../../engine/planning/stops')
 
 const SOURCE = fs.readFileSync(
   path.resolve(__dirname, '..', '..', 'automatization', 'workflows', 'autobuild.js'), 'utf8')
+// `ops work` para por el tope antes de lanzar, y eso no lo ve ningún recorrido (caso 744).
+const WORKER = fs.readFileSync(path.resolve(__dirname, '..', '..', 'engine', 'cli', 'work.js'), 'utf8')
 
 // Las literales y las que `planRejected` recibe por nombre, que son las dos formas en que el recorrido nombra una.
 const emitted = new Set([
   ...[...SOURCE.matchAll(/\b(?:halt|stop)\('([a-z]+(?:-[a-z]+)+)'/g)].map((match) => match[1]),
   ...[...SOURCE.matchAll(/\bplanRejected\('([a-z]+(?:-[a-z]+)+)'/g)].map((match) => match[1]),
+  ...[...WORKER.matchAll(/\bstop\('([a-z]+(?:-[a-z]+)+)'/g)].map((match) => match[1]),
 ])
 
 test('toda razón con que para autobuild está en una familia del vocabulario', () => {

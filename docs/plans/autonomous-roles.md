@@ -140,7 +140,8 @@ corrió en una máquina se pregunta en esa máquina. Cada línea lleva `at`, `da
 `account` y `task`. `started` suma `run` y `reserve`; `finished` e `interrupted`, `run`, `tokens`, `exit`, `phase`,
 `stop` y, si se estimó, `estimated`; `limit-reached`, `reserve` y `reason`. `day` es el de la zona de la instancia y el
 de cuando terminó la corrida: lo gastado pesa sobre el día en que se gastó. Los eventos son `started`, `finished`,
-`interrupted` y `limit-reached`; `returned`, `blocked` y `guard-stopped` llegan con la fase 2, que es la que los ve.
+`interrupted` y `limit-reached`; la fase 2 suma `returned` y `blocked`. `guard-stopped` queda para la fase 5: un
+guard frena dentro de la corrida y el worker no lo ve.
 
 ## 7. Qué construir, por fases
 
@@ -171,7 +172,8 @@ que cada parada de la lista la emita algún recorrido. `budget-low` sigue deprec
 5. sigue hasta vaciar la cola o llegar al tope.
 
 Sale cuando apagar a mitad de una tarea y volver a prender la continúa sin repetir trabajo, y una tarea devuelta por
-quien revisa despierta a quien programa en la misma vuelta.
+quien revisa despierta a quien programa en la misma vuelta. Construida en 0.127.0 para las funciones que toman `Ready`
+y `Review`, con el lanzador en `work.launch` de `ops.config.json`; el diseño, en el caso 744.
 
 **Fase 3 — Piloto (caso 745).** Dos semanas en una instancia real, con su lanzador adaptado al contrato. Mide tokens
 por tarea cerrada, la parte de la cuota que usaron las funciones, devoluciones, interrupciones y paradas. Sale con una

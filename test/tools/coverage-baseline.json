@@ -1048,5 +1048,10 @@
     "lines": 100,
     "branches": 100,
     "functions": 100
+  },
+  "engine/cli/work.js": {
+    "lines": 90,
+    "branches": 70,
+    "functions": 90
   }
 }

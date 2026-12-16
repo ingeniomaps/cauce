@@ -38,6 +38,7 @@ const FLAGS = {
   lessons: ['--json'],
   debt: ['--json'],
   runs: ['--json', '--function', '--task', '--exit', '--phase', '--stop', '--usage'],
+  work: ['--json'],
   inbox: ['--json'],
   human: ['--json'],
   'split-backlog': [],

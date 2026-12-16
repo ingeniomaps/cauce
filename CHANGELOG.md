@@ -33,7 +33,16 @@ diseño — eso vive en el commit y en el código.
   `ops runs finish <ops-root> <id> --exit <n> --usage <json>` con lo que devolvió `claude -p --output-format json`; si
   el runner murió sin dejarlo, sin `--usage`, y se cierra con la reserva. Todo queda en `planning/.run-log`, que no
   viaja, y `ops runs` muestra lo gastado hoy. Es una estimación: el cupo del plan no se puede leer. Sin las carpetas no
-  cambia nada. Todavía nada despierta solo: eso es la fase siguiente.
+  cambia nada.
+- **`ops work` despierta a las funciones de esta máquina mientras haya trabajo y quepa en el tope** (caso 744, la fase 2
+  del mismo plan). Declarás en `ops.config.json` con qué se lanza un runner —`"work": { "launch": ["claude", "-p",
+  "--output-format", "json"] }`, o tu propio script— y `node tools/ops.js work .` lanza `/autobuild --role build` para
+  la función que toma `Ready` y `/autobuild --role review` para la que toma `Review`, una tras otra, con el mismo id de
+  runner. Retoma lo que un encendido anterior dejó a medias, y lo que quien revisa devuelve vuelve a quien construye
+  en la misma vuelta. Para con la cola vacía, con `limit-reached` —nueva en las razones de parada de `PROTOCOL.md`—, o
+  cuando una vuelta no movió la tarea. Una función puede limitar qué la despierta con `wakeOn` (`task`, `returned`).
+  Muestra lo vencido de `RECURRING.md` sin promoverlo. Si declarás funciones, `check` avisa de un equipo sin quien lo
+  lidere en `people.json`. Las otras fases todavía no se lanzan solas. Sin `work.launch` no lanza nada.
 
 ### Corregido
 

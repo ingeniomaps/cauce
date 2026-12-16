@@ -16,6 +16,8 @@ const KINDS = ['functions', 'machines', 'accounts']
 const PHASES = ['Ready', 'Decompose', 'Plan', 'Critique', 'WIP', 'Build', 'Review', 'Verify', 'QA', 'Done']
 const LEVELS = [1, 2, 3, 4]
 const MODES = ['intermittent', 'on']
+// Qué despierta a una función en `ops work` (caso 744): una tarea en su fase, o una que quien revisa le devolvió.
+const WAKES = ['task', 'returned']
 const KEY = /^[a-z0-9][a-z0-9-]*$/
 
 const positive = (value) => Number.isFinite(value) && value > 0
@@ -98,6 +100,10 @@ function errors(instance) {
     else if (!Object.hasOwn(declared.machines, one.machine)) {
       found.push(`${where}: machine «${one.machine}» no está declarada en organization/machines/`)
     }
+    if (one.wakeOn !== undefined && (!Array.isArray(one.wakeOn) || !one.wakeOn.length
+      || one.wakeOn.some((wake) => !WAKES.includes(wake)))) {
+      found.push(`${where}: wakeOn tiene que ser una lista con ${WAKES.join(' o ')}`)
+    }
     const limit = isObject(one.limit) ? one.limit : {}
     for (const field of ['runsPerDay', 'reserveTokens']) {
       if (limit[field] !== undefined && !positive(limit[field])) {
@@ -108,4 +114,19 @@ function errors(instance) {
   return found
 }
 
-module.exports = { read, errors }
+// Un equipo sin quien lo lidere, sólo si hay funciones: el reclamo viejo de una máquina que no vuelve lo suelta quien
+// lidera, y sin funciones nadie trabaja solo. Aviso y no error: un `people.json` que hoy pasa sigue pasando (caso 744).
+function warnings(instance) {
+  if (!Object.keys(read(instance).functions).length) return []
+  const registry = (PE.read(instance) || {}).registry
+  if (!isObject(registry) || !isObject(registry.people)) return []
+  const leads = isObject(registry.leads) ? registry.leads : {}
+  const led = (scope) => Array.isArray(leads[scope]) && leads[scope].length > 0
+  if (led(PE.GLOBAL)) return []
+  const teams = new Set(Object.values(registry.people).flatMap((one) => (isObject(one) && Array.isArray(one.teams)
+    ? one.teams : [])))
+  return [...teams].filter((team) => !led(team)).sort().map((team) => `${PE.FILE}: el equipo ${team} no tiene quien `
+    + 'lo lidere en leads, y es quien suelta el reclamo de una máquina que no vuelve')
+}
+
+module.exports = { read, errors, warnings, WAKES }
