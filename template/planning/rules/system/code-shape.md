@@ -49,6 +49,12 @@ nada falla.
 - **Donde ningún nombre alcanza**: la fuente de un algoritmo o una norma, qué es un valor opaco, por
   qué algo se aparta del idioma habitual, y qué quedó a medias.
 
+Lo que quedó a medias **a sabiendas** —un atajo decidido, no un pendiente— tiene forma fija, para que se pueda
+juntar: una línea que es sólo el comentario y empieza con `shortcut: <el límite>, <qué lo reabre>`. Sin la segunda
+parte, «después» se vuelve «nunca» sin que nada lo muestre. Si es un costo que ya se carga, su entrada en «## Deuda»
+del INBOX nombra el archivo. El comando `debt` del motor lista las marcas de lo trackeado en los repositorios
+declarados, y dice cuál no tiene condición y cuál no tiene entrada.
+
 Un comentario que cuesta escribir suele estar señalando el código, no la falta de palabras.
 
 Y como en R14 y R15, no se detecta releyendo: quien lo escribió ya sabe por qué, y la copia se lee bien

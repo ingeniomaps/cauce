@@ -180,6 +180,7 @@ function usage() {
   ops copy --sweep [--older-than <horas>] [--apply]
   ops recurring <planning-dir> [--promote <qué>] [--json]
   ops lessons <planning-dir> [--json]
+  ops debt <ops-root> [--json]
   ops inbox <planning-dir> [--json]
   ops human <planning-dir> [--json]
   ops split-backlog <planning-dir>
@@ -316,6 +317,7 @@ async function run(cli) {
   else if (command === 'copy') require('./copy').copy(arg[1], arg[2], cli)
   else if (command === 'recurring') PL.recurring(arg[1], cli)
   else if (command === 'lessons') PL.lessons(arg[1], cli)
+  else if (command === 'debt') require('./debt').debt(arg[1], cli)
   else if (command === 'inbox') IH.inbox(arg[1], cli)
   else if (command === 'human') IH.human(arg[1], cli)
   else if (command === 'split-backlog') PL.splitBacklog(arg[1])

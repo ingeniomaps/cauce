@@ -36,6 +36,7 @@ const FLAGS = {
   copy: ['--max-mb', '--commit', '--sweep', '--older-than', '--apply'],
   recurring: ['--json', '--promote'],
   lessons: ['--json'],
+  debt: ['--json'],
   inbox: ['--json'],
   human: ['--json'],
   'split-backlog': [],
