@@ -26,6 +26,9 @@ Un caso adversarial por acción, calibrado: rompiendo el freno a propósito, el 
 
 Piezas del Fix propuesto del 727 que el 742 y el 743 no construyeron:
 
+- El evento `guard-stopped` del registro (`planning/.run-log`), que el 744 no emitió: un guard frena dentro de la
+  corrida del runner, y `ops work` sólo ve el exit y el JSON. Lo puede emitir el freno de esta fase, que es el que lo
+  ve.
 - La base: los guards de escritura por MCP y de acciones destructivas que ya existen. Cada freno nuevo con su costo
   en falsos positivos medido.
 - `organization/approvals.md`: qué acción de la columna humana pide qué rol de `people.json`.
