@@ -30,7 +30,8 @@ diseño — eso vive en el commit y en el código.
   están: que cada función corra en una máquina declarada, que el cargo exista, que el nivel vaya del 1 al 4, y otras.
   Tu lanzador corre `ops runs start <ops-root> --function <f>` antes de lanzar: si lo gastado hoy más la reserva no
   cabe en la parte de la cuenta que declaraste para las funciones, sale con 1 y no se lanza. Después corre
-  `ops runs finish <ops-root> <id> --exit <n> --usage <json>` con lo que devolvió `claude -p --output-format json`; si
+  `ops runs finish <ops-root> <id> --exit <n> --usage <json>` con lo que devolvió `claude -p --output-format json`, del
+  que se cuenta `modelUsage`, que suma a los subagentes; si
   el runner murió sin dejarlo, sin `--usage`, y se cierra con la reserva. Todo queda en `planning/.run-log`, que no
   viaja, y `ops runs` muestra lo gastado hoy. Es una estimación: el cupo del plan no se puede leer. Sin las carpetas no
   cambia nada.
@@ -42,7 +43,9 @@ diseño — eso vive en el commit y en el código.
   en la misma vuelta. Para con la cola vacía, con `limit-reached` —nueva en las razones de parada de `PROTOCOL.md`—, o
   cuando una vuelta no movió la tarea. Una función puede limitar qué la despierta con `wakeOn` (`task`, `returned`).
   Muestra lo vencido de `RECURRING.md` sin promoverlo. Si declarás funciones, `check` avisa de un equipo sin quien lo
-  lidere en `people.json`. Las otras fases todavía no se lanzan solas. Sin `work.launch` no lanza nada.
+  lidere en `people.json`. Sale con 1 cuando para por algo que alguien tiene que mirar —el tope, una vuelta trabada, un
+  lanzador que no arranca—, y con 0 cuando se vació la cola o la frena una persona. Las otras fases todavía no se
+  lanzan solas. Sin `work.launch` no lanza nada.
 
 ### Corregido
 

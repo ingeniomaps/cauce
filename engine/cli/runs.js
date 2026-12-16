@@ -181,4 +181,4 @@ function runs(sub, dir, rest, cli) {
 // Un evento del worker con la fecha de hoy: `returned` y `blocked` (caso 744).
 const record = (root, entry) => append(root, { at: NOW(), day: TODAY(), ...entry })
 
-module.exports = { runs, record, events, CLOSED }
+module.exports = { runs, record, events, tokensOf, CLOSED }

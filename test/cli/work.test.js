@@ -65,7 +65,17 @@ if (action === 'approve') {
   fs.writeFileSync(wip, '---\\nstatus: IDLE\\n---\\n')
   fs.rmSync(claim)
 }
-console.log(JSON.stringify({ subtype: 'success', usage: { input_tokens: 40, output_tokens: 10 } }))
+if (action === 'self-finish') {
+  const own = path.join(root, 'own-usage.json')
+  fs.writeFileSync(own, JSON.stringify({ usage: { input_tokens: 7, output_tokens: 3 } }))
+  require('node:child_process').spawnSync(process.execPath, [${JSON.stringify(path.join(ENGINE, 'cli', 'ops.js'))},
+    'runs', 'finish', root, process.env.CAUCE_RUN, '--exit', '0', '--usage', own])
+}
+if (action === 'empty-usage') console.log(JSON.stringify({ usage: {} }))
+else if (action === 'model-only') {
+  console.log(JSON.stringify({ modelUsage: { m: { inputTokens: 5000, outputTokens: 1 } } }))
+}
+else console.log(JSON.stringify({ subtype: 'success', usage: { input_tokens: 40, output_tokens: 10 } }))
 `
 
 // Una instancia con quien construye y quien revisa en esta máquina, y una tarea en cola.
@@ -87,7 +97,7 @@ function instance(name, { reserve = 100, daily = 1000000, launch = true, functio
   }
   write(root, 'planning/BACKLOG.md', BACKLOG)
   if (launch) {
-    // El lanzador que hace de autobuild: una corrida real cuesta USD 8 y no es reproducible.
+    // El lanzador de arriba, que hace de autobuild.
     const file = fakeCommand(path.join(root, '..', 'bin'), 'launch.js', LAUNCHER)
     const config = JSON.parse(fs.readFileSync(path.join(root, 'ops.config.json'), 'utf8'))
     write(root, 'ops.config.json', { ...config, work: { launch: [process.execPath, file] } })
@@ -199,4 +209,76 @@ test('una función que toma otra fase se saltea diciendo por qué', () => {
   const out = JSON.parse(work(root, ['build', 'approve']).stdout)
   assert.deepEqual(out.skipped, ['qa toma QA: ops work lanza por ahora sólo Ready y Review'])
   assert.equal(out.stop, 'la cola está vacía')
+})
+
+test('lo vencido de RECURRING.md se muestra y no se promueve', () => {
+  const root = instance('cauce-work-recurring-')
+  const file = path.join(root, 'planning', 'RECURRING.md')
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\|---\|---\|---\|---\|---\|\n/,
+    '|---|---|---|---|---|\n| deps | mensual | 2026-01-01 | Actualizar. _Aceptación: verde._ (service: .) | |\n'))
+  const out = JSON.parse(work(root, ['build', 'approve']).stdout)
+  assert.ok(out.due.some((one) => /RECURRING\.md: deps vencida hace \d+ día\(s\) \(/.test(one)), out.due.join('\n'))
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'planning', 'BACKLOG.md'), 'utf8'), /deps/)
+})
+
+test('una corrida que runs start rechaza por otra razón para, suelta el candado e informa', () => {
+  const root = instance('cauce-work-noreserve-', { functions: { constructor: { role: 'backend-engineer', takes: 'Ready',
+    leaves: ['Review'], limit: {} } } })
+  const done = work(root, ['build'])
+  assert.equal(done.status, 1)
+  const out = JSON.parse(done.stdout)
+  assert.match(out.stop, /^ops runs start falló: .*reserveTokens/)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'planning', '.work-lock'), 'utf8')).status, 'idle')
+  assert.deepEqual(calls(root), [])
+})
+
+test('un lanzador que no arranca se dice como tal, no como una tarea trabada', () => {
+  const root = instance('cauce-work-enoent-')
+  const config = JSON.parse(fs.readFileSync(path.join(root, 'ops.config.json'), 'utf8'))
+  write(root, 'ops.config.json', { ...config, work: { launch: [path.join(root, 'no-existe')] } })
+  const done = work(root)
+  assert.equal(done.status, 1)
+  assert.match(JSON.parse(done.stdout).stop, /^el lanzador no arrancó: .*ENOENT/)
+  const events = log(root)
+  assert.deepEqual(events.map((one) => one.event), ['started', 'interrupted'])
+  assert.equal(events[1].estimated, true)
+})
+
+test('un usage que finish rechazaría no deja la corrida abierta, y uno con sólo modelUsage cuenta sus tokens', () => {
+  const empty = instance('cauce-work-emptyusage-')
+  const out = JSON.parse(work(empty, ['empty-usage']).stdout)
+  assert.match(out.stop, /salió con 0 sin dejar en su salida el JSON con usage/)
+  assert.deepEqual(log(empty).map((one) => one.event), ['started', 'interrupted'])
+
+  const counted = instance('cauce-work-modelonly-')
+  work(counted, ['model-only'])
+  assert.equal(log(counted).find((one) => one.event === 'finished').tokens, 5001)
+})
+
+test('lo que quien revisa devolvió en un encendido anterior despierta a una función con wakeOn returned', () => {
+  const only = (wakeOn) => ({ constructor: { role: 'backend-engineer', takes: 'Ready', leaves: ['Review'], wakeOn } })
+  const root = instance('cauce-work-returned-later-', { functions: only(['task']) })
+  const first = JSON.parse(work(root, ['build', 'return']).stdout)
+  assert.equal(first.stop, 'constructor no despierta con returned (wakeOn)')
+  write(root, 'organization/functions/constructor.json', { level: 2, machine: MACHINE, limit: { reserveTokens: 100 },
+    ...only(['returned']).constructor })
+  const out = JSON.parse(work(root, ['build', 'approve']).stdout)
+  assert.deepEqual(out.rounds.map((one) => one.role), ['build', 'review'])
+})
+
+test('un candado de antes de reiniciar no frena aunque su pid exista, y una vuelta trabada sale con 1', () => {
+  const root = instance('cauce-work-boot-')
+  write(root, 'planning/.work-lock', { status: 'running', pid: process.pid, boot: 'otro-arranque', at: 'antes' })
+  const done = work(root, ['build', 'noop'])
+  assert.equal(done.status, 1, done.stderr)
+  assert.match(JSON.parse(done.stdout).stop, /no avanzó/)
+})
+
+// El lanzador propio de una instancia puede seguir el contrato de 742 y cerrar él mismo su corrida.
+test('un lanzador que ya cerró su corrida no se cuenta dos veces: ops work lo dice y para', () => {
+  const root = instance('cauce-work-selffinish-')
+  const done = work(root, ['self-finish'])
+  assert.equal(done.status, 1)
+  assert.match(JSON.parse(done.stdout).stop, /^ops runs finish falló: .*ya terminó/)
+  assert.deepEqual(log(root).filter((one) => one.event === 'finished').map((one) => one.tokens), [10])
 })

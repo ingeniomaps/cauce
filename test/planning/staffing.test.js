@@ -32,6 +32,7 @@ function instance(name, { staffing = true } = {}) {
 }
 
 const check = (root) => run(['check', path.join(root, 'planning'), '--skip-roots'])
+const said = (done) => done.stdout + done.stderr
 const edit = (root, file, change) => {
   const target = path.join(root, file)
   fs.writeFileSync(target, JSON.stringify(change(JSON.parse(fs.readFileSync(target, 'utf8')))))
@@ -148,7 +149,10 @@ test('con funciones, un equipo sin quien lo lidere es un aviso de check, y sin f
   assert.equal(warned.status, 0, warned.stdout + warned.stderr)
   assert.match(warned.stdout + warned.stderr, /el equipo pagos no tiene quien lo lidere en leads/)
   edit(root, 'organization/people.json', (one) => ({ ...one, leads: { pagos: ['beto'] } }))
-  assert.doesNotMatch(check(root).stdout, /no tiene quien lo lidere/)
+  assert.doesNotMatch(said(check(root)), /no tiene quien lo lidere/)
+  // Quien lidera toda la organización cubre a los equipos que no tienen uno propio.
+  edit(root, 'organization/people.json', (one) => ({ ...one, leads: { global: ['ana'] } }))
+  assert.doesNotMatch(said(check(root)), /no tiene quien lo lidere/)
   edit(root, 'organization/people.json', (one) => ({ ...one, leads: undefined }))
   discard(path.join(root, 'organization', 'functions'))
   const bare = check(root)
