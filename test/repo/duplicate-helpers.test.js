@@ -18,9 +18,10 @@ const inRepo = () => spawnSync('git', ['-C', ROOT, 'rev-parse', '--git-dir']).st
 // Una flecha de una línea con diez caracteres de cuerpo o más: `(a) => a` no es una pieza que reusar.
 const ONE_LINER = /^const [A-Za-z0-9_$]+ = (\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*) => .{10,}$/
 
-// Una función de varias líneas en la columna 0, desde la firma que abre la llave hasta su `}` en la columna 0 (caso
-// 751). Las anidadas, las flechas de varias líneas y una función de una línea no se delimitan sin leer el código.
-const BLOCK = /^(async )?function [A-Za-z0-9_$]+\(.*\{$/
+// Una función de varias líneas en la columna 0, desde su firma —también partida en varias líneas— hasta su `}` en la
+// columna 0 (caso 751). Las anidadas y las flechas de varias líneas no se delimitan sin leer el código; la de una
+// línea, que cierra su llave en la firma, se compara como una línea.
+const BLOCK = /^(async )?function [A-Za-z0-9_$]+\(/
 const BLOCK_LINES = 40
 const normal = (raw) => raw.trim().replace(/\s+/g, ' ')
 
@@ -37,6 +38,7 @@ function repeated(files) {
     lines.forEach((raw, at) => {
       if (ONE_LINER.test(normal(raw))) add(normal(raw), file)
       if (!BLOCK.test(raw)) return
+      if (raw.trimEnd().endsWith('}')) return add(normal(raw), file)
       const end = lines.indexOf('}', at)
       if (end - at < 2 || end - at > BLOCK_LINES) return
       add(lines.slice(at, end + 1).map(normal).filter((one) => one && !one.startsWith('//')).join('\n'), file)
@@ -88,4 +90,17 @@ test('la detección ve una función de varias líneas escrita igual en dos archi
   const found = repeated(['a.js', 'b.js', 'c.js'].map((one) => path.join(dir, one)))
   assert.deepEqual(Object.values(found), [2])
   assert.match(Object.keys(found)[0], /^function git\(dir, args\) \{\nconst result/)
+})
+
+test('una función con la firma partida entra entera, y una de una línea se compara sola', () => {
+  const dir = tempRoot('cauce-duplicate-signatures-')
+  const split = 'function decide(input,\n  { strict } = {}) {\n  return strict ? input.trim() : input\n}\n'
+  const oneLine = 'function month(at) { return at.slice(0, 7) }\n'
+  const after = 'function after(value) {\n  return String(value).padStart(2, "0")\n}\n'
+  fs.writeFileSync(path.join(dir, 'a.js'), `${split}${oneLine}${after}`)
+  fs.writeFileSync(path.join(dir, 'b.js'), `${split}${oneLine}`)
+  const found = Object.keys(repeated(['a.js', 'b.js'].map((one) => path.join(dir, one))))
+  assert.equal(found.length, 2, found.join('\n---\n'))
+  assert.ok(found.includes(oneLine.trim()))
+  assert.ok(found.some((one) => one.startsWith('function decide(input,\n{ strict } = {}) {')))
 })
