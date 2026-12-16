@@ -304,3 +304,11 @@ test('un retrabajo terminado sí consume la devolución: lo que queda ya no desp
     role: 'backend-engineer', takes: 'Ready', leaves: ['Review'], wakeOn: ['returned'] })
   assert.equal(JSON.parse(work(root, ['build']).stdout).stop, 'constructor no despierta con task (wakeOn)')
 })
+
+test('una cola que nunca se vacía para a las 20 vueltas', () => {
+  const root = instance('cauce-work-rounds-')
+  const out = JSON.parse(work(root, Array.from({ length: 24 }, (_, i) => (i % 2 ? 'return' : 'build'))).stdout)
+  assert.equal(out.rounds.length, 20)
+  assert.equal(out.stop, '20 vueltas en un encendido: se para para que alguien mire la cola')
+  assert.equal(out.trouble, true)
+})
