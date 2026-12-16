@@ -73,6 +73,12 @@ const CHECKPOINT_HELD = {
     checkpoints: { type: 'array', items: { type: 'string' } } },
 }
 
+// Lo que le queda abierto a un hito, de `context --hito`: manuales, en espera y reservadas por otro incluidas.
+const MILESTONE_LEFT = {
+  type: 'object', additionalProperties: false, required: ['readOk', 'exists', 'queued'],
+  properties: { readOk: { type: 'boolean' }, exists: { type: 'boolean' }, queued: { type: 'integer' } },
+}
+
 const CONTEXT = {
   type: 'object', additionalProperties: false,
   // `runner` y `wipFile` el motor los emite siempre. Opcionales, el transcriptor los podía omitir, y la corrida
@@ -1228,10 +1234,16 @@ while (rounds++ < MAX_TASKS) {
         ? ` --task ${planning.slug}` : ''}.`)
   }
   if (ROLE === 'review') {
-    // Una revisión cierra una sola tarea: si el hito tiene otra en la cola, no terminó, y el checkpoint frenaría a
-    // `ops work` después de cada tarea (caso 754).
+    // Una revisión cierra una sola tarea, y el checkpoint frenaría a `ops work` después de cada una (caso 754). La
+    // tarea que ofrece la cola no alcanza para saber si el hito terminó: deja afuera las manuales, las que esperan una
+    // dependencia y las reservadas por otro. Si no se puede leer, se escribe: uno de más frena, uno de menos no revisa.
     if (completed.length) {
-      cut = Boolean(planning.hasTask && planning.hito === currentMilestone)
+      const left = currentMilestone ? await clerk(`Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}`
+        + `${runnerFlag()} --hito ${shellArg(currentMilestone)} --json" desde ${ROOT}. Si sale diciendo que el hito `
+        + 'no existe, exists=false, queued=0 y readOk=true. Si imprime el JSON, exists=true y queued de su campo '
+        + 'queued, tal cual. Si falla por otra cosa, readOk=false.',
+      { schema: MILESTONE_LEFT, label: 'milestone-left' }) : null
+      cut = Boolean(left && left.readOk && left.exists && left.queued > 0)
       break
     }
     // Un WIP que dejó `review-take` es la revisión de una tarea ajena, y sin --task no se toma nada ajeno (decisión 1

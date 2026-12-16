@@ -196,6 +196,8 @@ async function runFlow(changes = {}, options = {}) {
     if (options.label === 'review-fix' && !(key in script)) return { dropped: [], added: [] }
     // Y lo que ya estaba sin commitear antes de construir: en el camino feliz, nada.
     if (options.label === 'review-baseline' && !(key in script)) return { ran: true, files: [] }
+    // Lo que le queda al hito cuando una revisión cierra su tarea (caso 754): por defecto nada, el hito terminó.
+    if (options.label === 'milestone-left' && !(key in script)) return { readOk: true, exists: false, queued: 0 }
     // La relectura del checkpoint recién escrito, que en el camino feliz dice que frena.
     if (options.label === 'checkpoint-held' && !(key in script)) {
       return { readOk: true, blocked: 'awaiting-review', checkpoints: ['checkpoints/H1.md'] }

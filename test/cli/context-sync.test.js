@@ -149,7 +149,7 @@ test('autobuild dicta --sync-every 10m en cada context que manda correr', () => 
   const source = fs.readFileSync(file, 'utf8')
   assert.match(source, /^const SYNC_EVERY = ' --sync-every 10m'$/m)
   const dictated = [...source.matchAll(/ops\.js context [^"]*/g)].map((one) => one[0])
-  assert.equal(dictated.length, 4)
+  assert.equal(dictated.length, 5)
   assert.deepEqual(dictated.filter((one) => !one.includes('${SYNC_EVERY}')), [])
 })
 
