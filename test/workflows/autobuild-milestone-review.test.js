@@ -158,7 +158,8 @@ test('quien commitea y quien encuentra el commit devuelven la raíz del reposito
 test('la revisión del hito y su checkpoint suman las tareas que done/ registra en el hito', async () => {
   const CLOSED = 'Closing|milestone-closed'
   const earlier = { [CLOSED]: { ran: true, tasks: [
-    { slug: 'T-0', commits: [{ sha: 'old111', repo: REPO }, { sha: 'old222', repo: REPO }] },
+    { slug: 'T-0', commits: [{ sha: 'old111', repo: REPO }, { sha: 'old222', repo: REPO },
+      { sha: 'lost33', repo: '' }] },
     { slug: 'T-1', commits: [{ sha: 'abc123', repo: REPO }] },
     { slug: 'T-9', commits: [{ sha: 'gone99', repo: '' }] },
     { slug: 'T-5', commits: [{ sha: 'old222', repo: REPO }, { sha: 'web555', repo: '/w/web' }] }] } }
@@ -175,7 +176,7 @@ test('la revisión del hito y su checkpoint suman las tareas que done/ registra 
   assert.match(gate, /las tareas T-0, T-9, T-5, T-1, la evidencia —la de T-0, T-9, T-5 está en su entrada de done\//)
   assert.match(gate, /Cubre las tareas cerradas en esta corrida \(T-1\) y las que done\/ registra en el hito/)
   assert.match(gate, /registra en el hito \(T-0, T-9, T-5\)/)
-  assert.match(gate, /Sin commit que revisar: T-9/)
+  assert.match(gate, /Sin commit que revisar: T-0 \(lost33\), T-9/)
   const unread = await runFlow({ ...contract(), [CLOSED]: { ran: false, why: 'exit 2' }, ...listing(['api/alta.go']),
     [REVIEWER('productivo')]: reviewed() })
   assert.match(gateOf(unread.prompts), /No se pudo leer lo cerrado del hito en corridas anteriores \(exit 2\)/)

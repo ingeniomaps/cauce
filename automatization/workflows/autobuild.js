@@ -3047,8 +3047,8 @@ while (rounds++ < MAX_TASKS) {
   const taskBranch = commit && commit.branch && commit.branch.endsWith(`/${task.id}`)
   if (taskBranch && !usedBranches.includes(commit.branch)) usedBranches.push(commit.branch)
   completed.push(task.id)
-  // Para la revisión del hito: los commits de cada tarea en su repositorio, guardados acá y no buscados después en
-  // done/, donde la entrada nombra el repositorio y no su ruta, y con el árbol de tareas ni siquiera vive ahí.
+  // Para la revisión del hito: los commits de cada tarea de esta corrida en su repositorio. Los de corridas anteriores
+  // los suma `readMilestoneClosed`, de done/ (caso 755).
   const shas = String((commit && commit.committed && commit.hash) || '').split(/[;,\s]+/).filter(Boolean)
   // Con árbol, su checkout principal: `--show-toplevel` devuelve el árbol, que en una línea vieja ya se borró.
   const repo = (tree && tree.repo) || (commit && commit.repo)
@@ -3227,7 +3227,10 @@ async function readMilestoneClosed() {
     for (const repo of [...new Set(found.map((commit) => commit.repo))]) {
       commitsOf.push({ id: one.slug, repo, shas: found.filter((commit) => commit.repo === repo).map((c) => c.sha) })
     }
+    // Un commit que no aparece en ningún repositorio se nombra, aunque la tarea tenga otros que sí.
+    const lost = (one.commits || []).filter((commit) => commit.sha && !commit.repo).map((commit) => commit.sha)
     if (!found.length) unlisted.push(one.slug)
+    else if (lost.length) unlisted.push(`${one.slug} (${lost.join(', ')})`)
   }
 }
 const MILESTONE_REVIEW = {
