@@ -12,6 +12,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 
 const TEAM = { people: { ana: { ids: ['ana@example.com'], teams: ['pagos'] },
   beto: { ids: ['beto@example.com'], teams: ['pagos'] }, carla: { ids: ['carla@example.com'], teams: ['pagos'] } } }
@@ -351,4 +352,24 @@ test('sin la clave tasks, --reviewer y ops review se niegan con exit 2, y ops do
   const closed = as(REVIEWER, at.one, ['done', p1, 'dividir', '--fields', fields])
   assert.equal(closed.status, 0, said(closed))
   assert.doesNotMatch(fs.readFileSync(path.join(p1, 'done', 'dividir.md'), 'utf8'), /owner:|reviewer:/)
+})
+
+// Caso 758: quien revisa y pierde la carrera recibe `null` de `writeEntry` —la escritura la prueba
+// `done-command.test.js`, con dos cierres a la vez—, y sale sin publicar. En otro proceso, como la de «escrita en el
+// medio» de ese archivo.
+test('el cierre de quien revisa que pierde la carrera sale sin tocar nada', () => {
+  const at = bench('758-revisor-pierde')
+  const engine = path.resolve(__dirname, '..', '..', 'engine', 'cli')
+  const script = `const { closeReviewed } = require(${JSON.stringify(path.join(engine, 'done-review'))})
+const cli = { value: (flag) => (flag === '--fields' ? ${JSON.stringify(at.fields)} : undefined),
+  has: (flag) => flag === '--reviewer' }
+closeReviewed(${JSON.stringify(at.p2)}, 'dividir', cli, { writeEntry: () => null, laneOf: () => 'lite' })`
+  const before = git(at.remote, 'rev-parse', 'tasks').stdout
+  const lost = spawnSync(process.execPath, ['-e', script], { cwd: at.two, encoding: 'utf8',
+    env: { ...process.env, ...WHO, ...REVIEWER } })
+  assert.equal(lost.status, 0, said(lost))
+  assert.doesNotMatch(lost.stdout, /✓/, 'no anunció nada como hecho')
+  assert.match(lost.stdout, /dividir ya tiene su entrada .* pasalo a status: IDLE a mano/, 'dice qué hacer con su WIP')
+  assert.doesNotMatch(lost.stdout, /volvé a correr ops done/, 'no manda a un comando que se niega')
+  assert.equal(git(at.remote, 'rev-parse', 'tasks').stdout, before, 'no publicó')
 })

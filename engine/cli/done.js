@@ -77,7 +77,9 @@ function rewrite(file, edit) {
 }
 
 // Lee `--fields`, juzga la entrada entera y la escribe en `<home>/done/`, con `extra` —lo que escribe sólo el motor— al
-// final. Devuelve la ruta escrita, o falla sin escribir nada. La usan el cierre de siempre y el de quien revisa.
+// final. Devuelve la ruta escrita; `null` si la entrada de la tarea ya la escribió otro cierre que corrió a la vez, que
+// hace lo demás, y qué decir lo decide quien llama; o falla sin escribir nada. La usan el cierre de siempre y el de
+// quien revisa.
 function writeEntry(root, task, { cli, home, lane, extra }) {
   const file = cli.value('--fields')
   if (!file) return fail('Falta --fields <archivo>: lo que juzgaste del cierre, una línea `campo: valor`.', USAGE)
@@ -93,14 +95,56 @@ function writeEntry(root, task, { cli, home, lane, extra }) {
     (items) => R.commitStatus(path.join(root, '..'), items))
   if (errors.length) return fail(`No se escribió nada:\n${errors.map((one) => `  ✗ ${one}`).join('\n')}`, REFUSED)
   const target = path.join(home, 'done', `${task.slug}.md`)
-  // Un archivo con ese nombre y sin esa viñeta es la entrada de otra tarea: pisarla borraría evidencia ajena.
-  if (fs.existsSync(target)) {
-    return fail(`${path.relative(process.cwd(), target)} existe y no cierra ${task.slug}.`, REFUSED)
-  }
   fs.mkdirSync(path.dirname(target), { recursive: true })
-  fs.writeFileSync(target, CS.entryText({ task: resolved, fecha: entry.fecha, lane, fields: { ...parsed.fields,
-    ...extra } }))
-  return target
+  // Enlazar un temporal ya escrito, y no comprobar antes: dos cierres a la vez pasaban los dos la comprobación y
+  // escribían los dos. `link` falla si otro la creó en el medio, y nadie la lee a medio escribir (caso 758).
+  const draft = path.join(home, 'done', `.${task.slug}.${process.pid}.tmp`)
+  let taken = false
+  try {
+    fs.writeFileSync(draft, CS.entryText({ task: resolved, fecha: entry.fecha, lane, fields: { ...parsed.fields,
+      ...extra } }))
+    fs.linkSync(draft, target)
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    taken = true
+  } finally { fs.rmSync(draft, { force: true }) }
+  // Después del `finally` y no adentro del `catch`: `fail` termina el proceso y el temporal quedaba en `done/`.
+  if (!taken) return target
+  if (P.readDone(home).entries.some((one) => one.slug === task.slug && path.join(home, one.source) === target)) {
+    return null
+  }
+  // Un archivo con ese nombre y sin esa viñeta es la entrada de otra tarea: pisarla borraría evidencia ajena.
+  return fail(`${path.relative(process.cwd(), target)} existe y no cierra ${task.slug}.`, REFUSED)
+}
+
+// Borra un archivo y dice si lo borró, sin fallar si ya no estaba (ver `dequeue`).
+function removed(file) {
+  try { fs.unlinkSync(file) } catch (error) {
+    if (error.code === 'ENOENT') return false
+    throw error
+  }
+  return true
+}
+
+// Saca la tarea de su archivo de cola y borra el hito que queda sin tareas. Devuelve lo que tocó. Tolera que otro
+// cierre de la misma tarea, que entró porque ya veía la entrada, lo haya hecho o haya borrado el archivo (caso 758).
+function dequeue(root, task, slug) {
+  const file = path.join(root, task.file)
+  let text
+  try { text = fs.readFileSync(file, 'utf8') } catch (error) {
+    if (error.code === 'ENOENT') return []
+    throw error
+  }
+  const after = CS.withoutTask(text, slug)
+  fs.writeFileSync(file, after)
+  const left = BK.readBacklog(root).filter((one) => one.file === task.file).flatMap((one) => one.tasks)
+  if (task.file !== 'BACKLOG.md' && !left.length && !CS.hasTaskLines(after)) {
+    return removed(file) ? [`${task.file} (borrado: su hito quedó sin tareas)`] : []
+  }
+  if (task.file !== 'BACKLOG.md' && !left.length) {
+    console.warn(`⚠ ${task.file} quedó sin tareas en cola y guarda borradores comentados: no se borra`)
+  }
+  return [task.file]
 }
 
 function stepsOf(reservation) {
@@ -189,25 +233,17 @@ function done(dir, slug, cli) {
     const extra = { hito: milestone.slug,
       ...(tree ? { owner: V.ownerOf(milestone), ...stepsOf(CL.file(V.claimsHome(milestone, root), slug)) } : {}) }
     const target = writeEntry(root, task, { cli, home, lane, extra })
+    if (!target) {
+      return console.log(`${slug} ya tiene su entrada en done/: la escribió otro cierre que corrió a la vez, y lo `
+        + 'demás lo hace ése. Si no fue desde esta sesión, volvé a correr ops done: no reescribe la entrada y deja tu '
+        + 'WIP en IDLE')
+    }
     touched.push(tree ? path.relative(process.cwd(), target) : `done/${slug}.md`)
   }
 
   // En el árbol, cerrar no edita el hito (plan, secciones 7 y 11): lo edita sólo quien lo tiene en ese momento. La
   // tarea deja de ofrecerse por estar en `done/`.
-  if (task && !tree) {
-    const file = path.join(root, task.file)
-    fs.writeFileSync(file, CS.withoutTask(fs.readFileSync(file, 'utf8'), slug))
-    const left = BK.readBacklog(root).filter((one) => one.file === task.file).flatMap((one) => one.tasks)
-    if (task.file !== 'BACKLOG.md' && !left.length && !CS.hasTaskLines(fs.readFileSync(file, 'utf8'))) {
-      fs.rmSync(file)
-      touched.push(`${task.file} (borrado: su hito quedó sin tareas)`)
-    } else {
-      touched.push(task.file)
-      if (task.file !== 'BACKLOG.md' && !left.length) {
-        console.warn(`⚠ ${task.file} quedó sin tareas en cola y guarda borradores comentados: no se borra`)
-      }
-    }
-  }
+  if (task && !tree) touched.push(...dequeue(root, task, slug))
 
   // La épica se cierra en el PR que lleva su evidencia a ops (plan, sección 7): una tarea cerrada en el árbol no la
   // cierra, tampoco con sus historias ya consolidadas (caso 600), y lo hecho que cuenta es sólo el de ops.
@@ -232,8 +268,7 @@ function done(dir, slug, cli) {
   }
 
   const claim = CL.file(V.claimsHome(milestone, root), slug)
-  if (fs.existsSync(claim)) {
-    fs.rmSync(claim)
+  if (removed(claim)) {
     touched.push(`${tree ? path.relative(process.cwd(), claim) : `${CL.DIR}/${slug}.md`} (reclamo soltado)`)
   }
 
@@ -243,4 +278,4 @@ function done(dir, slug, cli) {
   DR.closedCheck(dir, slug, cli)
 }
 
-module.exports = { done }
+module.exports = { done, writeEntry, dequeue }

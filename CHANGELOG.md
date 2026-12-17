@@ -79,6 +79,12 @@ diseño — eso vive en el commit y en el código.
   nombre se repetía entre corridas, y si el archivo de una anterior seguía en el temporal, el agente no podía pisarlo
   y `ops done` escribía la entrada con lo de aquella corrida. Ahora el pedido manda a crearlo con `mktemp -d`, así que
   ninguna corrida encuentra el de otra. No hay nada que hacer.
+- **Dos `ops done` a la vez sobre la misma tarea ya no escriben los dos** (caso 758). Los dos comprobaban que la entrada
+  no existía y después la escribían: a veces quedaba la del último sin aviso, y lo más común era que el segundo se
+  negara diciendo que la entrada «no cierra» la tarea, cuando sí la cerraba; y si llegaba con la entrada ya escrita,
+  podía caer con `ENOENT` al sacar la tarea de un hito que el otro acababa de borrar. Ahora la entrada se escribe una
+  sola vez: el que pierde dice que la escribió otro cierre y sale sin tocar la cola, el WIP ni el reclamo, también con
+  `--reviewer`, y el que llega con la entrada ya escrita completa lo que falte sin fallar por lo que el otro ya hizo.
 - **`upgrade` renueva el `planning/backlog/README.md` que entregó una versión anterior y nadie editó** (caso 725). Se
   creaba si faltaba y no se volvía a tocar, así que una instancia de antes de 0.111.0 seguía leyendo que una línea de
   trabajo es un árbol en la rama `line/<nombre>`. Ahora se reemplaza mientras sea exactamente uno que entregó Cauce,
