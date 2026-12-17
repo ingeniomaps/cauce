@@ -3156,6 +3156,39 @@ const MILESTONE_FILES = {
   properties: { ran: { type: 'boolean' }, files: { type: 'array', items: { type: 'string' } },
     why: { type: 'string' } },
 }
+// Lo cerrado de un hito según done/, de `ops evidence --hito` (caso 755).
+const MILESTONE_CLOSED = {
+  type: 'object', additionalProperties: false, required: ['ran', 'tasks'],
+  properties: { ran: { type: 'boolean' }, why: { type: 'string' }, tasks: { type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['slug', 'commits'],
+    properties: { slug: { type: 'string' }, commits: { type: 'array', items: {
+      type: 'object', additionalProperties: false, required: ['sha', 'repo'],
+      properties: { sha: { type: 'string' }, repo: { type: 'string' } } } } } } } },
+}
+// Las tareas del hito que esta corrida no cerró. Con el trabajo repartido cada corrida cierra una sola, así que mirando
+// sólo la corrida el checkpoint y la revisión del hito nombraban la última (caso 755). Lo que no se pudo leer se dice.
+const milestoneEarlier = []
+let milestoneUnread = ''
+async function readMilestoneClosed() {
+  const read = await clerk(`Corré "node tools/ops.js evidence ${P} --hito ${shellArg(currentMilestone)} --json`
+    + `${runnerFlag()}" desde ${ROOT} y copiá sus tasks tal cual: de cada una el slug y sus commits, cada uno con `
+    + 'sha y repo, aunque repo venga vacío. ran=true si salió con código 0 y devolvió JSON; si no, ran=false y en '
+    + 'why lo que devolvió.',
+  { schema: MILESTONE_CLOSED, label: 'milestone-closed' })
+  if (!read || !read.ran) {
+    milestoneUnread = `No se pudo leer lo cerrado del hito en corridas anteriores (${read ? read.why || 'sin motivo'
+      : 'sin respuesta'}).`
+    return
+  }
+  for (const one of (read.tasks || []).filter((closed) => closed.slug && !completed.includes(closed.slug))) {
+    milestoneEarlier.push(one.slug)
+    const found = (one.commits || []).filter((commit) => commit.sha && commit.repo)
+    for (const repo of [...new Set(found.map((commit) => commit.repo))]) {
+      commitsOf.push({ id: one.slug, repo, shas: found.filter((commit) => commit.repo === repo).map((c) => c.sha) })
+    }
+    if (!found.length) unlisted.push(one.slug)
+  }
+}
 const MILESTONE_REVIEW = {
   type: 'object', additionalProperties: false, required: ['findings', 'rules'],
   properties: {
@@ -3180,8 +3213,9 @@ const KINDS = [
 const kindOf = (file) => (KINDS.find(([, pattern]) => pattern.test(file)) || ['productivo'])[0]
 
 async function reviewMilestone() {
-  const covered = `Cubre las tareas cerradas en esta corrida (${completed.join(', ')}); una del mismo hito ` +
-    'cerrada en una corrida anterior no entra.' +
+  const covered = `Cubre las tareas cerradas en esta corrida (${completed.join(', ')})` +
+    (milestoneEarlier.length ? ` y las que done/ registra en el hito (${milestoneEarlier.join(', ')}).` : '.') +
+    (milestoneUnread ? ` ${milestoneUnread}` : '') +
     (unlisted.length ? ` Sin commit que revisar: ${unlisted.join(', ')}.` : '')
   if (!commitsOf.length) {
     return `${covered} No se revisó: ${contract.commitPerTask ? 'ninguna tarea dejó su commit.'
@@ -3190,7 +3224,8 @@ async function reviewMilestone() {
   const repos = [...new Set(commitsOf.map((one) => one.repo))]
   const lists = await parallel(repos.map((repo) => () => clerk(
     `Corré exactamente "git -C ${repo} show --name-only --format= ` +
-    `${commitsOf.filter((one) => one.repo === repo).flatMap((one) => one.shas).join(' ')}" y devolvé en files cada ` +
+    `${[...new Set(commitsOf.filter((one) => one.repo === repo).flatMap((one) => one.shas))].join(' ')}" y devolvé ` +
+    'en files cada ' +
     'ruta que imprime, una vez cada una, con ran=true. Si el comando falla, ran=false y en why lo que devolvió.',
     { schema: MILESTONE_FILES, label: `milestone-files:${repo}` },
   )))
@@ -3213,7 +3248,8 @@ async function reviewMilestone() {
   })
   const kinds = Object.keys(parts)
   const answers = await parallel(kinds.map((kind) => () => run(
-    `Revisá los commits del hito ${currentMilestone}: lo que las ${commitsOf.length} tarea(s) del hito ` +
+    `Revisá los commits del hito ${currentMilestone}: lo que las ${new Set(commitsOf.map((one) => one.id)).size} ` +
+    'tarea(s) del hito ' +
     `${currentMilestone} escribieron juntas. Cada una ya se revisó sola; lo que buscás es lo que una rompe de otra, ` +
     'lo que dos duplican y la regla que el conjunto cruza. Tu parte es el código ' +
     `${kind}: ${Object.entries(parts[kind]).map(([repo, files]) => `en ${repo}, ${files.join(', ')}, con los ` +
@@ -3268,6 +3304,7 @@ let checkpointNote = ''
 // El hito de una revisión de otra máquina es de otra persona: su checkpoint no es de esta instancia (caso 605).
 if (completed.length && contract.humanCheckpoint && !cut && !crossed) {
   let rangeReview = ''
+  await readMilestoneClosed()
   if (contract.milestoneReview) {
     phase('Milestone review')
     rangeReview = await reviewMilestone()
@@ -3283,7 +3320,9 @@ if (completed.length && contract.humanCheckpoint && !cut && !crossed) {
       + PLANNING_BRANCH()
     : '')
   await scribe(
-    `Creá ${file} con el hito terminado, las tareas ${completed.join(', ')}, la evidencia, las acciones ` +
+    `Creá ${file} con el hito terminado, las tareas ${[...milestoneEarlier, ...completed].join(', ')}, la ` +
+    `evidencia —la de ${milestoneEarlier.length ? `${milestoneEarlier.join(', ')} está en su entrada de done/` +
+      `, y la de ` : ''}${completed.join(', ')} es la de esta corrida—, las acciones ` +
     `humanas pendientes y las instrucciones exactas para continuar. Arrancá el archivo con un frontmatter de ` +
     `tres campos, uno por renglón y en este orden: ${front}. Decí que se destraba cambiando status a ` +
     `"resuelta" —no borrando el archivo, que es lo que deja leer después qué se revisó—. Nunca hagas push ni ` +

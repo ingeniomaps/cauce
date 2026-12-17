@@ -56,6 +56,11 @@ diseño — eso vive en el commit y en el código.
   (las manuales no lo frenan, igual que sin rol), o cuando no puede leer qué le queda. Para eso `ops context --hito
   --json` trae `milestoneSkipped`, que dice si el hito no se aplicó por un reclamo tuyo. Si te quedó un checkpoint así,
   cambiale `status` a `resuelta`.
+- **La revisión del hito cubre todas sus tareas, no sólo las de la última corrida** (caso 755). Con quien construye y
+  quien revisa en corridas distintas, cada corrida cierra una tarea, y la revisión de los commits del hito juntos y su
+  checkpoint nombraban sólo esa. Ahora `ops done` anota `hito:` en la entrada de `done/`, y `ops evidence <planning>
+  --hito <hito> --json` devuelve las tareas cerradas del hito con sus commits, que es lo que la revisión del hito lee.
+  Las entradas de antes no traen `hito:` y no entran; un motor anterior lee la entrada nueva sin error.
 - **`ops done` rechaza un `commit:` que no existe en su repositorio** (caso 756). El archivo de campos del cierre se
   llamaba igual en cada corrida con el mismo runner y la misma tarea, y si su escritura fallaba el cierre citaba el
   commit de una corrida anterior. Ahora el nombre lleva el commit, y `ops done` no escribe la entrada si el commit que

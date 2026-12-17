@@ -15,6 +15,7 @@ tarea entregó y con qué se comprueba.
   lane: full
   review: aprobado por tech-lead, sobre api/alta.go
   critique: cambió el plan por: comprobar también el texto exacto del error
+  hito: alta-de-clientes
 ```
 
 `done:` o `qa:` pegan el resultado de verificar —un exit code, un `N/M` o un número de pruebas—, o lo justifican con
@@ -45,6 +46,11 @@ en la memoria de quien estuvo en la sesión. `lane:` la devuelve al registro.
 
 Se escribe aunque sea `sin clasificar`, que es distinto de no escribirlo: uno dice que la tarea corrió
 sin carril declarado y el otro, que nadie llenó el campo.
+
+`hito:` lo escribe `ops done`, igual que `fecha:` y `lane:`, por la misma razón: la línea se borra al cerrar y con ella
+el hito de la tarea. Lo lee la revisión de los commits del hito, que junta las tareas aunque se hayan cerrado en
+corridas distintas (`ops evidence --hito`). Las entradas de antes no lo traen, y esas tareas quedan fuera de esa
+revisión.
 
 ## Por qué la revisión
 

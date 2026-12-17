@@ -186,7 +186,8 @@ function done(dir, slug, cli) {
   if (already) console.log(`${slug} ya tiene su entrada en done/; no se reescribe`)
   else {
     const lane = laneOf(task, P.readWips(root), P.wipName(from))
-    const extra = tree ? { owner: V.ownerOf(milestone), ...stepsOf(CL.file(V.claimsHome(milestone, root), slug)) } : {}
+    const extra = { hito: milestone.slug,
+      ...(tree ? { owner: V.ownerOf(milestone), ...stepsOf(CL.file(V.claimsHome(milestone, root), slug)) } : {}) }
     const target = writeEntry(root, task, { cli, home, lane, extra })
     touched.push(tree ? path.relative(process.cwd(), target) : `done/${slug}.md`)
   }

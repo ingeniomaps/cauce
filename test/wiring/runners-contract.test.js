@@ -303,5 +303,8 @@ test('lo que el guard de rutas se saltea en los recorridos sigue siendo inofensi
   //
   // 76 desde el 2026-12-16: la revisión que cierra una tarea cuenta lo que le queda al hito con `tools/ops.js context
   // --hito` desde `${ROOT}` (caso 754). Clasificada como la del 180.
-  assert.equal(hits, 76, 'cambió lo que el guard se saltea: clasificá las coincidencias nuevas')
+  //
+  // 77 desde el 2026-12-16: el cierre del hito lee lo cerrado del hito con `tools/ops.js evidence --hito` desde
+  // `${ROOT}` (caso 755). Clasificada como la del 180.
+  assert.equal(hits, 77, 'cambió lo que el guard se saltea: clasificá las coincidencias nuevas')
 })

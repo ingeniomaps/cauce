@@ -212,7 +212,7 @@ function usage() {
   ops review-read <raíz-del-repositorio>|--service <servicio> --files <a,b> [--rules <a,b>] [--label review]
                   [--session <id>]
   ops worktree <planning-dir> <tarea> [--line <nombre>] [--json]
-  ops evidence <planning-dir> [--task <slug>] [--json]
+  ops evidence <planning-dir> [--task <slug> | --hito <hito>] [--json]
   ops upgrade <ops-root> [--check] [--force]
   ops destroy <ops-root> [--force]
   ops archive <planning-dir> human-actions

@@ -12,10 +12,13 @@ const JUDGED = ['done', 'qa', 'tests', 'decisions', 'commit', 'review', 'critiqu
 // revisándola (caso 601). Por eso no están en JUDGED, y pasados en `--fields` se rechazan.
 // `taken`, `submitted` y `closed` también son del motor: las horas de la reserva, del paso a Review y del cierre, que
 // lee `ops metrics` (caso 682). La reserva se suelta después del cierre, así que la entrada es donde quedan.
-const OPTIONAL = ['decisions', 'owner', 'reviewer', 'taken', 'submitted', 'closed']
+// `hito` también, porque al cerrar la tarea sale de la cola y la revisión del hito no tenía cómo juntarla (caso 755).
+const OPTIONAL = ['decisions', 'hito', 'owner', 'reviewer', 'taken', 'submitted', 'closed']
 // El orden de la plantilla de `done/README.md`, que es el que se lee.
-const ORDER = ['acept', 'fecha', 'done', 'qa', 'tests', 'decisions', 'commit', 'lane', 'review', 'critique', 'owner',
-  'reviewer', 'taken', 'submitted', 'closed']
+// `hito` va detrás de `critique` porque un motor anterior no lo conoce y lo lee como continuación del campo de arriba:
+// ahí se suma a un texto libre, y pegado a `lane` lo volvía un carril que no existe (caso 755).
+const ORDER = ['acept', 'fecha', 'done', 'qa', 'tests', 'decisions', 'commit', 'lane', 'review', 'critique', 'hito',
+  'owner', 'reviewer', 'taken', 'submitted', 'closed']
 
 // Una línea `campo: valor` por campo; un renglón indentado sigue al campo anterior y `#` es un comentario. Lo que no
 // encaja vuelve en `stray`: el archivo lo escribe una persona, y descartarlo callado perdía parte de lo que juzgó.

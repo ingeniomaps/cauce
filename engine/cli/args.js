@@ -59,7 +59,7 @@ const FLAGS = {
   mask: [],
   'review-read': ['--files', '--label', '--rules', '--session', '--service'],
   governed: ['--json', '--service'],
-  evidence: ['--json', '--task'],
+  evidence: ['--json', '--task', '--hito'],
   upgrade: ['--check', '--force'],
   destroy: ['--force'],
   archive: [],

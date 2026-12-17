@@ -30,9 +30,9 @@ const subject = (at) => git(at.remote, 'log', '-1', '--format=%s', 'tasks').stdo
 
 // Ana reserva `dividir` de su hito personal y `cobrar` del de equipo, que reclama; `review` las pasa a Review salvo
 // que se pida que no. Beto trae todo a m2.
-function bench(label, { mode = 'sidecar', review = ['dividir', 'cobrar'] } = {}) {
+function bench(label, { mode = 'sidecar', review = ['dividir', 'cobrar'], heading = 'propio' } = {}) {
   const at = machines(label, mode, { people: TEAM })
-  write(at.a, 'people/ana/backlog/propio.md', milestoneText('propio', ['dividir', 'restar']))
+  write(at.a, 'people/ana/backlog/propio.md', milestoneText(heading, ['dividir', 'restar']))
   write(at.a, 'people/beto/backlog/suyo.md', milestoneText('suyo', ['facturar']))
   write(at.a, 'teams/pagos/backlog/ana.cobros.md', milestoneText('ana.cobros', ['cobrar'], 'ana'))
   write(at.a, 'teams/pagos/backlog/ana.libre.md', milestoneText('ana.libre', ['suelta'], 'ana'))
@@ -130,6 +130,14 @@ test('beto cierra la tarea de ana: la entrada dice owner: ana y reviewer: beto',
   assert.match(fs.readFileSync(wip, 'utf8'), /^status: IDLE$/m)
   assert.match(entry(at, 'dividir'), /^ {2}owner: ana$/m)
   assert.match(entry(at, 'dividir'), /^ {2}reviewer: beto$/m)
+})
+
+// Caso 755: el hito de la entrada es el del encabezado, el que `context` da y la revisión del hito busca, aunque el
+// archivo se llame distinto.
+test('la entrada que escribe quien revisa lleva el hito de su encabezado, no el nombre del archivo', () => {
+  const at = bench('755-hito', { heading: 'encabezado' })
+  assert.equal(close(at, 'dividir').status, 0)
+  assert.match(entry(at, 'dividir'), /^ {2}hito: encabezado$/m)
 })
 
 test('en un hito compartido, owner es quien lo reclamó', () => {

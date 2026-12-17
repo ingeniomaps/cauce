@@ -198,6 +198,8 @@ async function runFlow(changes = {}, options = {}) {
     if (options.label === 'review-baseline' && !(key in script)) return { ran: true, files: [] }
     // Lo que le queda al hito cuando una revisión cierra su tarea (caso 754): por defecto nada, el hito terminó.
     if (options.label === 'milestone-left' && !(key in script)) return { readOk: true, queued: 0, manual: 0 }
+    // Lo cerrado del hito en corridas anteriores (caso 755): por defecto, nada.
+    if (options.label === 'milestone-closed' && !(key in script)) return { ran: true, tasks: [] }
     // La relectura del checkpoint recién escrito, que en el camino feliz dice que frena.
     if (options.label === 'checkpoint-held' && !(key in script)) {
       return { readOk: true, blocked: 'awaiting-review', checkpoints: ['checkpoints/H1.md'] }
