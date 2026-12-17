@@ -60,7 +60,7 @@ const exemptsAll = (pattern) => {
 // salió la instancia. `test/hooks/ops-config-keys.test.js` exige que cada una diga si afloja un guard (caso 498).
 const CONFIG_KEYS = ['$schema', 'cauceVersion', 'project', 'mode', 'workspaceRoots', 'writableOutsideRoots', 'runner',
   'migrations', 'inbox', 'deployCommands', 'boundedCommands', 'comments', 'timeZone', 'lines', 'guards', 'reviewExempt',
-  'mcpSandbox', 'mcpReads', 'tasks']
+  'mcpSandbox', 'mcpReads', 'tasks', 'work']
 const RUNNER_BOOLEANS = ['humanCheckpointBetweenMilestones', 'commitPerTask', 'allowPush']
 const RUNNER_KEYS = ['maxTaskHours', 'pushToLiveBranches', 'liveBranches', 'gateTimeoutMinutes', 'gateMinFreeMb',
   'commitToLiveBranch', 'allowAiSignature', 'milestoneReview', 'learningWorkflow', ...RUNNER_BOOLEANS]
@@ -80,6 +80,7 @@ function validateOpsConfig(config) {
   }
   if (!MODES.includes(config.mode)) errors.push('ops.config.json: mode inválido')
   if (config.tasks !== undefined) validateTasks(config.tasks, errors)
+  if (config.work !== undefined) validateWork(config.work, errors)
   validateWorkspaces(config.workspaceRoots, errors)
   validateWritable(config.writableOutsideRoots, errors)
   // Un comando vacío no frenaría nada y uno que no es texto no se puede comparar: los dos dejarían un deploy
@@ -399,6 +400,21 @@ function validateTasks(tasks, errors) {
   }
   if (tasks.closing !== undefined && !(typeof tasks.closing === 'string' && CLOSING.test(tasks.closing))) {
     errors.push('ops.config.json: tasks.closing debe ser una hora HH:MM')
+  }
+}
+
+// Con qué lanza `ops work` un runner (caso 744): el programa y sus argumentos, sin shell de por medio.
+function validateWork(work, errors) {
+  if (!work || typeof work !== 'object' || Array.isArray(work)) {
+    errors.push('ops.config.json: work debe ser un objeto con launch')
+    return
+  }
+  for (const key of Object.keys(work)) {
+    if (key !== 'launch') errors.push(`ops.config.json: work.${key} no está permitido`)
+  }
+  const launch = work.launch
+  if (!Array.isArray(launch) || !launch.length || launch.some((one) => typeof one !== 'string' || !one.trim())) {
+    errors.push('ops.config.json: work.launch debe ser una lista no vacía con el programa y sus argumentos')
   }
 }
 

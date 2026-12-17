@@ -11,9 +11,9 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const { fail, opsRoot, REFUSED, USAGE } = require('./io')
 const LT = require('../core/line-trees')
+const { gitIn: git } = require('../core/git')
 
 // `.env`, `.env.local`, `.env.development`… La plantilla no entra porque se versiona: cuenta sólo lo que git ignora.
 const ENV = /^\.env(?:\.[\w.-]+)?$/
@@ -21,7 +21,6 @@ const COMPOSE = ['compose.yaml', 'compose.yml', 'docker-compose.yaml', 'docker-c
 const NAME_KEY = 'COMPOSE_PROJECT_NAME'
 const PREV = '.env-prev'
 
-const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' })
 // Sólo un archivo de verdad, mirado sin seguir enlaces: un `.env` que es un enlace llevaba la copia, y las claves, a
 // un archivo de afuera del árbol. Lo que está y no es un archivo se nombra y no se toca.
 const regular = (file) => {

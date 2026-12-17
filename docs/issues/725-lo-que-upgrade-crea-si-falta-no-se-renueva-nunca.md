@@ -1,14 +1,15 @@
 ---
 caso: 725
 titulo: lo que upgrade crea si falta no se renueva nunca, y planning/backlog/README.md ya quedó viejo
-estado: abierto
+estado: resuelto
+resuelto-en: 0.127.0
 prioridad: baja
 version-detectada: 0.125.1
 ---
 
 # 725 — Lo que `upgrade` crea si falta no se renueva nunca
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **baja**: la instancia que creó su `planning/backlog/README.md`
+**🟢 resuelto en 0.127.0** · detectado en 0.125.1 · prioridad **baja**: la instancia que creó su `planning/backlog/README.md`
 antes de 0.111.0 sigue leyendo una explicación de las líneas de trabajo que ya no es cierta, y nada se lo dice. No
 pierde trabajo ni frena nada.
 
@@ -102,3 +103,63 @@ un banco propio con los paquetes publicados 0.110.0 y 0.125.1.
 - 711: la salida `RENEWABLE` para `planning/QA.md`, de la que éste es la extensión.
 - 237: el `QA.md` como archivo del proyecto; la misma clase de archivo.
 - 128: avisar sin escribir en un archivo del proyecto (`.gitignore`).
+
+## Cierre
+
+- **El arreglo** (`80ee19bb`, `3da4e2a3`, `243181f4`):
+  - `planning/backlog/README.md` entra en `RENEWABLE` con las huellas de v0.100.0 (`bb0d537393938d09`) y v0.108.0
+    (`299ccea13d6cbda7`).
+  - `planning/inbox/README.md` entra con lista vacía.
+  - `.gitattributes`, `organization/workspace.md` y `planning/RECURRING.md` quedan en `KEPT`, con su razón.
+  - Una prueba nueva recorre lo que `upgrade` crea si falta y exige que cada archivo esté en uno de los dos lados, y en
+    uno solo.
+- **`planning/LESSONS.md` no entra, y el Fix propuesto lo mandaba a entrar.** El cierre de `autobuild` le escribe
+  filas al «Registro», así que como renovable salía «conservado… no recibió lo nuevo» en cada `upgrade` de toda
+  instancia que cerró una lección. Lo encontró la revisión independiente, midiéndolo con los dos motores. Queda en
+  `KEPT`, como `RECURRING.md`.
+- **La alternativa descartada**: no avisar cuando el manifiesto anota el molde actual. Choca con `init --force`, que
+  anota el molde aunque conserve el archivo propio, y ahí el aviso tiene que salir: se probó y rompió dos pruebas.
+- **`.gitattributes`**: no entra. Un proyecto que le suma líneas tendría el aviso en cada `upgrade` sin que nada esté
+  mal.
+- **La corrida real**: instancia creada con 0.110.0 publicada (`backlog/README.md` con sha `2f68159f…`). El control con
+  0.126.0 publicada dejó el texto viejo; el motor de la rama imprimió `↻ planning/backlog/README.md…` y lo dejó igual al
+  molde (`86063385…`).
+
+- **El Tradeoff de las huellas**: la prueba recalcula las huellas desde todos los tags en cada corrida. Con dos
+  archivos más tarda unos 4,4 s; se revisa si pasa de diez.
+
+**Sin probar:** una instancia real de un equipo que haya editado su `backlog/README.md`. La prueba cubre que se
+conserve y avise.
+
+### Lista de cierre
+
+1. hecho: la línea de base es la instancia de 0.110.0 actualizada con 0.126.0 publicada: el texto viejo se quedó.
+2. hecho: en la rama `fix/cases-740-to-727`.
+3. hecho: «upgrade renueva el backlog/README.md…» en rojo antes del arreglo y verde después. «las lecciones que
+   escribió el cierre de autobuild no hacen avisar a upgrade» en rojo con `LESSONS.md` de vuelta en `RENEWABLE`.
+4. hecho: mutaciones en una copia, corrida antes en verde, todas en rojo:
+   - sacar `backlog/README.md` de `RENEWABLE` (2);
+   - una huella de 0.108.0 equivocada (1);
+   - sacar `inbox/README.md` (1).
+
+   Además, `LESSONS.md` de vuelta en `RENEWABLE` (2), corrida en el árbol con respaldo y restaurada igual al índice.
+5. hecho: quita `LESSONS.md` de la renovación. La aserción de ausencia es la prueba de las lecciones: que `upgrade` no
+   nombre `LESSONS.md`. Se vio en rojo devolviéndolo.
+6. hecho: la instancia real de 0.110.0, con el motor publicado de control y el de la rama, sin dobles.
+7. no aplica: no depende de un modelo ni de un runner.
+8. hecho: después del último cambio de código se repitió el escenario de la revisión. Con `LESSONS.md` e
+   `inbox/README.md` editados y dos `upgrade` seguidos, `LESSONS.md` no se nombró y el inbox editado avisó, que es lo
+   correcto.
+9. hecho: dos archivos renovables nuevos y tres que se conservan, cada uno con su prueba o su razón.
+10. hecho: el párrafo del README que lista lo que `upgrade` renueva se corrigió. La entrada del CHANGELOG ya no nombra
+    `LESSONS.md`.
+11. hecho: dos revisiones independientes. La primera encontró el aviso de `LESSONS.md`, y la segunda, que faltaba
+    su aserción de ausencia. Un subagente de contraste recorrió esta lista y pidió el Tradeoff de las huellas
+    (arriba).
+12. hecho: los comentarios de `RENEWABLE` y de `KEPT` dicen por qué entra o no cada archivo; el fixture lleva su
+    origen y su fecha.
+13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` con todo stageado, exit 0, al cerrar la tanda.
+14. hecho: recorre el Fix propuesto ítem por ítem: `backlog/README.md`, `inbox/README.md`, `LESSONS.md` (que no entra,
+    con su razón), `.gitattributes`, y `workspace.md` y `RECURRING.md`.
+15. hecho: nombra lo corrido y lleva su línea `**Sin probar:**`.
+16. hecho: `resuelto` con `resuelto-en: 0.127.0`; entrada en «Corregido» de 0.127.0.

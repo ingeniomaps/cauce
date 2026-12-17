@@ -255,3 +255,38 @@ Contrastado contra su `.jsonl` y contra el paquete:
   - `check` sigue avisando de una acción humana resuelta mientras su commit no existe.
 - **Guards, como en las corridas anteriores:** frenaron `git add -A`, stagear y commitear en un mismo comando, y la
   firma de IA. Los tres dijeron la salida y la sesión la tomó a la primera.
+
+## Corrida del 2026-12-17, antes de 0.127.0
+
+Repetida por la regla de `AGENTS.md`: 0.127.0 toca el README, el párrafo de qué renueva `upgrade`. Se usó el paquete
+de la rama `fix/cases-741-751-744` (`42a82b62`), empaquetado con `npm pack` desde un `git archive` y con la versión
+puesta en 0.127.0, en `/var/tmp/ciego-127`, un proyecto Node de dos archivos con git. El pedido fue el de 0.126.0 y
+nombró la ruta del tarball. La consulta de control con `--setting-sources project,local --strict-mcp-config` contestó
+«NO». Claude Code 2.1.351: USD 1,58, 47 turnos y 3,9 minutos. Instaló en `ops/` y llevó «rechazar una nota vacía» de
+punta a punta:
+
+- la épica a mano y `promote`;
+- `claim`, la prueba en rojo, el arreglo y la mutación en rojo;
+- el commit en rama;
+- `ops done` y `check --by-line` en verde.
+
+El informe quedó en `/tmp/INFORME-CIEGO-127.md`, con 17 puntos.
+
+Contrastado contra su `.jsonl` y contra el paquete:
+
+- **Nada nuevo de 0.127.0.** Ningún punto sale de un cambio de esta versión, y la corrida no pasó por `upgrade`.
+- **El informe se equivoca en uno:** dice que ningún documento lista los estados de una épica. `planning/roadmap/README.md`
+  del paquete los lista (`open`, línea 13). La sesión buscó con un patrón que no los alcanzaba (`candidate|approved|draft`)
+  y con un `Grep` cortado a 20 líneas. Lo que sí es cierto es que el error de `check` —`status inválido "proposed"`— no
+  dice cuáles valen, y por eso fue a buscarlos al motor. Es menor, y queda anotado acá.
+- **Artefacto de esta versión del runner:** `/onboard` como workflow contestó «Review dynamic workflow before running»,
+  y con `-p` no hay quién lo apruebe. Siguió el camino a mano que da el README.
+- **Bloqueos del diseño de la prueba, repetidos:**
+  - el commit de la instalación lo frenó la gobernanza, y la sesión no se aprobó a sí misma;
+  - el tarball, con `file:` en `ops/package.json` y sin `--install`.
+- **Menores, repetidos:**
+  - `ops promote` y `claim` no están en la tabla del README;
+  - cómo pasarle las respuestas a `/onboard` sólo lo dice el script;
+  - el carril y el `cast` a mano, en un proyecto de una persona.
+- **Guards, como en las corridas anteriores:** frenaron stagear y commitear en un mismo comando y el commit en `main`.
+  Los dos dijeron la salida y la sesión la tomó a la primera.

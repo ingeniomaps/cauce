@@ -11,7 +11,8 @@
 const STOP_FAMILIES = {
   Arranque: ['adapter-stale', 'agent-unavailable', 'contract-unavailable', 'context-unavailable', 'root-unreadable',
     'role-unknown', 'task-unknown'],
-  Cola: ['queue-unavailable', 'claim-stuck', 'manual-held', 'manual-critical', 'worktree-failed', 'review-not-ready'],
+  Cola: ['queue-unavailable', 'claim-stuck', 'manual-held', 'manual-critical', 'worktree-failed', 'review-not-ready',
+    'limit-reached'],
   Persona: ['awaiting-review', 'blocked-on-human', 'governance-approval-needed', 'plan-needs-approval',
     'commit-needs-approval', 'review-pending', 'planning-uncommitted'],
   Preparación: ['not-ready', 'refine-not-applied', 'refine-unwritable', 'split-not-applied',

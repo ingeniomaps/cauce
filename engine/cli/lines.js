@@ -13,15 +13,14 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const { fail, opsRoot, REFUSED, USAGE } = require('./io')
 const LNP = require('../planning/lines')
 const LT = require('../core/line-trees')
 const LE = require('./line-env')
 const { shellWord } = require('../core/files')
+const { gitIn: git } = require('../core/git')
 const { BRANCH, NAME } = LNP
 
-const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' })
 const { real } = LNP
 const isDir = (dir) => {
   try { return fs.statSync(dir).isDirectory() } catch { return false }

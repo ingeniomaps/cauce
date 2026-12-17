@@ -14,6 +14,83 @@ desde este repositorio no va, porque el que lee no puede actuar sobre eso. Cuand
 unas pocas líneas casi siempre es porque cuenta cómo se descubrió el problema o por qué se eligió el
 diseño — eso vive en el commit y en el código.
 
+## [0.127.0] - 2026-12-15
+
+### Agregado
+
+- **Los atajos tomados a sabiendas tienen una marca, y `ops debt` los junta** (caso 721). R11 le da forma a «qué quedó
+  a medias» cuando es una decisión: una línea que es sólo el comentario y empieza con
+  `shortcut: <el límite>, <qué lo reabre>`. `node tools/ops.js debt .` lista las marcas de lo trackeado en los
+  repositorios de `workspaceRoots` —o en los que haya dentro, si la raíz es la carpeta que los contiene—, en sólo
+  lectura, y señala las que no dicen qué las reabre y las que no tienen una entrada en «## Deuda» que nombre su
+  archivo. Es un informe, no una puerta: no frena nada. Para usarlo, marcá así el próximo atajo.
+- **Se pueden declarar las funciones, las máquinas y las cuentas de los cargos que trabajan solos, y `ops runs` les
+  pone un tope de consumo** (casos 727, 742 y 743: la primera tanda de `docs/plans/autonomous-roles.md`). Un JSON por
+  cosa en `organization/functions/`, `organization/machines/` y `organization/accounts/`, y `check` los valida si
+  están: que cada función corra en una máquina declarada, que el cargo exista, que el nivel vaya del 1 al 4, y otras.
+  Tu lanzador corre `ops runs start <ops-root> --function <f>` antes de lanzar: si lo gastado hoy más la reserva no
+  cabe en la parte de la cuenta que declaraste para las funciones, sale con 1 y no se lanza. Después corre
+  `ops runs finish <ops-root> <id> --exit <n> --usage <json>` con lo que devolvió `claude -p --output-format json`, del
+  que se cuenta `modelUsage`, que suma a los subagentes; si
+  el runner murió sin dejarlo, sin `--usage`, y se cierra con la reserva. Todo queda en `planning/.run-log`, que no
+  viaja, y `ops runs` muestra lo gastado hoy. Es una estimación: el cupo del plan no se puede leer. Sin las carpetas no
+  cambia nada.
+- **`ops work` despierta a las funciones de esta máquina mientras haya trabajo y quepa en el tope** (caso 744, la fase 2
+  del mismo plan). Declarás en `ops.config.json` con qué se lanza un runner —`"work": { "launch": ["claude", "-p",
+  "--output-format", "json"] }`, o tu propio script— y `node tools/ops.js work .` lanza `/autobuild --role build` para
+  la función que toma `Ready` y `/autobuild --role review` para la que toma `Review`, una tras otra, con el mismo id de
+  runner. Retoma lo que un encendido anterior dejó a medias, y lo que quien revisa devuelve vuelve a quien construye
+  en la misma vuelta. Para con la cola vacía, con `limit-reached` —nueva en las razones de parada de `PROTOCOL.md`—, o
+  cuando una vuelta no movió la tarea. Una función puede limitar qué la despierta con `wakeOn` (`task`, `returned`).
+  Muestra lo vencido de `RECURRING.md` sin promoverlo. Si declarás funciones, `check` avisa de un equipo sin quien lo
+  lidere en `people.json`. Sale con 1 cuando para por algo que alguien tiene que mirar —el tope, una vuelta trabada, un
+  lanzador que no arranca—, y con 0 cuando se vació la cola o la frena una persona. Las otras fases todavía no se
+  lanzan solas. Sin `work.launch` no lanza nada.
+
+### Corregido
+
+- **`/autobuild --role review` ya no da por terminado un hito al que le quedan tareas** (caso 754). Con
+  `runner.humanCheckpointBetweenMilestones`, cada revisión aprobada escribía `checkpoints/<hito>.md` en `pendiente`,
+  aunque el hito tuviera más tareas en la cola, y la corrida siguiente frenaba hasta que alguien lo resolviera. Ahora lo
+  escribe cuando al hito no le queda ninguna tarea abierta, contando las que esperan una dependencia o tiene otra persona
+  (las manuales no lo frenan, igual que sin rol), o cuando no puede leer qué le queda. Para eso `ops context --hito
+  --json` trae `milestoneSkipped`, que dice si el hito no se aplicó por un reclamo tuyo. Si te quedó un checkpoint así,
+  cambiale `status` a `resuelta`.
+- **Un retrabajo cortado antes del commit se retoma** (caso 752). Si la máquina se apagaba después de que quien
+  construye corrigió una devolución y antes del commit, la corrida siguiente se salteaba Build y Verify juzgaba el
+  último commit, con el arreglo en el árbol como si fuera ajeno: paraba en `verify-failed`. Ahora, al retomar, Verify y
+  QA saben que lo sin commitear es de la tarea y juzgan el árbol, y Commit lo commitea. No hay nada que hacer.
+- **Quien construye entrega el arreglo que ya está commiteado** (caso 753). Sin nada que commitear, `/autobuild --role
+  build` paraba en `commit-failed` aunque el arreglo de la devolución estuviera en un commit. Ahora, con el árbol
+  limpio, busca los commits con el pie `Task: <tarea>` que la devolución no vio —quien revisa anota los que miró en una
+  línea «Devuelta sobre:» de `## Bloqueos`— y los entrega a revisión. Si commiteás a mano el arreglo de una tarea
+  devuelta, ponele ese pie; sin él, la corrida para y te lo dice.
+- **La revisión del hito cubre todas sus tareas, no sólo las de la última corrida** (caso 755). Con quien construye y
+  quien revisa en corridas distintas, cada corrida cierra una tarea, y la revisión de los commits del hito juntos y su
+  checkpoint nombraban sólo esa. Ahora `ops done` anota `hito:` en la entrada de `done/`, y `ops evidence <planning>
+  --hito <hito> --json` devuelve las tareas cerradas del hito con sus commits, que es lo que la revisión del hito lee.
+  Las entradas de antes no traen `hito:` y no entran; un motor anterior lee la entrada nueva sin error.
+- **`ops done` rechaza un `commit:` que no existe en su repositorio** (caso 756). El archivo de campos del cierre se
+  llamaba igual en cada corrida con el mismo runner y la misma tarea, y si su escritura fallaba el cierre citaba el
+  commit de una corrida anterior. Ahora el nombre lleva el commit, y `ops done` no escribe la entrada si el commit que
+  cita no está en el repositorio que nombra; si es de una rama que no trajiste, traela. Uno de un repositorio que no
+  está en esta máquina sigue pasando.
+- **El cierre de `autobuild` escribe el archivo de campos en un directorio nuevo** (caso 757). Sin `commitPerTask` el
+  nombre se repetía entre corridas, y si el archivo de una anterior seguía en el temporal, el agente no podía pisarlo
+  y `ops done` escribía la entrada con lo de aquella corrida. Ahora el pedido manda a crearlo con `mktemp -d`, así que
+  ninguna corrida encuentra el de otra. No hay nada que hacer.
+- **Dos `ops done` a la vez sobre la misma tarea ya no escriben los dos** (caso 758). Los dos comprobaban que la entrada
+  no existía y después la escribían: a veces quedaba la del último sin aviso, y lo más común era que el segundo se
+  negara diciendo que la entrada «no cierra» la tarea, cuando sí la cerraba; y si llegaba con la entrada ya escrita,
+  podía caer con `ENOENT` al sacar la tarea de un hito que el otro acababa de borrar. Ahora la entrada se escribe una
+  sola vez: el que pierde dice que la escribió otro cierre y sale sin tocar la cola, el WIP ni el reclamo, también con
+  `--reviewer`, y el que llega con la entrada ya escrita completa lo que falte sin fallar por lo que el otro ya hizo.
+- **`upgrade` renueva el `planning/backlog/README.md` que entregó una versión anterior y nadie editó** (caso 725). Se
+  creaba si faltaba y no se volvía a tocar, así que una instancia de antes de 0.111.0 seguía leyendo que una línea de
+  trabajo es un árbol en la rama `line/<nombre>`. Ahora se reemplaza mientras sea exactamente uno que entregó Cauce,
+  como `planning/QA.md`; si lo editaste, se conserva y `upgrade` te dice con qué compararlo. `planning/inbox/README.md`
+  sigue la misma regla desde ahora. No hay nada que hacer.
+
 ## [0.126.0] - 2026-12-12
 
 ### Agregado

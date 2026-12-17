@@ -7,12 +7,10 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const { treeOf } = require('./task-trees')
 const R = require('./repos')
-
-const git = (dir, ...args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
-const real = (where) => { try { return fs.realpathSync(where) } catch { return path.resolve(where) } }
+const { git } = require('./git')
+const { realOf: real } = require('./files')
 
 // Los worktrees de `repo`, el principal primero (la cita está en `treeAt` de `review-take`).
 function worktrees(repo) {

@@ -5,9 +5,8 @@
 // persona le abre a un agente la carpeta de esa persona. Por eso lo que ensancha quién es quién lo confirma una
 // persona, como las llaves de `ops.config.json`; lo que angosta o no cambia a nadie pasa.
 
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+const { isObject, list } = require('../core/values')
 const people = (registry) => (isObject(registry) && isObject(registry.people) ? registry.people : {})
-const list = (value) => (Array.isArray(value) ? value : [])
 const identities = (person) => [...list(person && person.ids), ...(person && person.github ? [person.github] : [])]
   .filter((one) => typeof one === 'string' && one.trim()).map((one) => one.trim().toLowerCase())
 

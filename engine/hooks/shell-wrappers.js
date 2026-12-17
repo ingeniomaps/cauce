@@ -42,6 +42,8 @@ const VALUED = new Map([
   ['runuser', ['-c', '-u', '-g', '-G', '-s', '-w', '--command', '--session-command', '--user', '--group',
     '--supp-group', '--shell', '--whitelist-environment']],
 ])
+// Lo que va delante del comando sin serlo: un envoltorio, con o sin su valor.
+const isLeader = (word) => LEADING.has(word) || VALUED.has(word)
 // La máscara de `taskset`, la prioridad de `chrt`, el archivo de `flock` y el usuario de `su` van sueltos antes del
 // comando.
 const POSITIONAL = new Map([['timeout', 1], ['taskset', 1], ['chrt', 1], ['flock', 1], ['su', 1], ['runuser', 1]])
@@ -124,7 +126,6 @@ function options(leader, word, words) {
 // las mismas palabras, ya desde el verbo. Un `then cat .env` o un `timeout 5 cat .env` leen igual (caso 479), y un
 // guard que lleva su propia lista de prefijos deja pasar los que le faltan.
 function afterLeaders(words) {
-  const isLeader = (word) => LEADING.has(word) || VALUED.has(word)
   let leader = ''
   let loose = 0
   while (words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]) || isLeader(words[0])
@@ -141,5 +142,5 @@ function afterLeaders(words) {
 }
 
 module.exports = {
-  SAME_SHELL, LEADING, VALUED, POSITIONAL, MOVES, AWAY, RUNS, afterLeaders, hidden, reads, output, options,
+  SAME_SHELL, LEADING, VALUED, POSITIONAL, MOVES, AWAY, RUNS, afterLeaders, isLeader, hidden, reads, output, options,
 }

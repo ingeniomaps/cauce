@@ -17,6 +17,7 @@ const path = require('node:path')
 const P = require('./parser')
 const { lineOfRunner, runnerOf } = require('../core/line-trees')
 const { shellWord } = require('../core/files')
+const { daysBetween } = require('../core/time')
 
 const DIR = 'claims'
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -209,9 +210,6 @@ function activitySince(claims) {
   const since = oldest ? new Date(Date.parse(`${oldest}T00:00:00Z`) - 86400000).toISOString().slice(0, 10) : ''
   return since >= '1970-01-01' ? since : ''
 }
-
-const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`))
-  / 86400000)
 
 // `activity` mapea el slug de una tarea a la fecha de su último commit. Llega de afuera porque
 // resolverlo exige git y la configuración del proyecto, y este módulo se prueba sin ninguna de las dos.

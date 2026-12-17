@@ -13,14 +13,13 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const C = require('./claims')
 const V = require('./view')
 const LT = require('../core/line-trees')
 const { shellWord } = require('../core/files')
+const { git } = require('../core/git')
 
 const { BRANCH, NAME } = LT
-const git = (cwd, ...args) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' })
 
 // Deprecado: la línea leída de la rama del árbol, para las líneas armadas antes de 0.111.0 con su carpeta de
 // sesión aparte. La reemplaza `--line`, y `ops lines migrate` pasa cada una a la disposición nueva; se borra

@@ -21,11 +21,34 @@ function found(trace) {
     + (trace.absent.length ? `; cita y no aparece: ${trace.absent.join(', ')}` : '')
 }
 
+// Los commits de lo cerrado de un hito, con el repositorio donde está cada uno: lo que lee la revisión del hito cuando
+// sus tareas se cerraron en corridas distintas (caso 755). Uno que no aparece va con `repo` vacío.
+function milestoneCommits(opsDir, entries, milestone) {
+  const tasks = entries.filter((entry) => entry.hito === milestone).map((entry) => ({ slug: entry.slug,
+    commits: citedCommits(entry.commit).map(({ sha, repo }) => ({ sha, named: repo })) }))
+  const items = tasks.flatMap((one) => one.commits.map(({ sha, named }) => ({ sha, repo: named })))
+  const found = items.length ? R.commitRepos(opsDir, items) : []
+  let at = 0
+  return { hito: milestone, tasks: tasks.map((one) => ({ slug: one.slug,
+    commits: one.commits.map(({ sha }) => ({ sha, repo: found[at++] ? fs.realpathSync(found[at - 1]) : '' })) })) }
+}
+
 function evidence(dir, cli) {
   const root = planningRoot(dir)
   const opsDir = path.join(root, '..')
   // Con el árbol de tareas, lo cerrado está en su `done/` (caso 644): la misma vista que leen `context` y `check`.
   const entries = V.done(V.of(root)).entries
+  const milestone = cli.value('--hito')
+  if (milestone) {
+    const listed = milestoneCommits(opsDir, entries, milestone)
+    if (cli.has('--json')) return console.log(JSON.stringify(listed))
+    if (!listed.tasks.length) return console.log(`HITO   ${milestone}: ninguna tarea cerrada lo nombra en done/`)
+    for (const one of listed.tasks) {
+      console.log(`${one.slug}  ${one.commits.map(({ sha, repo }) => `${sha} ${repo || '(no está acá)'}`).join('; ')
+        || '(sin commit)'}`)
+    }
+    return undefined
+  }
   const slug = cli.value('--task')
   // Sin `--task`, la más reciente, y la decide `fecha:` — por qué ese campo existe lo dice el contrato.
   const latest = [...entries].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).pop()

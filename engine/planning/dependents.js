@@ -38,8 +38,9 @@ function treeTasks(view) {
     return BK.readBacklog(path.join(dir, scope)).flatMap((milestone) => {
       const id = path.basename(milestone.file, '.md')
       const owner = person || held.get(id) || ''
+      // `hito` es el del encabezado, el que escribe `done` en su entrada; `milestone`, el del archivo (caso 755).
       return milestone.tasks.map((task) => ({ slug: task.slug, depends: task.depends || [], scope, milestone: id,
-        owner, task }))
+        hito: milestone.slug, owner, task }))
     })
   })
 }

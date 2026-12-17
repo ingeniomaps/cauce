@@ -76,4 +76,4 @@ function memoryShort(minMb, { free = os.freemem(), platform = process.platform }
     + 'gate: una suite sin memoria es la que tira la máquina. Cerrá lo que la esté usando y volvé a commitear.'
 }
 
-module.exports = { acquire, holdMachine, lockFile, memoryShort }
+module.exports = { acquire, alive, holdMachine, lockFile, memoryShort }

@@ -149,6 +149,11 @@
     "branches": 78,
     "functions": 100
   },
+  "engine/cli/debt.js": {
+    "lines": 98,
+    "branches": 73,
+    "functions": 100
+  },
   "engine/cli/dependency.js": {
     "lines": 100,
     "branches": 100,
@@ -1018,5 +1023,35 @@
     "lines": 100,
     "branches": 100,
     "functions": 100
+  },
+  "engine/cli/runs.js": {
+    "lines": 98,
+    "branches": 63,
+    "functions": 96
+  },
+  "engine/planning/staffing.js": {
+    "lines": 100,
+    "branches": 70,
+    "functions": 100
+  },
+  "engine/core/git.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/core/time.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/core/values.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/cli/work.js": {
+    "lines": 90,
+    "branches": 70,
+    "functions": 90
   }
 }

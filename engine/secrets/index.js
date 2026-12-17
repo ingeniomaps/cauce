@@ -16,6 +16,7 @@ const { spawnSync } = require('node:child_process')
 const F = require('../core/files')
 const { resolvePath } = require('../config/paths')
 const { sensitivePath } = require('../integrations/registry')
+const { isObject } = require('../core/values')
 
 const DECLARATION = path.join('organization', 'secrets.json')
 const TOP_LEVEL = ['schemaVersion', 'accounts', 'projects', 'identities', 'shared', 'services']
@@ -43,8 +44,6 @@ function inRepository(file) {
 function readJson(file) {
   try { return { value: JSON.parse(fs.readFileSync(file, 'utf8')) } } catch (error) { return { error } }
 }
-
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
 // Una sección que falta es una sección vacía; una que no es objeto es un error y se lee como vacía para
 // que el resto del chequeo siga diciendo lo que encuentre.

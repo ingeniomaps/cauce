@@ -73,6 +73,12 @@ const CHECKPOINT_HELD = {
     checkpoints: { type: 'array', items: { type: 'string' } } },
 }
 
+// Lo que le queda abierto a un hito, de `context --hito`: `queued` cuenta también las manuales, y `manual` las nombra.
+const MILESTONE_LEFT = {
+  type: 'object', additionalProperties: false, required: ['readOk', 'queued', 'manual'],
+  properties: { readOk: { type: 'boolean' }, queued: { type: 'integer' }, manual: { type: 'integer' } },
+}
+
 const CONTEXT = {
   type: 'object', additionalProperties: false,
   // `runner` y `wipFile` el motor los emite siempre. Opcionales, el transcriptor los podía omitir, y la corrida
@@ -448,6 +454,10 @@ const COMMIT = {
     needsApproval: { type: 'array', items: { type: 'string' } },
   },
 }
+// Lo que encontró el pedido `committed` (caso 753), con si el árbol estaba limpio: con algo sin commitear lo que falló
+// es el commit, y entregar lo ya commiteado dejaría eso afuera.
+const COMMITTED = { ...COMMIT, required: [...COMMIT.required, 'clean'],
+  properties: { ...COMMIT.properties, clean: { type: 'boolean' } } }
 // Acompaña a todo prompt que commitea. El guard que revisa un commit lee el índice antes de que el comando
 // corra, así que `git add … && git commit` en una sola línea se frena siempre. Sin decirlo, el agente lo
 // intentaba así, se frenaba y lo repetía en dos: pasó en cuatro de cinco corridas reales (caso 299).
@@ -1228,7 +1238,21 @@ while (rounds++ < MAX_TASKS) {
         ? ` --task ${planning.slug}` : ''}.`)
   }
   if (ROLE === 'review') {
-    if (completed.length) break
+    // Una revisión cierra una sola tarea, y el checkpoint frenaría a `ops work` después de cada una (caso 754). La
+    // tarea que ofrece la cola no alcanza para saber si el hito terminó: deja afuera las que esperan una dependencia y
+    // las reservadas por otro. Las manuales no cuentan, como sin rol: las cierra la sesión y ninguna revisión
+    // llegaría a escribirlo. Si no se puede leer, se escribe: uno de más frena, uno de menos no revisa.
+    if (completed.length) {
+      const left = currentMilestone && contract.humanCheckpoint && !crossed
+        ? await clerk(`Corré "node tools/ops.js context ${P}${SYNC_EVERY}${ON_LINE}`
+          + `${runnerFlag()} --hito ${shellArg(currentMilestone)} --json" desde ${ROOT}. Si sale diciendo que el hito `
+          + 'no existe, readOk=true, queued=0 y manual=0. Si imprime el JSON con su campo milestoneSkipped vacío, '
+          + 'readOk=true, queued de su campo queued tal cual y manual con cuántos slugs trae su campo manual. Si '
+          + 'milestoneSkipped no viene vacío, o falla por otra cosa, readOk=false.',
+        { schema: MILESTONE_LEFT, label: 'milestone-left' }) : null
+      cut = Boolean(left && left.readOk && left.queued > left.manual)
+      break
+    }
     // Un WIP que dejó `review-take` es la revisión de una tarea ajena, y sin --task no se toma nada ajeno (decisión 1
     // del caso): seguir por el camino de una sola máquina la cerraba sin --reviewer y devolvía escribiendo el WIP.
     if (!NAMED_TASK && unquoted(planning.reviewOf)) {
@@ -2029,6 +2053,12 @@ while (rounds++ < MAX_TASKS) {
   // que va al resultado de la corrida y a la entrada de DONE.
   // En el rol de revisión la construcción ya pasó en otra sesión, y reconstruir es justo lo que no le toca (caso 430).
   const resumed = ROLE === 'review' || (planning.wip && planning.wip.pending === 0 && planning.wip.complete > 0)
+  // Sin Build en la corrida, Verify leyó como ajeno el arreglo que un corte dejó sin commitear, y juzgó el último
+  // commit (caso 752). Quien revisa no retoma nada: juzga commits; y sin commit por tarea no hay commit que juzgar.
+  const RESUMED_TREE = resumed && ROLE !== 'review' && contract.commitPerTask ? 'Esta corrida retomó una '
+    + 'construcción sin pasos pendientes: si hay algo sin commitear en el repositorio de la tarea, es su trabajo, y lo '
+    + 'commitea la fase Commit que sigue. Juzgá el árbol de trabajo con los commits de la tarea, no sólo el último '
+    + 'commit. ' : ''
   // Lo que una sesión le pasa a la otra cuando la tarea se reparte (caso 430). La evidencia de Build —qué prueba se vio
   // en rojo, qué mutación quedó declarada— vivía sólo en la memoria de la corrida, y las puertas que la leen no
   // tenían nada que juzgar en la sesión que revisa: viaja en el WIP, que es lo único que las dos comparten.
@@ -2044,7 +2074,11 @@ while (rounds++ < MAX_TASKS) {
         + `cuando empuje la corrección, volvé a correr /autobuild --role review --task ${task.id}.`)
     }
     await scribe(`Anotá en la sección "## Bloqueos" de ${P}/${planning.wipFile} —al final, si no está— estos `
-      + `hallazgos de la revisión de ${task.id}, uno por renglón: ${JSON.stringify(findings)}. Agregá al final de `
+      + `hallazgos de la revisión de ${task.id}, uno por renglón: ${JSON.stringify(findings)}`
+      // Sobre qué commits se devolvió: lo que quien construye compara si al retomar no tiene nada que commitear (caso
+      // 753). Una línea por devolución, y vale la última.
+      + `${handed && handed.hash ? `, y después la línea "Devuelta sobre: ${handed.hash} (no es un hallazgo: los `
+        + 'commits que miró esta revisión)"' : ''}. Agregá al final de `
       + '"## Plan aprobado" un paso sin tildar, numerado como el siguiente: "Corregir los hallazgos de ## Bloqueos". '
       + 'Dejá el phase de su frontmatter en Build. No toques el código, los otros pasos ni la reserva: la tarea '
       + 'sigue siendo de quien la construye.', { label })
@@ -2064,6 +2098,15 @@ while (rounds++ < MAX_TASKS) {
     + `ahora en el repositorio git dueño de ${task.service}, antes de que ${task.id} empiece: puede no haber nada`,
   `Corré "git status --porcelain --untracked-files=all" y dejá afuera lo que esté bajo ${P}`) + WHERE,
   { schema: DIFFED, label: 'review-baseline' }) : null
+  // Los commits de una tarea por su pie. Git filtra por texto fijo, con el slug citado para el shell, y lo exacto se
+  // compara sobre el valor de cada trailer. Un --grep de regex lee el slug como patrón —`Task: T-1` trae `T-10`, y
+  // `check` acepta `t-1.2`—, y sin filtro el log entero de un repositorio grande no entra en lo que el agente lee. Un
+  // commit con dos `Task:` trae los dos valores separados por coma.
+  // Lo de otra máquina se busca en el commit traído, que no está en la rama de este checkout, con `-C` y el árbol
+  // dictados: con «corrido en <árbol>» el agente armó `cd <árbol> && git log` y el permiso lo frenó (caso 605).
+  const TASK_LOG = (from) => `"git${from ? ` -C ${from.path}` : ''} log --reverse -F --grep=`
+    + `${`'${`Task: ${task.id}`.replace(/'/g, `'\\''`)}'`} `
+    + `--format='%h %(trailers:key=Task,valueonly,separator=%x2C)'${from ? ` ${from.commit}` : ''}"`
   // El commit de quien construyó, que quien revisa juzga y que Done cita. Se busca antes de la revisión: lo que
   // hay que mirar es ese commit, no el árbol, que está limpio.
   let handed = null
@@ -2072,16 +2115,7 @@ while (rounds++ < MAX_TASKS) {
     // y mirando sólo el último se revisaba la corrección sin lo corregido, y `done/` citaba la mitad (R8).
     handed = contract.commitPerTask || crossed ? await clerk(`No commitees nada: ${task.id} la commiteó quien la `
       + 'construyó. '
-      + `Encontrá sus commits en el repositorio git dueño de ${task.service} con `
-      // Git filtra por texto fijo, con el slug citado para el shell, y lo exacto se compara sobre el valor de cada
-      // trailer. Un --grep de regex lee el slug como patrón —`Task: T-1` trae `T-10`, y `check` acepta `t-1.2`—, y sin
-      // filtro el log entero de un repositorio grande no entra en lo que el agente lee. Un commit con dos `Task:` trae
-      // los dos valores separados por coma.
-      // Lo de otra máquina se busca en el commit traído, que no está en la rama de este checkout, con `-C` y el árbol
-      // dictados: con «corrido en <árbol>» el agente armó `cd <árbol> && git log` y el permiso lo frenó (caso 605).
-      + `"git${crossed ? ` -C ${crossed.path}` : ''} log --reverse -F --grep=`
-      + `${`'${`Task: ${task.id}`.replace(/'/g, `'\\''`)}'`} `
-      + `--format='%h %(trailers:key=Task,valueonly,separator=%x2C)'${crossed ? ` ${crossed.commit}` : ''}"`
+      + `Encontrá sus commits en el repositorio git dueño de ${task.service} con ${TASK_LOG(crossed)}`
       + (crossed ? `, tal cual; su rama es ${crossed.branch}.`
         : ' y su rama con "git branch --show-current", los dos con git -C <raíz del repositorio> y no con cd.')
       + `${WHERE} Del log quedate con los hashes que, entre sus valores separados por coma, uno es exactamente `
@@ -2625,7 +2659,8 @@ while (rounds++ < MAX_TASKS) {
   // pedía una prueba para prosa, y o la conseguía o la corrida paraba en `verify-hollow` (caso 345). Lo que
   // sigue sosteniendo que no se use para cerrar código sin pruebas es `check`, que juzga el `n/a` entero
   // contra lo que tocó el commit; en la tarea mixta, cada `n/a` queda en `done/` con su razón al lado.
-  const VERIFY_ASK = `${asRole(cast.verify)}Abrí el fuente de los tests que la tarea agregó o cambió y ` +
+  const VERIFY_ASK = `${asRole(cast.verify)}${RESUMED_TREE}Abrí el fuente de los tests que la tarea agregó o ` +
+    `cambió y ` +
     `contrastá cada criterio ` +
     `de aceptación contra sus aserciones: en uncovered va el criterio que ningún test codifica, con su causa ` +
     `—missing-test si el test falta o no asercia la propiedad, ambiguous si el criterio no dice qué habría ` +
@@ -2771,7 +2806,7 @@ while (rounds++ < MAX_TASKS) {
       ? `${asRole(cast.qa)}${task.id} no tiene superficie ejecutable: comprobá que el documento existe y cubre ` +
         `cada elemento que la aceptación enumera, y en evidence decí cuáles encontraste y dónde. ` +
         `Aceptación: ${checkable}.`
-      : `${asRole(cast.qa)}${lite
+      : `${asRole(cast.qa)}${RESUMED_TREE}${lite
         ? 'Hacé la comprobación de aceptación real más barata'
         : 'Ejercitá el comportamiento real que ve quien lo usa'} para ` +
       `${task.id}. Las pruebas unitarias solas no son QA. Levantá el mínimo runtime necesario y bajalo ` +
@@ -2800,7 +2835,7 @@ while (rounds++ < MAX_TASKS) {
 
   phase('Commit')
   // En el rol de revisión el commit ya existe, y es el de quien construyó: Done lo cita (caso 430).
-  const commit = handed || (contract.commitPerTask ? await run(
+  let commit = handed || (contract.commitPerTask ? await run(
     `${asRole(OWNERS.commit)}Encontrá el repositorio git dueño de ${task.service}, inspeccioná status y diff, ` +
     `stageá por nombre los archivos de la tarea, creá un solo Conventional Commit con el footer ` +
     `"Task: ${task.id}" y después verificá log y status. ${NO_REWRITE} Reportá lo que quedó suelto ` +
@@ -2820,6 +2855,32 @@ while (rounds++ < MAX_TASKS) {
     return stop('commit-needs-approval', `el commit de ${task.id} toca ${commit.needsApproval.join(', ')}, que pide `
       + `la aprobación de una persona: aprobalas en ${P}/.ops-approval, una por línea, y reanudá. El trabajo quedó `
       + 'stageado.')
+  }
+  // Sin nada que commitear, el trabajo puede estar ya en commits de la tarea: el de una corrida cortada después del
+  // commit, o el arreglo que una persona commiteó con el pie. Cuenta lo que la devolución no vio; sin pie no se
+  // entrega, porque la revisión busca por él y juzgaría lo devuelto sin el arreglo (caso 753).
+  if (!commit.committed && !handed && contract.commitPerTask) {
+    const found = await clerk(`No commitees nada. En el repositorio git dueño de ${task.service} corré primero `
+      + `"git status --porcelain --untracked-files=all": si trae algo fuera de ${P}, clean=false, committed=false y `
+      + 'en reason lo que trae, y no sigas. Si no, clean=true, y corré '
+      + `${TASK_LOG(null)} y "git branch --show-current", los dos con git -C <raíz del repositorio> y no con cd.`
+      + `${WHERE} Del log quedate con los hashes que, entre sus valores separados por coma, uno es `
+      + `exactamente ${task.id}. Leé ${P}/${planning.wipFile}: si su sección "## Bloqueos" trae líneas `
+      + '"Devuelta sobre: …", sacá de esos hashes los que nombra la última, comparando por prefijo: un hash corto '
+      + 'puede crecer un carácter entre una corrida y otra. Si queda alguno, committed=true, en hash '
+      + 'los que quedan en ese orden separados por "; ", branch, en live si es una rama viva —'
+      + `${LIVE()}—, y en repo la salida de git rev-parse --show-toplevel en ese repositorio; si no, committed=false `
+      + 'y en reason lo que devolvió el log.', { schema: COMMITTED, label: 'committed' })
+    if (!found) return halt('agent-unavailable', `la búsqueda de lo ya commiteado de ${task.id} no devolvió resultado`)
+    if (found.clean && found.committed && String(found.hash || '').trim()) commit = found
+    else if (found.clean) {
+      return halt('commit-failed', `${commit.reason || 'no se commiteó nada'}. Tampoco hay un commit de ${task.id} `
+        + `con el pie "Task: ${task.id}" que una devolución no haya visto: si el arreglo lo commiteaste vos, agregale `
+        + 'ese pie y reanudá.')
+    } else {
+      return halt('commit-failed', `${commit.reason || 'no se commiteó nada'}. No se buscó lo ya commiteado de `
+        + `${task.id} porque el árbol tiene cambios sin commitear: ${found.reason || 'sin detalle'}`)
+    }
   }
   if (!commit.committed) return halt('commit-failed', commit.reason)
   // El commit ya existe, así que esto no lo evita: lo que evita es que la entrada de DONE lo dé por bueno
@@ -2875,13 +2936,18 @@ while (rounds++ < MAX_TASKS) {
   // y `check --closed`, validando la entrada entera antes de escribir nada. Esa mecánica estaba acá en prosa,
   // implementada otra vez, y ya había divergido del comando (caso 538).
   // Con el nombre de la sesión: el temporal del sistema es de todas, y en una corrida real el agente encontró el
-  // archivo que otra instancia había dejado para la misma tarea, y lo leyó antes de pisarlo (caso 538).
-  const fieldsFile = `done-${String(planning.wipFile || '').replace(/^wip\/|\.md$/g, '') || 'sesion'}-${task.id}.md`
+  // archivo que otra instancia había dejado para la misma tarea, y lo leyó antes de pisarlo (caso 538). Y con el
+  // commit: la misma sesión en otra corrida no lo pisó, y el cierre citó el commit de un banco ya borrado (caso 756).
+  // Sin commit por tarea el nombre se repite, y el script no tiene reloj: lo separa el directorio nuevo (caso 757).
+  const sealed = String((commit && commit.hash) || '').split(/[;,\s]+/).filter((one) => /^[0-9a-f]{4,40}$/i.test(one))
+    .pop()
+  const fieldsFile = `done-${String(planning.wipFile || '').replace(/^wip\/|\.md$/g, '') || 'sesion'}-${task.id}`
+    + `${sealed ? `-${sealed.slice(0, 12)}` : ''}.md`
   await scribe(settled(
-    `Cerrá ${task.id} de forma atómica con ops done. Primero escribí, con la herramienta de archivos y en el ` +
-    `temporal —el de esta sesión si tenés uno, si no el del sistema; si ya existe de otra corrida, reemplazalo ` +
-    `entero—, un archivo ${fieldsFile} con lo que juzgás del cierre: cada campo en una sola línea «campo: valor», ` +
-    'con las trazas de tests y las entradas de decisions separadas por «; ». Los campos son ' +
+    `Cerrá ${task.id} de forma atómica con ops done. Primero creá un directorio nuevo con "mktemp -d" y escribí en ` +
+    `él, con la herramienta de archivos, un archivo ${fieldsFile} con lo que juzgás del cierre: cada campo en ` +
+    'una sola línea «campo: valor», con las trazas de tests y las entradas de decisions separadas por «; ». Los ' +
+    'campos son ' +
     'done, qa, tests, commit, review y critique, más decisions si corresponde; acept, fecha y lane no van, porque ' +
     `ops done los saca del disco. Después corré "cd ${ROOT} && node tools/ops.js done ${P} ${task.id} --fields <ruta ` +
     `de ${fieldsFile}>${ON_LINE}${crossed ? ' --reviewer' : ''}${runnerFlag()}", tal cual y en un solo comando: ` +
@@ -2982,8 +3048,8 @@ while (rounds++ < MAX_TASKS) {
   const taskBranch = commit && commit.branch && commit.branch.endsWith(`/${task.id}`)
   if (taskBranch && !usedBranches.includes(commit.branch)) usedBranches.push(commit.branch)
   completed.push(task.id)
-  // Para la revisión del hito: los commits de cada tarea en su repositorio, guardados acá y no buscados después en
-  // done/, donde la entrada nombra el repositorio y no su ruta, y con el árbol de tareas ni siquiera vive ahí.
+  // Para la revisión del hito: los commits de cada tarea de esta corrida en su repositorio. Los de corridas anteriores
+  // los suma `readMilestoneClosed`, de done/ (caso 755).
   const shas = String((commit && commit.committed && commit.hash) || '').split(/[;,\s]+/).filter(Boolean)
   // Con árbol, su checkout principal: `--show-toplevel` devuelve el árbol, que en una línea vieja ya se borró.
   const repo = (tree && tree.repo) || (commit && commit.repo)
@@ -3132,6 +3198,42 @@ const MILESTONE_FILES = {
   properties: { ran: { type: 'boolean' }, files: { type: 'array', items: { type: 'string' } },
     why: { type: 'string' } },
 }
+// Lo cerrado de un hito según done/, de `ops evidence --hito` (caso 755).
+const MILESTONE_CLOSED = {
+  type: 'object', additionalProperties: false, required: ['ran', 'tasks'],
+  properties: { ran: { type: 'boolean' }, why: { type: 'string' }, tasks: { type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['slug', 'commits'],
+    properties: { slug: { type: 'string' }, commits: { type: 'array', items: {
+      type: 'object', additionalProperties: false, required: ['sha', 'repo'],
+      properties: { sha: { type: 'string' }, repo: { type: 'string' } } } } } } } },
+}
+// Las tareas del hito que esta corrida no cerró. Con el trabajo repartido cada corrida cierra una sola, así que mirando
+// sólo la corrida el checkpoint y la revisión del hito nombraban la última (caso 755). Lo que no se pudo leer se dice.
+const milestoneEarlier = []
+let milestoneUnread = ''
+async function readMilestoneClosed() {
+  const read = await clerk(`Corré "node tools/ops.js evidence ${P} --hito ${shellArg(currentMilestone)} --json`
+    + `${runnerFlag()}" desde ${ROOT} y copiá sus tasks tal cual: de cada una el slug y sus commits, cada uno con `
+    + 'sha y repo, aunque repo venga vacío. ran=true si salió con código 0 y devolvió JSON; si no, ran=false y en '
+    + 'why lo que devolvió.',
+  { schema: MILESTONE_CLOSED, label: 'milestone-closed' })
+  if (!read || !read.ran) {
+    milestoneUnread = `No se pudo leer lo cerrado del hito en corridas anteriores (${read ? read.why || 'sin motivo'
+      : 'sin respuesta'}).`
+    return
+  }
+  for (const one of (read.tasks || []).filter((closed) => closed.slug && !completed.includes(closed.slug))) {
+    milestoneEarlier.push(one.slug)
+    const found = (one.commits || []).filter((commit) => commit.sha && commit.repo)
+    for (const repo of [...new Set(found.map((commit) => commit.repo))]) {
+      commitsOf.push({ id: one.slug, repo, shas: found.filter((commit) => commit.repo === repo).map((c) => c.sha) })
+    }
+    // Un commit que no aparece en ningún repositorio se nombra, aunque la tarea tenga otros que sí.
+    const lost = (one.commits || []).filter((commit) => commit.sha && !commit.repo).map((commit) => commit.sha)
+    if (!found.length) unlisted.push(one.slug)
+    else if (lost.length) unlisted.push(`${one.slug} (${lost.join(', ')})`)
+  }
+}
 const MILESTONE_REVIEW = {
   type: 'object', additionalProperties: false, required: ['findings', 'rules'],
   properties: {
@@ -3156,8 +3258,9 @@ const KINDS = [
 const kindOf = (file) => (KINDS.find(([, pattern]) => pattern.test(file)) || ['productivo'])[0]
 
 async function reviewMilestone() {
-  const covered = `Cubre las tareas cerradas en esta corrida (${completed.join(', ')}); una del mismo hito ` +
-    'cerrada en una corrida anterior no entra.' +
+  const covered = `Cubre las tareas cerradas en esta corrida (${completed.join(', ')})` +
+    (milestoneEarlier.length ? ` y las que done/ registra en el hito (${milestoneEarlier.join(', ')}).` : '.') +
+    (milestoneUnread ? ` ${milestoneUnread}` : '') +
     (unlisted.length ? ` Sin commit que revisar: ${unlisted.join(', ')}.` : '')
   if (!commitsOf.length) {
     return `${covered} No se revisó: ${contract.commitPerTask ? 'ninguna tarea dejó su commit.'
@@ -3166,7 +3269,8 @@ async function reviewMilestone() {
   const repos = [...new Set(commitsOf.map((one) => one.repo))]
   const lists = await parallel(repos.map((repo) => () => clerk(
     `Corré exactamente "git -C ${repo} show --name-only --format= ` +
-    `${commitsOf.filter((one) => one.repo === repo).flatMap((one) => one.shas).join(' ')}" y devolvé en files cada ` +
+    `${[...new Set(commitsOf.filter((one) => one.repo === repo).flatMap((one) => one.shas))].join(' ')}" y devolvé ` +
+    'en files cada ' +
     'ruta que imprime, una vez cada una, con ran=true. Si el comando falla, ran=false y en why lo que devolvió.',
     { schema: MILESTONE_FILES, label: `milestone-files:${repo}` },
   )))
@@ -3189,7 +3293,8 @@ async function reviewMilestone() {
   })
   const kinds = Object.keys(parts)
   const answers = await parallel(kinds.map((kind) => () => run(
-    `Revisá los commits del hito ${currentMilestone}: lo que las ${commitsOf.length} tarea(s) del hito ` +
+    `Revisá los commits del hito ${currentMilestone}: lo que las ${new Set(commitsOf.map((one) => one.id)).size} ` +
+    'tarea(s) del hito ' +
     `${currentMilestone} escribieron juntas. Cada una ya se revisó sola; lo que buscás es lo que una rompe de otra, ` +
     'lo que dos duplican y la regla que el conjunto cruza. Tu parte es el código ' +
     `${kind}: ${Object.entries(parts[kind]).map(([repo, files]) => `en ${repo}, ${files.join(', ')}, con los ` +
@@ -3244,6 +3349,7 @@ let checkpointNote = ''
 // El hito de una revisión de otra máquina es de otra persona: su checkpoint no es de esta instancia (caso 605).
 if (completed.length && contract.humanCheckpoint && !cut && !crossed) {
   let rangeReview = ''
+  await readMilestoneClosed()
   if (contract.milestoneReview) {
     phase('Milestone review')
     rangeReview = await reviewMilestone()
@@ -3259,7 +3365,9 @@ if (completed.length && contract.humanCheckpoint && !cut && !crossed) {
       + PLANNING_BRANCH()
     : '')
   await scribe(
-    `Creá ${file} con el hito terminado, las tareas ${completed.join(', ')}, la evidencia, las acciones ` +
+    `Creá ${file} con el hito terminado, las tareas ${[...milestoneEarlier, ...completed].join(', ')}, la ` +
+    `evidencia —la de ${milestoneEarlier.length ? `${milestoneEarlier.join(', ')} está en su entrada de done/` +
+      `, y la de ` : ''}${completed.join(', ')} es la de esta corrida—, las acciones ` +
     `humanas pendientes y las instrucciones exactas para continuar. Arrancá el archivo con un frontmatter de ` +
     `tres campos, uno por renglón y en este orden: ${front}. Decí que se destraba cambiando status a ` +
     `"resuelta" —no borrando el archivo, que es lo que deja leer después qué se revisó—. Nunca hagas push ni ` +

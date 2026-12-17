@@ -14,8 +14,9 @@ const { spawnSync } = require('node:child_process')
 const SKIP = new Set(['node_modules', '.git', '.cauce-eval', 'coverage'])
 // Un informe de investigación cita sus fuentes, casi siempre en inglés: contado como prosa, cada término que cita
 // pasaba a español y ponía en rojo código que no cambió, como `decodeURIComponent` por un informe que citaba esa
-// palabra. Un registro de evaluación es lo mismo: guarda lo que respondió un cargo, con lo que haya citado.
-const EVIDENCE = /(?:^|\/)(?:learning\/reports|evaluations\/results)\//
+// palabra. Un registro de evaluación es lo mismo: guarda lo que respondió un cargo, con lo que haya citado. Y un
+// `node_modules/` de un fixture trae la documentación de la dependencia, tal como la publicó (caso 724).
+const EVIDENCE = /(?:^|\/)(?:learning\/reports|evaluations\/results|node_modules)\//
 const normalize = (word) => word.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 function walk(dir, out = []) {

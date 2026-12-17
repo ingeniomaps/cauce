@@ -328,6 +328,24 @@
           "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
         }
       }
+    },
+    "work": {
+      "type": "object",
+      "description": "Con qué lanza `ops work` un runner en esta instancia: `launch` es el programa y sus argumentos. `ops work` le agrega el pedido al final y lee de su salida el JSON con `usage`. Sin esta clave `ops work` no lanza.",
+      "required": [
+        "launch"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "launch": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     }
   },
   "additionalProperties": false

@@ -8,6 +8,7 @@ acceptance
 accepts
 accessibility
 accidental
+account
 accounting
 accounts
 achieved
@@ -475,6 +476,7 @@ duplicated
 duplicates
 durable
 duty
+dynamic
 each
 earlier
 early
@@ -571,6 +573,7 @@ false
 family
 fast
 feat
+fed
 feed
 feeds
 fence
@@ -1466,6 +1469,7 @@ sqlc
 src
 ssh
 stack
+staffing
 stage
 staged
 staging

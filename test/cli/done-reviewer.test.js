@@ -12,6 +12,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 
 const TEAM = { people: { ana: { ids: ['ana@example.com'], teams: ['pagos'] },
   beto: { ids: ['beto@example.com'], teams: ['pagos'] }, carla: { ids: ['carla@example.com'], teams: ['pagos'] } } }
@@ -30,9 +31,9 @@ const subject = (at) => git(at.remote, 'log', '-1', '--format=%s', 'tasks').stdo
 
 // Ana reserva `dividir` de su hito personal y `cobrar` del de equipo, que reclama; `review` las pasa a Review salvo
 // que se pida que no. Beto trae todo a m2.
-function bench(label, { mode = 'sidecar', review = ['dividir', 'cobrar'] } = {}) {
+function bench(label, { mode = 'sidecar', review = ['dividir', 'cobrar'], heading = 'propio' } = {}) {
   const at = machines(label, mode, { people: TEAM })
-  write(at.a, 'people/ana/backlog/propio.md', milestoneText('propio', ['dividir', 'restar']))
+  write(at.a, 'people/ana/backlog/propio.md', milestoneText(heading, ['dividir', 'restar']))
   write(at.a, 'people/beto/backlog/suyo.md', milestoneText('suyo', ['facturar']))
   write(at.a, 'teams/pagos/backlog/ana.cobros.md', milestoneText('ana.cobros', ['cobrar'], 'ana'))
   write(at.a, 'teams/pagos/backlog/ana.libre.md', milestoneText('ana.libre', ['suelta'], 'ana'))
@@ -130,6 +131,14 @@ test('beto cierra la tarea de ana: la entrada dice owner: ana y reviewer: beto',
   assert.match(fs.readFileSync(wip, 'utf8'), /^status: IDLE$/m)
   assert.match(entry(at, 'dividir'), /^ {2}owner: ana$/m)
   assert.match(entry(at, 'dividir'), /^ {2}reviewer: beto$/m)
+})
+
+// Caso 755: el hito de la entrada es el del encabezado, el que `context` da y la revisión del hito busca, aunque el
+// archivo se llame distinto.
+test('la entrada que escribe quien revisa lleva el hito de su encabezado, no el nombre del archivo', () => {
+  const at = bench('755-hito', { heading: 'encabezado' })
+  assert.equal(close(at, 'dividir').status, 0)
+  assert.match(entry(at, 'dividir'), /^ {2}hito: encabezado$/m)
 })
 
 test('en un hito compartido, owner es quien lo reclamó', () => {
@@ -343,4 +352,24 @@ test('sin la clave tasks, --reviewer y ops review se niegan con exit 2, y ops do
   const closed = as(REVIEWER, at.one, ['done', p1, 'dividir', '--fields', fields])
   assert.equal(closed.status, 0, said(closed))
   assert.doesNotMatch(fs.readFileSync(path.join(p1, 'done', 'dividir.md'), 'utf8'), /owner:|reviewer:/)
+})
+
+// Caso 758: quien revisa y pierde la carrera recibe `null` de `writeEntry` —la escritura la prueba
+// `done-command.test.js`, con dos cierres a la vez—, y sale sin publicar. En otro proceso, como la de «escrita en el
+// medio» de ese archivo.
+test('el cierre de quien revisa que pierde la carrera sale sin tocar nada', () => {
+  const at = bench('758-revisor-pierde')
+  const engine = path.resolve(__dirname, '..', '..', 'engine', 'cli')
+  const script = `const { closeReviewed } = require(${JSON.stringify(path.join(engine, 'done-review'))})
+const cli = { value: (flag) => (flag === '--fields' ? ${JSON.stringify(at.fields)} : undefined),
+  has: (flag) => flag === '--reviewer' }
+closeReviewed(${JSON.stringify(at.p2)}, 'dividir', cli, { writeEntry: () => null, laneOf: () => 'lite' })`
+  const before = git(at.remote, 'rev-parse', 'tasks').stdout
+  const lost = spawnSync(process.execPath, ['-e', script], { cwd: at.two, encoding: 'utf8',
+    env: { ...process.env, ...WHO, ...REVIEWER } })
+  assert.equal(lost.status, 0, said(lost))
+  assert.doesNotMatch(lost.stdout, /✓/, 'no anunció nada como hecho')
+  assert.match(lost.stdout, /dividir ya tiene su entrada .* pasalo a status: IDLE a mano/, 'dice qué hacer con su WIP')
+  assert.doesNotMatch(lost.stdout, /volvé a correr ops done/, 'no manda a un comando que se niega')
+  assert.equal(git(at.remote, 'rev-parse', 'tasks').stdout, before, 'no publicó')
 })

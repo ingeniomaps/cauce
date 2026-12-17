@@ -12,9 +12,9 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { env } = require('./tasks')
 const D = require('./tasks-disk')
+const { isObject } = require('../core/values')
 
 const FILE = 'cauce-sync.kept'
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 const git = (treeDir, args, input) => spawnSync('git', ['-C', treeDir, ...args],
   { encoding: 'utf8', input, env: env() })
 

@@ -3,13 +3,16 @@
 // `ops done` de punta a punta sobre una copia del molde (caso 537): valida antes de escribir y deja la cola, la
 // épica, el WIP y el reclamo como pide Done.
 
-const { tempRoot, run, writeWip, opsConfig, discard } = require('../support/environment')
+const { tempRoot, run, runAsync, writeWip, opsConfig, discard } = require('../support/environment')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const P = require('../../engine/planning/parser')
 const CL = require('../../engine/planning/claims')
+const { spawnSync } = require('node:child_process')
+const ST = require('../../engine/planning/state')
+const { dequeue } = require('../../engine/cli/done')
 
 const TEMPLATE_PLANNING = path.resolve(__dirname, '..', '..', 'template', 'planning')
 const TASK = '- [ ] **sumar** [lite] — Exportar sum. _Aceptación: sum(2, 3) da 5._ (epic: 001) (service: api)\n'
@@ -96,6 +99,11 @@ test('ops done cierra en una llamada: entrada con su slug, cola, épica, WIP y r
   assert.equal(again.status, 0, again.stderr)
   assert.match(again.stdout, /ya tiene su entrada en done\/; no se reescribe/)
   assert.equal(fs.readFileSync(path.join(dir, 'done', 'sumar.md'), 'utf8'), before)
+
+  // Lo que promete el mensaje del cierre que pierde la carrera (caso 758): volver a correrlo deja el WIP en IDLE.
+  writeWip(dir, '---\ntask: sumar\nphase: Done\nlane: lite\n---\n\n## Plan aprobado\n1. [x] paso\n')
+  assert.equal(run(['done', dir, 'sumar', '--fields', fields]).status, 0)
+  assert.equal(P.readWip(dir, process.env.CAUCE_RUNNER), null, 'el WIP que seguía en la tarea queda en IDLE')
 })
 
 test('un campo mal escrito o faltante sale con 1 y el disco queda como estaba', () => {
@@ -147,6 +155,7 @@ test('lo que no se puede cerrar desde acá se dice, y no escribe nada', () => {
   assert.equal(collision.status, 1)
   assert.match(collision.stderr, /existe y no cierra sumar/)
   assert.equal(fs.readFileSync(foreign, 'utf8'), '- [x] **otra-cosa** — X\n  acept: a\n')
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'done')).filter((one) => one.endsWith('.tmp')), [], 'sin temporal')
   fs.rmSync(foreign)
 
   // El WIP de otra sesión que apunta a la misma tarea no se toca; se avisa.
@@ -265,4 +274,72 @@ test('el WIP propio le gana al de otra sesión, y un sin clasificar no le gana a
   writeWip(other.dir, '---\ntask: sumar\nphase: Build\nlane: sin clasificar\n---\n\n## Plan aprobado\n1. [x] paso\n')
   assert.equal(run(['done', other.dir, 'sumar', '--fields', other.fields]).status, 0)
   assert.equal(P.readDone(other.dir).entries.find((one) => one.slug === 'sumar').lane, 'lite', 'el de la cola')
+})
+
+// Caso 758: el cierre que pierde la carrera encuentra la entrada de su tarea, escrita por el otro después de leer el
+// estado. Corre en otro proceso porque un rechazo termina el proceso.
+test('la entrada de la misma tarea escrita en el medio no se pisa ni se lee como ajena', () => {
+  const { dir, fields } = instance('cauce-done-carrera-')
+  const target = path.join(dir, 'done', 'sumar.md')
+  const theirs = '- [x] **sumar** — Exportar sum\n  acept: sum(2, 3) da 5.\n  done: lo escribió el otro cierre\n'
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.writeFileSync(target, theirs)
+  const engine = path.resolve(__dirname, '..', '..', 'engine')
+  const script = `const ST = require(${JSON.stringify(path.join(engine, 'planning', 'state'))})
+const { writeEntry } = require(${JSON.stringify(path.join(engine, 'cli', 'done'))})
+const tasks = ST.snapshot(${JSON.stringify(dir)}).milestones.flatMap((one) => one.tasks)
+const task = tasks.find((one) => one.slug === 'sumar')
+const cli = { value: (flag) => (flag === '--fields' ? ${JSON.stringify(fields)} : undefined) }
+const home = ${JSON.stringify(dir)}
+process.stdout.write(String(writeEntry(home, task, { cli, home, lane: 'lite', extra: {} })))`
+  const raced = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env: process.env })
+  assert.doesNotMatch(raced.stderr, /existe y no cierra/)
+  assert.equal(raced.status, 0, raced.stderr)
+  assert.equal(raced.stdout, 'null', 'no escribió: la entrada es del otro cierre')
+  assert.equal(fs.readFileSync(target, 'utf8'), theirs)
+})
+
+// Dos cierres de verdad a la vez sobre la misma tarea, diez veces: la carrera no se da siempre, y en la que se da,
+// el que pierde no toca la cola, el WIP ni el reclamo.
+test('dos ops done a la vez: uno escribe y el otro no toca nada ni lee la entrada como ajena', async () => {
+  let lost = 0
+  for (let round = 0; round < 10; round += 1) {
+    const { dir, fields } = instance(`cauce-done-a-la-vez-${round}-`)
+    const both = await Promise.all([1, 2].map(() => runAsync(['done', dir, 'sumar', '--fields', fields])))
+    for (const one of both) {
+      assert.equal(one.status, 0, one.stderr)
+      assert.doesNotMatch(one.stderr, /existe y no cierra/)
+    }
+    assert.equal(both.filter((one) => /✓ done\/sumar\.md/.test(one.stdout)).length, 1, 'escribió uno solo')
+    const loser = both.find((one) => /la escribió otro cierre que corrió a la vez/.test(one.stdout))
+    if (loser) {
+      lost += 1
+      assert.doesNotMatch(loser.stdout, /✓/, 'el que pierde no toca lo demás')
+      assert.match(loser.stdout, /Si no fue desde esta sesión, volvé a correr ops done/)
+    }
+  }
+  assert.ok(lost > 0, 'en diez vueltas la carrera no se dio nunca: la prueba no midió nada')
+})
+
+// Caso 758: el segundo cierre que entra porque ya ve la entrada compite con el ganador por la cola, y el ganador pudo
+// haber borrado el hito que quedó sin tareas.
+test('sacar la tarea de la cola tolera que otro cierre ya haya borrado su hito', () => {
+  const { dir } = instance('cauce-done-cola-borrada-', { queueIn: 'h' })
+  const task = ST.snapshot(dir).milestones.flatMap((one) => one.tasks).find((one) => one.slug === 'sumar')
+  fs.rmSync(path.join(dir, 'backlog', 'h.md'))
+  assert.deepEqual(dequeue(dir, task, 'sumar'), [])
+  assert.ok(!fs.existsSync(path.join(dir, 'backlog', 'h.md')), 'no lo vuelve a crear')
+})
+
+test('borrar el hito vacío tolera que otro cierre lo haya borrado después de leerlo', (t) => {
+  const { dir } = instance('cauce-done-hito-borrado-', { queueIn: 'h' })
+  const task = ST.snapshot(dir).milestones.flatMap((one) => one.tasks).find((one) => one.slug === 'sumar')
+  const BK = require('../../engine/planning/backlog')
+  const read = BK.readBacklog
+  // Doble: el otro cierre borra el hito entre la lectura y el borrado, que dos procesos no dejan intercalar a mano.
+  t.mock.method(BK, 'readBacklog', (root) => {
+    fs.rmSync(path.join(dir, 'backlog', 'h.md'), { force: true })
+    return read(root)
+  })
+  assert.deepEqual(dequeue(dir, task, 'sumar'), [])
 })

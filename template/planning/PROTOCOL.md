@@ -198,7 +198,8 @@ paró y lo primero que dice quién la destraba:
   tarea que no se puede revisar: `adapter-stale` · `agent-unavailable` · `contract-unavailable` · `context-unavailable` ·
   `root-unreadable` · `role-unknown` · `task-unknown`
 - **Cola** — hay trabajo y no se pudo tomar: `queue-unavailable` · `claim-stuck` · `manual-held` ·
-  `manual-critical` · `worktree-failed` · `review-not-ready`
+  `manual-critical` · `worktree-failed` · `review-not-ready` · `limit-reached` (la reserva de la corrida no cabe en el
+  tope de su cuenta: `ops work` no lanza)
 - **Persona** — lo que sigue lo decide o lo aprueba alguien, o lo revisa otra sesión: `awaiting-review` ·
   `blocked-on-human` · `governance-approval-needed` · `plan-needs-approval` · `commit-needs-approval` ·
   `review-pending` · `planning-uncommitted`

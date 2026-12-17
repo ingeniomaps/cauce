@@ -190,3 +190,51 @@ test('una huella anotada sin CRLF reconoce la misma entrega con CRLF', () => {
   assert.doesNotMatch(upgraded.stdout, /conservado planning\/QA\.md/)
   assert.equal(fs.readFileSync(path.join(target, QA), 'utf8'), SHIPPED)
 })
+
+// Caso 725: el `backlog/README.md` de 0.108.0 explicaba las líneas de trabajo de antes de 0.111.0, y la instancia que
+// lo tenía lo seguía leyendo después de actualizar. El fixture sale de `git show v0.108.0:template/planning/backlog/
+// README.md`, el 2026-12-15, por la misma razón que el de QA.md.
+test('upgrade renueva el backlog/README.md que una versión anterior entregó y nadie editó', () => {
+  const BACKLOG = 'planning/backlog/README.md'
+  const old = fs.readFileSync(path.join(__dirname, '..', 'support', 'fixtures', 'backlog-readme-0.108.0.md'), 'utf8')
+  const target = instance('cauce-renew-backlog-')
+  fs.writeFileSync(path.join(target, BACKLOG), old)
+  const file = path.join(target, '.cauce', 'manifest.json')
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'))
+  delete manifest.files[BACKLOG]
+  fs.writeFileSync(file, JSON.stringify(manifest))
+
+  const upgraded = run(['upgrade', target])
+  assert.equal(upgraded.status, 0, upgraded.stderr)
+  const shipped = fs.readFileSync(path.join(REPO, 'template', BACKLOG), 'utf8')
+  assert.equal(fs.readFileSync(path.join(target, BACKLOG), 'utf8'), shipped, 'llega el de esta versión')
+  assert.match(upgraded.stdout, /↻ planning\/backlog\/README\.md/)
+  assert.doesNotMatch(fs.readFileSync(path.join(target, BACKLOG), 'utf8'), /el que\n?\s*arma `ops line`/,
+    'y ya no describe las líneas de antes de 0.111.0')
+})
+
+// Lo que `upgrade` crea si falta y no se renueva, cada uno con su razón: un archivo nuevo de esa clase falla acá hasta
+// que se decida de qué lado queda (R27, caso 725).
+const KEPT = {
+  'organization/workspace.md': 'lo completa el proyecto: el Mapa real y lo que no se toca',
+  'planning/RECURRING.md': 'lo completa el proyecto, y su marcador lleva la fecha: no hay una forma publicada fija',
+  '.gitattributes': 'el proyecto le suma líneas: renovarlo le daría un aviso en cada upgrade sin que nada esté mal',
+  'planning/LESSONS.md': 'el cierre de autobuild le escribe el Registro: renovarlo avisaría en cada upgrade',
+}
+
+test('cada archivo que upgrade crea si falta se renueva o declara por qué no', () => {
+  const unclassified = O.addedPaths().filter((one) => !(one in O.RENEWABLE) && !(one in KEPT))
+  assert.deepEqual(unclassified, [], 'sumalo a RENEWABLE o a KEPT, con su razón')
+  const stale = Object.keys(KEPT).filter((one) => !O.addedPaths().includes(one))
+  assert.deepEqual(stale, [], 'KEPT nombra algo que upgrade ya no crea')
+  assert.deepEqual(Object.keys(KEPT).filter((one) => one in O.RENEWABLE), [], 'un archivo no va en los dos lados')
+})
+
+test('las lecciones que escribió el cierre de autobuild no hacen avisar a upgrade', () => {
+  const target = instance('cauce-renew-lessons-')
+  fs.appendFileSync(path.join(target, 'planning/LESSONS.md'), '| R5 | propuesta | a, b | 2026-12-15 |\n')
+  const upgraded = run(['upgrade', target])
+  assert.equal(upgraded.status, 0, upgraded.stderr)
+  assert.doesNotMatch(upgraded.stdout, /LESSONS\.md/, 'ni conservado ni sin recibir lo nuevo')
+  assert.match(fs.readFileSync(path.join(target, 'planning/LESSONS.md'), 'utf8'), /\| R5 \| propuesta/)
+})

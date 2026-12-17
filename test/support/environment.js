@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
+const { spawn, spawnSync } = require('node:child_process')
 
 // Los guards resuelven su raíz ops mirando el entorno antes que la entrada: `OPS_ROOT`, que exporta
 // `run-hook.sh` para que un guard encuentre su motor desde cualquier carpeta, y `CLAUDE_PROJECT_DIR`,
@@ -136,6 +136,21 @@ function run(args, cwd = path.dirname(CLI), extra = {}) {
   const env = { ...process.env, ...extra }
   delete env.NODE_TEST_CONTEXT
   return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8', env })
+}
+
+// `run` sin esperar, para lanzar dos comandos a la vez (caso 758).
+function runAsync(args, cwd = path.dirname(CLI), extra = {}) {
+  const env = { ...process.env, ...extra }
+  delete env.NODE_TEST_CONTEXT
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [CLI, ...args], { cwd, env })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk })
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk })
+    child.on('error', (error) => resolve({ status: null, stdout, stderr: `${stderr}${error.message}` }))
+    child.on('close', (status) => resolve({ status, stdout, stderr }))
+  })
 }
 
 // El plan de un runner vive en `wip/<runner>.md`, así que una prueba tiene que fijar su runner y escribir
@@ -298,7 +313,7 @@ module.exports = {
   TEST_RUNNER, mountTaskTree,
   wipPath,
   writeWip,
-  MIN_ROLES, opsConfig, filesBelow, tempRoot, outsideTempRoot, undeletable, discard, CLI, run,
+  MIN_ROLES, opsConfig, filesBelow, tempRoot, outsideTempRoot, undeletable, discard, CLI, run, runAsync,
   linkEngine, linkEngineAbove, installedProject, inRepo, sourceFiles, QUIET_GIT,
   workflow, workflowStep, workflowCommand,
 }

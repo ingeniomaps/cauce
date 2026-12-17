@@ -10,8 +10,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { textOf, TOO_LARGE } = require('./readable')
 const O = require('./ownership')
-
-const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' })
+const { gitIn: git } = require('./git')
 
 // Los repositorios cuyo árbol contiene el servicio, resuelto como lo resuelve `check` para juzgar si
 // existe. Devuelve la raíz git de cada uno, que no siempre es la raíz declarada: `workspaceRoots` puede
@@ -446,6 +445,12 @@ function commitStatus(opsRoot, items) {
 const BIG = { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }
 const SCANNED = 500
 const hidden = (file) => file.split('/').some((part) => part === 'node_modules' || part.startsWith('.'))
+// El repositorio donde está cada commit, o '' si no aparece en ninguno de los que puede nombrar.
+function commitRepos(opsRoot, items) {
+  const where = commitPlaces(opsRoot, items)
+  return items.map((item, index) => where[index].find((one) => isCommit(one, `${item.sha}^{commit}`)) || '')
+}
+
 function commitSources(opsRoot, items, skip = [], stats = {}) {
   const where = commitPlaces(opsRoot, items)
   stats.skipped = stats.skipped || { binary: 0, large: 0 }
@@ -485,5 +490,5 @@ module.exports = {
   declaredRoots,
   serviceDirs, reposFor, repoOf, lastCommit, taskActivity, coverageWarnings, unrecordedHumanActions, commitFiles,
   commitStatus,
-  nestedRootWarnings, commitSources,
+  nestedRootWarnings, commitSources, commitRepos,
 }

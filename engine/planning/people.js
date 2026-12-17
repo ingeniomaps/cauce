@@ -10,6 +10,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const { isObject, list: listOf } = require('../core/values')
 
 const FILE = path.join('organization', 'people.json')
 // En minúsculas y sin puntos: el punto separa a la persona del nombre en `teams/<t>/backlog/<persona>.<hito>.md`.
@@ -28,8 +29,6 @@ function read(instance) {
   }
 }
 
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-const listOf = (value) => (Array.isArray(value) ? value : [])
 
 // Lo que impide usar el registro. Cada error nombra el campo, porque quien lo corrige edita el JSON a mano.
 function errors(registry) {

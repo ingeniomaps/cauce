@@ -20,7 +20,7 @@ const { MKTEMP } = require('./mktemp')
 const { heredocRuns, UNESCAPED, withoutContinuations } = require('./quoting')
 const { cdTarget, QUOTED_CD, REDIRECTIONS, writesWithBase } = require('./shell-writes')
 const {
-  SAME_SHELL, LEADING, VALUED, POSITIONAL, MOVES, AWAY, RUNS, hidden, reads, output, options,
+  SAME_SHELL, POSITIONAL, MOVES, AWAY, RUNS, isLeader, hidden, reads, output, options,
 } = require('./shell-wrappers')
 
 // El tramo de apertura de un heredoc —lo que va antes del `<<` en su línea, y lo que sigue— le pasa el cuerpo a un
@@ -325,7 +325,6 @@ function steps(command, cwd, env = {}, depth = 0) {
       // La carpeta de este comando: `env -C`, `sudo -D` y `sudo -i` la cambian sólo para él.
       let here = base
       const set = {}
-      const isLeader = (word) => LEADING.has(word) || VALUED.has(word)
       while (words.length && (/^[A-Za-z_]\w*\+?=/.test(words[0]) || isLeader(words[0])
         || (prefixed && words[0].startsWith('-')) || loose)) {
         const word = words.shift()

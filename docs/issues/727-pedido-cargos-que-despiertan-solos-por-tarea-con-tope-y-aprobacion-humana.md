@@ -1,17 +1,15 @@
 ---
 caso: 727
 titulo: pedido — cargos que despiertan solos por tarea pendiente, con tope de consumo y aprobación humana de lo importante
-estado: abierto
+estado: resuelto
+resuelto-en: 0.127.0
 prioridad: media
 version-detectada: 0.125.1
 ---
 
 # 727 — Pedido: cargos que despiertan solos por tarea pendiente, con tope de consumo y aprobación humana de lo importante
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **media**: no es un defecto, es un pedido. Hoy una instancia que quiere
-que sus cargos trabajen sin que una persona abra cada sesión lo resuelve con un lanzador propio y una sesión que
-coordina a mano. Es un plan de varias fases: partirlo en casos, unirlo con el plan de equipos grandes o descartar
-partes lo decide la sesión de Cauce.
+**🟢 resuelto en 0.127.0** · detectado en 0.125.1 · prioridad **media**: se partió en el plan `docs/plans/autonomous-roles.md` y en un caso por fase, del 742 al 750. Las fases 0 y 1 salen en 0.127.0 y las demás siguen abiertas en sus casos.
 
 ## Resumen
 
@@ -253,3 +251,77 @@ aprueba:
   supone.
 - `budget-low` deprecada (`engine/planning/stops.js:34`, `template/planning/PROTOCOL.md:220`): la fase 1 le daría
   quien la emita, o un nombre nuevo.
+
+## Cierre
+
+**Se partió, y no se construyó entero** (R17): son nueve fases con vidas distintas, y la persona decidió el 2026-12-15
+el alcance de la primera tanda. Tres decisiones, escritas en la sección 2 del plan:
+- el plan y las fases 0 y 1, y el resto espera a que la 1 esté medida;
+- el tope se cuenta con los tokens que devuelve el lanzador, contra un tope diario por cuenta, con reserva;
+- Cauce fija el contrato y la instancia trae su lanzador, y el de referencia va después del piloto.
+
+**En qué se partió**, cada pieza con su unidad:
+
+| Del Fix del 727 | Lo lleva |
+|---|---|
+| Fase 0: modelo y `check` | 742, resuelto en 0.127.0 |
+| Fase 1: registro, contador, reserva y prioridad humana | 743, resuelto en 0.127.0 |
+| Fase 2: `ops work` | 744 |
+| Fase 3: piloto | 745 |
+| Fase 4: lanzador de referencia | 746 |
+| Fase 5: frenos y aprobaciones | 747 |
+| Fase 6: `ops work --watch` | 748 |
+| Fase 7: `ops board` | 749 |
+| Fase 8: otros departamentos | 750 |
+| Fase 9: con disparador | El plan, §7, con su tabla de disparadores; sin caso hasta que uno ocurra |
+
+**Lo que cambió respecto del Fix, y por qué:**
+- Las funciones van en `organization/functions/` y no en `automatization/`: `organization/` es del proyecto y
+  `upgrade` no la toca.
+- La máquina no lista sus funciones; cada función nombra su máquina. Así el hecho vive en un solo lugar, y «una
+  función en dos máquinas» no se puede escribir: `check` rechaza una lista.
+- El contrato no recibe la máquina ni la cuenta: Cauce las deduce de la declaración y del id de la máquina.
+- La salida de la fase 0 pedía que pasara `check` la declaración de una instancia real. Las instancias de otros
+  proyectos no se tocan desde esta sesión, así que el 742 la probó con una de ejemplo, y la real va con el piloto
+  (745).
+- «`check` rechaza un nivel con una acción humana» no tiene sentido mientras un nivel sea un número sin herramientas:
+  ninguno puede llevarla. Va al 747, con los frenos.
+
+**Lo que el 742 y el 743 no construyeron** va en la sección «Lo que trae del 727» de cada caso:
+- 744: `wakeOn`, los eventos `returned`, `blocked` y `guard-stopped`, `RECURRING.md` y el equipo sin quien lo lidere;
+- 745: horas humanas por tarea y la declaración real;
+- 746: `tools`, `turnsPerRun`, ajustar los niveles, `launcher.js` y los adaptadores de runner;
+- 747: `approvals.md`, el nivel con acción humana y la base de guards que ya existe;
+- 749: el organigrama;
+- 748: la toma pasado un plazo y el candado de `ops runs`;
+- 750: el departamento en `people.json`.
+
+**Los Tradeoffs** quedaron en el plan, §8: la cuota compartida (medirla es del 745), el contrato como API pública
+(declarado en `docs/public-api.md`), la superposición con equipos grandes (el plan se apoya en él y se ajusta si cambia), las
+máquinas versionadas (el id ya es público por el reclamo) y los guards nuevos (747).
+
+**Sin probar:** todo lo que viene después de la fase 1, que vive en sus casos.
+
+### Lista de cierre
+
+1. hecho: la línea de base de lo construido está en el 742 y el 743. La de este caso es su propio «Qué hay hoy».
+2. hecho: en la rama `fix/cases-740-to-727`.
+3. hecho: en el 742 y el 743, rojo antes y verde después.
+4. hecho: en el 742 y el 743, una mutación declarada cada uno, en rojo.
+5. no aplica: no quita nada.
+6. hecho: en el 742 y el 743, un banco instalado.
+7. hecho: en el 743, corridas reales de `claude -p`.
+8. hecho: en el 743, la prueba real repetida después del último cambio.
+9. hecho: en el 742 y el 743, dos de cada uno.
+10. hecho: cada pieza del Fix tiene su unidad, en la tabla de arriba y en «Lo que trae del 727».
+11. hecho: revisión independiente del código del 742 y el 743, y un subagente de contraste sobre los tres cierres. El
+    contraste encontró siete cosas que corregir y todas se corrigieron: la forma de `finish` en el CHANGELOG, la cuenta
+    de pruebas del 743, este Tradeoff, la declaración real, los adaptadores de runner, las horas humanas y la cola de la
+    fase 2. También entraron sus opinables: la prueba del día, `--usage` opcional en la ayuda y en `docs/public-api.md`,
+    la tabla de lo que hacen solos y los detalles del 747 y el 749.
+12. hecho: en el 742 y el 743.
+13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` con todo stageado, exit 0.
+14. hecho: recorre el Fix entero, el modelo, las fases 0 a 9, la forma propuesta y los cinco Tradeoffs, con dónde
+    quedó cada uno.
+15. hecho: nombra lo corrido y lleva su línea `**Sin probar:**`.
+16. hecho: `resuelto` con `resuelto-en: 0.127.0`; la entrada del CHANGELOG es la del 742 y el 743.

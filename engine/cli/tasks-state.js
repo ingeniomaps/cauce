@@ -19,6 +19,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const HA = require('../planning/human-actions')
 const { env } = require('./tasks')
+const { dayOf } = require('../core/time')
 
 const PENDING = 'cauce-sync.pending'
 const LAST = 'cauce-sync.last'
@@ -58,10 +59,6 @@ function read(treeDir) {
 
 const write = (state) => save(state.file, { pending: state.pending, closedOn: state.closedOn, waiting: state.waiting,
   published: state.published })
-
-// El día local de `date`: el cierre es a la hora local de cada máquina (plan, sección 8).
-const dayOf = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-  .map((part) => String(part).padStart(2, '0')).join('-')
 
 const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/
 // Una hora que no es HH:MM no cierra nunca: vale la de siempre, y `sync` lo dice (`badClosing`).

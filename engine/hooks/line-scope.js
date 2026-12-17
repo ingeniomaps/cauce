@@ -20,7 +20,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const LT = require('../core/line-trees')
-const { landing } = require('../core/files')
+const { landed: real, under: inside } = require('../core/files')
 const { opsRoot, rawCommandOf, cwdOf } = require('./input')
 const { steps, home } = require('./shell-changes')
 const { GIT_VALUED } = require('./git-globals')
@@ -111,8 +111,6 @@ function lineOf(input, root) {
   return saved && saved.root === root ? saved.line : ''
 }
 
-const inside = (base, file) => file === base || file.startsWith(`${base}${path.sep}`)
-const real = (file) => landing(path.sep, file)
 
 // Lo que la llamada sabe de la línea, una vez por llamada: los guards preguntan por cada destino, y la raíz, la
 // configuración y el registro no cambian entre uno y otro.

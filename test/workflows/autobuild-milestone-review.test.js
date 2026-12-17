@@ -44,7 +44,7 @@ test('al cerrar el hito, sus commits se revisan juntos por tipo de archivo y lo 
     && one.prompt.includes('package-lock.json')), 'lo generado no va a ningún revisor')
   const gate = gateOf(prompts)
   assert.match(gate, /## Revisión del hito/)
-  assert.match(gate, /Cubre las tareas cerradas en esta corrida \(T-1\); una del mismo hito cerrada en una corrida/)
+  assert.match(gate, /Cubre las tareas cerradas en esta corrida \(T-1\)\./)
   assert.ok(gate.indexOf(BLOCKING) > 0 && gate.indexOf(BLOCKING) < gate.indexOf(OPTIONAL), 'lo que impide, primero')
   assert.match(gate, /Impide aprobar el hito: .*abc123/)
   assert.match(gate, /Revisado contra: planning\/rules\/system\/process\.md/)
@@ -151,4 +151,33 @@ test('quien commitea y quien encuentra el commit devuelven la raíz del reposito
   const found = theirs.prompts.find((one) => one.key === `${REBUILT}|commit-found`)
   assert.match(found.prompt, /en repo la salida de git rev-parse --show-toplevel en el repositorio donde/)
   assert.match(promptOf(theirs.prompts, FILES), /git -C \/w\/api show --name-only --format= abc123/)
+})
+
+// Caso 755: lo que `readMilestoneClosed` trae de done/ entra en la revisión y en el checkpoint, la tarea sin commit
+// se nombra, y lo que no se pudo leer se dice.
+test('la revisión del hito y su checkpoint suman las tareas que done/ registra en el hito', async () => {
+  const CLOSED = 'Closing|milestone-closed'
+  const earlier = { [CLOSED]: { ran: true, tasks: [
+    { slug: 'T-0', commits: [{ sha: 'old111', repo: REPO }, { sha: 'old222', repo: REPO },
+      { sha: 'lost33', repo: '' }] },
+    { slug: 'T-1', commits: [{ sha: 'abc123', repo: REPO }] },
+    { slug: 'T-9', commits: [{ sha: 'gone99', repo: '' }] },
+    { slug: 'T-5', commits: [{ sha: 'old222', repo: REPO }, { sha: 'web555', repo: '/w/web' }] }] } }
+  const { result, prompts } = await runFlow({ ...contract(), ...earlier, ...listing(['api/alta.go']),
+    'Milestone review|milestone-files:/w/web': { ran: true, files: ['web/panel.js'] },
+    [REVIEWER('productivo')]: reviewed() })
+  ranToEnd(result)
+  assert.match(promptOf(prompts, CLOSED), /node tools\/ops\.js evidence \.\/planning --hito H1 --json/)
+  // Un sha que citan dos tareas se lista una vez, y una tarea con dos repositorios cuenta una.
+  assert.match(promptOf(prompts, FILES), /--format= abc123 old111 old222"/)
+  assert.match(promptOf(prompts, 'Milestone review|milestone-files:/w/web'), /--format= web555"/)
+  assert.match(promptOf(prompts, REVIEWER('productivo')), /lo que las 3 tarea\(s\) del hito H1/)
+  const gate = gateOf(prompts)
+  assert.match(gate, /las tareas T-0, T-9, T-5, T-1, la evidencia —la de T-0, T-9, T-5 está en su entrada de done\//)
+  assert.match(gate, /Cubre las tareas cerradas en esta corrida \(T-1\) y las que done\/ registra en el hito/)
+  assert.match(gate, /registra en el hito \(T-0, T-9, T-5\)/)
+  assert.match(gate, /Sin commit que revisar: T-0 \(lost33\), T-9/)
+  const unread = await runFlow({ ...contract(), [CLOSED]: { ran: false, why: 'exit 2' }, ...listing(['api/alta.go']),
+    [REVIEWER('productivo')]: reviewed() })
+  assert.match(gateOf(unread.prompts), /No se pudo leer lo cerrado del hito en corridas anteriores \(exit 2\)/)
 })

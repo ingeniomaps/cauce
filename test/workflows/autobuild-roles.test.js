@@ -204,3 +204,79 @@ test('un rol que no existe para antes de gastar un agente, en vez de correr ente
   assert.equal(run.result.reason, 'role-unknown')
   assert.deepEqual(run.asked, [])
 })
+
+test('quien revisa cierra el hito sólo si no le queda ninguna tarea abierta (caso 754)', async () => {
+  const gated = { [KEY.contract]: { ...baseScript()[KEY.contract], humanCheckpoint: true } }
+  const gate = (run) => run.written.some((text) => text.includes('planning/checkpoints/H1.md'))
+  const left = (answer, base = gated) =>
+    reviewing({ ...base, 'Pick|milestone-left': answer }, [inPhase('Review'), NO_TASK])
+  // Lo que queda puede no ser la tarea que ofrece la cola: una en espera de una dependencia deja `task` en null.
+  const open = await left({ readOk: true, queued: 1, manual: 0 })
+  ranToEnd(open.result)
+  assert.ok(!gate(open), 'con una tarea abierta del hito, no terminó')
+  const asked = open.prompts.find((one) => one.key === 'Pick|milestone-left').prompt
+  assert.match(asked, /context \S+ .*--hito H1 --json/)
+  // Con un reclamo propio el hito no se aplica y `queued` es de toda la cola: se lee como no leído, y se escribe.
+  assert.match(asked, /milestoneSkipped no viene vacío, o falla por otra cosa, readOk=false/)
+  assert.ok(gate(await left({ readOk: true, queued: 0, manual: 0 })), 'sin nada abierto, terminó')
+  assert.ok(gate(await left({ readOk: true, queued: 2, manual: 2 })), 'las manuales las cierra la sesión')
+  assert.ok(gate(await left({ readOk: false, queued: 2, manual: 0 })), 'sin poder leerlo, se escribe igual')
+  // Sin checkpoint configurado no hay nada que decidir, y no se gasta el agente.
+  const off = await left({ readOk: true, queued: 1, manual: 0 }, {})
+  assert.ok(!off.asked.includes('Pick|milestone-left'), off.asked.join(', '))
+})
+
+// Caso 752: el aviso de `RESUMED_TREE` llega a Verify y QA al retomar una construcción sin pasos pendientes, con rol
+// o sin él, y no a una construcción nueva ni a quien revisa.
+test('al retomar una construcción sin pasos pendientes, Verify y QA juzgan el árbol', async () => {
+  const told = /retomó una construcción sin pasos pendientes: si hay algo sin commitear .* es su trabajo/
+  const prompt = (run, key) => (run.prompts.find((one) => one.key === key) || {}).prompt || ''
+  const resumedBuild = await runFlow({}, { args: '--role build', contexts: [inPhase('Build'), inPhase('Review')] })
+  assert.ok(resumedBuild.phases.includes(REBUILT), resumedBuild.phases.join(', '))
+  assert.match(prompt(resumedBuild, `Verify|verify`), told)
+  const alone = await runFlow({}, { contexts: [inPhase('Build')] })
+  assert.match(prompt(alone, `Verify|verify`), told)
+  assert.match(prompt(alone, `QA|qa`), told)
+  const fresh = await runFlow({}, { args: '--role build', contexts: [base(), inPhase('Review')] })
+  assert.match(prompt(fresh, `Verify|verify`), /Abrí el fuente de los tests/)
+  assert.doesNotMatch(prompt(fresh, `Verify|verify`), told)
+  const review = await reviewing({}, [inPhase('Review'), NO_TASK])
+  assert.match(prompt(review, `Verify|verify`), /Abrí el fuente de los tests/)
+  assert.doesNotMatch(prompt(review, `Verify|verify`), told)
+  const uncommitted = await runFlow({ [KEY.contract]: { ...baseScript()[KEY.contract], commitPerTask: false } },
+    { contexts: [inPhase('Build')] })
+  assert.match(prompt(uncommitted, `Verify|verify`), /Abrí el fuente de los tests/)
+  assert.doesNotMatch(prompt(uncommitted, `Verify|verify`), told)
+})
+
+// Caso 753: sin nada que commitear, quien construye entrega los commits de la tarea que la devolución no vio, y sin
+// ninguno para diciendo qué hacer. La devolución anota sobre qué commits devolvió, que es contra lo que se compara.
+test('sin nada que commitear, quien construye entrega lo que la devolución no vio, o dice qué falta', async () => {
+  const empty = { [KEY.commit]: { committed: false, reason: 'el árbol está limpio' } }
+  const fixed = await runFlow({ ...empty, 'Commit|committed': { committed: true, clean: true, hash: 'abc123; fed987',
+    branch: 'task/T-1', repo: '/r/api' } }, { args: '--role build', contexts: [inPhase('Build'), inPhase('Review')] })
+  assert.equal(fixed.result.reason, 'review-pending', JSON.stringify(fixed.result).slice(0, 200))
+  assert.match(fixed.result.detail, /abc123; fed987/)
+  const asked = fixed.prompts.find((one) => one.key === 'Commit|committed').prompt
+  assert.match(asked, /log --reverse -F --grep='Task: T-1'/)
+  assert.match(asked, /"Devuelta sobre: …", sacá de esos hashes los que nombra la última, comparando por prefijo/)
+  const bare = await runFlow(empty, { args: '--role build', contexts: [inPhase('Build'), inPhase('Review')] })
+  assert.equal(bare.result.reason, 'commit-failed')
+  assert.match(bare.result.detail, /el árbol está limpio\. Tampoco hay un commit de T-1 con el pie "Task: T-1" que/)
+  // Con algo sin commitear lo que falló es el commit: no se entrega lo anterior ni se aconseja el pie.
+  const dirty = await runFlow({ [KEY.commit]: { committed: false, reason: 'el hook frenó el commit' },
+    'Commit|committed': { committed: true, clean: false, hash: 'abc123', reason: ' M api/alta.go' } },
+  { args: '--role build', contexts: [inPhase('Build'), inPhase('Review')] })
+  assert.equal(dirty.result.reason, 'commit-failed')
+  assert.equal(dirty.result.detail, 'el hook frenó el commit. No se buscó lo ya commiteado de T-1 porque el árbol '
+    + 'tiene cambios sin commitear:  M api/alta.go')
+  // Sin respuesta del pedido no se sabe si había algo que entregar: para sin suponer nada.
+  const silent = await runFlow({ ...empty, 'Commit|committed': null },
+    { args: '--role build', contexts: [inPhase('Build'), inPhase('Review')] })
+  assert.equal(silent.result.reason, 'agent-unavailable')
+  const checked = dirty.prompts.find((one) => one.key === 'Commit|committed').prompt
+  assert.match(checked, /si trae algo fuera de .*clean=false/)
+  const returned = await reviewing({ [KEY.review]: { verdict: 'con-condiciones', consulted: ['api/alta.go'],
+    concerns: [FINDING] } })
+  assert.match(returnedBy(returned, 'review-return').prompt, /la línea "Devuelta sobre: abc123 \(no es un hallazgo/)
+})

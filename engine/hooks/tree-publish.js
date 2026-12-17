@@ -20,7 +20,6 @@
 // tasks sync` pasa, igual que en `secrets-shell`; y `git add` y `git reset` no se frenan, porque no publican y `sync`
 // commitea con un índice aparte. Lo que no se lee lo sostienen R10 y el review.
 
-const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const { block, rawCommandOf, cwdOf, opsRoot, configOf, treeZone } = require('./input')
@@ -29,6 +28,7 @@ const { opsCall } = require('./line-scope')
 const { GIT_VALUED } = require('./git-globals')
 const { destinationsOf } = require('./push')
 const { local } = require('../planning/view')
+const { realOf, under } = require('../core/files')
 
 // Lo que, corrido desde un subagente, publicaría todo lo propio pendiente sin ser su canal, y `tasks init`, que
 // publica un árbol nuevo. El canal, aparte: una prueba recorre cada llamada a `publishOwn` del CLI y falla hasta que su
@@ -40,9 +40,6 @@ const CHANNEL = ['claim', 'done', 'review']
 const COMMITS = ['commit', 'pull', 'merge', 'rebase', 'cherry-pick', 'revert', 'am']
 // Salir de uno de ésos a medias no deja commit, y frenarlo dejaba a la sesión adentro.
 const LEAVES = ['--abort', '--quit', '--skip']
-
-const realOf = (where) => { try { return fs.realpathSync(where) } catch { return path.resolve(where) } }
-const under = (dir, at) => at === dir || at.startsWith(`${dir}${path.sep}`)
 
 // El subcomando de un `git` y las carpetas que decide: la de cada `-C`, acumulada, y las de `--git-dir`, `--work-tree`
 // y sus variables. `null` si no hay subcomando, o si la carpeta no se sabe (`cd $X`, `cd -`) y nada absoluto la fija:

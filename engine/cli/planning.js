@@ -206,7 +206,7 @@ function context(dir, cli) {
       // reciba tiene que poder leerla al lado de su aceptación, que es contra lo que se contrasta.
       description: task.description || '', epic: task.epic,
     },
-    criteria,
+    criteria, milestoneSkipped,
     // El título nombra el tema; el contexto dice contra qué se construye, que es lo que separa cumplir
     // un criterio de cumplir su letra. Viaja acá porque el ejecutor tiene prohibido ir a buscarlo:
     // `autobuild` le dice que lea cuatro archivos una sola vez y nada más, y el roadmap no es ninguno.

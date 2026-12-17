@@ -22,10 +22,12 @@ Si el pedido trae `--role`, la tarea la construye una sesión y la revisa otra (
 - `--role build`: eres quien construye. Las fases que pide su carril hasta Commit, salvo Review y QA. Deja el WIP en
   `phase: Review` y detente: no escribas en `done/`, no saques la tarea de la cola ni sueltes la reserva. Si tu WIP
   está en `phase: Build` con hallazgos en `## Bloqueos`, te la devolvió quien revisa: corrígelos antes de volver a
-  entregar. Si está en `phase: Review`, ya la entregaste: detente y dilo.
+  entregar. Si no queda nada que commitear y la tarea tiene commits con su pie `Task:` que la devolución no vio —los
+  que no nombra su línea «Devuelta sobre:»—, entrégalos; sin ninguno, detente y dilo. Si está en `phase: Review`, ya
+  la entregaste: detente y dilo.
 - `--role review`: eres quien revisa. Toma sólo la tarea cuyo WIP está en `phase: Review`; si no hay ninguna,
   detente y dilo. Corre Review, Verify y QA, las que pida su carril, sobre lo commiteado —todos los commits de la
   tarea, también los de una vuelta anterior— y haz Done. Si no apruebas, no corrijas —tampoco escribas la prueba que
-  falte—: anota los hallazgos en `## Bloqueos` del WIP, agrega al plan un paso sin tildar «Corregir los hallazgos de
-  ## Bloqueos», déjalo en `phase: Build` y detente.
+  falte—: anota los hallazgos en `## Bloqueos` del WIP, y después la línea «Devuelta sobre: <hashes que revisaste>»;
+  agrega al plan un paso sin tildar «Corregir los hallazgos de ## Bloqueos», déjalo en `phase: Build` y detente.
 - Cualquier otro `--role`: detente y dilo, sin correr nada.

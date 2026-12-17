@@ -22,7 +22,6 @@
 // El `--force` no llega hasta acá: lo frena `destructive` antes, sin override (R8).
 
 const path = require('node:path')
-const { spawnSync } = require('node:child_process')
 const { block, commandOf, opsRoot, configOf, toplevel } = require('./input')
 const AP = require('./approval')
 const { SAME_COMMAND, masked, shellWord, unquoted } = require('./quoting')
@@ -31,6 +30,8 @@ const { ordersPush } = require('./orders')
 const CF = require('./confirm')
 const TRAIL = require('./trail')
 const { decide } = require('./push-destination')
+// Lecturas locales e inocuas del repositorio: ninguna de estas consultas habla con el remoto.
+const { gitText: git } = require('../core/git')
 
 // Lo que va entre `git push` y el fin del comando.
 const PUSH = new RegExp(String.raw`\bgit\s+push\b(${SAME_COMMAND}*)`, 'g')
@@ -56,13 +57,6 @@ function longOption(word) {
 }
 // Publican todas las ramas, así que entre ellas la viva: no hay una rama que nombrar ni que aprobar.
 const EVERY = new Set(['--all', '--branches', '--mirror'])
-
-// Lectura local e inocua del repositorio: ninguna de estas consultas habla con el remoto. Si falla, no
-// hay dato, y quien pregunta decide sin él.
-function git(dir, args) {
-  const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' })
-  return result.status === 0 ? result.stdout.trim() : ''
-}
 
 // La rama por defecto de un remoto es la que git anota en `refs/remotes/<remoto>/HEAD`: la escribe el
 // `clone` y la cambia `git remote set-head`, así que el proyecto la declara sin un campo nuevo. `main` y

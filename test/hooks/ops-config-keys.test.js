@@ -55,6 +55,7 @@ const CASES = {
   mode: [{ mode: 'sidecar' }, { mode: 'toolkit' }, 'toolkit', { mode: 'sidecar' }, { mode: 'embedded' }],
   tasks: [{}, { tasks: { repo: 'git@x:o/ops.git', branch: 'tasks' } }, 'git@x:o/ops.git rama tasks',
     { tasks: { repo: 'r', branch: 'tasks' } }, { tasks: { repo: 'r', branch: 'tasks', closing: '18:00' } }],
+  work: [{}, { work: { launch: ['claude', '-p'] } }, 'claude -p', { work: { launch: ['claude', '-p'] } }, {}],
 }
 
 test('cada llave afloja en una sola dirección, nombra qué, y lo que angosta no se pregunta', () => {

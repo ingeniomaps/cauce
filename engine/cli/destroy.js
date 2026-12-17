@@ -151,4 +151,4 @@ function destroy(dir, cli) {
   if (inside) console.log('  tu terminal quedó en esa carpeta: hacé "cd .." antes del próximo comando.')
 }
 
-module.exports = { destroy }
+module.exports = { destroy, cleanEnv }

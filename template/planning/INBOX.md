@@ -14,7 +14,8 @@ una acción humana, desde una épica o desde una propuesta mensual. Una viñeta 
 
 Lo que separa a las cuatro secciones es el sujeto del ítem, no su tamaño ni su urgencia:
 
-- **Deuda** — un costo que ya estamos cargando en código nuestro, conocido y no bloqueante.
+- **Deuda** — un costo que ya estamos cargando en código nuestro, conocido y no bloqueante. Si el código lo marca con
+  `shortcut:` (R11), la entrada nombra el archivo.
 - **Ideas** — una pregunta abierta, sin respuesta propuesta.
 - **Propuestas** — un cambio concreto del producto y su fix propuesto. La evidencia no se copia acá: se
   cita dónde vive —el `done/` de la tarea, el informe—.

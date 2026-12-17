@@ -1,14 +1,14 @@
 ---
 caso: 722
 titulo: Review no pide un caso concreto por hallazgo, ni que declare la carga que supuso, ni que mire si lo nuevo ya existía
-estado: abierto
+estado: descartado
 prioridad: media
 version-detectada: 0.125.1
 ---
 
 # 722 — Un hallazgo de Review puede ser una preocupación sin caso, y la escala se juzga sin decir contra qué carga
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **media**: no está medido cuántos hallazgos de las corridas reales
+**⚪ descartado** · detectado en 0.125.1 · prioridad **media**: no está medido cuántos hallazgos de las corridas reales
 no traen caso. Sube a alta si la medición del Fix encuentra hallazgos `blocking` sin caso, porque ésos mandan a tocar
 código.
 
@@ -84,3 +84,40 @@ hace, Cauce ya la tiene en R3 y en `VERDICT`.
 - 652 — `impact`/`callers`: los llamadores que Review ya busca.
 - 724 — la forma que el plan declara sacada de memoria se revisa como hipótesis.
 - 721 — una marca `shortcut:` con su condición no es hallazgo, salvo que la carga declarada ya la cruce.
+
+## Cierre
+
+Se decidió no construirlo, por la condición que el propio caso puso: casi todos los hallazgos ya traen su caso.
+
+**La medición.** Busqué el 2026-12-15, antes de las corridas de esta tanda, en los 47 `journal.jsonl` de workflows de esta máquina
+(`~/.claude/projects/*/*/subagents/workflows/*/journal.jsonl`) los veredictos de Review con hallazgos `blocking`:
+hubo 7, y los 7 nombran un caso concreto —qué entrada lleva a qué resultado—, comprobado con `node -e` en la
+revisión. El campo `case` sería formato.
+
+- **«La carga que supuso»**: no se midió. Ninguno de los 7 hallazgos es de escala o de concurrencia, así que no hubo
+  ninguno donde la carga cambiara el veredicto.
+- **«Si lo nuevo ya existía»**: en las seis corridas del 723 nadie reescribió nada, así que no hubo qué buscar. El
+  defecto que lo motivaba (720) no se reprodujo.
+
+Se reabre si una revisión real manda a corregir un `blocking` sin caso, o uno de escala sin decir qué carga supuso.
+
+**Sin probar:** la muestra es chica y de bancos de juguete. Es un indicio, no un censo.
+
+### Lista de cierre
+
+1. hecho: la línea de base es la cuenta de los diarios: 7 de 7 con caso.
+2. hecho: la medición se hizo en la rama `fix/cases-740-to-727`, sin tocar el motor.
+3. no aplica: no hay código ni prueba; se decidió no construir.
+4. no aplica: no hay prueba que mutar.
+5. no aplica: no se quita nada.
+6. hecho: se leyeron diarios de corridas reales, no fixtures.
+7. no aplica: no corrió ningún modelo nuevo; se leyó lo que ya había corrido.
+8. no aplica: no hubo código.
+9. no aplica: es un conteo sobre todo lo disponible, no una corrida que repetir.
+10. no aplica: no cambia nada de lo que otro dé por cierto.
+11. hecho: la decisión la tomó la persona, con la medición delante, el 2026-12-15.
+12. no aplica: no hay comentarios nuevos.
+13. no aplica: no hay código; la puerta corre con la tanda.
+14. hecho: recorre las tres piezas del Resumen (caso, carga, ya existía) y la opcional del Fix, que no se construye.
+15. hecho: nombra lo leído y lleva su línea `**Sin probar:**`.
+16. hecho: `descartado`, sin `resuelto-en` ni entrada en el CHANGELOG.

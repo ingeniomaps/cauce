@@ -18,9 +18,8 @@ const C = require('./claims')
 const PE = require('./people')
 const { LOCAL_CONFIG, resolvePath, readLocal } = require('../config/paths')
 const { machine } = require('../config/machine')
-
-const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return null } }
-const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+const { isObject, readJson } = require('../core/values')
+const { realOf } = require('../core/files')
 
 // Dónde está el árbol en esta máquina. Una ruta de una máquina no va en el archivo versionado (caso 209): se
 // declara en el local, y si no, va por convención al lado de la carpeta del repositorio de la instancia, con `-tasks`.
@@ -45,7 +44,6 @@ function treeOf(root) {
 // Sin las `GIT_*` del entorno, por lo mismo que `sourceRoots` en `boundary.js`.
 const gitEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
 const git = (dir, ...args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', env: gitEnv() })
-const realOf = (where) => { try { return fs.realpathSync(where) } catch { return path.resolve(where) } }
 // Una URL o la forma `host:ruta` se compara tal cual; una ruta local, resuelta contra la carpeta que la declara.
 const local = (url) => !/^[a-z][a-z0-9+.-]*:\/\//i.test(url) && !/^[^/]+:/.test(url)
 const sameRepo = (url, from, repo, base) => (local(url) && local(repo)

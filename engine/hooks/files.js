@@ -13,7 +13,7 @@ const {
   writableRoots, outsideRoots, DECLARE_IT, runnerScratch, treeZone,
 } = require('./input')
 const { claudeHome } = require('../core/claude-home')
-const { landing } = require('../core/files')
+const { landing, under } = require('../core/files')
 const { patchMoves } = require('../core/migrations')
 const { beyond, reached, real, refusal, inTemp } = require('./boundary')
 const AP = require('./approval')
@@ -210,7 +210,6 @@ function opsOwned(root, file) {
 
 // El árbol de tareas es planificación: en sidecar cuelga de la raíz `..` y sin esto contaba como producto (caso 626).
 // Se exime lo escrito en él que cae en él; lo que sale por un enlace se juzga donde cae, también en embebido.
-const under = (dir, at) => at === dir || at.startsWith(`${dir}${path.sep}`)
 const writtenInTree = (zone, file) => Boolean(zone) && (under(zone.dir, file) || under(zone.named, file))
 
 // Producto es el código de una raíz declarada, y la instancia sidecar no lo es aunque viva dentro de una:

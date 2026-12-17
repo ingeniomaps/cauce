@@ -289,3 +289,12 @@ test('en una línea, review-read recibe la raíz del árbol de la tarea', async 
     [KEY.context]: { ...baseScript()[KEY.context], service: '' } })
   assert.match(promptOf(bare.prompts, 'Review|review-read'), /--service \. --files/)
 })
+
+// Caso 753: sin nada que commitear se busca lo ya commiteado, y en una línea eso está en el árbol de la tarea.
+test('en una línea, la búsqueda de lo ya commiteado mira el árbol de la tarea', async () => {
+  const { prompts } = await runFlow(inLine({ [KEY.commit]: { committed: false, reason: 'el árbol está limpio' },
+    'Commit|committed': { committed: true, clean: true, hash: 'abc123', branch: 'task/T-1', live: false } }))
+  const found = promptOf(prompts, 'Commit|committed')
+  assert.ok(found.includes(TREE.work), 'no sabe dónde está el trabajo')
+  assert.match(found, /no en el checkout compartido/)
+})

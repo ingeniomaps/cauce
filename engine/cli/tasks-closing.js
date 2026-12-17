@@ -20,8 +20,7 @@ const S = require('./tasks-sync')
 const ST = require('./tasks-state')
 const TP = require('./tasks-publish')
 const UK = require('./tasks-upkeep')
-
-const pause = (millis) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, millis)
+const { pause } = require('../core/time')
 
 const peopleOf = (instance) => {
   const read = PE.read(instance)

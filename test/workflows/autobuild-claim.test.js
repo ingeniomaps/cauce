@@ -362,7 +362,7 @@ test('los pasos de oficina van con el agente liviano, y los que trabajan no', as
   }
 
   const clerical = ['contract-digest', 'planning-context', 'claim:T-1', 'human-row', 'release:T-1', 'worktree:T-1',
-    'closing', 'checkpoint-held', 'governed', 'review-diff', 'review-baseline']
+    'closing', 'checkpoint-held', 'governed', 'review-diff', 'review-baseline', 'milestone-closed']
   for (const label of clerical) assert.equal(seen.get(label), 'cauce-clerk', label)
   // Lo que redacta —una entrada o un commit de planning— va con el de escritura, que carga las reglas del
   // proyecto. Con el de oficina el commit ignoraba la convención de la empresa (caso 302).
@@ -456,9 +456,9 @@ test('todo paso que commitea avisa que stagear y commitear van en comandos separ
   assert.match(done, /las rutas van relativas, empezando en \S*api\/, nunca la ruta absoluta de esta máquina/)
   assert.match(done, /Cada traza de tests empieza con «A →» o «C<n> →»/)
   // Caso 538: la mecánica del cierre la hace `ops done`, y el prompt ya no la dicta en prosa.
-  // El archivo de campos lleva el nombre de la sesión, el del WIP: el temporal es de todas.
-  assert.match(done,
-    /corré "cd \S+ && node tools\/ops\.js done \S+ T-1 --fields <ruta de done-w-uno-T-1\.md>(?: --runner-\S+ \S+)?"/)
+  // El archivo de campos lleva el nombre de la sesión, el del WIP, y el commit de la tarea (caso 756).
+  assert.match(done, new RegExp('corré "cd \\S+ && node tools/ops\\.js done \\S+ T-1 --fields '
+    + '<ruta de done-w-uno-T-1-abc123\\.md>(?: --runner-\\S+ \\S+)?"'))
   assert.match(done, /es de otra sesión, lo corriste desde otra carpeta: volvé a correrlo desde \S+, que no reescribe/)
   assert.match(done, /Si dice «No se escribió nada», corregí el campo que nombra, sin cambiar los hechos/)
   assert.match(done, /si escribió y el check del final queda en rojo, no toques la entrada/)

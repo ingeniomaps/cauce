@@ -23,14 +23,12 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { landing } = require('../core/files')
+const { landing, landed: real, under } = require('../core/files')
 const { outsideRoots, opsRoot, configOf, treeZone, DECLARE_IT } = require('./input')
 const AP = require('./approval')
 const CHAT = require('./chat')
 const { byHand, ownerOfPath, milestoneRefused, opensFolder } = require('../planning/publishable')
 const { readMilestones } = require('../planning/claims')
-
-const real = (file) => landing(path.sep, file)
 
 // El temporal del sistema, por su ruta real: lo que cae ahí es desechable para los dos guards (casos 360 y 510), y un
 // enlace que vive ahí y apunta afuera no cae ahí.
@@ -67,7 +65,6 @@ const removed = (base, raw) => (raw.endsWith('/') ? landing(base, raw)
 const read = (file) => {
   try { return fs.statSync(file).isFile() ? fs.readFileSync(file, 'utf8') : null } catch { return null }
 }
-const under = (dir, at) => at === dir || at.startsWith(`${dir}${path.sep}`)
 
 // La ruta de `at` dentro del árbol, por la ruta declarada o por la real; null si no cuelga de él.
 function treeRel(zone, at) {

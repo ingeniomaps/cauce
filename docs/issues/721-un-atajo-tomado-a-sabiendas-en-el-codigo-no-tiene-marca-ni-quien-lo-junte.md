@@ -1,14 +1,15 @@
 ---
 caso: 721
 titulo: un atajo tomado a sabiendas en el código no tiene una marca que se pueda buscar ni nada que lo cruce con la Deuda del INBOX
-estado: abierto
-prioridad: baja
+estado: resuelto
+resuelto-en: 0.127.0
+prioridad: media
 version-detectada: 0.125.1
 ---
 
 # 721 — Un atajo tomado a sabiendas queda en prosa: nada lo junta ni lo cruza con «## Deuda» del INBOX
 
-**🔴 abierto** · detectado en 0.125.1 · prioridad **baja**: no rompe nada hoy, y el valor depende de cuántos atajos sin
+**🟢 resuelto en 0.127.0** · detectado en 0.125.1 · prioridad **media**: no rompe nada hoy, y el valor depende de cuántos atajos sin
 condición haya en código real, que no está medido. Sube a media si la medición del Fix encuentra más de un puñado sin
 condición de revisión en una instancia.
 
@@ -78,3 +79,77 @@ que Ponytail no tiene.
 - 720 — la escalera de R5; un atajo es lo que queda cuando se para antes del último escalón.
 - 722 — Review: una marca `shortcut:` con su condición es una decisión, no un hallazgo, salvo que la carga declarada
   ya la cruce.
+
+## Cierre
+
+**La medición de antes (R20).** En los repositorios de producto de una instancia real hay 91 `TODO`/`FIXME`/`HACK`/
+`XXX` y unas 152 formas en prosa («por ahora», «temporal», «for now», «workaround»). En una muestra de 25 marcas, casi
+ninguna dice qué la reabre: la mayoría son «TODO: Implement X», y una está atada a una fase. Lo que desmentía el caso
+(«pocos y todos con condición») no se cumplió. La persona decidió construir las dos piezas el 2026-12-15.
+
+- **Pieza 1, la marca** (`9d820feb`): R11, en `template/planning/rules/system/code-shape.md`, da la forma. Es una
+  línea que es sólo el comentario y empieza con `shortcut: <el límite>, <qué lo reabre>`. `template/planning/INBOX.md`
+  dice que la entrada de Deuda nombra el archivo.
+- **Pieza 2, `ops debt <ops-root> [--json]`** (`engine/cli/debt.js`):
+  - lee con `git grep -z` lo trackeado de cada raíz de `workspaceRoots`, o de cada repositorio dentro de ella si la
+    raíz es la carpeta que los contiene, sin la propia instancia;
+  - señala `sin-condicion` y `sin-deuda`, contando una entrada de Deuda —de `INBOX.md` o de `inbox/deuda/`— si nombra
+    la ruta entera;
+  - sale 0 siempre, porque es un informe; una raíz que no se lee se dice por stderr, y un planning sin `INBOX.md` es un
+    error.
+- **La causa raíz del tech-lead** (paso 7 de `agents/roles/system/tech-lead/SKILL.md`, «dónde queda registrada»): no se
+  tocó. La forma que pedía ahora la da R11, que el cargo lee como regla del sistema. Cambiar el SKILL.md vencería su
+  eval, y no hay una conducta suya que medir distinta.
+
+- **La prioridad**: la condición para subir a media («más de un puñado sin condición») se cumplió en la medición, y
+  el frontmatter la sube. Se construyó en esta misma tanda.
+- **El Tradeoff de que nadie corra `ops debt`**: es un informe, y nada lo corre solo. Una instancia que lo quiera
+  como puerta lo pone en el CI de su producto. Si nadie lo corre, la marca queda como un comentario con forma fija:
+  sigue siendo buscable a mano, que es más de lo que había.
+
+**La clave `tasks`, probada el 2026-12-16.** Primero en un banco real (`ops init`, un remoto bare y `ops tasks
+init`): con la entrada de Deuda en `people/ana/INBOX.md` del árbol, `ops debt` dejó la marca sin `sin-deuda` cuando
+corría como ana, y la señaló cuando corría como otra persona. Después, en la prueba «con la clave `tasks`, cuenta la
+Deuda de la carpeta propia y la global del árbol, no la de otra persona» de `test/cli/debt.test.js`. Con `debt.js`
+leyendo sólo el `planning/` de ops (`V.inboxSections({ root: planning })`) dio 1 rojo, y verde al restaurarlo con
+`diff`.
+
+**Sin probar:** el comando sobre los repositorios de la instancia real de la medición, que no se tocan desde esta
+sesión.
+
+### Lista de cierre
+
+1. hecho: la línea de base es la medición de la instancia real, arriba. Antes del código no existía el comando: las
+   cuatro primeras pruebas fallaron las cuatro.
+2. hecho: en la rama `fix/cases-740-to-727`.
+3. hecho: las 4 pruebas iniciales en rojo sin el comando. Las 6 que agregó la revisión dieron rojo contra la versión
+   anterior de `debt.js`. Todas verdes, 10 de 10.
+4. hecho: la mutación declarada en el caso, sin la comprobación de «sin condición», da 2 en rojo sobre el código
+   final, en una copia corrida antes en verde. Antes se vieron en rojo otras dos: sin el cruce con Deuda (2) y la marca
+   reconocida en cualquier lugar de la línea (4).
+5. no aplica: no quita nada.
+6. hecho: las pruebas corren el CLI sobre repositorios git reales en un temporal. La revisión lo corrió sobre una
+   instancia de `init` real con un repositorio al lado.
+7. no aplica: no depende de un modelo ni de un runner.
+8. hecho: la mutación declarada se repitió sobre el código final.
+9. hecho: dos formas de raíz (un repositorio y la carpeta que los contiene) y dos fuentes de Deuda (`INBOX.md` e
+   `inbox/deuda/`). La de `inbox/deuda/` la pidió el contraste y fija una conducta que la vista ya tenía: no se vio en
+   rojo.
+10. hecho: dependían el texto de R11, el de la sección Deuda del INBOX del molde, la entrada del CHANGELOG y
+    `cleanEnv`, que ahora se exporta de `engine/cli/destroy.js`. La regla no nombra `tools/ops.js`, porque
+    `planning-template.test.js` frena una regla que nombra un archivo del toolkit.
+11. hecho: revisión independiente y un subagente de contraste sobre esta lista. La revisión encontró tres defectos,
+    corregidos con su prueba:
+    - la raíz por defecto del sidecar (`..`) no se leía;
+    - un nombre con `:` o con acento se perdía o salía entre comillas;
+    - una salida grande de `git grep` se leía como «no es un repositorio».
+
+    Lo opinable también entró: la prosa dice «una línea que es sólo el comentario», el cruce exige la ruta entera, y un
+    planning sin INBOX es un error.
+12. hecho: cada comentario de `debt.js` dice un porqué que el código no dice: qué no es una marca, por qué `-z`, por
+    qué la carpeta y por qué la ruta entera.
+13. hecho: `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 npm run ci` con todo stageado, exit 0, al cerrar la tanda.
+14. hecho: recorre el Fix propuesto: las dos piezas, la medición previa, la mutación declarada y las tres causas raíz
+    (R11, INBOX, tech-lead), con lo que pasó con cada una.
+15. hecho: nombra lo corrido y lleva su línea `**Sin probar:**`.
+16. hecho: `resuelto` con `resuelto-en: 0.127.0`; entrada en «Agregado» de 0.127.0.

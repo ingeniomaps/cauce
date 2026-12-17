@@ -9,12 +9,10 @@
 
 const P = require('./parser')
 const HA = require('./human-actions')
+const { daysBetween } = require('../core/time')
 
 const UNTOUCHED_DAYS = 28
 const DATE = /^\d{4}-\d{2}-\d{2}$/
-
-const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`))
-  / 86400000)
 
 // Las rutas de `files` (`{ path, last }`, con `last` en AAAA-MM-DD) cuyo último cambio tiene más de 28 días.
 const stalePersonal = (files, today) => files.filter((one) => DATE.test(one.last || '')

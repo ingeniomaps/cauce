@@ -5,15 +5,18 @@
 // commit. Cada uno nace con su razón escrita en `template/gitignore`, al lado de su línea. Las aprobaciones
 // que una persona escribe a mano no son un rastro, pero no viajan por lo mismo y se avisan igual (caso 445).
 //
-// Viven declarados acá y no en el módulo que escribe cada uno porque son cuatro —`verify`, `push`, el
-// chat y los frenos— y hacían falta en un quinto lugar: el aviso de abajo. Escribir la lista ahí habría dejado otra
-// copia de la misma ruta, que es la que se pudre cuando alguien renombra un archivo (caso 128).
+// Viven declarados acá y no en el módulo que escribe cada uno porque son cinco —`verify`, `push`, el
+// chat, los frenos y las corridas— y hacían falta en un lugar más: el aviso de abajo. Escribir la lista
+// ahí habría dejado otra copia de la misma ruta, que es la que se pudre cuando alguien renombra un archivo
+// (caso 128).
 const VERIFY = 'planning/.verify-log'
 const PUSH = 'planning/.push-log'
 const GRANT = 'planning/.grant-log'
 const BLOCK = 'planning/.block-log'
+const RUNS = 'planning/.run-log'
+const WORK_LOCK = 'planning/.work-lock'
 
-const LOCAL = [VERIFY, PUSH, GRANT, BLOCK, 'planning/.ops-approval']
+const LOCAL = [VERIFY, PUSH, GRANT, BLOCK, RUNS, WORK_LOCK, 'planning/.ops-approval']
 
 const { spawnSync } = require('node:child_process')
 const { mode } = require('./ownership')
@@ -87,4 +90,4 @@ function warnings(root) {
   return out
 }
 
-module.exports = { VERIFY, PUSH, GRANT, BLOCK, forInstance, warnings }
+module.exports = { VERIFY, PUSH, GRANT, BLOCK, RUNS, WORK_LOCK, forInstance, warnings }
