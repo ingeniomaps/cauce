@@ -2056,8 +2056,9 @@ while (rounds++ < MAX_TASKS) {
   // Sin Build en la corrida, Verify leyó como ajeno el arreglo que un corte dejó sin commitear, y juzgó el último
   // commit (caso 752). Quien revisa no retoma nada: juzga commits; y sin commit por tarea no hay commit que juzgar.
   const RESUMED_TREE = resumed && ROLE !== 'review' && contract.commitPerTask ? 'Esta corrida retomó una '
-    + 'construcción que se cortó antes del commit: si hay algo sin commitear en el repositorio de la tarea, es su '
-    + 'trabajo, y lo commitea la fase Commit que sigue. Juzgá el árbol de trabajo, no el último commit. ' : ''
+    + 'construcción sin pasos pendientes: si hay algo sin commitear en el repositorio de la tarea, es su trabajo, y lo '
+    + 'commitea la fase Commit que sigue. Juzgá el árbol de trabajo con los commits de la tarea, no sólo el último '
+    + 'commit. ' : ''
   // Lo que una sesión le pasa a la otra cuando la tarea se reparte (caso 430). La evidencia de Build —qué prueba se vio
   // en rojo, qué mutación quedó declarada— vivía sólo en la memoria de la corrida, y las puertas que la leen no
   // tenían nada que juzgar en la sesión que revisa: viaja en el WIP, que es lo único que las dos comparten.
