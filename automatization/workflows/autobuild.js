@@ -2895,8 +2895,12 @@ while (rounds++ < MAX_TASKS) {
   // y `check --closed`, validando la entrada entera antes de escribir nada. Esa mecánica estaba acá en prosa,
   // implementada otra vez, y ya había divergido del comando (caso 538).
   // Con el nombre de la sesión: el temporal del sistema es de todas, y en una corrida real el agente encontró el
-  // archivo que otra instancia había dejado para la misma tarea, y lo leyó antes de pisarlo (caso 538).
-  const fieldsFile = `done-${String(planning.wipFile || '').replace(/^wip\/|\.md$/g, '') || 'sesion'}-${task.id}.md`
+  // archivo que otra instancia había dejado para la misma tarea, y lo leyó antes de pisarlo (caso 538). Y con el
+  // commit: la misma sesión en otra corrida no lo pisó, y el cierre citó el commit de un banco ya borrado (caso 756).
+  const sealed = String((commit && commit.hash) || '').split(/[;,\s]+/).filter((one) => /^[0-9a-f]{4,40}$/i.test(one))
+    .pop()
+  const fieldsFile = `done-${String(planning.wipFile || '').replace(/^wip\/|\.md$/g, '') || 'sesion'}-${task.id}`
+    + `${sealed ? `-${sealed.slice(0, 12)}` : ''}.md`
   await scribe(settled(
     `Cerrá ${task.id} de forma atómica con ops done. Primero escribí, con la herramienta de archivos y en el ` +
     `temporal —el de esta sesión si tenés uno, si no el del sistema; si ya existe de otra corrida, reemplazalo ` +

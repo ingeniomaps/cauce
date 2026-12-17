@@ -13,6 +13,7 @@ const CL = require('../planning/claims')
 const CS = require('../planning/close')
 const DP = require('../planning/dependents')
 const DE = require('../planning/done-entry')
+const DC = require('../planning/done-commits')
 const DR = require('./done-review')
 const LN = require('../planning/lines')
 const ST = require('../planning/state')
@@ -45,7 +46,7 @@ function laneOf(task, wips, own) {
 // Qué se juzga de la entrada antes de escribirla: la entrada entera, lo mismo que `check` le va a pedir después,
 // incluido un `tests: n/a` sobre un commit que toca código. Si no, `check` lo rechazaba con todo ya escrito y el
 // segundo intento no podía arreglarlo: la entrada ya estaba (caso 538).
-function entryErrors(entry, epics, { fields, stray }, filesOf) {
+function entryErrors(entry, epics, { fields, stray }, filesOf, statusOf) {
   const unknown = CS.unknownFields(fields)
   const missing = CS.missingFields(fields)
   return [
@@ -53,8 +54,18 @@ function entryErrors(entry, epics, { fields, stray }, filesOf) {
     ...(unknown.length ? [`campos que no se pasan: ${unknown.join(', ')}. acept, fecha y lane salen del disco`] : []),
     ...(missing.length ? [`faltan campos: ${missing.join(', ')}. Van en el archivo de --fields, uno por línea`] : []),
     ...(unknown.length || missing.length || stray.length ? []
-      : [...DE.doneEntryErrors(entry, epics), ...DE.surfaceWithoutTests([entry], filesOf)]),
+      : [...DE.doneEntryErrors(entry, epics), ...DE.surfaceWithoutTests([entry], filesOf),
+        ...absentCommits(entry, statusOf)]),
   ]
+}
+
+// Un commit citado que su repositorio no tiene. `check` sólo avisa, porque puede ser de una rama que no se trajo; al
+// cerrar es el de recién, y uno que falta es un archivo de campos de otra corrida o un hash fabricado (caso 756).
+function absentCommits(entry, statusOf) {
+  const cited = DC.citedCommits(entry.commit)
+  const status = cited.length ? statusOf(cited) : []
+  return cited.filter((_, index) => status[index] === 'missing').map(({ sha }) => `el commit ${sha} no está en su `
+    + 'repositorio: si es de una rama que no trajiste, traela; si no, commit tiene que citar el de esta tarea')
 }
 
 // Escribe sólo si cambió algo, y lo dice: un frontmatter que no se pudo leer no puede salir como hecho.
@@ -78,7 +89,8 @@ function writeEntry(root, task, { cli, home, lane, extra }) {
   const resolved = { ...task, acceptance: acceptanceOf(task, epics) }
   const entry = { ...parsed.fields, source: `done/${task.slug}.md`, slug: task.slug, epic: task.epic,
     acceptance: resolved.acceptance, fecha: TODAY(), lane }
-  const errors = entryErrors(entry, epics, parsed, R.commitFiles(path.join(root, '..')))
+  const errors = entryErrors(entry, epics, parsed, R.commitFiles(path.join(root, '..')),
+    (items) => R.commitStatus(path.join(root, '..'), items))
   if (errors.length) return fail(`No se escribió nada:\n${errors.map((one) => `  ✗ ${one}`).join('\n')}`, REFUSED)
   const target = path.join(home, 'done', `${task.slug}.md`)
   // Un archivo con ese nombre y sin esa viñeta es la entrada de otra tarea: pisarla borraría evidencia ajena.

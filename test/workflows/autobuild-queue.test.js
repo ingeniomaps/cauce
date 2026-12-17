@@ -113,3 +113,16 @@ test('Ready escribe lo que no se puede probar como un tramo fuera de verify, no 
   assert.match(ready.prompt, /fuera de alcance o depende de algo que todavía no existe/)
   assert.match(ready.prompt, /tramo propio, separado por «;», con la marca \(fuera de verify: <razón>\)/)
 })
+
+// Caso 756: el temporal de los campos lleva el commit de la tarea. Con sólo la sesión y el slug, el de otra corrida con
+// la misma sesión no se pisó y el cierre citó un commit que no existe; con commits por tarea apagados no hay cuál.
+test('el archivo de campos del cierre se nombra con el commit de la tarea', async () => {
+  assert.match(doneOf(await runFlow({})), /un archivo done-[^ ]*-T-1-abc123\.md con lo que juzgás/)
+  const several = await runFlow({ [KEY.commit]: { committed: true, hash: 'abc123; fed987' } })
+  assert.match(doneOf(several), /un archivo done-[^ ]*-T-1-fed987\.md con lo que juzgás/)
+  // Lo que no es un hash no entra al nombre, que va dentro de un comando de shell.
+  const odd = await runFlow({ [KEY.commit]: { committed: true, hash: 'abc123 (api@main)' } })
+  assert.match(doneOf(odd), /un archivo done-[^ ]*-T-1-abc123\.md con lo que juzgás/)
+  const none = await runFlow({ [KEY.contract]: { ...baseScript()[KEY.contract], commitPerTask: false } })
+  assert.match(doneOf(none), /un archivo done-[^ ]*-T-1\.md con lo que juzgás/)
+})
