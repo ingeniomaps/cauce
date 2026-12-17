@@ -114,8 +114,8 @@ test('Ready escribe lo que no se puede probar como un tramo fuera de verify, no 
   assert.match(ready.prompt, /tramo propio, separado por «;», con la marca \(fuera de verify: <razón>\)/)
 })
 
-// Caso 756: el nombre del temporal de `fieldsFile`, con y sin commit por tarea (el resto sin commit es el 757).
-test('el archivo de campos del cierre se nombra con el commit de la tarea', async () => {
+// Casos 756 y 757: el nombre y el directorio del temporal de `fieldsFile`, con y sin commit por tarea.
+test('el archivo de campos del cierre se nombra con el commit de la tarea y va en un directorio nuevo', async () => {
   assert.match(doneOf(await runFlow({})), /un archivo done-[^ ]*-T-1-abc123\.md con lo que juzgás/)
   const several = await runFlow({ [KEY.commit]: { committed: true, hash: 'abc123; fed987' } })
   assert.match(doneOf(several), /un archivo done-[^ ]*-T-1-fed987\.md con lo que juzgás/)
@@ -124,4 +124,6 @@ test('el archivo de campos del cierre se nombra con el commit de la tarea', asyn
   assert.match(doneOf(odd), /un archivo done-[^ ]*-T-1-abc123\.md con lo que juzgás/)
   const none = await runFlow({ [KEY.contract]: { ...baseScript()[KEY.contract], commitPerTask: false } })
   assert.match(doneOf(none), /un archivo done-[^ ]*-T-1\.md con lo que juzgás/)
+  assert.match(doneOf(none), /creá un directorio nuevo con "mktemp -d" y escribí en él/)
+  assert.doesNotMatch(doneOf(none), /reemplazalo entero|si no el del sistema/)
 })

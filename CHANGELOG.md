@@ -75,6 +75,10 @@ diseño — eso vive en el commit y en el código.
   commit de una corrida anterior. Ahora el nombre lleva el commit, y `ops done` no escribe la entrada si el commit que
   cita no está en el repositorio que nombra; si es de una rama que no trajiste, traela. Uno de un repositorio que no
   está en esta máquina sigue pasando.
+- **El cierre de `autobuild` escribe el archivo de campos en un directorio nuevo** (caso 757). Sin `commitPerTask` el
+  nombre se repetía entre corridas, y si el archivo de una anterior seguía en el temporal, el agente no podía pisarlo
+  y `ops done` escribía la entrada con lo de aquella corrida. Ahora el pedido manda a crearlo con `mktemp -d`, así que
+  ninguna corrida encuentra el de otra. No hay nada que hacer.
 - **`upgrade` renueva el `planning/backlog/README.md` que entregó una versión anterior y nadie editó** (caso 725). Se
   creaba si faltaba y no se volvía a tocar, así que una instancia de antes de 0.111.0 seguía leyendo que una línea de
   trabajo es un árbol en la rama `line/<nombre>`. Ahora se reemplaza mientras sea exactamente uno que entregó Cauce,

@@ -2938,15 +2938,16 @@ while (rounds++ < MAX_TASKS) {
   // Con el nombre de la sesión: el temporal del sistema es de todas, y en una corrida real el agente encontró el
   // archivo que otra instancia había dejado para la misma tarea, y lo leyó antes de pisarlo (caso 538). Y con el
   // commit: la misma sesión en otra corrida no lo pisó, y el cierre citó el commit de un banco ya borrado (caso 756).
+  // Sin commit por tarea el nombre se repite, y el script no tiene reloj: lo separa el directorio nuevo (caso 757).
   const sealed = String((commit && commit.hash) || '').split(/[;,\s]+/).filter((one) => /^[0-9a-f]{4,40}$/i.test(one))
     .pop()
   const fieldsFile = `done-${String(planning.wipFile || '').replace(/^wip\/|\.md$/g, '') || 'sesion'}-${task.id}`
     + `${sealed ? `-${sealed.slice(0, 12)}` : ''}.md`
   await scribe(settled(
-    `Cerrá ${task.id} de forma atómica con ops done. Primero escribí, con la herramienta de archivos y en el ` +
-    `temporal —el de esta sesión si tenés uno, si no el del sistema; si ya existe de otra corrida, reemplazalo ` +
-    `entero—, un archivo ${fieldsFile} con lo que juzgás del cierre: cada campo en una sola línea «campo: valor», ` +
-    'con las trazas de tests y las entradas de decisions separadas por «; ». Los campos son ' +
+    `Cerrá ${task.id} de forma atómica con ops done. Primero creá un directorio nuevo con "mktemp -d" y escribí en ` +
+    `él, con la herramienta de archivos, un archivo ${fieldsFile} con lo que juzgás del cierre: cada campo en ` +
+    'una sola línea «campo: valor», con las trazas de tests y las entradas de decisions separadas por «; ». Los ' +
+    'campos son ' +
     'done, qa, tests, commit, review y critique, más decisions si corresponde; acept, fecha y lane no van, porque ' +
     `ops done los saca del disco. Después corré "cd ${ROOT} && node tools/ops.js done ${P} ${task.id} --fields <ruta ` +
     `de ${fieldsFile}>${ON_LINE}${crossed ? ' --reviewer' : ''}${runnerFlag()}", tal cual y en un solo comando: ` +
