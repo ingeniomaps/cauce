@@ -56,6 +56,10 @@ diseño — eso vive en el commit y en el código.
   (las manuales no lo frenan, igual que sin rol), o cuando no puede leer qué le queda. Para eso `ops context --hito
   --json` trae `milestoneSkipped`, que dice si el hito no se aplicó por un reclamo tuyo. Si te quedó un checkpoint así,
   cambiale `status` a `resuelta`.
+- **Un retrabajo cortado antes del commit se retoma** (caso 752). Si la máquina se apagaba después de que quien
+  construye corrigió una devolución y antes del commit, la corrida siguiente se salteaba Build y Verify juzgaba el
+  último commit, con el arreglo en el árbol como si fuera ajeno: paraba en `verify-failed`. Ahora, al retomar, Verify y
+  QA saben que lo sin commitear es de la tarea y juzgan el árbol, y Commit lo commitea. No hay nada que hacer.
 - **La revisión del hito cubre todas sus tareas, no sólo las de la última corrida** (caso 755). Con quien construye y
   quien revisa en corridas distintas, cada corrida cierra una tarea, y la revisión de los commits del hito juntos y su
   checkpoint nombraban sólo esa. Ahora `ops done` anota `hito:` en la entrada de `done/`, y `ops evidence <planning>

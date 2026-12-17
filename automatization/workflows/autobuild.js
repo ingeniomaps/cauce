@@ -2049,6 +2049,11 @@ while (rounds++ < MAX_TASKS) {
   // que va al resultado de la corrida y a la entrada de DONE.
   // En el rol de revisión la construcción ya pasó en otra sesión, y reconstruir es justo lo que no le toca (caso 430).
   const resumed = ROLE === 'review' || (planning.wip && planning.wip.pending === 0 && planning.wip.complete > 0)
+  // Sin Build en la corrida, Verify leyó como ajeno el arreglo que un corte dejó sin commitear, y juzgó el último
+  // commit (caso 752). Quien revisa no retoma nada: juzga commits; y sin commit por tarea no hay commit que juzgar.
+  const RESUMED_TREE = resumed && ROLE !== 'review' && contract.commitPerTask ? 'Esta corrida retomó una '
+    + 'construcción que se cortó antes del commit: si hay algo sin commitear en el repositorio de la tarea, es su '
+    + 'trabajo, y lo commitea la fase Commit que sigue. Juzgá el árbol de trabajo, no el último commit. ' : ''
   // Lo que una sesión le pasa a la otra cuando la tarea se reparte (caso 430). La evidencia de Build —qué prueba se vio
   // en rojo, qué mutación quedó declarada— vivía sólo en la memoria de la corrida, y las puertas que la leen no
   // tenían nada que juzgar en la sesión que revisa: viaja en el WIP, que es lo único que las dos comparten.
@@ -2645,7 +2650,8 @@ while (rounds++ < MAX_TASKS) {
   // pedía una prueba para prosa, y o la conseguía o la corrida paraba en `verify-hollow` (caso 345). Lo que
   // sigue sosteniendo que no se use para cerrar código sin pruebas es `check`, que juzga el `n/a` entero
   // contra lo que tocó el commit; en la tarea mixta, cada `n/a` queda en `done/` con su razón al lado.
-  const VERIFY_ASK = `${asRole(cast.verify)}Abrí el fuente de los tests que la tarea agregó o cambió y ` +
+  const VERIFY_ASK = `${asRole(cast.verify)}${RESUMED_TREE}Abrí el fuente de los tests que la tarea agregó o ` +
+    `cambió y ` +
     `contrastá cada criterio ` +
     `de aceptación contra sus aserciones: en uncovered va el criterio que ningún test codifica, con su causa ` +
     `—missing-test si el test falta o no asercia la propiedad, ambiguous si el criterio no dice qué habría ` +
@@ -2791,7 +2797,7 @@ while (rounds++ < MAX_TASKS) {
       ? `${asRole(cast.qa)}${task.id} no tiene superficie ejecutable: comprobá que el documento existe y cubre ` +
         `cada elemento que la aceptación enumera, y en evidence decí cuáles encontraste y dónde. ` +
         `Aceptación: ${checkable}.`
-      : `${asRole(cast.qa)}${lite
+      : `${asRole(cast.qa)}${RESUMED_TREE}${lite
         ? 'Hacé la comprobación de aceptación real más barata'
         : 'Ejercitá el comportamiento real que ve quien lo usa'} para ` +
       `${task.id}. Las pruebas unitarias solas no son QA. Levantá el mínimo runtime necesario y bajalo ` +

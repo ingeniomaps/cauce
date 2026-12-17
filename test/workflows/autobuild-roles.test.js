@@ -225,3 +225,26 @@ test('quien revisa cierra el hito sólo si no le queda ninguna tarea abierta (ca
   const off = await left({ readOk: true, queued: 1, manual: 0 }, {})
   assert.ok(!off.asked.includes('Pick|milestone-left'), off.asked.join(', '))
 })
+
+// Caso 752: el aviso de `RESUMED_TREE` llega a Verify y QA al retomar una construcción sin pasos pendientes, con rol
+// o sin él, y no a una construcción nueva ni a quien revisa.
+test('al retomar una construcción sin pasos pendientes, Verify y QA juzgan el árbol', async () => {
+  const told = /retomó una construcción que se cortó antes del commit: si hay algo sin commitear .* es su trabajo/
+  const prompt = (run, key) => (run.prompts.find((one) => one.key === key) || {}).prompt || ''
+  const resumedBuild = await runFlow({}, { args: '--role build', contexts: [inPhase('Build'), inPhase('Review')] })
+  assert.ok(resumedBuild.phases.includes(REBUILT), resumedBuild.phases.join(', '))
+  assert.match(prompt(resumedBuild, `Verify|verify`), told)
+  const alone = await runFlow({}, { contexts: [inPhase('Build')] })
+  assert.match(prompt(alone, `Verify|verify`), told)
+  assert.match(prompt(alone, `QA|qa`), told)
+  const fresh = await runFlow({}, { args: '--role build', contexts: [base(), inPhase('Review')] })
+  assert.match(prompt(fresh, `Verify|verify`), /Abrí el fuente de los tests/)
+  assert.doesNotMatch(prompt(fresh, `Verify|verify`), told)
+  const review = await reviewing({}, [inPhase('Review'), NO_TASK])
+  assert.match(prompt(review, `Verify|verify`), /Abrí el fuente de los tests/)
+  assert.doesNotMatch(prompt(review, `Verify|verify`), told)
+  const uncommitted = await runFlow({ [KEY.contract]: { ...baseScript()[KEY.contract], commitPerTask: false } },
+    { contexts: [inPhase('Build')] })
+  assert.doesNotMatch(prompt(uncommitted, `Verify|verify`), told)
+})
+
