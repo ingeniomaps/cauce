@@ -200,6 +200,10 @@ async function runFlow(changes = {}, options = {}) {
     if (options.label === 'milestone-left' && !(key in script)) return { readOk: true, queued: 0, manual: 0 }
     // Lo cerrado del hito en corridas anteriores (caso 755): por defecto, nada.
     if (options.label === 'milestone-closed' && !(key in script)) return { ran: true, tasks: [] }
+    // Lo ya commiteado de la tarea cuando Commit no tuvo nada que commitear (caso 753): por defecto, nada.
+    if (options.label === 'committed' && !(key in script)) {
+      return { committed: false, clean: true, reason: 'el log no trae ninguno' }
+    }
     // La relectura del checkpoint recién escrito, que en el camino feliz dice que frena.
     if (options.label === 'checkpoint-held' && !(key in script)) {
       return { readOk: true, blocked: 'awaiting-review', checkpoints: ['checkpoints/H1.md'] }

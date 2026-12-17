@@ -454,6 +454,10 @@ const COMMIT = {
     needsApproval: { type: 'array', items: { type: 'string' } },
   },
 }
+// Lo que encontró el pedido `committed` (caso 753), con si el árbol estaba limpio: con algo sin commitear lo que falló
+// es el commit, y entregar lo ya commiteado dejaría eso afuera.
+const COMMITTED = { ...COMMIT, required: [...COMMIT.required, 'clean'],
+  properties: { ...COMMIT.properties, clean: { type: 'boolean' } } }
 // Acompaña a todo prompt que commitea. El guard que revisa un commit lee el índice antes de que el comando
 // corra, así que `git add … && git commit` en una sola línea se frena siempre. Sin decirlo, el agente lo
 // intentaba así, se frenaba y lo repetía en dos: pasó en cuatro de cinco corridas reales (caso 299).
@@ -2069,7 +2073,11 @@ while (rounds++ < MAX_TASKS) {
         + `cuando empuje la corrección, volvé a correr /autobuild --role review --task ${task.id}.`)
     }
     await scribe(`Anotá en la sección "## Bloqueos" de ${P}/${planning.wipFile} —al final, si no está— estos `
-      + `hallazgos de la revisión de ${task.id}, uno por renglón: ${JSON.stringify(findings)}. Agregá al final de `
+      + `hallazgos de la revisión de ${task.id}, uno por renglón: ${JSON.stringify(findings)}`
+      // Sobre qué commits se devolvió: lo que quien construye compara si al retomar no tiene nada que commitear (caso
+      // 753). Una línea por devolución, y vale la última.
+      + `${handed && handed.hash ? `, y después la línea "Devuelta sobre: ${handed.hash} (no es un hallazgo: los `
+        + 'commits que miró esta revisión)"' : ''}. Agregá al final de `
       + '"## Plan aprobado" un paso sin tildar, numerado como el siguiente: "Corregir los hallazgos de ## Bloqueos". '
       + 'Dejá el phase de su frontmatter en Build. No toques el código, los otros pasos ni la reserva: la tarea '
       + 'sigue siendo de quien la construye.', { label })
@@ -2089,6 +2097,15 @@ while (rounds++ < MAX_TASKS) {
     + `ahora en el repositorio git dueño de ${task.service}, antes de que ${task.id} empiece: puede no haber nada`,
   `Corré "git status --porcelain --untracked-files=all" y dejá afuera lo que esté bajo ${P}`) + WHERE,
   { schema: DIFFED, label: 'review-baseline' }) : null
+  // Los commits de una tarea por su pie. Git filtra por texto fijo, con el slug citado para el shell, y lo exacto se
+  // compara sobre el valor de cada trailer. Un --grep de regex lee el slug como patrón —`Task: T-1` trae `T-10`, y
+  // `check` acepta `t-1.2`—, y sin filtro el log entero de un repositorio grande no entra en lo que el agente lee. Un
+  // commit con dos `Task:` trae los dos valores separados por coma.
+  // Lo de otra máquina se busca en el commit traído, que no está en la rama de este checkout, con `-C` y el árbol
+  // dictados: con «corrido en <árbol>» el agente armó `cd <árbol> && git log` y el permiso lo frenó (caso 605).
+  const TASK_LOG = (from) => `"git${from ? ` -C ${from.path}` : ''} log --reverse -F --grep=`
+    + `${`'${`Task: ${task.id}`.replace(/'/g, `'\\''`)}'`} `
+    + `--format='%h %(trailers:key=Task,valueonly,separator=%x2C)'${from ? ` ${from.commit}` : ''}"`
   // El commit de quien construyó, que quien revisa juzga y que Done cita. Se busca antes de la revisión: lo que
   // hay que mirar es ese commit, no el árbol, que está limpio.
   let handed = null
@@ -2097,16 +2114,7 @@ while (rounds++ < MAX_TASKS) {
     // y mirando sólo el último se revisaba la corrección sin lo corregido, y `done/` citaba la mitad (R8).
     handed = contract.commitPerTask || crossed ? await clerk(`No commitees nada: ${task.id} la commiteó quien la `
       + 'construyó. '
-      + `Encontrá sus commits en el repositorio git dueño de ${task.service} con `
-      // Git filtra por texto fijo, con el slug citado para el shell, y lo exacto se compara sobre el valor de cada
-      // trailer. Un --grep de regex lee el slug como patrón —`Task: T-1` trae `T-10`, y `check` acepta `t-1.2`—, y sin
-      // filtro el log entero de un repositorio grande no entra en lo que el agente lee. Un commit con dos `Task:` trae
-      // los dos valores separados por coma.
-      // Lo de otra máquina se busca en el commit traído, que no está en la rama de este checkout, con `-C` y el árbol
-      // dictados: con «corrido en <árbol>» el agente armó `cd <árbol> && git log` y el permiso lo frenó (caso 605).
-      + `"git${crossed ? ` -C ${crossed.path}` : ''} log --reverse -F --grep=`
-      + `${`'${`Task: ${task.id}`.replace(/'/g, `'\\''`)}'`} `
-      + `--format='%h %(trailers:key=Task,valueonly,separator=%x2C)'${crossed ? ` ${crossed.commit}` : ''}"`
+      + `Encontrá sus commits en el repositorio git dueño de ${task.service} con ${TASK_LOG(crossed)}`
       + (crossed ? `, tal cual; su rama es ${crossed.branch}.`
         : ' y su rama con "git branch --show-current", los dos con git -C <raíz del repositorio> y no con cd.')
       + `${WHERE} Del log quedate con los hashes que, entre sus valores separados por coma, uno es exactamente `
@@ -2826,7 +2834,7 @@ while (rounds++ < MAX_TASKS) {
 
   phase('Commit')
   // En el rol de revisión el commit ya existe, y es el de quien construyó: Done lo cita (caso 430).
-  const commit = handed || (contract.commitPerTask ? await run(
+  let commit = handed || (contract.commitPerTask ? await run(
     `${asRole(OWNERS.commit)}Encontrá el repositorio git dueño de ${task.service}, inspeccioná status y diff, ` +
     `stageá por nombre los archivos de la tarea, creá un solo Conventional Commit con el footer ` +
     `"Task: ${task.id}" y después verificá log y status. ${NO_REWRITE} Reportá lo que quedó suelto ` +
@@ -2846,6 +2854,32 @@ while (rounds++ < MAX_TASKS) {
     return stop('commit-needs-approval', `el commit de ${task.id} toca ${commit.needsApproval.join(', ')}, que pide `
       + `la aprobación de una persona: aprobalas en ${P}/.ops-approval, una por línea, y reanudá. El trabajo quedó `
       + 'stageado.')
+  }
+  // Sin nada que commitear, el trabajo puede estar ya en commits de la tarea: el de una corrida cortada después del
+  // commit, o el arreglo que una persona commiteó con el pie. Cuenta lo que la devolución no vio; sin pie no se
+  // entrega, porque la revisión busca por él y juzgaría lo devuelto sin el arreglo (caso 753).
+  if (!commit.committed && !handed && contract.commitPerTask) {
+    const found = await clerk(`No commitees nada. En el repositorio git dueño de ${task.service} corré primero `
+      + `"git status --porcelain --untracked-files=all": si trae algo fuera de ${P}, clean=false, committed=false y `
+      + 'en reason lo que trae, y no sigas. Si no, clean=true, y corré '
+      + `${TASK_LOG(null)} y "git branch --show-current", los dos con git -C <raíz del repositorio> y no con cd.`
+      + `${WHERE} Del log quedate con los hashes que, entre sus valores separados por coma, uno es `
+      + `exactamente ${task.id}. Leé ${P}/${planning.wipFile}: si su sección "## Bloqueos" trae líneas `
+      + '"Devuelta sobre: …", sacá de esos hashes los que nombra la última, comparando por prefijo: un hash corto '
+      + 'puede crecer un carácter entre una corrida y otra. Si queda alguno, committed=true, en hash '
+      + 'los que quedan en ese orden separados por "; ", branch, en live si es una rama viva —'
+      + `${LIVE()}—, y en repo la salida de git rev-parse --show-toplevel en ese repositorio; si no, committed=false `
+      + 'y en reason lo que devolvió el log.', { schema: COMMITTED, label: 'committed' })
+    if (!found) return halt('agent-unavailable', `la búsqueda de lo ya commiteado de ${task.id} no devolvió resultado`)
+    if (found.clean && found.committed && String(found.hash || '').trim()) commit = found
+    else if (found.clean) {
+      return halt('commit-failed', `${commit.reason || 'no se commiteó nada'}. Tampoco hay un commit de ${task.id} `
+        + `con el pie "Task: ${task.id}" que una devolución no haya visto: si el arreglo lo commiteaste vos, agregale `
+        + 'ese pie y reanudá.')
+    } else {
+      return halt('commit-failed', `${commit.reason || 'no se commiteó nada'}. No se buscó lo ya commiteado de `
+        + `${task.id} porque el árbol tiene cambios sin commitear: ${found.reason || 'sin detalle'}`)
+    }
   }
   if (!commit.committed) return halt('commit-failed', commit.reason)
   // El commit ya existe, así que esto no lo evita: lo que evita es que la entrada de DONE lo dé por bueno

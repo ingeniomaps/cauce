@@ -60,6 +60,11 @@ diseño — eso vive en el commit y en el código.
   construye corrigió una devolución y antes del commit, la corrida siguiente se salteaba Build y Verify juzgaba el
   último commit, con el arreglo en el árbol como si fuera ajeno: paraba en `verify-failed`. Ahora, al retomar, Verify y
   QA saben que lo sin commitear es de la tarea y juzgan el árbol, y Commit lo commitea. No hay nada que hacer.
+- **Quien construye entrega el arreglo que ya está commiteado** (caso 753). Sin nada que commitear, `/autobuild --role
+  build` paraba en `commit-failed` aunque el arreglo de la devolución estuviera en un commit. Ahora, con el árbol
+  limpio, busca los commits con el pie `Task: <tarea>` que la devolución no vio —quien revisa anota los que miró en una
+  línea «Devuelta sobre:» de `## Bloqueos`— y los entrega a revisión. Si commiteás a mano el arreglo de una tarea
+  devuelta, ponele ese pie; sin él, la corrida para y te lo dice.
 - **La revisión del hito cubre todas sus tareas, no sólo las de la última corrida** (caso 755). Con quien construye y
   quien revisa en corridas distintas, cada corrida cierra una tarea, y la revisión de los commits del hito juntos y su
   checkpoint nombraban sólo esa. Ahora `ops done` anota `hito:` en la entrada de `done/`, y `ops evidence <planning>

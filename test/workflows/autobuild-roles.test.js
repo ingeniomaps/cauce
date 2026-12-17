@@ -248,3 +248,30 @@ test('al retomar una construcción sin pasos pendientes, Verify y QA juzgan el �
   assert.doesNotMatch(prompt(uncommitted, `Verify|verify`), told)
 })
 
+// Caso 753: sin nada que commitear, quien construye entrega los commits de la tarea que la devolución no vio, y sin
+// ninguno para diciendo qué hacer. La devolución anota sobre qué commits devolvió, que es contra lo que se compara.
+test('sin nada que commitear, quien construye entrega lo que la devolución no vio, o dice qué falta', async () => {
+  const empty = { [KEY.commit]: { committed: false, reason: 'el árbol está limpio' } }
+  const fixed = await runFlow({ ...empty, 'Commit|committed': { committed: true, clean: true, hash: 'abc123; fed987',
+    branch: 'task/T-1', repo: '/r/api' } }, { args: '--role build', contexts: [inPhase('Build'), inPhase('Review')] })
+  assert.equal(fixed.result.reason, 'review-pending', JSON.stringify(fixed.result).slice(0, 200))
+  assert.match(fixed.result.detail, /abc123; fed987/)
+  const asked = fixed.prompts.find((one) => one.key === 'Commit|committed').prompt
+  assert.match(asked, /log --reverse -F --grep='Task: T-1'/)
+  assert.match(asked, /"Devuelta sobre: …", sacá de esos hashes los que nombra la última, comparando por prefijo/)
+  const bare = await runFlow(empty, { args: '--role build', contexts: [inPhase('Build'), inPhase('Review')] })
+  assert.equal(bare.result.reason, 'commit-failed')
+  assert.match(bare.result.detail, /el árbol está limpio\. Tampoco hay un commit de T-1 con el pie "Task: T-1" que/)
+  // Con algo sin commitear lo que falló es el commit: no se entrega lo anterior ni se aconseja el pie.
+  const dirty = await runFlow({ [KEY.commit]: { committed: false, reason: 'el hook frenó el commit' },
+    'Commit|committed': { committed: true, clean: false, hash: 'abc123', reason: ' M api/alta.go' } },
+  { args: '--role build', contexts: [inPhase('Build'), inPhase('Review')] })
+  assert.equal(dirty.result.reason, 'commit-failed')
+  assert.equal(dirty.result.detail, 'el hook frenó el commit. No se buscó lo ya commiteado de T-1 porque el árbol '
+    + 'tiene cambios sin commitear:  M api/alta.go')
+  const checked = dirty.prompts.find((one) => one.key === 'Commit|committed').prompt
+  assert.match(checked, /si trae algo fuera de .*clean=false/)
+  const returned = await reviewing({ [KEY.review]: { verdict: 'con-condiciones', consulted: ['api/alta.go'],
+    concerns: [FINDING] } })
+  assert.match(returnedBy(returned, 'review-return').prompt, /la línea "Devuelta sobre: abc123 \(no es un hallazgo/)
+})
