@@ -270,6 +270,10 @@ test('sin nada que commitear, quien construye entrega lo que la devolución no v
   assert.equal(dirty.result.reason, 'commit-failed')
   assert.equal(dirty.result.detail, 'el hook frenó el commit. No se buscó lo ya commiteado de T-1 porque el árbol '
     + 'tiene cambios sin commitear:  M api/alta.go')
+  // Sin respuesta del pedido no se sabe si había algo que entregar: para sin suponer nada.
+  const silent = await runFlow({ ...empty, 'Commit|committed': null },
+    { args: '--role build', contexts: [inPhase('Build'), inPhase('Review')] })
+  assert.equal(silent.result.reason, 'agent-unavailable')
   const checked = dirty.prompts.find((one) => one.key === 'Commit|committed').prompt
   assert.match(checked, /si trae algo fuera de .*clean=false/)
   const returned = await reviewing({ [KEY.review]: { verdict: 'con-condiciones', consulted: ['api/alta.go'],

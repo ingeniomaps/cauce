@@ -114,8 +114,7 @@ test('Ready escribe lo que no se puede probar como un tramo fuera de verify, no 
   assert.match(ready.prompt, /tramo propio, separado por «;», con la marca \(fuera de verify: <razón>\)/)
 })
 
-// Caso 756: el temporal de los campos lleva el commit de la tarea. Con sólo la sesión y el slug, el de otra corrida con
-// la misma sesión no se pisó y el cierre citó un commit que no existe; con commits por tarea apagados no hay cuál.
+// Caso 756: el nombre del temporal de `fieldsFile`, con y sin commit por tarea (el resto sin commit es el 757).
 test('el archivo de campos del cierre se nombra con el commit de la tarea', async () => {
   assert.match(doneOf(await runFlow({})), /un archivo done-[^ ]*-T-1-abc123\.md con lo que juzgás/)
   const several = await runFlow({ [KEY.commit]: { committed: true, hash: 'abc123; fed987' } })
