@@ -9,6 +9,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { execFileSync } = require('node:child_process')
 
 const { execute } = require('../../engine/hooks/run')
 
@@ -202,5 +203,25 @@ test('un push cuyo destino no tiene forma de remoto y rama frena sin ofrecer una
     ['git push "../my repo(1)" feat/x', 'push ../my repo(1) feat/x'],
     ['git push "../a @ b" feat/x', 'push ../a @ b feat/x']]) {
     assert.ok(messageOf('destructive', call(root, command)).includes(`\n  ${line} @ `), command)
+  }
+})
+
+// Caso 765: para git, `@` sola es `HEAD`, y desde la rama viva publica la rama viva.
+test('git push origin @ se lee como la rama actual, igual que HEAD', () => {
+  for (const [branch, live] of [['main', true], ['feat/x', false]]) {
+    const root = pushRoot(`ops-hook-push-arroba-${live ? 'viva' : 'otra'}-`, { allowPush: true })
+    execFileSync('git', ['init', '-q', '-b', branch, root])
+    execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty',
+      '-m', 'x'])
+    for (const command of ['git push origin HEAD', 'git push origin @', 'git push origin @:@']) {
+      if (live) blocked('destructive', call(root, command), /en main, la rama viva/)
+      else assert.doesNotThrow(() => execute('destructive', call(root, command)), command)
+    }
+    if (live) continue
+    // Como origen, y como destino si el remoto ya tiene `main`, git completa `heads/main` a `refs/heads/main`: publica
+    // `main` desde cualquier rama.
+    for (const command of ['git push origin heads/main', 'git push origin HEAD:heads/main']) {
+      blocked('destructive', call(root, command), /en main, la rama viva/)
+    }
   }
 })

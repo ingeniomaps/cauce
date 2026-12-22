@@ -44,6 +44,12 @@ diseño — eso vive en el commit y en el código.
   sugiere escribir ese texto desde un archivo. `echo` y `printf` con el mismo texto pasan, como ya pasaban: lo que
   citan es dato.
 
+- **`git push origin @` ya no publica la rama viva con sólo `allowPush`** (caso 765). Para git, `@` sola es `HEAD`, y
+  desde `main` publica `main`. El guard resolvía `HEAD` a la rama actual pero no `@`, así que ese push pasaba con
+  `runner.allowPush` aunque `pushToLiveBranches` no estuviera puesto. Ahora frena igual que `git push origin HEAD`. Lo
+  mismo con `git push origin heads/main` y, si el remoto ya tiene `main`, `HEAD:heads/main`: git los completa a
+  `refs/heads/main` y publican `main` desde cualquier rama.
+
 ## [0.127.0] - 2026-12-15
 
 ### Agregado

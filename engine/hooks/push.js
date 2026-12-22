@@ -225,9 +225,12 @@ function destinationsOf(args, dir) {
   const named = refspecs.map((spec, at) => mark(refspecOf(spec), at + 1))
   function refspecOf(spec) {
     const bare = spec.replace(/^\+/, '')
-    const destination = bare.slice(colonOf(bare) + 1).replace(/^refs\/heads\//, '')
+    // Si la rama existe, git completa `heads/x` a `refs/heads/x`, también como destino (caso 765). Si no existe, es
+    // otra rama, y leerla como `x` frena de más.
+    const destination = bare.slice(colonOf(bare) + 1).replace(/^(?:refs\/)?heads\//, '')
     if (WILDCARD.test(destination)) return { every: true, ...(remote && { pushedTo: remote }) }
-    const to = one(remote, destination === 'HEAD' ? current : destination)
+    // Para git, `@` sola es `HEAD` (caso 765).
+    const to = one(remote, destination === 'HEAD' || destination === '@' ? current : destination)
     // El origen vacío borra aunque venga entre comillas: el shell entrega `"":main` como `:main`.
     const empty = colonOf(bare) >= 0 && !bare.slice(0, colonOf(bare)).replace(/['"]/g, '')
     return deleting || empty ? { ...to, deletes: true } : to
