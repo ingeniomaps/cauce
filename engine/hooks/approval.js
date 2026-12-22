@@ -219,7 +219,8 @@ function HOW(variable, lines, input, pasteable = lines,
       : 'Si era un sí, decíselo y que lo confirme de nuevo; si dudaba o se negaba, no reintentes. ') : ''
   const ask = native ? CF.LEAD : chat
     ? again + named + lead + 'Esa confirmación cubre lo que se frenó y nada más —algo nuevo vuelve a frenar— y '
-      + (turn ? 'vale para este turno: en el mensaje siguiente vuelve a preguntarse. '
+      + (turn ? 'vale para este turno, o para el del mensaje siguiente si todavía no se usó; después vuelve a '
+        + 'preguntarse. '
         : 'sigue valiendo en los mensajes siguientes hasta que ella lo niegue. ')
     : (fixable ? fix : '')
   const refused = dropped.length ? REFUSED(dropped, input) : ''

@@ -157,16 +157,18 @@ test('el agente que quiere escribirse la aprobación también pasa por el diálo
 // recorrido, por una regla cuyo mensaje ya decía el arreglo.
 test('el diálogo es para lo que pide autoridad y en la conversación directa; el resto se bloquea', () => {
   const root = pushRoot('cauce-native-quien-')
-  const chat = chatSession()
   const outcome = (group, input) => {
     try { executeAll(group, input); return 'pasa' } catch (error) {
       return error.ask ? 'diálogo' : error.blocked ? error.message : assert.fail(error.stack)
     }
   }
-  try {
-    for (const mode of ['default', 'acceptEdits', 'auto']) {
+  for (const mode of ['default', 'acceptEdits', 'auto']) {
+    // Un mensaje por modo: uno nuevo aprobaría lo que el anterior dejó frenado (casos 184 y 763), y acá no se mide eso.
+    const chat = chatSession()
+    try {
+      const said = chat.says('seguí con la tarea')
       const direct = (command) => ({ hook_event_name: 'PreToolUse', permission_mode: mode,
-        ...chat.says('seguí con la tarea')({ cwd: root, tool_input: { command } }) })
+        ...said({ cwd: root, tool_input: { command } }) })
       // De autoridad, con una persona del otro lado: un clic.
       assert.equal(outcome(['destructive'], direct('git push origin feat/x')), 'diálogo', mode)
       // Corregible: el mensaje dice cómo, así que no hay nada que preguntar ni donde hay diálogo.
@@ -186,6 +188,6 @@ test('el diálogo es para lo que pide autoridad y en la conversación directa; e
         assert.match(fixed, /para que se lo pregunte a la persona: si ella lo confirma[^]*Esa confirmación cubre/,
           `${mode} ${type}`)
       }
-    }
-  } finally { chat.close() }
+    } finally { chat.close() }
+  }
 })

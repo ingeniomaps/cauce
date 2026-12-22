@@ -157,16 +157,20 @@ function record(input) {
     // Lanzar un recorrido no es contestar el bloqueo: para la sesión principal ya no valía —`said` descarta un
     // mensaje `flow`—, pero lo aprobado sí les llegaba a los subagentes del recorrido (`confirmed`), así que
     // escribir `/autobuild` aprobaba lo que estaba esperando una respuesta.
-    const answered = human && previous && !refuses(text) && !flowCommand(text)
-      ? previous.pending.filter((item) => !mentions(text, item).denied)
-      : []
-    // Lo que ella confirmó también sobrevive al aviso, porque quien lo usa puede ser un subagente que
-    // reintenta mientras ella no escribe nada (caso 186). A la sesión principal no le cambia nada: su
-    // lectura, `said`, exige un mensaje de la persona.
-    const approved = human || !previous ? answered : previous.approved || []
+    const answers = human && previous && !refuses(text) && !flowCommand(text)
+    const answered = answers ? previous.pending.filter((item) => !mentions(text, item).denied) : []
     // Un mensaje que arranca frenando se lleva todo lo concedido, que lo nombre o no: «pará» no dice qué seguía
     // valiendo, y lo que queda en pie se vuelve a pedir (caso 527).
     const halted = HALT.test(text)
+    // Lo que aprobó su mensaje anterior vale también en el siguiente, si éste no lo niega ni frena: corregir el sí
+    // cuatro segundos después, o un aviso del runner en texto plano, lo borraban antes de que el agente reintentara
+    // (caso 763). Un mensaje y nada más, y sólo lo que ningún guard dejó pasar todavía: lo ya usado se vuelve a
+    // confirmar (R10). Negarlo por nombre ya lo deja afuera `answers`, porque niega el mensaje entero.
+    const carried = answers ? (previous.answered || []).filter((item) => !(previous.used || []).includes(item)) : []
+    // Lo que ella confirmó también sobrevive al aviso, porque quien lo usa puede ser un subagente que
+    // reintenta mientras ella no escribe nada (caso 186). A la sesión principal no le cambia nada: su
+    // lectura, `said`, exige un mensaje de la persona.
+    const approved = human || !previous ? [...new Set([...answered, ...carried])] : previous.approved || []
     const granted = previous && !halted ? (previous.granted || []).filter((one) => !mentions(text, one).denied) : []
     // Que haya alguien a quien preguntarle es de la sesión y no de este mensaje. Una notificación de una
     // tarea de fondo entra por este mismo hook —es un `UserPromptSubmit` con el texto
@@ -184,6 +188,11 @@ function record(input) {
     const last = previous ? previous.spoken ?? (previous.human ? previous.text : '') : ''
     const spoken = human ? text : String(last || '')
     const pending = human || !previous ? [] : previous.pending
+    // Un mensaje que la persona escribe mientras el turno anterior cierra entra por la cola, y Claude Code lo anota
+    // con el id de ese turno; las llamadas que lo contestan llevan uno nuevo (caso 764). Se lo deja sin id, y sólo
+    // el turno viejo no lo lee como suyo.
+    const id = idOf(input)
+    const queued = human && previous && id && text !== previous.text && (previous.id === id || previous.stale === id)
     // La respuesta a un bloqueo que no aprobó nada, y por qué: el reintento lo dice en vez de repetir que un sí pasa.
     const read = human && previous && (previous.pending || []).length && !flow ? refusal(text) : ''
     const unconfirmed = human ? read && { items: previous.pending, by: read }
@@ -192,8 +201,9 @@ function record(input) {
     // Sobre qué instancia se está hablando, que es lo que después deja filtrar lo concedido: por qué hace
     // falta, en `grantedIn`.
     fs.writeFileSync(recordPath(input.session_id), JSON.stringify(
-      { id: idOf(input), text, spoken, human, askable, flow, root: opsRoot(input), approved, granted,
-        pending, unconfirmed }))
+      { id: queued ? '' : id, stale: queued ? id : '', text, spoken, human, askable, flow, root: opsRoot(input),
+        approved, answered: human ? answered : (previous && previous.answered) || [],
+        used: human ? [] : (previous && previous.used) || [], granted, pending, unconfirmed }))
   } catch { /* registrar es un extra: si falla, los guards siguen frenando lo que frenaban */ }
 }
 
@@ -218,6 +228,9 @@ function said(input) {
   if (!saved || saved.flow) return null
   const current = idOf(input)
   if (current && saved.id && current !== saved.id) return null
+  if (current && saved.stale && current === saved.stale) return null
+  // El primer turno que lee un mensaje en cola se lo queda: el siguiente ya no lo toma como suyo (caso 764).
+  if (current && !saved.id && saved.stale) save(input, Object.assign(saved, { id: current }))
   if (saved.human) return saved
   const spoken = String(saved.spoken || '')
   return spoken && !flowCommand(spoken) ? saved : null
@@ -267,10 +280,36 @@ const named = (text, item) => mentions(text, item).named
 const namedCommand = (text, item) => mentions(text, item, { command: true }).named
 
 function why(input, saved, item, asked, inherit) {
-  if (asked(wordsOf(saved), item, { relayed: !saved.human })) return 'orden'
-  if (saved.approved.includes(item)) return 'dale'
-  if (!inherit) return ''
-  return (saved.granted || []).includes(item) ? 'concedido' : ''
+  const via = asked(wordsOf(saved), item, { relayed: !saved.human }) ? 'orden'
+    : saved.approved.includes(item) ? 'dale' : inherit && (saved.granted || []).includes(item) ? 'concedido' : ''
+  return via && used(input, saved, item, via)
+}
+
+// Lo que este mensaje aprobó y pasó, por la vía que sea, queda usado y ya no se arrastra al mensaje siguiente (caso
+// 763); y deja de esperar respuesta, o el mensaje siguiente lo volvería a aprobar (184). Si quien pregunta no lo deja
+// pasar, se pierde el arrastre y se vuelve a preguntar: la dirección barata.
+function used(input, saved, item, via) {
+  const fresh = (saved.answered || []).includes(item) && !(saved.used || []).includes(item)
+  const waiting = (saved.pending || []).includes(item)
+  if (!fresh && !waiting) return via
+  if (fresh) saved.used = [...(saved.used || []), item]
+  saved.pending = (saved.pending || []).filter((one) => one !== item)
+  save(input, saved)
+  return via
+}
+
+// Escribe el registro sin perder lo que otra llamada en paralelo marcó como usado: esa marca es la que impide que un sí
+// se use dos veces, y perderla es la dirección cara.
+function save(input, saved) {
+  try {
+    const now = load(input.session_id)
+    // Se compara el texto y no el id, que el turno que lee un mensaje en cola fija después. Dos mensajes iguales
+    // seguidos suman marcas de más, que es la dirección barata.
+    if (now && now.text === saved.text) saved.used = [...new Set([...(saved.used || []),
+      ...(now.used || [])])]
+    fs.writeFileSync(recordPath(input.session_id), JSON.stringify(saved))
+    return true
+  } catch { return false /* sin anotarlo, se vuelve a pedir o, si era `used`, el mensaje siguiente lo arrastra */ }
 }
 
 // Lo que un guard dejó pasar queda anotado, que es la contracara de `hold`: hasta 0.82.0 sólo se anotaba
@@ -286,10 +325,8 @@ function grant(input, saved, entries) {
   const added = entries.filter((one) => !before.includes(one.item))
   if (!added.length) return
   const grantedAt = new Date().toISOString()
-  try {
-    saved.granted = [...before, ...added.map((one) => one.item)]
-    fs.writeFileSync(recordPath(input.session_id), JSON.stringify(saved))
-  } catch { /* sin anotarlo, se vuelve a pedir */ }
+  saved.granted = [...before, ...added.map((one) => one.item)]
+  save(input, saved)
   // Y queda el rastro, que es lo que el registro de la sesión no puede dar: muere con ella, y lo que una
   // auditoría pregunta es quién concedió qué y con qué alcance, meses después (caso 127).
   trail(saved.root, input, added, grantedAt)
@@ -306,8 +343,8 @@ const trail = (root, input, entries, grantedAt = new Date().toISOString()) => TR
   (one) => ({ grantedAt, item: one.item, via: one.via, session: input.session_id || null })))
 
 // Con qué autorización pasa cada uno de los que pasan. Lo pregunta quien necesita el porqué y no sólo el
-// qué —el rastro de un push lo anota (caso 112)—, y no concede nada: preguntar no cambia qué va a valer
-// en el mensaje siguiente.
+// qué —el rastro de un push lo anota (caso 112)—, y no concede nada. Sí deja usado lo que pasa (caso 763): quien
+// pregunta sin dejarlo pasar le quita el arrastre al mensaje siguiente, que es la dirección barata.
 //
 // Conceder y heredar son dos cosas distintas y hasta 0.83.0 se movían juntas: conceder es escribir en el
 // registro, heredar es leer lo que escribió un mensaje anterior. Quien decide algo que vuelve a tener
@@ -327,7 +364,8 @@ function confirmed(input, items) {
   if (process.env.CI || !input.agent_id || !input.session_id) return []
   const saved = load(input.session_id)
   const approved = (saved && saved.approved) || []
-  return items.filter((item) => approved.includes(item)).map((item) => ({ item, via: 'dale', saved }))
+  return items.filter((item) => approved.includes(item))
+    .map((item) => ({ item, via: used(input, saved, item, 'dale'), saved }))
 }
 
 // Lo que la persona no autorizó de lo que un guard está por frenar; lo que sí, queda concedido.
@@ -385,8 +423,7 @@ function hold(input, items) {
         || (item.startsWith('push ') && require('./orders').refusesPush(spoken)))
     const open = items.filter((item) => !dropped.includes(item))
     saved.pending = [...new Set([...saved.pending, ...open])]
-    fs.writeFileSync(recordPath(input.session_id), JSON.stringify(saved))
-    return { dropped }
+    return save(input, saved) && { dropped }
   } catch { return false }
 }
 

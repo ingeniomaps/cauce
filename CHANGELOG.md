@@ -50,6 +50,19 @@ diseño — eso vive en el commit y en el código.
   mismo con `git push origin heads/main` y, si el remoto ya tiene `main`, `HEAD:heads/main`: git los completa a
   `refs/heads/main` y publican `main` desde cualquier rama.
 
+- **Un «sí» que el agente todavía no usó sobrevive al mensaje siguiente de la persona** (caso 763). Si la persona
+  corregía su respuesta a un bloqueo con un segundo mensaje antes de que el agente reintentara, o si el runner mandaba
+  justo después un aviso en texto plano —«Your claude.ai usage limit has reset…»—, ese segundo mensaje borraba la
+  aprobación del primero y el reintento frenaba otra vez. Ahora el sí vale también en el mensaje siguiente, si ese
+  mensaje no lo niega, frena ni pregunta, y sólo mientras ningún guard lo haya dejado pasar todavía: lo que ya pasó
+  no se arrastra, y publicar se sigue confirmando cada vez. El bloqueo lo dice.
+
+- **Un mensaje que entra por la cola de Claude Code vale para el turno que lo contesta** (caso 764). El mensaje que la
+  persona escribe mientras el turno anterior cierra —por ejemplo, mientras corren hooks de `Stop` lentos— llega con el
+  id de ese turno, y las llamadas que lo contestan llevan uno nuevo: el guard lo descartaba como de otro turno, y su
+  sí no valía. Ahora un mensaje humano distinto que llega con el id que ya estaba vale para el primer turno nuevo que lo
+  lee, y para ningún otro.
+
 ## [0.127.0] - 2026-12-15
 
 ### Agregado
