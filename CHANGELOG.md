@@ -28,6 +28,15 @@ diseño — eso vive en el commit y en el código.
   correr; y pasa lo mismo si `{prompt}` va justo detrás de sus valores. Poné `{prompt}` antes de esas banderas, o cerrá
   la lista con otra. `check` y `ops work` rechazan un `{prompt}` repetido o puesto en lugar del programa.
 
+### Corregido
+
+- **`automation install` no duplica el texto propio que ya estaba en las instrucciones sin marcas** (caso 761). Una
+  sidecar que copiaba `workspace/CLAUDE.md` a la carpeta del runner con un script propio quedaba, al adoptar
+  `workspace/` (0.125.0), con ese texto dos veces. Ahora, si el mismo texto ya está en líneas enteras —da igual el fin
+  de línea, los espacios finales, las líneas en blanco de los bordes o un BOM—, `install` no lo agrega y lo dice, y `doctor` avisa el
+  duplicado también si la sección ya estaba puesta. Lo de afuera no se toca: borralo de ahí y el próximo `install` lo
+  pone entre marcas.
+
 ## [0.127.0] - 2026-12-15
 
 ### Agregado
