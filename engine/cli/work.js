@@ -101,7 +101,7 @@ function work(dir, cli) {
   const staffing = ST.read(root)
   const here = machine(root)
   if (here.error) fail(here.error, USAGE)
-  if (!here.id) fail('esta máquina todavía no tiene id: lo genera el primer reclamo.', USAGE)
+  if (!here.id) fail(`esta máquina todavía no tiene id: lo crea ops machine ${root}.`, USAGE)
   const mine = Object.entries(staffing.functions).filter(([, one]) => one.machine === here.id)
   if (!mine.length) fail(`ninguna función de organization/functions/ corre en ${here.id}.`, USAGE)
   const launch = launcher(root)

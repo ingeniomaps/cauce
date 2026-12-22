@@ -63,7 +63,8 @@ Cauce retiró. Un archivo por cosa, como pide `large-teams.md` §7, regla 1: dos
 distintas no chocan.
 
 **La máquina** se nombra con el id que ya genera `engine/config/machine.js` y guarda `ops.config.local.json`. Es el
-mismo que el reclamo publica, así que declararla no publica nada nuevo. No es el `hostname`.
+mismo que el reclamo publica, así que declararla no publica nada nuevo. No es el `hostname`. `ops machine` lo
+muestra, y lo crea si la máquina todavía no tiene (caso 759).
 
 ```json
 // organization/machines/<id>.json

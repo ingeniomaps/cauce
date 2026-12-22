@@ -69,7 +69,7 @@ function start(root, cli) {
   const { one, account, budget } = declared(root, name)
   const here = machine(root)
   if (here.error) fail(here.error, USAGE)
-  if (!here.id) fail(`${name} corre en ${one.machine}, y ésta todavía no tiene id: lo genera el primer reclamo.`, USAGE)
+  if (!here.id) fail(`${name} corre en ${one.machine}, y ésta todavía no tiene id: lo crea ops machine ${root}.`, USAGE)
   if (here.id !== one.machine) fail(`${name} corre en ${one.machine}, y ésta es ${here.id}: se lanza de allá.`, USAGE)
   const log = events(root)
   const today = TODAY()

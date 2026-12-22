@@ -39,6 +39,7 @@ const FLAGS = {
   debt: ['--json'],
   runs: ['--json', '--function', '--task', '--exit', '--phase', '--stop', '--usage'],
   work: ['--json'],
+  machine: ['--json'],
   inbox: ['--json'],
   human: ['--json'],
   'split-backlog': [],

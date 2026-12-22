@@ -14,6 +14,15 @@ desde este repositorio no va, porque el que lee no puede actuar sobre eso. Cuand
 unas pocas líneas casi siempre es porque cuenta cómo se descubrió el problema o por qué se eligió el
 diseño — eso vive en el commit y en el código.
 
+## [0.128.0] - 2026-12-21
+
+### Agregado
+
+- **`ops machine` muestra el id de esta máquina, y lo crea si falta** (caso 759). Es el que nombra
+  `organization/machines/<id>.json` al declarar dónde corre una función. Hasta ahora sólo lo creaba un reclamo de
+  hito, así que una instancia sin árbol de tareas no tenía cómo obtenerlo, y `ops work` le decía que esperara un
+  reclamo que nunca iba a llegar. `ops work` y `ops runs start` ahora nombran este comando.
+
 ## [0.127.0] - 2026-12-15
 
 ### Agregado

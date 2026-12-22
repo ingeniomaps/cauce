@@ -219,6 +219,11 @@
     "branches": 86,
     "functions": 90
   },
+  "engine/cli/machine.js": {
+    "lines": 100,
+    "branches": 50,
+    "functions": 100
+  },
   "engine/cli/mask.js": {
     "lines": 100,
     "branches": 96,

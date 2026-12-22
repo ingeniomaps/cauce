@@ -61,7 +61,8 @@ checkpoints y acciones humanas, con sus campos y su sintaxis.
   Desde el caso 744 también `ops work` y lo que le pasa al comando de `work.launch`: el pedido como último argumento
   (`/autobuild --role build` o `--role review`), `CAUCE_RUNNER`, `CAUCE_FUNCTION` y `CAUCE_RUN` en el entorno, y que
   lee de su salida el JSON del runner con `usage`; su exit, 1 cuando para por algo que hay que mirar; y `wakeOn` de una
-  función.
+  función. Desde el caso 759, `ops machine` y su `--json` (`id`, `created`): el id con que se nombra
+  `organization/machines/<id>.json`.
 
 ## Lo que no es API
 
