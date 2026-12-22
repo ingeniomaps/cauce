@@ -133,6 +133,11 @@ test('la clave work pide launch, una lista no vacía con el programa y sus argum
     'ops.config.json: work.launch debe ser una lista no vacía con el programa y sus argumentos',
   ])
   assert.equal(errors({ launch: [] }).length, 1)
+  // El marcador del pedido (caso 760): uno, y no en lugar del programa.
+  assert.deepEqual(errors({ launch: ['claude', '-p', '{prompt}', '--allowedTools', 'Read'] }), [])
+  const once = ['ops.config.json: work.launch lleva {prompt} a lo sumo una vez y nunca como programa']
+  assert.deepEqual(errors({ launch: ['claude', '{prompt}', '{prompt}'] }), once)
+  assert.deepEqual(errors({ launch: ['{prompt}', 'claude'] }), once)
 })
 
 test('context ofrece la tarea de un hito compartido libre, y la de uno que reclamó otra persona sale tomada', () => {

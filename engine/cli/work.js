@@ -27,6 +27,8 @@ const ROLES = { Ready: 'build', Review: 'review' }
 // Un tope de vueltas por encendido: cada una lanza un runner, y una cola que no se vacía por un defecto no debería
 // gastar el día entero antes de que alguien lo mire.
 const ROUNDS = 20
+// Dónde va el pedido en `work.launch`; sin él, al final.
+const PROMPT = '{prompt}'
 
 const ops = (args, env = {}) => spawnSync(process.execPath, [OPS, ...args],
   { encoding: 'utf8', env: { ...process.env, ...env } })
@@ -57,7 +59,10 @@ function launcher(root) {
   const ok = Array.isArray(launch) && launch.length && launch.every((one) => typeof one === 'string' && one.trim())
   if (!ok) {
     fail('ops work: falta `work.launch` en ops.config.json, la lista con el comando que lanza un runner y sus '
-      + 'argumentos; ops work le agrega el pedido al final y lee el JSON de su salida.', USAGE)
+      + 'argumentos; ops work pone el pedido donde diga {prompt}, o al final, y lee el JSON de su salida.', USAGE)
+  }
+  if (launch[0] === PROMPT || launch.filter((one) => one === PROMPT).length > 1) {
+    fail('ops work: work.launch lleva {prompt} a lo sumo una vez y nunca como programa.', USAGE)
   }
   return launch
 }
@@ -180,14 +185,19 @@ function loop({ root, planning, runner, launch, by, out, base }) {
   return trouble(`${ROUNDS} vueltas en un encendido: se para para que alguien mire la cola`)
 }
 
-// El pedido va al final del comando de la instancia; el JSON del runner sale por stdout y queda en un archivo para
-// `runs finish --usage`. stderr se ve, porque es lo que alguien mira si algo sale mal. Corre donde está instalado el
-// runner, que en sidecar es la carpeta de arriba: desde la raíz ops no encontraría `/autobuild`.
+// El pedido va donde la lista dice `{prompt}`, o al final si no lo dice (caso 760): una bandera que acepta varios
+// valores, como `--allowedTools` de claude, se lo come si va justo detrás de los suyos. El JSON del runner sale por
+// stdout y queda en un archivo para `runs finish --usage`. stderr se ve, porque es lo que alguien mira si algo sale
+// mal. Corre donde está instalado el runner, que en sidecar es la carpeta de arriba: desde la raíz ops no encontraría
+// `/autobuild`.
 function launchOne(root, launch, role, env) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cauce-work-'))
   const file = path.join(dir, 'usage.json')
   const fd = fs.openSync(file, 'w')
-  const done = spawnSync(launch[0], [...launch.slice(1), `/autobuild --role ${role}`],
+  const prompt = `/autobuild --role ${role}`
+  const args = launch.includes(PROMPT) ? launch.slice(1).map((one) => (one === PROMPT ? prompt : one))
+    : [...launch.slice(1), prompt]
+  const done = spawnSync(launch[0], args,
     { cwd: installRoot(root), env: { ...process.env, ...env }, stdio: ['ignore', fd, 'inherit'] })
   fs.closeSync(fd)
   // Sin arrancar —el programa no existe— no hay exit ni señal: 127, como el shell.

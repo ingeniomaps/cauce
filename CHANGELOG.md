@@ -22,6 +22,11 @@ diseño — eso vive en el commit y en el código.
   `organization/machines/<id>.json` al declarar dónde corre una función. Hasta ahora sólo lo creaba un reclamo de
   hito, así que una instancia sin árbol de tareas no tenía cómo obtenerlo, y `ops work` le decía que esperara un
   reclamo que nunca iba a llegar. `ops work` y `ops runs start` ahora nombran este comando.
+- **`{prompt}` en `work.launch` dice dónde va el pedido** (caso 760), como elemento propio de la lista. Sin él,
+  `ops work` lo sigue agregando al final. Con Claude Code 2.1.353, si la lista termina en `--allowedTools` o
+  `--disallowedTools`, que aceptan varios valores, el pedido se lee como uno de ellos y el runner sale con exit 1 sin
+  correr; y pasa lo mismo si `{prompt}` va justo detrás de sus valores. Poné `{prompt}` antes de esas banderas, o cerrá
+  la lista con otra. `check` y `ops work` rechazan un `{prompt}` repetido o puesto en lugar del programa.
 
 ## [0.127.0] - 2026-12-15
 

@@ -189,6 +189,57 @@ test('sin work.launch dice qué falta y no lanza nada', () => {
   assert.equal(fs.existsSync(path.join(root, 'planning', '.run-log')), false)
 })
 
+// Anota los argumentos con que lo lanzaron, para ver dónde quedó el pedido (caso 760).
+const ARGV_LAUNCHER = `#!/usr/bin/env node
+const fs = require('node:fs')
+const path = require('node:path')
+const root = fs.existsSync('ops.config.json') ? process.cwd() : path.join(process.cwd(), 'demo-ops')
+fs.appendFileSync(path.join(root, 'fake-argv.log'), JSON.stringify(process.argv.slice(2)) + '\\n')
+console.log(JSON.stringify({ usage: { input_tokens: 1, output_tokens: 1 } }))
+`
+const launchWith = (root, args) => {
+  // Hace de runner para ver sólo sus argumentos: el de arriba lee el rol del último y aquí el pedido puede ir en medio.
+  const file = fakeCommand(path.join(root, '..', 'bin'), 'argv.js', ARGV_LAUNCHER)
+  const config = JSON.parse(fs.readFileSync(path.join(root, 'ops.config.json'), 'utf8'))
+  write(root, 'ops.config.json', { ...config, work: { launch: [process.execPath, file, ...args] } })
+  run(['work', root, '--json'])
+  return JSON.parse(fs.readFileSync(path.join(root, 'fake-argv.log'), 'utf8').trim().split('\n')[0])
+}
+
+// Antes de las banderas que aceptan varios valores: puesto detrás de `--allowedTools Read`, claude 2.1.353 también lo
+// lee como una herramienta más.
+test('con {prompt} en work.launch el pedido va ahí y no al final', () => {
+  const root = instance('cauce-work-marker-')
+  const tail = ['--allowedTools', 'Read', '--disallowedTools', 'Bash(git push:*)']
+  assert.deepEqual(launchWith(root, ['-p', '{prompt}', ...tail]), ['-p', '/autobuild --role build', ...tail])
+})
+
+test('un {prompt} repetido frena antes de lanzar, aunque nadie haya corrido check', () => {
+  const root = instance('cauce-work-twomarks-')
+  const config = JSON.parse(fs.readFileSync(path.join(root, 'ops.config.json'), 'utf8'))
+  write(root, 'ops.config.json', { ...config, work: { launch: [process.execPath, '{prompt}', '{prompt}'] } })
+  const done = work(root)
+  assert.equal(done.status, 2)
+  assert.match(done.stderr, /\{prompt\} a lo sumo una vez/)
+  assert.equal(fs.existsSync(path.join(root, 'planning', '.run-log')), false)
+})
+
+test('un {prompt} en lugar del programa frena antes de lanzar', () => {
+  const root = instance('cauce-work-markprogram-')
+  const config = JSON.parse(fs.readFileSync(path.join(root, 'ops.config.json'), 'utf8'))
+  write(root, 'ops.config.json', { ...config, work: { launch: ['{prompt}', '-p'] } })
+  const done = work(root)
+  assert.equal(done.status, 2)
+  assert.match(done.stderr, /nunca como programa/)
+  assert.equal(fs.existsSync(path.join(root, 'planning', '.run-log')), false)
+})
+
+test('sin {prompt} el pedido sigue yendo al final, como antes', () => {
+  const root = instance('cauce-work-nomarker-')
+  assert.deepEqual(launchWith(root, ['--output-format', 'json']),
+    ['--output-format', 'json', '/autobuild --role build'])
+})
+
 test('un candado de un encendido vivo frena; el de uno muerto, no', () => {
   const root = instance('cauce-work-lock-')
   write(root, 'planning/.work-lock', { status: 'running', pid: process.pid, at: 'antes' })

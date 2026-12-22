@@ -58,9 +58,9 @@ checkpoints y acciones humanas, con sus campos y su sintaxis.
   `ops runs finish` con el exit del runner y el JSON que devolvió, del que se suman los cuatro campos de cada modelo de `modelUsage` —o los de `usage`, si no viene—, o sin él si el runner murió sin dejarlo. Y la
   forma de `organization/functions/`, `machines/` y `accounts/`, que `check` valida como valida `planning/`. Lo
   escribe cada instancia a su medida, así que cambiar una bandera o un campo rompe un lanzador que nadie de acá ve.
-  Desde el caso 744 también `ops work` y lo que le pasa al comando de `work.launch`: el pedido como último argumento
-  (`/autobuild --role build` o `--role review`), `CAUCE_RUNNER`, `CAUCE_FUNCTION` y `CAUCE_RUN` en el entorno, y que
-  lee de su salida el JSON del runner con `usage`; su exit, 1 cuando para por algo que hay que mirar; y `wakeOn` de una
+  Desde el caso 744 también `ops work` y lo que le pasa al comando de `work.launch`: el pedido (`/autobuild --role
+  build` o `--role review`) en el elemento de la lista que sea exactamente `{prompt}`, o como último argumento si
+  ninguno lo es (caso 760); `CAUCE_RUNNER`, `CAUCE_FUNCTION` y `CAUCE_RUN` en el entorno; y que lee de su salida el JSON del runner con `usage`; su exit, 1 cuando para por algo que hay que mirar; y `wakeOn` de una
   función. Desde el caso 759, `ops machine` y su `--json` (`id`, `created`): el id con que se nombra
   `organization/machines/<id>.json`.
 

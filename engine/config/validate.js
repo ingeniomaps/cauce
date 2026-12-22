@@ -415,6 +415,12 @@ function validateWork(work, errors) {
   const launch = work.launch
   if (!Array.isArray(launch) || !launch.length || launch.some((one) => typeof one !== 'string' || !one.trim())) {
     errors.push('ops.config.json: work.launch debe ser una lista no vacía con el programa y sus argumentos')
+    return
+  }
+  // `{prompt}` marca dónde va el pedido (caso 760): uno solo, y nunca en lugar del programa.
+  const marks = launch.filter((one) => one === '{prompt}').length
+  if (marks > 1 || launch[0] === '{prompt}') {
+    errors.push('ops.config.json: work.launch lleva {prompt} a lo sumo una vez y nunca como programa')
   }
 }
 
