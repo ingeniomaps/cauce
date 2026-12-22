@@ -187,10 +187,12 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   `package.json` con el encabezado más nuevo del CHANGELOG.
 
 - **GitHub se opera como `ingeniomaps`, y la cuenta la resuelve la máquina.** El push elige la identidad por el
-  remoto, así que va a secas: `git push origin <rama>`. `gh` no: toma la cuenta del `.envrc` de esta carpeta, que
-  direnv carga sólo en una shell interactiva, y en una sesión de agente `gh` a secas cae en la cuenta activa de `gh`,
-  que es otra. Ahí va `direnv exec . gh …`, sin token, y se comprueba con `direnv exec . gh api user`, que tiene que
-  decir `ingeniomaps`. Medido el 2026-12-12 desde una sesión de Claude Code: a secas dijo la otra cuenta. Nunca el navegador, que abre la sesión de quien esté
+  remoto, así que va a secas: `git push origin <rama>`. `gh` depende de si esta carpeta
+  tiene `.envrc`, que no viaja con el repositorio. **Sin `.envrc`, `gh` va a secas**, y que falte `direnv` no frena nada:
+  el 2026-12-22, sin ninguno de los dos, lo resolvió el wrapper de `gh` de la máquina por el dueño del remoto. **Con
+  `.envrc`, va `direnv exec . gh …`**, sin token: direnv lo carga sólo en una shell interactiva, y desde una sesión de
+  agente `gh` a secas cayó en otra cuenta (2026-12-12). En los dos casos se comprueba antes de escribir algo en GitHub:
+  `gh api user`, por la misma vía, tiene que decir `ingeniomaps`. Nunca el navegador, que abre la sesión de quien esté
   logueado ahí. `.claude/hooks/gh-identity.js` frena un `gh auth` que cambie la cuenta o el helper y, donde la carpeta tiene `.envrc`, todo `gh` que no vaya por `direnv exec .`, y el scope
   `workflow` no se pide nunca; `.claude/settings.json` niega los dos navegadores, Claude in Chrome y el integrado de la app. Si algo de esto falla, se para y se dice:
   probar otra vía es lo que pasó varias veces el 2026-10-21, y lo que esta línea evita. Hasta el 2026-12-09 iba por
