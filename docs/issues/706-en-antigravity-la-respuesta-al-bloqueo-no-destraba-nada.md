@@ -236,9 +236,11 @@ Recorrido del caso:
     el agente, su `lastUserInput` no lo escribió la persona. Qué la abre en `agy` no se midió.
   - Sin `rootConversationId` tampoco registra (R27): `agy` 1.5.29 lo mandó en las 21 llamadas de la sonda. Un `agy` que
     no lo mande deja el chat cerrado, como antes de este caso; es la dirección segura y no se midió.
-  - **Propuesta, para que decida el dueño**: que una conversación hija use la sesión de la raíz (`session_id` =
+  - **Propuesta, descartada por el dueño el 2026-12-22**: que una conversación hija use la sesión de la raíz (`session_id` =
     `rootConversationId`, con `agent_id`), como un subagente de Claude, y así le llegue lo que la persona confirmó. Abre
     una vía de aprobación nueva sin medir qué conversaciones abre `agy`, así que no se construyó.
+    Se reabre si en una sesión real de Antigravity la persona confirma un push y vuelve a frenar porque lo intentó una
+    conversación hija; ahí primero se mide qué abre `agy` como hija y después se decide.
   - `push.js` → `workMessage`, sin nadie a quien preguntar y con algo que expande el shell: el texto dice a la vez «No
     hay una persona en esta sesión…» y, en `rewrite`, que eso «sale con su sí». Ya pasaba en CI y se deja anotado, sin
     arreglo.
