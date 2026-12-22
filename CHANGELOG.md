@@ -37,6 +37,13 @@ diseño — eso vive en el commit y en el código.
   duplicado también si la sección ya estaba puesta. Lo de afuera no se toca: borralo de ahí y el próximo `install` lo
   pone entre marcas.
 
+- **El freno de un push ya no ofrece aprobar una línea que no nombra ningún remoto ni rama** (caso 762). Un
+  `git push` escrito como dato dentro de un `node -e` —por ejemplo, la lista `--disallowedTools` de un lanzador— frena
+  como antes, porque `node -e` puede ejecutarlo; pero proponía pegar en `.ops-approval` algo como `push :*) ]))`, que no
+  aprobaba nada. Ahora, si lo leído no puede ser un remoto y una rama, no hay línea para pegar y el mensaje
+  sugiere escribir ese texto desde un archivo. `echo` y `printf` con el mismo texto pasan, como ya pasaban: lo que
+  citan es dato.
+
 ## [0.127.0] - 2026-12-15
 
 ### Agregado

@@ -176,3 +176,31 @@ test('el mensaje separa la rama viva de lo que expande el shell', () => {
   const allMain = messageOf('destructive', call(root, 'git push origin --all main'))
   assert.match(allMain, /Todas las ramas se reintentan rama por rama/)
 })
+
+// Caso 762: un push escrito como dato dentro de un `node -e` frena, pero no tiene remoto ni rama que aprobar.
+test('un push cuyo destino no tiene forma de remoto y rama frena sin ofrecer una línea para pegar', () => {
+  const root = pushRoot('ops-hook-push-ilegible-')
+  const command = `node -e 'require("fs").writeFileSync("x.json", JSON.stringify(["Bash(git push:*)"]))'`
+  const message = messageOf('destructive', call(root, command))
+  assert.match(message, /publica cambios/)
+  assert.doesNotMatch(message, /pegue ella tal cual/)
+  assert.match(message, /no tiene forma de remoto y rama/)
+  // Con el remoto bien, alcanza con que la rama no pueda ser un nombre de git.
+  for (const name of ['a..b', 'x.lock', '.x', 'x.lock/y', 'a//b', 'a.', '/a', 'a/b.']) {
+    const branch = messageOf('destructive', call(root, `git push origin ${name}`))
+    assert.doesNotMatch(branch, /pegue ella tal cual/, name)
+    assert.match(branch, /no tiene forma de remoto y rama/, name)
+  }
+  const plain = messageOf('destructive', call(root, 'git push origin feat/x'))
+  const offered = /pegue ella tal cual[^\n]*\n {2}push origin feat\/x @ /
+  assert.match(plain, offered, 'un destino legible sigue ofreciendo su línea')
+  // Un remoto puede ser una URL o una ruta, aun con espacios o paréntesis, y `--tags` no es una rama: no pierden la
+  // línea.
+  for (const [command, line] of [['git push origin --tags', 'push origin --tags'],
+    ['git push git@github.com:a/b.git feat/x', 'push git@github.com:a/b.git feat/x'],
+    ['git push ../other feat/x', 'push ../other feat/x'],
+    ['git push "../my repo(1)" feat/x', 'push ../my repo(1) feat/x'],
+    ['git push "../a @ b" feat/x', 'push ../a @ b feat/x']]) {
+    assert.ok(messageOf('destructive', call(root, command)).includes(`\n  ${line} @ `), command)
+  }
+})
