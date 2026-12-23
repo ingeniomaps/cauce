@@ -79,7 +79,9 @@ diseño — eso vive en el commit y en el código.
   `automation install gemini` lo pone además en `.gemini/commands/autobuild.toml`; se reinstala para tenerlo. Si el
   proyecto ya tiene un `/autobuild` propio, la instalación frena, lo nombra como del proyecto y pide renombrarlo. Antes,
   `install` y `doctor` trataban todo archivo ajeno en un destino de Cauce como uno de Cauce editado y ofrecían
-  `--force`, que borra el del proyecto: ahora lo distinguen por el registro de lo que Cauce entregó.
+  `--force`, que borra el del proyecto: ahora lo distinguen por el registro de lo que Cauce entregó. El listado de
+  `install` lo nombra, y `ops contract` cuenta como atrás del motor también un destino que falta: `/autobuild` en
+  Claude frena y pide reinstalar si le falta uno de sus archivos, en vez de correr sin él.
 - **El freno de `verify` dice cuántas pruebas quedaron en rojo** (caso 767). Mostraba sólo la primera, y cinco rojas se
   leían como una sola; ahora agrega «(y N más en rojo)». Cuenta pruebas y no grupos: de node, las que lista como rojas
   —sin el `test()` padre de un `t.test()`—; de otro runner, su total o, si no imprime ninguno, las rojas distintas.

@@ -36,13 +36,15 @@ const { probeBridge } = require('./probe-bridge')
 const { occupiedError } = require('./occupied')
 
 // Lo instalado que quedó atrás del motor: el estado que `doctor` avisa, para quien no puede seguir con una
-// copia vieja, que es el recorrido (caso 308).
+// copia vieja, que es el recorrido (caso 308). Lo que falta cuenta igual: un destino que trajo la versión nueva no
+// existe hasta reinstalar (caso 768).
 function staleArtifacts(root, name) {
   const runner = runnerManifest(root, name)
   const paths = runnerPaths(root, name, runner)
   const state = (item) => deliveryState(M.readRunners(root), name,
     { item, ...resolveItem(paths, root, name, item) }, opsPrefix(root))
-  return (runner.artifacts || []).filter((item) => state(item) === 'desactualizado').map((item) => item.target)
+  const behind = ['desactualizado', 'nuevo']
+  return (runner.artifacts || []).filter((item) => behind.includes(state(item))).map((item) => item.target)
 }
 
 // `afterInstall` es la llamada con la que cierra `install`: ahí una copia registrada a nivel global se avisa en vez de
@@ -442,14 +444,14 @@ function install(root, name, output = console, options = {}) {
   if (invocation && (runner.commands.names || []).length) {
     const listing = runner.commands.names.map((commandName) => invocation.replace('{name}', commandName))
     output.log(`  ${name}: se invocan como ${listing.join(', ')}`)
-    // Los que sólo este runner instala —los de mantener un cargo propio en Claude— no entran en la lista común, que
-    // es igual en todos; sin esta línea quien forkeaba un cargo no sabía que tenía con qué evaluarlo.
+    // Los que sólo este runner instala —los de mantener un cargo propio en Claude, el `/autobuild` sin prefijo de
+    // Gemini— no entran en la lista común, que es igual en todos; sin esta línea quien forkeaba un cargo no sabía que
+    // tenía con qué evaluarlo.
     const extra = (runner.artifacts || [])
       .map((item) => (String(item.target).match(/workflows\/([^/]+)\.js$/) || [])[1])
       .filter((one) => one && !runner.commands.names.includes(one))
-    if (extra.length) {
-      output.log(`  ${name}: y también ${extra.map((one) => invocation.replace('{name}', one)).join(', ')}`)
-    }
+      .map((one) => invocation.replace('{name}', one)).concat(runner.commands.aliases || [])
+    if (extra.length) output.log(`  ${name}: y también ${extra.join(', ')}`)
   }
   // Lo que había en la configuración, no lo anotado: un `settings.json` recreado vuelve a recibir el hook.
   const chat = (config) => (JSON.stringify(config).match(/"command":"[^"]*"/g) || [])
