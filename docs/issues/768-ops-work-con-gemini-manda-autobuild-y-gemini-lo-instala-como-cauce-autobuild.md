@@ -1,14 +1,15 @@
 ---
 caso: 768
 titulo: `ops work` con Gemini manda `/autobuild`, y Gemini lo instala como `/cauce:autobuild`, así que el comando no se expande
-estado: abierto
+estado: resuelto
+resuelto-en: 0.128.0
 prioridad: media
 version-detectada: 0.127.0
 ---
 
 # 768 — `ops work` con Gemini manda `/autobuild`, y Gemini lo instala como `/cauce:autobuild`, así que el comando no se expande
 
-**🔴 abierto** · detectado en 0.127.0 (motor en `849f43d8`, sin publicar) · prioridad **media**: con Gemini, la vuelta de
+**🟢 resuelto en 0.128.0** · detectado en 0.127.0 (motor en `849f43d8`, sin publicar) · prioridad **media**: con Gemini, la vuelta de
 `ops work` depende de que el modelo vaya a buscar el `.toml` por su cuenta. Lo hizo en la única corrida medida, pero no
 es lo que el contrato promete. Sube a alta si una corrida de `ops work` con Gemini termina sin seguir `autobuild`.
 
@@ -99,3 +100,88 @@ mínimo se corrió después, con dos sesiones de Gemini.
 - 744 — `ops work`, y el pedido que le pasa al runner.
 - 760 — el marcador `{prompt}`; su cierre registra esta corrida.
 - 433 y 516 — corridas con `gemini -p "/cauce:autobuild"` escrito a mano, el nombre que sí resuelve.
+
+## Cierre
+
+Se hizo la primera alternativa del caso, con la recomendación aceptada el 2026-12-23: la instalación de Gemini pone el
+mismo `autobuild.toml` también en `.gemini/commands/autobuild.toml`, así que `/autobuild` resuelve. `ops work` y su
+pedido, que son API pública, no cambian.
+
+Recorrido del caso:
+
+- **Fix propuesto, que `ops work` arme el nombre según el runner:** se decidió que no. La instancia no declara su runner,
+  y detectarlo cambiaba el pedido de la API pública y quedaba ambiguo con dos runners instalados.
+- **Alternativa, instalar el `.toml` sin prefijo:** hecho (`automatization/runners/gemini/manifest.json`). Del mismo
+  origen, así que no hay dos copias que mantener: `render` sólo reemplaza `{{OPS_DIR}}`, que no depende de dónde queda
+  el archivo, y la prueba compara los dos contenidos.
+- **Alternativa, «pisa un comando propio del proyecto»:** no lo pisa. `install` ya frenaba ante un archivo ajeno en un
+  destino suyo, pero lo trataba como uno de Cauce editado y ofrecía `--force`, que lo borra. Lo encontró la primera
+  revisión, y se arregló acá porque este cambio pone un destino en la carpeta del proyecto. `install` y `doctor`
+  distinguen ahora, por el registro de entregas, el editado del que no tiene entrada (`engine/automation/occupied.js`).
+- **Alternativa, documentar que el lanzador lo envuelva:** descartada en el propio caso, porque no hay cómo.
+- **Tradeoff, el pedido es API pública:** no cambia.
+- **Tradeoff, Antigravity:** no se tocó. En la corrida del 760 `/autobuild` cargó su skill; queda en «Sin probar».
+- **Prioridad, «sube a alta si una corrida termina sin seguir `autobuild`»:** el arreglo saca la dependencia de que el
+  modelo busque el `.toml`, que era la condición.
+- **Lo que no se preveía:** el mensaje de `install` y `doctor` para un archivo del proyecto en un destino de Cauce,
+  que afecta a cualquier runner y no sólo a este alias. La segunda revisión anotó el límite: una instalación anterior
+  al registro (antes de 0.5.1) o que lo perdió llama «del proyecto» a un archivo de Cauce que difiere, y `install`
+  sigue nombrando `--force`.
+
+**Probado:**
+
+- **Línea de base:** la prueba nueva, en rojo con el manifiesto anterior (`ENOENT` del alias), y las aserciones del
+  mensaje, en rojo con el `install` anterior.
+- **Banco real con Gemini 0.63.0** (2026-12-23), una sidecar en `/var/tmp` instalada desde una copia fija del árbol,
+  con el pedido exacto de `ops work`, `gemini -p "/autobuild --role build"`, cortado a los 40 s:
+
+  | instalación | primer mensaje que recibe el modelo |
+  |---|---|
+  | con el alias | «Lee ops/AGENTS.md y ops/planning/PROTOCOL.md completos. Ejecuta el ciclo de autobuild…», con «El pedido de quien lanzó el comando: --role build» |
+  | el mismo banco sin el alias (control) | «/autobuild --role build» |
+
+  Antes, con el comando mínimo del caso: con el `.toml` en las dos rutas, `/hola --role build` y
+  `/cauce:hola --role build` se expanden con sus argumentos.
+- **Mutaciones**, en copias que corrían en verde, con respaldo y `diff`: sin el alias, el alias desde otro origen,
+  `install` que trata todo como de Cauce, `doctor` que trata todo como de Cauce, y `doctor` que trata todo como del
+  proyecto. Las cinco en rojo.
+- **Revisiones independientes:** dos. La primera aprobó con correcciones (el mensaje, arreglado; el listado «se invocan
+  como» y `contract`, en «Sin probar»). La segunda aprobó lo que cambió, y sus tres menores se hicieron: el comentario de
+  `occupied.js` acotado, y dos casos de prueba (`doctor` con un archivo de Cauce editado, y el freno mixto).
+
+**Sin probar:** lo que sigue, cada uno con qué lo reabre.
+
+- Antigravity con `/autobuild`, que su README nombra `/cauce:autobuild`. Lo reabre una corrida de `ops work` con agy que
+  no cargue el recorrido.
+- El listado «se invocan como» de `install` nombra sólo los `/cauce:*`; `/autobuild` lo dice el README. Lo reabre
+  alguien que no encuentre el nombre.
+- `contract` no avisa cuando falta un destino nuevo hasta reinstalar (`staleArtifacts` cuenta sólo los
+  desactualizados); `doctor` sí lo marca y `upgrade` pide reinstalar. Es anterior al caso; lo reabre una instancia que
+  siga sin el alias después de actualizar.
+- Una vuelta entera de `ops work` con Gemini: se midió la expansión, que es lo que el caso pide, y no una construcción.
+  Lo reabre una vuelta de `ops work` con Gemini que no termine el recorrido.
+
+### Lista de cierre
+
+1. hecho: la prueba nueva en rojo con el manifiesto y el `install` anteriores, y el control sin alias en el banco real.
+2. hecho: rama `fix/cases-759-762`, la de la tanda que todavía no salió, para que entre en 0.128.0.
+3. hecho: `test/wiring/gemini-commands.test.js`, dos pruebas, vistas en rojo y en verde.
+4. hecho: cinco mutaciones en rojo en copias en verde, restauradas con `diff`.
+5. hecho: lo que se reemplaza es el mensaje para un archivo del proyecto; la prueba afirma que ya no dice «fueron
+   editados», vista en rojo con el `install` anterior.
+6. hecho: banco con Gemini real, con y sin el alias: el texto plano se fue y llega el prompt del recorrido.
+7. hecho: la expansión depende del runner y se corrió con Gemini 0.63.0.
+8. hecho: «Probado» enumera la base, el banco, las mutaciones y las revisiones; lo que no corrió está en «Sin probar».
+   El banco real corrió antes de tocar `install` y `doctor`, y no se repite: la expansión depende sólo del manifiesto y
+   del `.toml`, que no cambiaron después. El contraste reinstaló con el código final y el alias salió idéntico.
+9. no aplica: no coordina nada entre runners ni raíces; la instalación es por runner.
+10. hecho: los consumidores de `runner.artifacts` en `engine/automation/`, `upgrade` y `contract`, revisados por la
+    primera revisión; las pruebas que esperan los mensajes viejos (`lifecycle`, `install-shared-folder`) pasan igual.
+11. hecho: dos revisiones independientes; la segunda revisó lo que la primera hizo cambiar y aprobó.
+12. hecho: la pasada de comentarios: el de `occupied.js`, acotado por la segunda revisión, y el encabezado de la prueba.
+13. hecho: `npm run ci` con todo stageado y las variables del job: exit 0, 2987 pruebas, 214 archivos en su piso.
+    La primera corrida pidió el piso de `occupied.js` y subir el de ramas de `automation/index.js` (54 → 78, el mínimo
+    de las dos últimas corridas).
+14. hecho: este cierre recorre el fix, las tres alternativas, los dos tradeoffs y la condición de la prioridad.
+15. hecho: lo corrido, lo que no se preveía y «Sin probar».
+16. hecho: resuelto en el frontmatter y en el encabezado, `resuelto-en: 0.128.0`, y entrada en el CHANGELOG.
