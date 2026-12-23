@@ -106,9 +106,9 @@ function languageOf(text) {
 
 // Las líneas del archivo staged que son nuevas. En un merge, nuevas contra los dos padres: lo que trae la
 // rama mergeada se revisó donde se escribió.
-function addedLines(dir, file, merging) {
+function addedLines(dir, file, merging, index) {
   const against = (rev) => {
-    const out = git(dir, ['diff', '--cached', '-U0', ...(rev ? [rev] : []), '--', file])
+    const out = git(dir, ['diff', '--cached', '-U0', ...(rev ? [rev] : []), '--', file], index)
     const lines = new Set()
     for (const hunk of out.matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)) {
       const start = Number(hunk[1])
@@ -123,8 +123,9 @@ function addedLines(dir, file, merging) {
   return new Set([...added].filter((n) => theirs.has(n)))
 }
 
-function git(dir, args) {
-  const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', maxBuffer: 64 << 20 })
+function git(dir, args, index = {}) {
+  const result = spawnSync('git', ['-C', dir, ...args],
+    { encoding: 'utf8', maxBuffer: 64 << 20, env: { ...process.env, ...index } })
   if (result.status !== 0) {
     block(`no se pudo leer el commit en ${dir} (git ${args[0]}): ${(result.stderr || '').trim()}`)
   }
@@ -186,12 +187,13 @@ function comments(input) {
   const root = opsRoot(input)
   const spec = root && configOf(root).comments
   if (!spec) return
-  const { dir, staged, foreign } = stagedForCommit(command, cwdOf(input), input)
+  const { dir, staged, foreign, index } = stagedForCommit(command, cwdOf(input), input)
   if (foreign) return
   const merging = spawnSync('git', ['-C', dir, 'rev-parse', '-q', '--verify', 'MERGE_HEAD']).status === 0
-  const files = git(dir, ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'])
+  const files = git(dir, ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'], index)
     .split('\0').filter((file) => file && styleOf(file))
-    .map((file) => ({ file, content: git(dir, ['show', `:${file}`]), added: addedLines(dir, file, merging) }))
+    .map((file) => ({ file, content: git(dir, ['show', `:${file}`], index),
+      added: addedLines(dir, file, merging, index) }))
   const { hard, listing } = review(files, spec)
   if (hard.length) {
     // Lo duro lo puede aprobar la persona, como cualquier gate: el idioma de un archivo ajeno no se corrige.

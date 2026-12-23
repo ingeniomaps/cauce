@@ -62,6 +62,18 @@ diseño — eso vive en el commit y en el código.
   id de ese turno, y las llamadas que lo contestan llevan uno nuevo: el guard lo descartaba como de otro turno, y su
   sí no valía. Ahora un mensaje humano distinto que llega con el id que ya estaba vale para el primer turno nuevo que lo
   lee, y para ningún otro.
+- **Los guards de commit juzgan lo que el commit graba, también con rutas** (caso 766). `git commit -- <rutas>` y
+  `git commit <rutas>` graban lo que esas rutas tienen en disco, no lo stageado, y `verify`, `governance`,
+  `dependencies` y `comments` leían el índice del repositorio: un commit así entraba sin que ninguno mirara lo que
+  grababa. Ahora leen un índice aparte, armado como lo arma git, y lo que antes pasaba sin mirar puede frenar como
+  frena el mismo cambio stageado. Un commit con rutas que no se pueden leer sin ejecutar el shell —una variable, una
+  sustitución, `~`, llaves, un glob sin comillas, `-p`, `--interactive`, `--pathspec-from-file`, una opción que el
+  guard no conoce, el commit dentro de un `bash -c`, o más de un commit en el comando cuando uno trae rutas— se frena
+  con la razón y la salida, que es stagear las rutas y commitear sin ellas. Medido sobre 2246 commits reales: 2223 sin rutas se leen
+  igual que antes, y 5 frenan, todos por una expansión del shell.
+- **`verify` ya no corre sobre el árbol cuando el único cambio sin commitear es uno sin stagear** (caso 766). La
+  primera línea de `git status` perdía el espacio que dice «sólo en disco», así que ese cambio se leía como stageado,
+  no había delta, y el gate corría sobre el árbol con el cambio adentro.
 
 ## [0.127.0] - 2026-12-15
 

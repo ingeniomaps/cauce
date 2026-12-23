@@ -33,10 +33,10 @@ const INERT_KEYS = { 'package-lock.json': new Set(NPM_INERT), 'pnpm-lock.yaml': 
 const INSTALL_SCRIPTS = ['preinstall', 'install', 'postinstall']
 
 // Un solo lockfile, de un gestor medido. Dos a la vez no aflojan: cuál manda lo decide el gestor que corra.
-function lockUnaffected(dir, file, lockfiles) {
+function lockUnaffected(dir, file, lockfiles, index) {
   if (path.basename(file) !== 'package.json' || !Object.hasOwn(INERT_KEYS, lockfiles.join())) return false
   const read = (ref) => {
-    const shown = run('git', ['-C', dir, 'show', `${ref}:${file}`], dir)
+    const shown = run('git', ['-C', dir, 'show', `${ref}:${file}`], dir, index)
     if (!shown.ok) return null
     try { return JSON.parse(shown.output) } catch { return null }
   }
@@ -61,7 +61,7 @@ function dependencies(input) {
     block('Publicar paquetes o instalar dependencias globales requiere una acción humana explícita.')
   }
   if (!isCommit(command)) return
-  const { dir, staged } = stagedForCommit(command, cwdOf(input), input)
+  const { dir, staged, index: commitIndex = {} } = stagedForCommit(command, cwdOf(input), input)
   const manifests = new Set(['package.json', 'pyproject.toml', 'requirements.txt', 'go.mod', 'Cargo.toml'])
   const locks = new Set([
     'package-lock.json',
@@ -97,7 +97,7 @@ function dependencies(input) {
   // disco solo perdía el que alguien borró del árbol sin stagear el borrado —sigue en el índice, sigue
   // en el próximo commit— y ahí la comprobación dejaba de dispararse justo cuando más hacía falta. Es
   // la misma forma que `verify` en chico. El índice se lee una vez y sólo si hay algo que decidir.
-  const index = byDir.size ? run('git', ['-C', dir, 'ls-files'], dir) : { ok: true, output: '' }
+  const index = byDir.size ? run('git', ['-C', dir, 'ls-files'], dir, commitIndex) : { ok: true, output: '' }
   if (!index.ok) {
     block(`no se pudo leer el índice de ${dir}, así que no hay cómo saber qué lockfiles va a llevar el `
       + 'commit.')
@@ -113,7 +113,7 @@ function dependencies(input) {
       block(`${key(parent)}: hay varios lockfiles (${onDisk.join(', ')}). Conserva uno solo.`)
     }
     const manifests = unapproved(parent, state.manifests)
-      .filter((name) => !lockUnaffected(dir, name, existingLocks))
+      .filter((name) => !lockUnaffected(dir, name, existingLocks, commitIndex))
     if (state.manifests.length && existingLocks.length && !state.locks.length && manifests.length) {
       // Un lock que ya no está en disco pero sigue en el índice impide aflojar y no se ve: se nombra.
       const stale = existingLocks.filter((name) => !onDisk.includes(name))

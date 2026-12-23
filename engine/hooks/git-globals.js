@@ -288,6 +288,7 @@ function isCommit(command) {
 const CLEAN_DRY = String.raw`-[a-df-zA-Z]*n[a-zA-Z]*|--d(?:r(?:y(?:-(?:r(?:u(?:n)?)?)?)?)?)?`
 
 module.exports = {
-  CLEAN_DRY, directoryFlag, FEEDS_SHELL, GIT_VALUED: new Set(VALUED_FLAGS), isCommit, shellScriptOf, withoutGitGlobals,
+  CLEAN_DRY, directoryFlag, FEEDS_SHELL, GIT_VALUED: new Set(VALUED_FLAGS), isCommit, SHELL_C, shellScriptOf,
+  withoutGitGlobals,
   withoutQuotedData, WRAPPER,
 }

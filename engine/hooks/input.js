@@ -20,6 +20,7 @@ const { unreadableConfig } = require('./unreadable-config')
 const { shellWord, unquoted, withoutContinuations, withoutHeredocBodies } = require('./quoting')
 const { directoryFlag, isCommit, withoutGitGlobals } = require('./git-globals')
 const { asRun } = require('./as-run')
+const { commitIndex } = require('./commit-index')
 
 // Cuánto se espera el primer byte de stdin. El runner escribe su JSON al lanzar el hook, así que en el
 // camino real ya está en el búfer cuando Node termina de arrancar: el plazo sólo cubre una máquina
@@ -253,8 +254,9 @@ function gitDirectory(given, cwd, input) {
 // Es la regla que el propio shim ya tiene escrita —«Un guard que no encuentra su motor bloquea, nunca
 // permite»—, aplicada donde faltaba. Bloquear desde acá es seguro: los tres llamadores son guards, así
 // que no hay ningún consumidor que sólo quiera consultar el índice.
-function stagedFiles(dir) {
-  const result = spawnSync('git', ['-C', dir, 'diff', '--cached', '--name-only'], { encoding: 'utf8' })
+function stagedFiles(dir, env = {}) {
+  const result = spawnSync('git', ['-C', dir, 'diff', '--cached', '--name-only'],
+    { encoding: 'utf8', env: { ...process.env, ...env } })
   if (result.status === 0) return result.stdout.trim().split('\n').filter(Boolean)
   // Fuera de un repositorio que pueda usar, git no dice por qué: suelta la ayuda de `--no-index`, que un agente leyó
   // como hook roto. El porqué —no es un repositorio, o es de otro dueño— lo da `rev-parse`, y se cita ése.
@@ -285,6 +287,8 @@ function stagedFiles(dir) {
 //
 // Y con `input`, sólo sobre un repositorio de la sesión: el commit en uno ajeno vuelve `foreign` y sin
 // nada staged, y cada guard lo deja pasar. Por qué, en `owns`.
+//
+// `index` es el entorno con que cada guard lee el índice que el commit graba: con rutas no es el del repositorio.
 function stagedForCommit(command, cwd, input) {
   const dir = gitDirectory(command, cwd, input)
   if (input && !owns(input, dir)) return { dir, staged: [], foreign: true }
@@ -292,7 +296,11 @@ function stagedForCommit(command, cwd, input) {
     block('El comando stagea y commitea a la vez, así que este guard lee el índice de antes de stagear '
       + 'y no puede ver qué se commitea. Stageá las rutas en un comando y commiteá en otro.')
   }
-  return { dir, staged: stagedFiles(dir) }
+  const aside = commitIndex(command, dir)
+  if (aside.unreadable) {
+    block(`No se puede saber qué graba este commit: ${aside.unreadable}. Stageá las rutas y commiteá sin ellas.`)
+  }
+  return { dir, staged: stagedFiles(dir, aside.env), index: aside.env }
 }
 
 // Si un repositorio es de la sesión: la carpeta en la que se abrió, la raíz ops o una de las raíces de

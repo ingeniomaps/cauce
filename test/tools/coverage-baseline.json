@@ -594,6 +594,11 @@
     "branches": 96,
     "functions": 100
   },
+  "engine/hooks/commit-index.js": {
+    "lines": 100,
+    "branches": 91,
+    "functions": 100
+  },
   "engine/hooks/commit-repo.js": {
     "lines": 100,
     "branches": 97,

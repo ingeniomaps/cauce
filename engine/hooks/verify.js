@@ -10,6 +10,7 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 const { commandOf, cwdOf, block, isCommit, stagedForCommit, opsRoot, configOf, within, realPath, toplevel,
 } = require('./input')
 const AP = require('./approval')
@@ -52,13 +53,13 @@ const REBUILDABLE = new RegExp('(^|/)(?:dist|build|out|coverage|__pycache__'
 // persona eligió, y contarlo materializaría el repositorio entero en cada commit. Tampoco un enlace ni un
 // submódulo: `hash-object` sigue el enlace y no hashea un gitlink, así que darían siempre distinto. Y un
 // cambio que es sólo de modo no se ve: se compara el contenido.
-function hiddenDelta(dir) {
-  const listed = run('git', ['-C', dir, 'ls-files', '-v', '-z'], dir)
+function hiddenDelta(dir, index) {
+  const listed = run('git', ['-C', dir, 'ls-files', '-v', '-z'], dir, index)
   if (!listed.ok) return []
   const hidden = listed.output.split('\0').filter((entry) => entry && !/^[HMRCK?] /.test(entry))
   if (!hidden.length) return []
-  const index = run('git', ['-C', dir, 'ls-files', '-s', '-z'], dir)
-  const staged = new Map(index.output.split('\0').filter(Boolean).map((entry) => {
+  const entries = run('git', ['-C', dir, 'ls-files', '-s', '-z'], dir, index)
+  const staged = new Map(entries.output.split('\0').filter(Boolean).map((entry) => {
     const [meta, file] = entry.split('\t')
     return [file, /^100/.test(meta) ? meta.split(' ')[1] : '']
   }))
@@ -81,14 +82,17 @@ function hiddenDelta(dir) {
   return differs.map((file) => ` M ${file}`)
 }
 
-function commitTree(dir, input) {
-  const status = run('git', ['-C', dir, 'status', '--porcelain', '--ignored'], dir)
-  if (!status.ok) {
+function commitTree(dir, input, index) {
+  // Sin `run`, que recorta la salida: la primera línea perdía el espacio que dice «sólo en disco», y un cambio sin
+  // stagear listado primero se leía como stageado, así que el gate corría sobre el árbol con ese cambio adentro.
+  const status = spawnSync('git', ['-C', dir, 'status', '--porcelain', '--ignored'],
+    { encoding: 'utf8', env: { ...process.env, ...index } })
+  if (status.status !== 0) {
     block(`no se pudo leer el estado de ${dir}, así que no hay cómo saber qué va a grabar el commit.`)
   }
-  const lines = status.output.split('\n').filter(Boolean)
+  const lines = status.stdout.split('\n').filter(Boolean)
   const delta = lines.filter((line) => !line.startsWith('!!') && line[1] !== ' ')
-  const hidden = hiddenDelta(dir)
+  const hidden = hiddenDelta(dir, index)
   delta.push(...hidden)
   if (!delta.length) {
     return { root: dir, temp: null, env: {} }
@@ -110,8 +114,8 @@ function commitTree(dir, input) {
   // había que juzgar. Va sólo cuando uno de ésos difiere: en un checkout parcial escribiría el índice entero.
   // Un git anterior a 2.36 no la conoce y tampoco la necesita: ahí los escribía siempre.
   const checkout = ['-C', dir, 'checkout-index', '-a', `--prefix=${temp}${path.sep}`]
-  let written = run('git', hidden.length ? [...checkout, '--ignore-skip-worktree-bits'] : checkout, dir)
-  if (!written.ok && /ignore-skip-worktree-bits/.test(written.output)) written = run('git', checkout, dir)
+  let written = run('git', hidden.length ? [...checkout, '--ignore-skip-worktree-bits'] : checkout, dir, index)
+  if (!written.ok && /ignore-skip-worktree-bits/.test(written.output)) written = run('git', checkout, dir, index)
   if (!written.ok) {
     fs.rmSync(temp, { recursive: true, force: true })
     block(`no se pudo materializar el índice de ${dir} para correr los gates: ${written.output}`)
@@ -208,12 +212,12 @@ function commitTree(dir, input) {
 // carpeta queda como respaldo. `.ts` o `.py` no: esos generadores son plugins y su nombre no se comprobó.
 const SQL_SOURCE = /(?:^|\/)queries\/.*\.sql$/i
 const SQL_GENERATED = /\.sql\.go$|(?:^|\/)(?:sqlc|generated)(?:\/|.*\.(?:go|ts|js|py)$)/i
-function usesSqlc(dir) {
+function usesSqlc(dir, index) {
   // `top` porque `dir` puede ser un subdirectorio y el índice se pregunta entero; `glob` para que `**/`
   // alcance también la raíz. Se lee el índice y no el disco: una config sin trackear no es del proyecto.
   // Si git no contesta se asume que sí: un guard que no pudo mirar no afloja.
   const listed = run('git', ['-C', dir, 'ls-files', '--',
-    ...['yaml', 'yml', 'json'].map((ext) => `:(top,glob)**/sqlc.${ext}`)], dir)
+    ...['yaml', 'yml', 'json'].map((ext) => `:(top,glob)**/sqlc.${ext}`)], dir, index)
   return !listed.ok || Boolean(listed.output.trim())
 }
 
@@ -226,25 +230,25 @@ function usesSqlc(dir) {
 const OPENAPI_CANDIDATE = /^(?:(?:openapi|api|spec)\/(?:.*\/)?[^/]+|openapi|swagger)\.ya?ml$/i
 const OPENAPI_ROOT = /^(?:openapi|swagger)\s*:/m
 
-function declaresOpenApi(dir, file) {
+function declaresOpenApi(dir, file, index) {
   // Un archivo borrado figura como cambio y ya no está en el índice: lo que era se lee en `HEAD`.
   for (const revision of ['', 'HEAD']) {
-    const shown = run('git', ['-C', dir, 'show', `${revision}:${file}`], dir)
+    const shown = run('git', ['-C', dir, 'show', `${revision}:${file}`], dir, index)
     if (shown.ok) return OPENAPI_ROOT.test(shown.output.slice(0, 4096))
   }
   return true
 }
 
-function changedOpenApiSpec(dir, staged) {
+function changedOpenApiSpec(dir, staged, index) {
   const candidates = staged.filter((file) => OPENAPI_CANDIDATE.test(file))
-  if (candidates.some((file) => declaresOpenApi(dir, file))) return true
+  if (candidates.some((file) => declaresOpenApi(dir, file, index))) return true
   // Una sola búsqueda en el índice por todas las carpetas, y no un `git show` por archivo: un `spec/` con
   // cientos de fixtures costaba cientos de procesos por commit. `git grep` sale con 1 si no encuentra nada, y
   // con cualquier otro código no pudo mirar, que dispara igual.
   const folders = [...new Set(candidates.filter((file) => file.includes('/')).map((file) => file.split('/')[0]))]
   if (!folders.length) return false
   const found = run('git', ['-C', dir, 'grep', '--cached', '-l', '-E', '^(openapi|swagger)[[:space:]]*:', '--',
-    ...folders.flatMap((folder) => [`:(top,glob)${folder}/**/*.yaml`, `:(top,glob)${folder}/**/*.yml`])], dir)
+    ...folders.flatMap((folder) => [`:(top,glob)${folder}/**/*.yaml`, `:(top,glob)${folder}/**/*.yml`])], dir, index)
   if (found.ok) return Boolean(found.output.trim())
   return found.status !== 1
 }
@@ -253,9 +257,9 @@ function verify(input) {
   if (process.env.OPS_SKIP_VERIFY === '1') return
   const command = commandOf(input)
   if (!isCommit(command)) return
-  const { dir, staged } = stagedForCommit(command, cwdOf(input), input)
-  const changedOpenApi = changedOpenApiSpec(dir, staged)
-  const changedSqlSource = staged.some((file) => SQL_SOURCE.test(file)) && usesSqlc(dir)
+  const { dir, staged, index = {} } = stagedForCommit(command, cwdOf(input), input)
+  const changedOpenApi = changedOpenApiSpec(dir, staged, index)
+  const changedSqlSource = staged.some((file) => SQL_SOURCE.test(file)) && usesSqlc(dir, index)
   const hasApiGenerated = staged.some((file) => /(?:^|\/)[^/]*(?:generated|\.gen)\.(?:go|ts|js|py)$/i.test(file))
   const hasSqlGenerated = staged.some((file) => SQL_GENERATED.test(file))
   // Acá lo aprobado es el conjunto staged entero: decir «autorizo commitear exactamente estas rutas»
@@ -277,12 +281,12 @@ function verify(input) {
   // Desde el toplevel y no desde el cwd del comando: `checkout-index` escribe sólo lo que cuelga de donde se
   // lo invoca, y desde adentro de una raíz el espejo de las otras no existía (revisión del 333).
   const repo = toplevel(dir)
-  const { root, temp, env, hidden = [] } = commitTree(repo, input)
+  const { root, temp, env, hidden = [] } = commitTree(repo, input, index)
   const timeoutMs = gateTimeout(input)
   // Quien lo tiene puede correr hasta cuatro gates, cada uno con su tope: esperar uno solo se rendía con
   // una corrida sana a la mitad.
   const release = holdMachine(timeoutMs * 4)
-  const tree = treeOf(repo)
+  const tree = treeOf(repo, index)
   try {
     const ops = opsRoot(input)
     const short = memoryShort(ops ? Number((configOf(ops).runner || {}).gateMinFreeMb) : NaN)
@@ -400,8 +404,8 @@ function writesInTree(script, line) {
 
 // El árbol que el índice grabaría, para contar cuántas veces se juzga el mismo (caso 547). Es el objeto que
 // `git commit` escribe un instante después; si la lectura falla, la corrida se anota sin él.
-function treeOf(repo) {
-  const result = run('git', ['write-tree'], repo)
+function treeOf(repo, index) {
+  const result = run('git', ['write-tree'], repo, index)
   return result.ok ? result.output : ''
 }
 
