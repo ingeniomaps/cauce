@@ -208,6 +208,18 @@ Recorrido del caso:
   lanza leía el temporal como un repositorio ajeno y dejaba pasar `git add .`. Ahora la suite no hereda esa variable,
   ni `OPS_ROOT` ni `CLAUDE_CONFIG_DIR`, las que borra el soporte de pruebas. La sonda del banco falla si las recibe, y
   se vio en rojo (3 de 6) antes del arreglo; el gate corregido pasó el mismo commit.
+- **El mensaje del freno, cerrado después del cierre** (2026-12-23), porque había hecho diagnosticar mal ese freno:
+  `failure` (`engine/hooks/verify.js`), que comparten este gate y el `verify` de las instancias, agrega «(y N más en
+  rojo)». El total sale de los resúmenes del runner (`ℹ fail N`, `# fail N`), sumados si corrió más de una suite, y sin
+  ellos de las rojas distintas, con el subtest de go y el número de mocha contados una vez (`engine/hooks/red-count.js`).
+  La prueba usa la salida real de `node --test` con tres rojas, una dentro de un grupo, y se vio en rojo con el
+  `verify.js` anterior. Seis mutaciones en una copia —sin conteo, sin resumen, el primer resumen en vez de la suma, las
+  líneas repetidas, sin la regla de go, sin la de mocha— dan rojo. La revisión independiente encontró la suma, go y
+  mocha, y quedaron con caso. El contraste encontró que con `t.test()` anidado el total de node cuenta también al
+  `test()` padre: ahora de node se cuentan hojas —en spec, las `test at` de «failing tests»; en TAP, los `failureType`
+  que no son `subtestsFailed`, sólo con la cabecera `TAP version 13`—, con la salida real de dos padres y cinco hojas rojas en las dos formas, vista en rojo
+  con el conteo anterior. Cinco mutaciones más dan rojo: sin la rama de TAP, contando al padre en TAP, sin el listado, TAP antes que el
+  listado y TAP sin pedir su cabecera.
 
 **Sin probar:** lo que sigue, cada uno con qué lo reabre.
 
@@ -216,8 +228,10 @@ Recorrido del caso:
 - Un push que corre otro programa —`bash -c "…"`, un alias, un `make`— no lo ve el gate: es la contracara de no leer
   como push el texto de un heredoc o de un `node -e`. Lo frena el CI del PR; lo reabre un rojo que llegue al PR así.
 - `--mirror` no mide `refs/notes/` ni `refs/remotes/`, que sí empuja. Lo reabre una nota o una remota de código.
-- El mensaje del freno muestra sólo la primera prueba roja, y eso hizo leer cinco rojos como una prueba con plazo. Lo
-  reabre otro freno que se diagnostique mal por eso.
+- El conteo con un runner que no imprime resumen y marca sus rojas de otra forma que las que conoce `FAILED_TEST`: ahí
+  cuenta de menos, y el mensaje queda como antes. Y con los reporters `dot` y `junit` de node, que un gate no usa por
+  defecto, puede pasarse o quedarse corto (el contraste midió 12 y 6 con 9 hojas rojas). Lo reabre un freno cuyo
+  conteo se lea mal.
 
 ### Lista de cierre
 
@@ -225,7 +239,7 @@ Recorrido del caso:
 2. hecho: rama `fix/cases-759-762`, la de la tanda que todavía no salió.
 3. hecho: `test/repo/tests-gate.test.js`, seis pruebas en verde; su capacidad de ponerse roja la muestran las
    mutaciones.
-4. hecho: 36 mutaciones en rojo en copias en verde, restauradas con `diff`.
+4. hecho: 36 mutaciones en rojo en copias en verde, restauradas con `diff`, y once más del conteo del freno.
 5. hecho: la quita —un rojo de otra carpeta ya no frena el commit— se probó: el commit pasa y el push la frena.
 6. hecho: banco con los dos gates lado a lado, y el gate activo en esta sesión.
 7. no aplica: no depende de un modelo ni de un sistema externo.
@@ -236,8 +250,8 @@ Recorrido del caso:
 11. hecho: una revisión independiente; sus tres bloqueos y los menores del gate se arreglaron. El contraste encontró
     el push que saltaba `HEAD` sin haber medido, la ref entre comillas y `:rama`; arreglados, con caso.
 12. hecho: la pasada de comentarios sobre lo nuevo; uno que repetía el porqué de `ci-scope.js` se recortó.
-13. hecho: `npm run ci` con todo stageado y las variables del job.
+13. hecho: `npm run ci` con todo stageado y las variables del job; repetido con el conteo: exit 0, 2988 pruebas.
 14. hecho: este cierre recorre las filas del fix, las dos decisiones, lo que no tiene carpeta y los ocho tradeoffs.
 15. hecho: lo corrido, lo que no se preveía y «Sin probar».
-16. hecho: resuelto en el frontmatter y en el encabezado, `resuelto-en: 0.128.0`; no lleva entrada en el CHANGELOG
-    porque `.claude/` no viaja en el paquete.
+16. hecho: resuelto en el frontmatter y en el encabezado, `resuelto-en: 0.128.0`. El gate no lleva entrada en el
+    CHANGELOG porque `.claude/` no viaja en el paquete; el conteo del freno sí, porque `verify.js` viaja.

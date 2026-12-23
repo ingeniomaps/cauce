@@ -120,7 +120,8 @@ Recorrido del caso:
   distinguen ahora, por el registro de entregas, el editado del que no tiene entrada (`engine/automation/occupied.js`).
 - **Alternativa, documentar que el lanzador lo envuelva:** descartada en el propio caso, porque no hay cómo.
 - **Tradeoff, el pedido es API pública:** no cambia.
-- **Tradeoff, Antigravity:** no se tocó. En la corrida del 760 `/autobuild` cargó su skill; queda en «Sin probar».
+- **Tradeoff, Antigravity:** no se tocó: con `/autobuild` su modelo elige el skill, y no instalar uno que se expanda
+  fue una decisión (abajo).
 - **Prioridad, «sube a alta si una corrida termina sin seguir `autobuild`»:** el arreglo saca la dependencia de que el
   modelo busque el `.toml`, que era la condición.
 - **Lo que no se preveía:** el mensaje de `install` y `doctor` para un archivo del proyecto en un destino de Cauce,
@@ -148,16 +149,36 @@ Recorrido del caso:
 - **Revisiones independientes:** dos. La primera aprobó con correcciones (el mensaje, arreglado; el listado «se invocan
   como» y `contract`, en «Sin probar»). La segunda aprobó lo que cambió, y sus tres menores se hicieron: el comentario de
   `occupied.js` acotado, y dos casos de prueba (`doctor` con un archivo de Cauce editado, y el freno mixto).
+- **Tres huecos de «Sin probar», cerrados después del cierre** (2026-12-23):
+  - **Antigravity:** la corrida real del 760 (agy 1.5.31, el pedido exacto de `ops work`) ya lo mide. En su
+    `conversations/6ea1d085-….db`, el paso 0 es `/autobuild --role build` y la primera llamada a una herramienta es `read_file` de
+    `.agents/plugins/cauce/skills/autobuild/SKILL.md`. Después se midió con agy 1.6.3 en un banco instalado desde
+    una copia fija del motor, y no es una expansión: con `--disable-slash-commands` el modelo abre igual primero el
+    `SKILL.md`. agy expande `/cauce:autobuild` —el paso 0 trae el skill entero, 4760 bytes de `step_payload` contra 1844,
+    y el modelo va
+    directo a `AGENTS.md`— y no `/autobuild`. Un skill fuera del plugin, en `.agents/skills/autobuild/`, hace que
+    `/autobuild` se expanda, pero esa carpeta la leen también Gemini y Codex, que recibirían un skill de más. Se
+    decidió no instalarlo (2026-12-23): con `/autobuild` el modelo eligió el skill en las tres corridas medidas (la del
+    760 con 1.5.31, y la normal y la de control con 1.6.3).
+  - **El listado de `install`:** el manifiesto de Gemini declara `commands.aliases`, y la línea «y también» lo suma:
+    «gemini: y también /autobuild». La prueba de esa línea (`open-session.test.js`) afirmaba que Gemini no sumaba nada,
+    y se corrigió; `runners-contract.test.js` exige que cada alias tenga su archivo en la raíz de `commands/`.
+  - **`contract`:** `staleArtifacts` cuenta también el destino que falta, así que `staleAdapter` lo nombra y
+    `/autobuild` en Claude frena con `adapter-stale` en vez de correr sin un archivo suyo. La revisión buscó artefactos
+    que falten tras un `install` correcto y no hay: `install` escribe todos.
+  
+  Las pruebas se vieron en rojo con el código anterior, y tres mutaciones dan rojo: sin los alias en el listado, sin
+  el archivo del alias en el manifiesto, y `staleArtifacts` sin `nuevo`. La revisión independiente aprobó con
+  correcciones: dos líneas largas y la comparación exacta del destino del alias, que la mutación mostró floja (pasaba
+  con el `cauce/autobuild.toml`).
 
 **Sin probar:** lo que sigue, cada uno con qué lo reabre.
 
-- Antigravity con `/autobuild`, que su README nombra `/cauce:autobuild`. Lo reabre una corrida de `ops work` con agy que
-  no cargue el recorrido.
-- El listado «se invocan como» de `install` nombra sólo los `/cauce:*`; `/autobuild` lo dice el README. Lo reabre
-  alguien que no encuentre el nombre.
-- `contract` no avisa cuando falta un destino nuevo hasta reinstalar (`staleArtifacts` cuenta sólo los
-  desactualizados); `doctor` sí lo marca y `upgrade` pide reinstalar. Es anterior al caso; lo reabre una instancia que
-  siga sin el alias después de actualizar.
+- Que agy siga eligiendo el skill: con `/autobuild` lo decide su modelo, en tres de tres corridas, y no una expansión.
+  Lo reabre una corrida de `ops work` con agy que no cargue el recorrido; la salida medida es el skill en
+  `.agents/skills/autobuild/`, con el costo de que Gemini y Codex lo vean.
+- En un clon sin `install`, `staleAdapter` nombra los workflows de Claude, que no viajan; no frena nada, porque el freno
+  vive en uno de ellos. Lo reabre un clon donde eso se lea como un defecto.
 - Una vuelta entera de `ops work` con Gemini: se midió la expansión, que es lo que el caso pide, y no una construcción.
   Lo reabre una vuelta de `ops work` con Gemini que no termine el recorrido.
 
@@ -166,7 +187,7 @@ Recorrido del caso:
 1. hecho: la prueba nueva en rojo con el manifiesto y el `install` anteriores, y el control sin alias en el banco real.
 2. hecho: rama `fix/cases-759-762`, la de la tanda que todavía no salió, para que entre en 0.128.0.
 3. hecho: `test/wiring/gemini-commands.test.js`, dos pruebas, vistas en rojo y en verde.
-4. hecho: cinco mutaciones en rojo en copias en verde, restauradas con `diff`.
+4. hecho: cinco mutaciones en rojo en copias en verde, restauradas con `diff`, y tres más de los huecos cerrados.
 5. hecho: lo que se reemplaza es el mensaje para un archivo del proyecto; la prueba afirma que ya no dice «fueron
    editados», vista en rojo con el `install` anterior.
 6. hecho: banco con Gemini real, con y sin el alias: el texto plano se fue y llega el prompt del recorrido.
@@ -177,11 +198,12 @@ Recorrido del caso:
 9. no aplica: no coordina nada entre runners ni raíces; la instalación es por runner.
 10. hecho: los consumidores de `runner.artifacts` en `engine/automation/`, `upgrade` y `contract`, revisados por la
     primera revisión; las pruebas que esperan los mensajes viejos (`lifecycle`, `install-shared-folder`) pasan igual.
-11. hecho: dos revisiones independientes; la segunda revisó lo que la primera hizo cambiar y aprobó.
+11. hecho: dos revisiones independientes; la segunda revisó lo que la primera hizo cambiar y aprobó. Una tercera
+    revisó los huecos cerrados y sus correcciones se hicieron.
 12. hecho: la pasada de comentarios: el de `occupied.js`, acotado por la segunda revisión, y el encabezado de la prueba.
 13. hecho: `npm run ci` con todo stageado y las variables del job: exit 0, 2987 pruebas, 214 archivos en su piso.
     La primera corrida pidió el piso de `occupied.js` y subir el de ramas de `automation/index.js` (54 → 78, el mínimo
-    de las dos últimas corridas).
+    de las dos últimas corridas). Repetido con los huecos cerrados: exit 0, 2988 pruebas, 215 archivos en su piso.
 14. hecho: este cierre recorre el fix, las tres alternativas, los dos tradeoffs y la condición de la prioridad.
 15. hecho: lo corrido, lo que no se preveía y «Sin probar».
 16. hecho: resuelto en el frontmatter y en el encabezado, `resuelto-en: 0.128.0`, y entrada en el CHANGELOG.
