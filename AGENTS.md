@@ -19,7 +19,9 @@ El daño es concreto:
 - `init` o un `planning/` en la raíz duplicarían `template/planning`, que ya es el nuestro, y el
   molde dejaría de ser el que se distribuye.
 
-`.claude/settings.json` activa `git-add` y `verify`, los dos que se ganaron el lugar. Que
+`.claude/settings.json` activa `git-add` y, en lugar de `verify`, `.claude/hooks/tests.js`, que reparte las pruebas
+entre el commit y el push (caso 767): un commit corre `test/repo` y lo que lee su cambio, y el push, la suite entera,
+una vez por árbol. Un commit intermedio puede entrar con un rojo de otra carpeta; lo frena el push. Que
 `automation doctor` reporte faltantes es correcto y no hay que "arreglarlo": mide si la superficie de
 consumo de una empresa está completa, una pregunta que acá no aplica.
 
@@ -155,8 +157,8 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
 - **La puerta local tapa lo que el CI no tiene**: la configuración global de git y lo que no está trackeado.
   Antes de empujar una tanda se corre con los archivos nuevos stageados, con `GIT_CONFIG_GLOBAL=/dev/null
   GIT_CONFIG_NOSYSTEM=1` y con las variables que exporte el job, como `CAUCE_SKIP_READ_TRACE` en
-  `ci (current)`. Y al partir un diff en commits, cada prueba se stagea junto con el código que prueba: `verify`
-  corre la suite sobre el índice, y una prueba stageada antes que su código frena el commit anterior.
+  `ci (current)`. Y al partir un diff en commits, cada prueba se stagea junto con el código que prueba: el gate de
+  commit corre sobre lo que el commit graba, y una prueba stageada antes que su código frena el commit anterior.
 - **La pasada de comentarios que pide R11 no la cubre la puerta.** «Ninguna razón está escrita en dos
   lugares sin decir por qué» compara párrafos de ocho palabras o más y marca desde 0.35 de solapamiento;
   lo que queda arriba sin ser copia se acepta en `ACCEPTED_PAIRS`, con su razón. Hasta el 2026-11-23 el
@@ -219,7 +221,7 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   Corré `set -a; . ./.env; set +a` antes de `npm publish`, o `make release-check`, que lo carga, corre
   la puerta entera y se detiene sin publicar. El `npm publish` no se envuelve en un target a propósito:
   en una instancia el guard de dependencias lo bloquea por su nombre, y un target que lo corriera adentro no
-  matchearía ese patrón. Acá ese guard no corre —`.claude/settings.json` activa sólo `git-add` y `verify`—, así que
+  matchearía ese patrón. Acá ese guard no corre —`.claude/settings.json` activa sólo `git-add` y el gate de pruebas—, así que
   nada frena un `npm publish`: lo sostiene esta línea.
   `git push` y `gh` no lo necesitan —van por la cuenta de la máquina—, y esa asimetría es la que hace
   parecer que ya está cargado. Los nombres de las credenciales están en `.env.example`.

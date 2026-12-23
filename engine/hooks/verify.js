@@ -488,4 +488,4 @@ function verifyGates(root, dir, unapproved, env, input, timeoutMs, tree, hidden 
     + AP.HOW('OPS_SKIP_VERIFY', unapproved, input, unapproved, { fixable: true }))
 }
 
-module.exports = { verify, writesInTree }
+module.exports = { commitTree, failure, gateTimeout, verify, writesInTree }
