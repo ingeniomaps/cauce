@@ -149,8 +149,13 @@ Recorrido del caso:
 - **Mutaciones**, en la misma copia que las del 763, las cinco en rojo: sin detectar la cola; `said` que lee el turno
   viejo; el mismo texto tomado como cola; dos mensajes seguidos en la cola; y sin fijar el id.
 
-**Sin probar:** que la conducta del runner siga siendo la misma en otra versión de Claude Code. Se midió en 2.1.351, una
-vez, y la prueba fija cómo responde el motor a esa conducta, no la conducta.
+- **La conducta del runner, repetida en Claude Code 2.1.357** (2026-12-23), en un banco en `/var/tmp` con hooks que sólo
+  anotan su entrada y un `Stop` de 15 s, por `tmux`. El segundo mensaje se mandó mientras corría el `Stop`: la
+  transcripción lo muestra entre un `enqueue` y un `dequeue`, con un `promptId` nuevo; su `UserPromptSubmit` llegó con
+  el `prompt_id` del turno anterior, y el `PreToolUse` siguiente, con el nuevo. Es la misma conducta que en 2.1.351.
+
+**Sin probar:** que la conducta siga igual en versiones posteriores a 2.1.357; la prueba fija cómo responde el motor a
+esa conducta, no la conducta. Lo reabre un mensaje en cola cuyo sí no valga, o uno que valga para el turno viejo.
 
 ### Lista de cierre
 

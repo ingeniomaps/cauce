@@ -123,8 +123,19 @@ Mutaciones, sobre el código final, en una copia hecha con `ops copy` que corrí
 el scratchpad), con respaldo y `diff`: ignorar el marcador, reemplazarlo y además agregar al final, quitar el tope de
 marcas y el rechazo como programa en `validate`, y las dos comprobaciones de `launcher()`. Las seis dan rojo.
 
-**Sin probar:** otros runners (Codex, Gemini, Antigravity) con el marcador; el contrato es genérico, pero sólo se midió
-`claude`. Y un `{prompt}` dentro de un argumento (`--prompt={prompt}`) no se reemplaza: es un elemento entero a
+**Probado después, en Gemini y Antigravity** (2026-12-23), con el motor congelado en `849f43d8` en dos sidecar de un
+banco en `/var/tmp`, `{prompt}` puesto antes de otra bandera:
+
+| Runner | `work.launch` | Pedido recibido | Resultado |
+|---|---|---|---|
+| Gemini 0.63.0 | `gemini --output-format json -p {prompt} --allowed-tools read_file` | `/autobuild --role build` (su `chats/session-…jsonl`) | cortado por un `timeout 180` del banco, sin tokens |
+| agy 1.5.31 | `agy --print-timeout 150s --output-format json -p {prompt} --add-dir demo-ops` | `<USER_REQUEST>/autobuild --role build</USER_REQUEST>` (su `conversations/….db`) | exit 0, 113.829 tokens; construyó y dejó la tarea en Review |
+
+En Gemini, `--allowed-tools` acepta varios valores y el pedido llegó entero. Gemini no reconoció `/autobuild`: lo
+instala como `/cauce:autobuild` (`.gemini/commands/cauce/`), y leyó el `.toml` a mano para seguirlo. No es del
+marcador.
+
+**Sin probar:** Codex con el marcador, que no se corre en esta máquina; lo reabre una instancia que lo use. Y un `{prompt}` dentro de un argumento (`--prompt={prompt}`) no se reemplaza: es un elemento entero a
 propósito, y así lo dicen `public-api.md` y el CHANGELOG.
 
 **Borde que cambia:** un lanzador ya escrito que tuviera un elemento literal `{prompt}` antes le pasaba ese texto al

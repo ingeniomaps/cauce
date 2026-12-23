@@ -156,8 +156,13 @@ Recorrido del caso:
   - Al saldar lo pendiente, cuatro más, las cuatro en rojo: sin la barra inicial, sin la doble barra, sin el punto
     final, y `.lock` sólo al final del nombre.
 
-**Sin probar:** que el cambio de texto se lea bien en el diálogo nativo de un runner que no es Claude Code. Lo que cambia
-es el mismo texto del bloqueo que ya llegaba ahí.
+- **En otros runners** (2026-12-23), con el motor congelado en `849f43d8` y el `node -e` del caso. El guard directo:
+  `guard-shell.sh` de Gemini, exit 2; el `hook.js pre-shell` de Antigravity, `decision: deny`; los dos con «no tiene
+  forma de remoto y rama». En sesión real, Gemini 0.63.0 pasó el texto entero al modelo en el `functionResponse`
+  («Tool execution blocked: BLOQUEADO: …»), y agy 1.5.31 lo mostró como «tool call denied by pre-tool hook: Cauce: …».
+  Ninguno ofreció «pegue ella tal cual» ni creó el archivo.
+
+**Sin probar:** Codex, que no se corre en esta máquina; lo reabre una instancia que lo use.
 
 ### Lista de cierre
 
