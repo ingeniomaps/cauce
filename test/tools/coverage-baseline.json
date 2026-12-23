@@ -61,7 +61,7 @@
   },
   "engine/automation/index.js": {
     "lines": 86,
-    "branches": 54,
+    "branches": 78,
     "functions": 94
   },
   "engine/automation/learning-workflow.js": {
@@ -72,6 +72,11 @@
   "engine/automation/machine-bound.js": {
     "lines": 100,
     "branches": 80,
+    "functions": 100
+  },
+  "engine/automation/occupied.js": {
+    "lines": 100,
+    "branches": 100,
     "functions": 100
   },
   "engine/automation/own-files.js": {

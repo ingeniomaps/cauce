@@ -74,6 +74,12 @@ diseño — eso vive en el commit y en el código.
 - **`verify` ya no corre sobre el árbol cuando el único cambio sin commitear es uno sin stagear** (caso 766). La
   primera línea de `git status` perdía el espacio que dice «sólo en disco», así que ese cambio se leía como stageado,
   no había delta, y el gate corría sobre el árbol con el cambio adentro.
+- **Con Gemini, el `/autobuild` que manda `ops work` se expande** (caso 768). Gemini instalaba el recorrido sólo como
+  `/cauce:autobuild`, así que el pedido le llegaba al modelo como texto y dependía de que fuera a buscar el `.toml`.
+  `automation install gemini` lo pone además en `.gemini/commands/autobuild.toml`; se reinstala para tenerlo. Si el
+  proyecto ya tiene un `/autobuild` propio, la instalación frena, lo nombra como del proyecto y pide renombrarlo. Antes,
+  `install` y `doctor` trataban todo archivo ajeno en un destino de Cauce como uno de Cauce editado y ofrecían
+  `--force`, que borra el del proyecto: ahora lo distinguen por el registro de lo que Cauce entregó.
 
 ## [0.127.0] - 2026-12-15
 

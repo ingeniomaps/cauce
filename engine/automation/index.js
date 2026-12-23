@@ -33,6 +33,7 @@ const { registrationProblems } = require('./registration')
 const RX = require('./runner-extras')
 const PG = require('./project-guards')
 const { probeBridge } = require('./probe-bridge')
+const { occupiedError } = require('./occupied')
 
 // Lo instalado que quedó atrás del motor: el estado que `doctor` avisa, para quien no puede seguir con una
 // copia vieja, que es el recorrido (caso 308).
@@ -107,8 +108,9 @@ function doctor(root, name, output = console, { afterInstall = false } = {}) {
     else if (status === 'desactualizado' && !quiet(item)) {
       warnings.push(`${item.target}: hay una versión más nueva en Cauce; reinstalá el adaptador`)
     } else if (status === 'ajeno') {
-      warnings.push(`${item.target}: lo editaste y es del toolkit; `
-        + 'agregá lo tuyo al lado o reinstalá con --force para volver a la versión de Cauce')
+      warnings.push(recorded[deliveryKey(name, item.target)] ? `${item.target}: lo editaste y es del toolkit; `
+        + 'agregá lo tuyo al lado o reinstalá con --force para volver a la versión de Cauce'
+        : `${item.target}: es del proyecto y ocupa un destino de Cauce; renombrá el tuyo y reinstalá`)
     }
   }
   // Un cargo que quedó fuera, o cuya descripción cambió en el catálogo, deja al runner eligiendo
@@ -325,14 +327,8 @@ function install(root, name, output = console, options = {}) {
   const edited = resolvedItems.filter((resolved) => {
     return state.get(resolved) === 'ajeno' && !runner.instructions.includes(resolved.item)
   })
-  if (edited.length && !options.force) {
-    throw new Error(
-      `${edited.length} archivo(s) que mantiene Cauce fueron editados y se perderían:\n`
-      + `${edited.map((resolved) => `- ${resolved.item.target}`).join('\n')}\n\n`
-      + 'Son del toolkit: en vez de editarlos, agregá lo tuyo al lado y registralo en la\n'
-      + 'configuración de tu runner. Si el cambio ya no te sirve, repetí con --force.',
-    )
-  }
+  const delivered = (target) => Boolean(recorded[deliveryKey(name, target)])
+  if (edited.length && !options.force) throw occupiedError(edited, delivered)
   // Un archivo que existe sólo porque Cauce lo creó se escribe entero. Los `settings.json` de Claude y
   // Gemini son del usuario, así que ahí se fusiona; pero fusionar conserva también lo que pusimos en
   // una versión anterior, y una entrada nuestra que quedó viva apuntando a donde ya no hay nada es un
