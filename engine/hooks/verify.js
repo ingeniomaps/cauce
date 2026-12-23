@@ -20,6 +20,7 @@ const { TODAY, useRoot } = require('../cli/io')
 const SC = require('../core/scope')
 const { run } = require('./shell')
 const { holdMachine, memoryShort } = require('./machine-lock')
+const { redCount } = require('./red-count')
 
 // Salidas de build y cachés que cualquier gate rehace solo. Se comparan contra el nombre entero de la
 // entrada para que valga también anidado —`packages/app/dist`—, y con el separador de `git status`, que
@@ -354,6 +355,7 @@ function failure(gate, result, timeoutMs) {
     .filter((one) => one && !one.startsWith('>') && !one.startsWith('npm notice'))
   const line = lines.find((one) => FAILED_TEST.test(one))
     || lines.find((one) => !PASSED_TEST.test(one) && ERROR_LINE.test(one)) || lines[0] || ''
+  const more = redCount(lines, lines.filter((one) => FAILED_TEST.test(one))) - 1
   // Muerto por una señal no tiene código, y antes salía «exit null»; un 137 es el SIGKILL que npm reporta como
   // código. Antes del tope, los dos son casi siempre memoria, y leerlos como corte por tiempo apuntaba al tope
   // equivocado (caso 564).
@@ -362,8 +364,9 @@ function failure(gate, result, timeoutMs) {
   const hint = killed ? `${killed}; casi siempre es falta de memoria${line ? '. ' : ''}`
     : result.overflowed ? `su salida pasó el búfer y lo cortó ${result.signal}${line ? '. ' : ''}`
       : result.signal ? `lo mató ${result.signal}${line ? '. ' : ''}` : ''
-  // La pista va fuera del tope: el tope es de la línea de error, que es lo que no se puede perder.
-  return { gate, status: result.signal || result.status, ms: result.ms, line: `${hint}${line.slice(0, MAX_LINE)}` }
+  // La pista y el conteo van fuera del tope: el tope es de la línea de error, que es lo que no se puede perder.
+  return { gate, status: result.signal || result.status, ms: result.ms,
+    line: `${hint}${line.slice(0, MAX_LINE)}${more > 0 ? ` (y ${more} más en rojo)` : ''}` }
 }
 
 // Un gate que vuelve en menos de esto no corrió una suite. No se afirma que **no** haya corrido —un

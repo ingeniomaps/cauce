@@ -80,6 +80,9 @@ diseño — eso vive en el commit y en el código.
   proyecto ya tiene un `/autobuild` propio, la instalación frena, lo nombra como del proyecto y pide renombrarlo. Antes,
   `install` y `doctor` trataban todo archivo ajeno en un destino de Cauce como uno de Cauce editado y ofrecían
   `--force`, que borra el del proyecto: ahora lo distinguen por el registro de lo que Cauce entregó.
+- **El freno de `verify` dice cuántas pruebas quedaron en rojo** (caso 767). Mostraba sólo la primera, y cinco rojas se
+  leían como una sola; ahora agrega «(y N más en rojo)». Cuenta pruebas y no grupos: de node, las que lista como rojas
+  —sin el `test()` padre de un `t.test()`—; de otro runner, su total o, si no imprime ninguno, las rojas distintas.
 
 ## [0.127.0] - 2026-12-15
 

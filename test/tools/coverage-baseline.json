@@ -744,6 +744,11 @@
     "branches": 91,
     "functions": 100
   },
+  "engine/hooks/red-count.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/hooks/removal.js": {
     "lines": 100,
     "branches": 100,

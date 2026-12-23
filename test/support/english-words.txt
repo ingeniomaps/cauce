@@ -564,6 +564,7 @@ fact
 facts
 fail
 failed
+failing
 fails
 failure
 failures
@@ -1536,6 +1537,7 @@ tail
 take
 taken
 talk
+tap
 tar
 tarball
 target
