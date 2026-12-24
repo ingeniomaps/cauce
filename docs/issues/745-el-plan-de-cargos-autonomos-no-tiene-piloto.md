@@ -25,8 +25,8 @@ El piloto lo corre la sesión de esa instancia; acá se escribe el resultado.
 
 ## Piloto en curso
 
-Arrancó el 2026-12-21, en una instancia sidecar real que no tiene árbol de tareas. El cierre está previsto para el
-2027-01-04. Lo que sigue lo reportó la sesión de esa instancia, con comandos y exit codes:
+La preparación arrancó el 2026-12-21, en una instancia sidecar real que no tiene árbol de tareas. Lo que sigue lo
+reportó la sesión de esa instancia, con comandos y exit codes:
 
 - **Versión:** 0.127.0. `check` dio exit 0, y ninguno de sus avisos es de staffing. No hay «equipo sin líder» porque la
   instancia no tiene `organization/people.json`, y `staffing.js` no evalúa líderes sin ese registro.
@@ -47,6 +47,29 @@ Arrancó el 2026-12-21, en una instancia sidecar real que no tiene árbol de tar
   mida, lo que frena el push en la instancia son sus guards.
 - **Sin instrumento:** las horas humanas por tarea van a mano. Las paradas por guard no las ve `ops work`; eso es el
   747.
+
+## Medición, desde el 2026-12-24
+
+La medición vuelve a empezar con 0.128.0, que trae los arreglos de 759 a 762. Lo decidió quien aprueba el 2026-12-24.
+
+- **Versión fija:** `0.128.0` exacta, sin `^`, con el motor resuelto desde `node_modules` y no desde un enlace al
+  repositorio de Cauce (R22). No se sube durante el piloto.
+- **Cierre:** cuando se cumplan las dos cosas, dos semanas (2027-01-07) y al menos 15 tareas cerradas por las funciones.
+  Si al 2027-01-07 no llegó a 15, se extiende: con tres o cuatro tareas la mediana no estima nada, y las fiestas bajan
+  el ritmo.
+- **Lo que desmiente la hipótesis** (R20), escrito antes de la primera corrida:
+  - un día en que las funciones gastan más de su parte (`share` 0.4 de 4M, o sea 1,6M);
+  - una corrida que se lanza con una reserva que no cabía;
+  - que el trabajo de la persona en el chat se quede sin cuota mientras corren las funciones.
+- **Durante:**
+  - toda corrida autónoma va por `ops work`, y `planning/.run-log` no se borra ni se edita;
+  - al cerrar cada día se guarda `ops runs --json`;
+  - a mano, una línea por tarea con las horas humanas, las devoluciones, las interrupciones (retomada bien o mal) y las
+    paradas por guard;
+  - el push con `--disallowedTools` se mide una vez, en una copia.
+- **Entrega:** el `.run-log`, los `ops runs --json` diarios y el registro a mano, en una carpeta fuera de git, con un
+  resumen donde cada número lleva el comando que lo dio. Acá se recalculan los números desde el registro y no desde el
+  resumen, y se escribe la decisión fechada (seguir, ajustar o parar) con los topes por defecto.
 
 ## Relacionados
 
