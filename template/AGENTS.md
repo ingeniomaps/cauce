@@ -51,10 +51,10 @@ camino es escribir el propio en `agents/roles/<slug>/`; forzar el más parecido 
 ninguno. Si encaja pero lo querés más enfocado en esta empresa, el contexto va en
 `organization/roles/<slug>.md` y el contrato sigue siendo el de Cauce.
 
-En Claude y Antigravity los cargos aparecen como skills invocables por nombre. En Codex y Gemini no hay
-mecanismo nativo: leé directamente el `SKILL.md` del cargo. Los que trae
-Cauce están en `agents/roles/system/`; los propios del proyecto, en `agents/roles/`, donde un mismo
-slug reemplaza al del sistema.
+Al instalar un runner, los cargos quedan como skills invocables por nombre. Para leer un contrato
+directamente, el `SKILL.md` de los que trae Cauce está en
+`node_modules/@ingeniomaps/cauce/agents/roles/system/<slug>/`; los propios del proyecto, en
+`agents/roles/<slug>/`, donde un mismo slug reemplaza al del sistema.
 
 `flows/` compone varios cargos en etapas con gates de salida y un dueño por dominio de decisión;
 `node tools/ops.js flow show <slug>` muestra el recorrido.
