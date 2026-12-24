@@ -93,9 +93,8 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   sigue siendo la de R7; la que se cumple acá es ésta.
 
   Pasarse se justifica cuando de verdad corresponde, y la justificación se registra en
-  `test/repo/repo.test.js` con su razón: hoy la única es el recorrido de `autobuild`, que crece de a
-  una fase. Un archivo que crece sin esa razón no pasa la puerta, y una justificación que dejó de
-  hacer falta tampoco: se retira cuando el archivo baja del umbral.
+  `test/repo/repo.test.js`, en `JUSTIFIED`, con su razón. Un archivo que crece sin esa razón no pasa la
+  puerta, y una justificación que dejó de hacer falta tampoco: se retira cuando el archivo baja del umbral.
 - **Código en inglés, prosa en español.** Identificadores y nombres de archivo, en inglés; comentarios y
   documentación, en español; lo que lee una persona —salida del CLI, errores, plantillas—, en español.
   Los mensajes de commit van en inglés, Conventional Commits. Un nombre a medio traducir —`sinFase`,
@@ -104,9 +103,8 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   incluye mover o partir un archivo: los identificadores viajan tal cual y la deuda termina repartida
   en más archivos que antes.
 
-  **La regla tiene puerta desde el 2026-11-23**: `test/repo/language.test.js` falla con cualquier nombre
-  en español del JavaScript, el shell y los `run:` de los workflows. Antes no la tenía, y entre 0.90.0 y
-  0.123.1 se acumularon unos 670 nombres que hubo que traducir de una vez. La prueba detecta por una lista
+  **La regla tiene puerta**: `test/repo/language.test.js` falla con cualquier nombre
+  en español del JavaScript, el shell y los `run:` de los workflows. La prueba detecta por una lista
   de palabras, por la forma y por la prosa del propio repositorio: una palabra de un nombre que la prosa en
   español usa cuenta como español hasta que `test/support/english-words.txt` la declara inglesa. Una palabra
   nueva en inglés que la prosa también usa la pone en rojo y se agrega ahí. Lo que sigue abierto es la palabra
@@ -161,11 +159,9 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   commit corre sobre lo que el commit graba, y una prueba stageada antes que su código frena el commit anterior.
 - **La pasada de comentarios que pide R11 no la cubre la puerta.** «Ninguna razón está escrita en dos
   lugares sin decir por qué» compara párrafos de ocho palabras o más y marca desde 0.35 de solapamiento;
-  lo que queda arriba sin ser copia se acepta en `ACCEPTED_PAIRS`, con su razón. Hasta el 2026-11-23 el
-  umbral fue 0.45, y por debajo se acumularon 97 pares nuevos en dos meses, casi todos una prueba que
-  transcribía el porqué del código que cubre. Desde el mismo día, otra prueba marca dos comentarios que
-  comparten doce palabras seguidas, que es la oración copiada dentro de un párrafo que cambió alrededor:
-  había 127. Lo que sigue sin verse es la copia reescrita con otras palabras por debajo de 0.35 y el
+  lo que queda arriba sin ser copia se acepta en `ACCEPTED_PAIRS`, con su razón. Otra prueba
+  marca dos comentarios que comparten doce palabras seguidas, que es la oración copiada dentro de un párrafo
+  que cambió alrededor. Lo que sigue sin verse es la copia reescrita con otras palabras por debajo de 0.35 y el
   comentario que repite el nombre que tiene al lado, que está en otro idioma y ninguna comparación lo va a
   ver. Para mirar lo que la puerta deja pasar alcanza con reusar el tokenizador de esa prueba con
   el umbral en 0.22: lo propio no debería aparecer por encima de lo preexistente. El tokenizador vive en
@@ -197,8 +193,7 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   `gh api user`, por la misma vía, tiene que decir `ingeniomaps`. Nunca el navegador, que abre la sesión de quien esté
   logueado ahí. `.claude/hooks/gh-identity.js` frena un `gh auth` que cambie la cuenta o el helper y, donde la carpeta tiene `.envrc`, todo `gh` que no vaya por `direnv exec .`, y el scope
   `workflow` no se pide nunca; `.claude/settings.json` niega los dos navegadores, Claude in Chrome y el integrado de la app. Si algo de esto falla, se para y se dice:
-  probar otra vía es lo que pasó varias veces el 2026-10-21, y lo que esta línea evita. Hasta el 2026-12-09 iba por
-  HTTPS y con `GH_TOKEN="$GITHUB_PAT_CAUCE"`, porque `gh` a secas y la clave SSH caían en otra cuenta.
+  probar otra vía es lo que pasó varias veces el 2026-10-21, y lo que esta línea evita.
 - **Se publica mergeando el PR de release, por OIDC; el `NPM_TOKEN` es el respaldo.** Mergear ese PR **es** publicar:
   `release.yml` hace el resto. Acá ningún guard frena un `npm publish` a mano —lo sostiene esta línea—: se corre sólo si
   el trusted publishing falla, y nunca encima de una versión que npm ya aceptó, aunque el registro todavía no la
