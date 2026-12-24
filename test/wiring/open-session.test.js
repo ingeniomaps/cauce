@@ -93,5 +93,5 @@ test('install nombra también los recorridos que sólo instala ese runner', () =
   assert.equal(claude.status, 0, claude.stderr)
   assert.match(claude.stdout, /claude: y también .*\/agent-eval.*\/agent-promote/)
   const gemini = project.runCli(['automation', 'install', project.target, 'gemini'])
-  assert.doesNotMatch(gemini.stdout, /gemini: y también/, 'Gemini no instala más que la lista común')
+  assert.match(gemini.stdout, /gemini: y también \/autobuild\n/, 'Gemini suma sólo el alias que pide ops work')
 })

@@ -306,3 +306,64 @@ test('un registro que dice null se lee vacío', () => {
   assert.equal(fs.readFileSync(p.live(SKILL), 'utf8'), 'uno\n')
   assert.equal(p.runCli(['automation', 'uninstall', p.target, 'claude']).status, 0)
 })
+
+// Caso 761: una sidecar que ya copiaba su texto propio con un script suyo lo tiene en el archivo, sin marcas.
+test('el texto propio que ya está sin marcas no se agrega otra vez, y install y doctor lo dicen', () => {
+  const p = project('cauce-propios-duplicado-')
+  p.source('CLAUDE.md', '# Reglas propias\n\nUsar pnpm en todos los repos.\n')
+  fs.appendFileSync(p.live('CLAUDE.md'), '\n# Reglas propias\n\nUsar pnpm en todos los repos.\n')
+  const said = p.install()
+  const text = fs.readFileSync(p.live('CLAUDE.md'), 'utf8')
+  assert.equal(text.split('Usar pnpm en todos los repos.').length - 1, 1, 'la regla queda una sola vez')
+  assert.doesNotMatch(text, /cauce:propio inicio/)
+  assert.match(said, /✗ claude: el texto de workspace\/CLAUDE\.md ya está en .*CLAUDE\.md sin marcas/)
+  assert.match(p.doctor(), /workspace\/CLAUDE\.md ya está en CLAUDE\.md sin marcas/)
+})
+
+test('con la sección puesta y además el texto afuera, doctor avisa el duplicado', () => {
+  const p = project('cauce-propios-doble-')
+  p.source('CLAUDE.md', 'Usar pnpm en todos los repos.\n')
+  p.install()
+  fs.appendFileSync(p.live('CLAUDE.md'), '\nUsar pnpm en todos los repos.\n')
+  assert.match(p.doctor(), /workspace\/CLAUDE\.md ya está en CLAUDE\.md sin marcas/)
+  // La sección ya puesta se sigue manteniendo: install sólo se abstiene de agregarla.
+  assert.doesNotMatch(p.install(), /no se agregó/)
+})
+
+test('una fuente vacía no se lee como texto que ya estaba', () => {
+  const p = project('cauce-propios-vacio-')
+  p.source('CLAUDE.md', '\n')
+  assert.doesNotMatch(p.install(), /sin marcas/)
+  assert.doesNotMatch(p.doctor(), /sin marcas/)
+})
+
+test('el texto de afuera cuenta en líneas enteras, y un fin de línea CRLF no lo esconde', () => {
+  const p = project('cauce-propios-lineas-')
+  p.source('CLAUDE.md', 'pnpm\n')
+  fs.appendFileSync(p.live('CLAUDE.md'), '\nUsar pnpm siempre.\n')
+  assert.doesNotMatch(p.install(), /sin marcas/, 'una palabra dentro de otra línea no es el texto propio')
+  const q = project('cauce-propios-crlf-')
+  q.source('CLAUDE.md', '# Reglas propias\n\nUsar pnpm.\n')
+  fs.appendFileSync(q.live('CLAUDE.md'), '\r\n# Reglas propias\r\n\r\nUsar pnpm.\r\n')
+  assert.match(q.install(), /✗ claude: el texto de workspace\/CLAUDE\.md ya está en/)
+})
+
+// Lo que una copia a mano cambia sin querer —espacios al final, líneas en blanco en los bordes, la sangría de la
+// primera línea, un BOM— no esconde que el texto ya estaba.
+test('el texto de afuera se reconoce aunque la copia cambie espacios finales, bordes en blanco, sangría o BOM', () => {
+  for (const [name, source, copy] of [
+    ['bordes', '\n\nUsar pnpm.\n\n\n', '\nUsar pnpm.\n'],
+    ['finales', 'Usar pnpm.\nSiempre.\n', '\nUsar pnpm.  \nSiempre.\t\n'],
+    ['sangria', '  - Usar pnpm.\n  - Siempre.\n', '\n  - Usar pnpm.\n  - Siempre.\n'],
+    ['bom', '\uFEFFUsar pnpm.\n', '\nUsar pnpm.\n']]) {
+    const p = project(`cauce-propios-copia-${name}-`)
+    p.source('CLAUDE.md', source)
+    fs.appendFileSync(p.live('CLAUDE.md'), copy)
+    assert.match(p.install(), /✗ claude: el texto de workspace\/CLAUDE\.md ya está en/, name)
+  }
+  // La sangría sí cuenta: el mismo texto con otra sangría es otra línea.
+  const q = project('cauce-propios-otra-sangria-')
+  q.source('CLAUDE.md', '- Usar pnpm.\n- Siempre.\n')
+  fs.appendFileSync(q.live('CLAUDE.md'), '\n  - Usar pnpm.\n  - Siempre.\n')
+  assert.doesNotMatch(q.install(), /sin marcas/)
+})

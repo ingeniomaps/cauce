@@ -63,7 +63,8 @@ Cauce retiró. Un archivo por cosa, como pide `large-teams.md` §7, regla 1: dos
 distintas no chocan.
 
 **La máquina** se nombra con el id que ya genera `engine/config/machine.js` y guarda `ops.config.local.json`. Es el
-mismo que el reclamo publica, así que declararla no publica nada nuevo. No es el `hostname`.
+mismo que el reclamo publica, así que declararla no publica nada nuevo. No es el `hostname`. `ops machine` lo
+muestra, y lo crea si la máquina todavía no tiene (caso 759).
 
 ```json
 // organization/machines/<id>.json
@@ -175,7 +176,8 @@ que cada parada de la lista la emita algún recorrido. `budget-low` sigue deprec
 
 Sale cuando apagar a mitad de una tarea y volver a prender la continúa sin repetir trabajo, y una tarea devuelta por
 quien revisa despierta a quien programa en la misma vuelta. Construida en 0.127.0 para las funciones que toman `Ready`
-y `Review`, con el lanzador en `work.launch` de `ops.config.json`; el diseño, en el caso 744.
+y `Review`, con el lanzador en `work.launch` de `ops.config.json`; el diseño, en el caso 744. El pedido va donde
+la lista diga `{prompt}`, que se pone antes de las banderas que aceptan varios valores, o al final (caso 760).
 
 **Fase 3 — Piloto (caso 745).** Dos semanas en una instancia real, con su lanzador adaptado al contrato. Mide tokens
 por tarea cerrada, la parte de la cuota que usaron las funciones, devoluciones, interrupciones y paradas. Sale con una

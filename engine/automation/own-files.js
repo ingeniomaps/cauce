@@ -144,6 +144,14 @@ function liveDigest(target, rel, instruction) {
   return section === null ? '' : M.digestText(section)
 }
 
+// Si el texto de la fuente ya está en el archivo fuera de las marcas, en líneas enteras (caso 761): una sidecar que lo
+// copiaba con un script propio lo tendría dos veces. Sólo se avisa; lo de afuera lo escribió alguien y no se toca. Se
+// compara sin lo que una copia a mano cambia sin querer: el BOM, los espacios finales y las líneas en blanco del borde.
+const asLines = (text) => `\n${text.replace(/^\uFEFF/, '').split(/\r?\n/).map((line) => line.trimEnd()).join('\n')
+  .replace(/^\n+|\n+$/g, '')}\n`
+const outside = (target, source) => Boolean(source.trim()) && fs.existsSync(target)
+  && asLines(withoutOwn(read(target))).includes(asLines(source))
+
 function install(root, name, paths, runner, output) {
   const files = sources(root)
   const record = readRecord(paths.install)
@@ -169,6 +177,11 @@ function install(root, name, paths, runner, output) {
     }
     const wanted = want(source, instruction)
     const live = liveDigest(target, rel, instruction)
+    if (instruction && !live && outside(target, source)) {
+      output.log(`✗ ${name}: el texto de ${SOURCE}/${rel} ya está en ${target} sin marcas y no se agregó: borralo de `
+        + 'ahí para que lo mantenga Cauce')
+      continue
+    }
     const what = instruction ? `la sección propia de ${rel}` : rel
     if (live && live !== wanted && (!entry || live !== entry.digest)) {
       output.log(entry
@@ -243,7 +256,9 @@ function warnings(root, paths, runner) {
     const wanted = want(read(path.join(root, SOURCE, rel)), instruction)
     const live = liveDigest(path.join(paths.install, rel), rel, instruction)
     const what = instruction && fs.existsSync(path.join(paths.install, rel)) ? `la sección propia de ${rel}` : rel
-    if (!live) found.push(`falta ${what}, con fuente en ${SOURCE}/${rel}; reinstalá el adaptador`)
+    if (instruction && outside(path.join(paths.install, rel), read(path.join(root, SOURCE, rel)))) {
+      found.push(`${SOURCE}/${rel} ya está en ${rel} sin marcas: borralo de ahí para que lo mantenga Cauce`)
+    } else if (!live) found.push(`falta ${what}, con fuente en ${SOURCE}/${rel}; reinstalá el adaptador`)
     else if (live !== wanted && record[rel] && live === record[rel].digest) {
       found.push(`${rel} quedó atrás de ${SOURCE}/${rel}; reinstalá el adaptador para recibirla`)
     } else if (live !== wanted) {

@@ -225,9 +225,12 @@ function destinationsOf(args, dir) {
   const named = refspecs.map((spec, at) => mark(refspecOf(spec), at + 1))
   function refspecOf(spec) {
     const bare = spec.replace(/^\+/, '')
-    const destination = bare.slice(colonOf(bare) + 1).replace(/^refs\/heads\//, '')
+    // Si la rama existe, git completa `heads/x` a `refs/heads/x`, también como destino (caso 765). Si no existe, es
+    // otra rama, y leerla como `x` frena de más.
+    const destination = bare.slice(colonOf(bare) + 1).replace(/^(?:refs\/)?heads\//, '')
     if (WILDCARD.test(destination)) return { every: true, ...(remote && { pushedTo: remote }) }
-    const to = one(remote, destination === 'HEAD' ? current : destination)
+    // Para git, `@` sola es `HEAD` (caso 765).
+    const to = one(remote, destination === 'HEAD' || destination === '@' ? current : destination)
     // El origen vacío borra aunque venga entre comillas: el shell entrega `"":main` como `:main`.
     const empty = colonOf(bare) >= 0 && !bare.slice(0, colonOf(bare)).replace(/['"]/g, '')
     return deleting || empty ? { ...to, deletes: true } : to
@@ -320,9 +323,24 @@ function liveMessage(live, input, top, sure, why) {
 const nameOf = (item) => item.replace(/^push \S+ /, '').replace(/ @ .*$/, '')
 const fullNameOf = (item) => item.replace(/^push /, '').replace(/ @ .*$/, '')
 
+// Un destino que no puede ser un push (caso 762): `:*)` sale de leer como push un texto que no lo era, y una línea
+// con eso no aprobaría nada. La rama sigue las reglas principales de `git check-ref-format`; el remoto puede ser
+// una URL o una ruta —con espacios o paréntesis—, así que sólo se le niega lo que ninguna de las dos lleva, y se
+// corta en el último espacio, que la rama no puede tener. La raíz va tras el último ` @ `: el remoto puede tenerlo.
+const UNNAMEABLE = /[\s~^:?*[\\\x00-\x1f\x7f]|\.\.|@\{|^[-./]|\/[./]|[/.]$|\.lock(\/|$)/
+const UNREACHABLE = /^:|[*?[\\\x00-\x1f\x7f]/
+function nameable(item) {
+  const name = item.slice('push '.length, item.lastIndexOf(' @ '))
+  const cut = name.lastIndexOf(' ')
+  const remote = name.slice(0, cut)
+  const branch = name.slice(cut + 1)
+  return cut > 0 && !UNREACHABLE.test(remote) && (branch === '--tags' || !UNNAMEABLE.test(branch))
+}
+
 function workMessage(items, input, sure, lives, expanded = new Set()) {
   // Lo que el shell expande no se aprueba pegando una línea: la línea aprobaría cualquier valor que tome.
-  const lines = sure ? items.filter((item) => item.startsWith('push ') && !expanded.has(item)) : []
+  const pushes = sure ? items.filter((item) => item.startsWith('push ') && !expanded.has(item)) : []
+  const lines = pushes.filter(nameable)
   const live = items.filter((item) => lives.has(item))
   const native = CF.native(input)
   if (native) CF.askPerson(input)
@@ -346,7 +364,9 @@ function workMessage(items, input, sure, lives, expanded = new Set()) {
       + lines.map((line) => `  ${line}\n`).join('') + rewrite.trimStart()
     : !sure ? ' El comando no deja saber de qué repositorio sale —dos destinos distintos, o uno que el shell expande—, '
         + 'así que no hay línea que aprobar: corré cada push por separado, con la ruta escrita.\n'
-      : rewrite || ' Sin remoto y rama que se puedan leer del comando no hay línea que aprobar: nombralos.\n'
+      : rewrite || (pushes.length ? ' Lo que el comando da como remoto y rama no tiene forma de remoto y rama, así que '
+        + 'no hay línea que aprobar: si es texto y no un push, escribilo desde un archivo.\n'
+        : ' Sin remoto y rama que se puedan leer del comando no hay línea que aprobar: nombralos.\n')
   const fixed = live.filter((item) => !expanded.has(item)).map(nameOf)
   const shifting = live.filter((item) => expanded.has(item)).map(fullNameOf)
   const ordered = [...live.filter((item) => !expanded.has(item)), ...live.filter((item) => expanded.has(item))]

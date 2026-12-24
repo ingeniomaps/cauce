@@ -33,15 +33,18 @@ const { registrationProblems } = require('./registration')
 const RX = require('./runner-extras')
 const PG = require('./project-guards')
 const { probeBridge } = require('./probe-bridge')
+const { occupiedError } = require('./occupied')
 
 // Lo instalado que quedó atrás del motor: el estado que `doctor` avisa, para quien no puede seguir con una
-// copia vieja, que es el recorrido (caso 308).
+// copia vieja, que es el recorrido (caso 308). Lo que falta cuenta igual: un destino que trajo la versión nueva no
+// existe hasta reinstalar (caso 768).
 function staleArtifacts(root, name) {
   const runner = runnerManifest(root, name)
   const paths = runnerPaths(root, name, runner)
   const state = (item) => deliveryState(M.readRunners(root), name,
     { item, ...resolveItem(paths, root, name, item) }, opsPrefix(root))
-  return (runner.artifacts || []).filter((item) => state(item) === 'desactualizado').map((item) => item.target)
+  const behind = ['desactualizado', 'nuevo']
+  return (runner.artifacts || []).filter((item) => behind.includes(state(item))).map((item) => item.target)
 }
 
 // `afterInstall` es la llamada con la que cierra `install`: ahí una copia registrada a nivel global se avisa en vez de
@@ -107,8 +110,9 @@ function doctor(root, name, output = console, { afterInstall = false } = {}) {
     else if (status === 'desactualizado' && !quiet(item)) {
       warnings.push(`${item.target}: hay una versión más nueva en Cauce; reinstalá el adaptador`)
     } else if (status === 'ajeno') {
-      warnings.push(`${item.target}: lo editaste y es del toolkit; `
-        + 'agregá lo tuyo al lado o reinstalá con --force para volver a la versión de Cauce')
+      warnings.push(recorded[deliveryKey(name, item.target)] ? `${item.target}: lo editaste y es del toolkit; `
+        + 'agregá lo tuyo al lado o reinstalá con --force para volver a la versión de Cauce'
+        : `${item.target}: es del proyecto y ocupa un destino de Cauce; renombrá el tuyo y reinstalá`)
     }
   }
   // Un cargo que quedó fuera, o cuya descripción cambió en el catálogo, deja al runner eligiendo
@@ -325,14 +329,8 @@ function install(root, name, output = console, options = {}) {
   const edited = resolvedItems.filter((resolved) => {
     return state.get(resolved) === 'ajeno' && !runner.instructions.includes(resolved.item)
   })
-  if (edited.length && !options.force) {
-    throw new Error(
-      `${edited.length} archivo(s) que mantiene Cauce fueron editados y se perderían:\n`
-      + `${edited.map((resolved) => `- ${resolved.item.target}`).join('\n')}\n\n`
-      + 'Son del toolkit: en vez de editarlos, agregá lo tuyo al lado y registralo en la\n'
-      + 'configuración de tu runner. Si el cambio ya no te sirve, repetí con --force.',
-    )
-  }
+  const delivered = (target) => Boolean(recorded[deliveryKey(name, target)])
+  if (edited.length && !options.force) throw occupiedError(edited, delivered)
   // Un archivo que existe sólo porque Cauce lo creó se escribe entero. Los `settings.json` de Claude y
   // Gemini son del usuario, así que ahí se fusiona; pero fusionar conserva también lo que pusimos en
   // una versión anterior, y una entrada nuestra que quedó viva apuntando a donde ya no hay nada es un
@@ -446,14 +444,14 @@ function install(root, name, output = console, options = {}) {
   if (invocation && (runner.commands.names || []).length) {
     const listing = runner.commands.names.map((commandName) => invocation.replace('{name}', commandName))
     output.log(`  ${name}: se invocan como ${listing.join(', ')}`)
-    // Los que sólo este runner instala —los de mantener un cargo propio en Claude— no entran en la lista común, que
-    // es igual en todos; sin esta línea quien forkeaba un cargo no sabía que tenía con qué evaluarlo.
+    // Los que sólo este runner instala —los de mantener un cargo propio en Claude, el `/autobuild` sin prefijo de
+    // Gemini— no entran en la lista común, que es igual en todos; sin esta línea quien forkeaba un cargo no sabía que
+    // tenía con qué evaluarlo.
     const extra = (runner.artifacts || [])
       .map((item) => (String(item.target).match(/workflows\/([^/]+)\.js$/) || [])[1])
       .filter((one) => one && !runner.commands.names.includes(one))
-    if (extra.length) {
-      output.log(`  ${name}: y también ${extra.map((one) => invocation.replace('{name}', one)).join(', ')}`)
-    }
+      .map((one) => invocation.replace('{name}', one)).concat(runner.commands.aliases || [])
+    if (extra.length) output.log(`  ${name}: y también ${extra.join(', ')}`)
   }
   // Lo que había en la configuración, no lo anotado: un `settings.json` recreado vuelve a recibir el hook.
   const chat = (config) => (JSON.stringify(config).match(/"command":"[^"]*"/g) || [])

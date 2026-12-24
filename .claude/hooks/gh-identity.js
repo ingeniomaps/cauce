@@ -4,10 +4,10 @@
 // helper de git, también con el scope `workflow` de por medio, que no se pide nunca, y, donde la carpeta tiene
 // `.envrc`, todo `gh` que no vaya por `direnv exec .`.
 //
-// La identidad no la elige este guard ni la nombra: la resuelve la máquina. El push la toma del remoto; `gh`, del
-// `.envrc` de la carpeta, que direnv carga sólo en una shell interactiva, así que desde una sesión de agente va
-// `direnv exec . gh …` y `gh` a secas cae en otra cuenta. Hasta el 2026-12-09 este guard exigía `GH_TOKEN` en cada
-// `gh` y frenaba el SSH; hasta el 2026-12-12 dejaba pasar `gh` a secas.
+// La identidad no la elige este guard ni la nombra: la resuelve la máquina. El push la toma del remoto; `gh`, a secas
+// si la carpeta no tiene `.envrc`. Si lo tiene, la toma de ahí, que direnv carga sólo en una shell interactiva: desde
+// una sesión de agente va `direnv exec . gh …`, porque a secas cae en otra cuenta. Hasta el 2026-12-09 este guard
+// exigía `GH_TOKEN` en cada `gh` y frenaba el SSH; hasta el 2026-12-12 dejaba pasar `gh` a secas en toda carpeta.
 //
 // Vive acá y no en `engine/hooks/` a propósito: es de ESTE repositorio, y un guard en el motor bajaría a toda empresa
 // en su próximo `upgrade`. Lo prueba `test/repo/gh-identity.test.js`, que lo ejecuta como lo ejecuta el harness.
@@ -70,10 +70,14 @@ const analyzed = RUNS_A_STRING.test(body) ? body : withoutQuoted(body)
 // Cambiar la cuenta de `gh` o el helper de git es cambiar de identidad: con o sin `GH_TOKEN`, estos no pasan.
 const SWITCHES_IDENTITY = new RegExp(String.raw`(?:^|[\n;&|("']|&&|\|\|)\s*(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*\s+)*`
   + String.raw`gh\s+auth\s+(?:login|refresh|switch|setup-git|logout)\b`)
+const project = process.env.CLAUDE_PROJECT_DIR || process.cwd()
+const declaresIdentity = fs.existsSync(path.join(project, '.envrc'))
 if (SWITCHES_IDENTITY.test(analyzed)) {
+  const way = declaresIdentity
+    ? '`direnv exec . gh <subcomando>` opera con la cuenta que declara el `.envrc` de la carpeta'
+    : '`gh <subcomando>` va a secas, porque la carpeta no tiene `.envrc`'
   block('`gh auth` cambia la cuenta o la credencial de `gh`, y acá la identidad la resuelve la máquina: '
-    + '`direnv exec . gh <subcomando>` opera con la cuenta que declara el `.envrc` de la carpeta, y el scope '
-    + '`workflow` no se pide nunca. Si algo falla, se para y se dice; no se busca otra vía.')
+    + `${way}, y el scope \`workflow\` no se pide nunca. ` + 'Si algo falla, se para y se dice; no se busca otra vía.')
 }
 
 // `gh` toma la cuenta del `.envrc`, y en una sesión de agente sólo la carga `direnv exec .`: a secas opera con la
@@ -88,8 +92,6 @@ const COMMAND_START = String.raw`(?:^|[\n;&|("'\x60]|&&|\|\|)\s*(?:[A-Za-z_][A-Z
 const WRAPPERS = String.raw`(?:(?:env|command|exec|time|nohup|xargs)(?:\s+-\S+)*\s+)*`
 const BARE_GH = new RegExp(`${COMMAND_START}${WRAPPERS}(?:\\S*/)?gh(?:\\s|$)`)
 const DIRENV_ELSEWHERE = /\bdirenv\s+exec\s+(?!\.\/?\s)\S+\s+gh(?:\s|$)/
-const project = process.env.CLAUDE_PROJECT_DIR || process.cwd()
-const declaresIdentity = fs.existsSync(path.join(project, '.envrc'))
 if (declaresIdentity && (BARE_GH.test(analyzed) || DIRENV_ELSEWHERE.test(analyzed))) {
   block('`gh` sin `direnv exec .` no carga el `.envrc` de esta carpeta y opera con la cuenta activa de `gh`, que '
     + 'puede ser otra. Corrélo como `direnv exec . gh <subcomando>`, desde la raíz del proyecto. Si algo falla, se '

@@ -331,7 +331,7 @@
     },
     "work": {
       "type": "object",
-      "description": "Con qué lanza `ops work` un runner en esta instancia: `launch` es el programa y sus argumentos. `ops work` le agrega el pedido al final y lee de su salida el JSON con `usage`. Sin esta clave `ops work` no lanza.",
+      "description": "Con qué lanza `ops work` un runner en esta instancia: `launch` es el programa y sus argumentos. `ops work` pone el pedido en el elemento que diga `{prompt}` —a lo sumo una vez, nunca como programa, y antes de las banderas que aceptan varios valores—, o al final si ninguno lo dice, y lee de su salida el JSON con `usage`. Sin esta clave `ops work` no lanza.",
       "required": [
         "launch"
       ],

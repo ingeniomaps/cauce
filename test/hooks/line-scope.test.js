@@ -176,7 +176,8 @@ test('pasa lo que la persona nombra o confirma en el chat, y un mensaje cualquie
     prompt(id, '/autobuild piloto', base)
     const main = path.join(base, 'app', 'a.js')
     prompt(id, 'dale, seguí', base)
-    blocked('workspace-boundary', write(id, base, main), /vale para este turno: en el mensaje siguiente vuelve/)
+    blocked('workspace-boundary', write(id, base, main),
+      /vale para este turno, o para el del mensaje siguiente si todavía no se usó; después vuelve/)
     blocked('workspace-boundary', write(id, base, main, { agent_id: 'build' }), /devolvele/)
     // Confirmar el bloqueo lo deja pasar, también al subagente que lo reintenta.
     prompt(id, 'sí, escribilo ahí', base)

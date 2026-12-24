@@ -84,7 +84,10 @@ test('sin `.envrc` en la carpeta, `gh` a secas pasa y cambiar de cuenta no', () 
     const done = run(command, UNDECLARED)
     assert.equal(done.blocked, false, `no debería bloquear sin .envrc: ${command}\n${done.stderr}`)
   }
-  assert.equal(run('gh auth login', UNDECLARED).blocked, true, 'un cambio de cuenta se frena con o sin .envrc')
+  const switched = run('gh auth login', UNDECLARED)
+  assert.equal(switched.blocked, true, 'un cambio de cuenta se frena con o sin .envrc')
+  assert.doesNotMatch(switched.stderr, /direnv/, 'sin .envrc el bloqueo no manda por direnv')
+  assert.match(run('gh auth login').stderr, /direnv exec \. gh/, 'con .envrc sí nombra esa salida')
 })
 
 // El guard está en un repositorio público: su mensaje habla de la carpeta, no de la cuenta de quien lo escribió.

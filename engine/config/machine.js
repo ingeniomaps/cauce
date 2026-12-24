@@ -2,8 +2,8 @@
 
 // Qué máquina es ésta: un id generado la primera vez que hace falta y guardado en `ops.config.local.json`, que ya es
 // por máquina y no se versiona (caso 602, decisión 1). No es `os.hostname()`: dos portátiles se llaman igual a menudo,
-// y el nombre se publicaría a toda la organización con cada reclamo. Lo leen el reclamo de un hito (`machine`) y,
-// más adelante, `notes/<máquina>.md` del plan de equipos grandes, así que hay una sola función que lo lee y lo crea.
+// y el nombre se publicaría a toda la organización con cada reclamo. Hay una sola función que lo lee y lo crea, para
+// que el reclamo, la cola, `ops work` y `ops machine` no puedan discrepar sobre qué máquina es ésta.
 
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -27,8 +27,9 @@ function readFile(file) {
   } catch (error) { return { error: error.message } }
 }
 
-// `{ id }` de esta máquina, `''` si todavía no tiene; con `create`, lo genera y lo guarda. `error` cuando el archivo no
-// se puede leer o su `machine` no tiene forma: ahí no se escribe nada, porque reescribirlo perdería lo que declara.
+// `{ id }` de esta máquina, `''` si todavía no tiene; con `create`, lo genera y lo guarda, y `created` dice si lo
+// escribió esta llamada y no otra que esperaba el candado. `error` cuando el archivo no se puede leer o su `machine` no
+// tiene forma: ahí no se escribe nada, porque reescribirlo perdería lo que declara.
 function machine(instance, { create = false } = {}) {
   const file = path.join(instance, LOCAL_CONFIG)
   const read = readFile(file)
@@ -63,11 +64,11 @@ function machine(instance, { create = false } = {}) {
     const temp = `${target}.${process.pid}.tmp`
     fs.writeFileSync(temp, `${JSON.stringify({ ...local, machine: crypto.randomBytes(6).toString('hex') }, null, 2)}\n`)
     fs.renameSync(temp, target)
-    return machine(instance)
+    return { ...machine(instance), created: true }
   } catch (error) { return { id: '', error: unsaved(error) } } finally { fs.rmSync(lock, { force: true }) }
 }
 
 const unsaved = (error) => `no se pudo guardar el id de esta máquina en ${LOCAL_CONFIG} (${error.message}): sin él no `
-  + 'se puede reclamar un hito desde acá'
+  + 'se puede reclamar un hito ni declarar dónde corre una función'
 
 module.exports = { machine, SHAPE }

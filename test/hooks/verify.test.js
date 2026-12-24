@@ -459,3 +459,41 @@ test('el guard de OpenAPI dispara con una especificación, no con cualquier yaml
 // mensaje y lo lee cada guard con la sesión y el mensaje de la llamada. Cada prueba abre una sesión propia
 // para no leer el registro de otra, y saca `CI` del entorno: en la puerta está puesta, y ahí no hay persona.
 let sessions = 0
+
+// Salida real de `node --test` 24 con tres rojas, una dentro de un grupo, recortada (2026-12-23).
+const NODE_THREE_RED = ['✖ uno (0.9ms)', '✖ dos (0.1ms)', '✔ tres (0.1ms)', '▶ grupo', '  ✖ cuatro (85.7ms)',
+  '✖ grupo (86.0ms)', 'ℹ tests 4', 'ℹ pass 1', 'ℹ fail 3', '✖ failing tests:', 'test at a.test.js:2:1', '✖ uno (0.9ms)',
+  'test at a.test.js:3:1', '✖ dos (0.1ms)', 'test at a.test.js:5:28', '✖ cuatro (85.7ms)'].join('\n')
+
+test('el freno dice cuántas pruebas quedaron en rojo, no sólo la primera', () => {
+  const { failure } = require('../../engine/hooks/verify')
+  const at = (output) => failure('test', { status: 1, ms: 10, output }).line
+  assert.equal(at(NODE_THREE_RED), '✖ uno (0.9ms) (y 2 más en rojo)')
+  assert.equal(at('✖ uno (0.9ms)\nℹ fail 1'), '✖ uno (0.9ms)', 'con una sola no agrega nada')
+  assert.equal(at('FAILED a.py::uno\nFAILED a.py::dos\nFAILED a.py::uno'), 'FAILED a.py::uno (y 1 más en rojo)',
+    'sin resumen del runner cuenta las distintas')
+  assert.equal(at('✔ a\nℹ fail 0\n✖ b\n✖ c\nℹ fail 2'), '✖ b (y 1 más en rojo)', 'dos suites seguidas se suman')
+  assert.equal(at('--- FAIL: TestX\n--- FAIL: TestX/sub'), '--- FAIL: TestX', 'el subtest de go no es otra roja')
+  assert.equal(at('1) hace x\n1) grupo\n2) hace y'), '1) hace x (y 1 más en rojo)', 'mocha repite el número')
+})
+
+// Recortada de una salida real de `node --test` 24, en spec y en TAP, con `test()` padres de `t.test()` rojos
+// (2026-12-23): cinco hojas rojas y `fail 7`. El spec trae además una salida TAP pegada en un mensaje.
+const NESTED_SPEC = ['✖ uno (0.9ms)', '  ✖ hijo (6.5ms)', '✖ padre (6.9ms)', '  ✖ a (0.1ms)', '  ✖ b (0.2ms)',
+  '✖ padre2 (0.7ms)', 'ℹ fail 7', '✖ failing tests:', 'test at n.test.js:2:1', '✖ uno (0.9ms)',
+  'test at n.test.js:3:33', '✖ hijo (6.5ms)', "failureType: 'x'", 'test at n.test.js:4:28', '✖ cuatro (0.3ms)',
+  'test at n.test.js:5:34', '✖ a (0.1ms)', 'test at n.test.js:5:73', '✖ b (0.2ms)'].join('\n')
+const NESTED_TAP = ['TAP version 13', 'not ok 1 - uno', "  failureType: 'testCodeFailure'", '    not ok 1 - hijo',
+  "      failureType: 'testCodeFailure'", 'not ok 2 - padre', "  failureType: 'subtestsFailed'",
+  '    not ok 1 - cuatro', "      failureType: 'testCodeFailure'", 'not ok 3 - grupo',
+  "  failureType: 'subtestsFailed'", '    not ok 1 - a', "      failureType: 'testCodeFailure'", '    not ok 2 - b',
+  "      failureType: 'testCodeFailure'",
+  'not ok 4 - padre2', "  failureType: 'subtestsFailed'", '# fail 7'].join('\n')
+
+test('el conteo del freno cuenta hojas: el padre de un t.test() rojo no es otra roja', () => {
+  const { failure } = require('../../engine/hooks/verify')
+  const at = (output) => failure('test', { status: 1, ms: 10, output }).line
+  assert.equal(at(NESTED_SPEC), '✖ uno (0.9ms) (y 4 más en rojo)')
+  assert.equal(at(NESTED_TAP), 'not ok 1 - uno (y 4 más en rojo)')
+  assert.equal(at("✖ a\nfailureType: 'x',\nfailureType: 'y',"), '✖ a', 'sin cabecera no es TAP')
+})

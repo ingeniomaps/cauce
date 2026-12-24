@@ -18,6 +18,10 @@
       "target": ".gemini/commands/cauce/autobuild.toml"
     },
     {
+      "source": "commands/cauce/autobuild.toml",
+      "target": ".gemini/commands/autobuild.toml"
+    },
+    {
       "source": "commands/cauce/integration-sync.toml",
       "target": ".gemini/commands/cauce/integration-sync.toml"
     },
@@ -52,6 +56,7 @@
       "autobuild",
       "integration-sync",
       "integration-promote"
-    ]
+    ],
+    "aliases": ["/autobuild"]
   }
 }

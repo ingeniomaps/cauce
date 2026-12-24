@@ -53,6 +53,11 @@ test('cada recorrido anunciado tiene un archivo que lo instala', () => {
       const installed = manifest.artifacts.some((item) => item.target.includes(command))
       assert.equal(installed, true, `${name}: anuncia ${command} y no instala nada que lo provea`)
     }
+    for (const alias of commands.aliases || []) {
+      const file = `commands/${alias.replace(/^\W+/, '')}.toml`
+      const installed = manifest.artifacts.some((item) => item.target.endsWith(file))
+      assert.equal(installed, true, `${name}: anuncia ${alias} y no instala nada que lo provea`)
+    }
   }
 })
 

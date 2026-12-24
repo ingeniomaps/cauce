@@ -107,4 +107,8 @@ test('el contrato nombra lo instalado que quedó atrás del motor, y nada cuando
   // Y una que la empresa editó no es vieja: es suya, y `doctor` lo dice de otra forma.
   fs.appendFileSync(file, '\n// editado a mano\n')
   assert.deepEqual(contract().staleAdapter, [])
+
+  // Lo que la versión nueva agregó no existe hasta reinstalar, y también es quedar atrás.
+  fs.rmSync(file)
+  assert.deepEqual(contract().staleAdapter, ['.claude/workflows/autobuild.js'], 'lo que falta')
 })

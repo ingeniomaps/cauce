@@ -82,7 +82,9 @@ Publicando 0.126.0, el 2026-12-15. El destrabe fue reescribir la frase del caso 
   `This directory is emptied at the beginning and end of each job` (docs.github.com, variables por defecto, consultado el 2026-12-15).
   La nota y la release están en el mismo job.
 
-**Sin probar:** la release real de 0.127.0, que es la primera que corre este paso en `ingeniomaps/cauce`.
+**Sin probar:** al cerrar, la release real de 0.127.0, la primera que corre este paso en `ingeniomaps/cauce`. Salió el
+2026-12-21, en el primer intento: la procedencia que guarda npm nombra `release.yml`, el commit `c51efcb9` y la corrida
+50800576960, intento 1, y el tag `v0.127.0` apunta a ese commit. El log de la corrida no se leyó.
 
 ### Lista de cierre
 

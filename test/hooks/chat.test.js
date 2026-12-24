@@ -75,9 +75,9 @@ test('un «dale» aprueba exactamente lo que quedó frenado, y nada más', () =>
     const goAhead = chat.says('dale')
     assert.doesNotThrow(() => execute('secrets-read', reads(goAhead)))
     blocked('secrets-read', reads(goAhead, 'id_ed25519'), /leerla/)
-    // Lo que el «dale» aprobó y el guard dejó pasar sigue valiendo en el mensaje siguiente (caso 116); lo
-    // que esa respuesta no cubrió, no.
+    // Lo usado sigue en el mensaje siguiente (116); `id_ed25519` lo aprueba ese mensaje (184) y vale uno más (763).
     assert.doesNotThrow(() => execute('secrets-read', reads(chat.says('ahora otra cosa'))))
+    chat.says('y esto también')
     blocked('secrets-read', reads(chat.says('ahora otra cosa'), 'id_ed25519'), /leerla/)
     // Y lo que la respuesta niega no se aprueba, ni sigue valiendo lo que ya se había concedido.
     blocked('secrets-read', reads(chat.says('no toques el .env por ahora')), /leerla/)

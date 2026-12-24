@@ -14,6 +14,78 @@ desde este repositorio no va, porque el que lee no puede actuar sobre eso. Cuand
 unas pocas líneas casi siempre es porque cuenta cómo se descubrió el problema o por qué se eligió el
 diseño — eso vive en el commit y en el código.
 
+## [0.128.0] - 2026-12-21
+
+### Agregado
+
+- **`ops machine` muestra el id de esta máquina, y lo crea si falta** (caso 759). Es el que nombra
+  `organization/machines/<id>.json` al declarar dónde corre una función. Hasta ahora sólo lo creaba un reclamo de
+  hito, así que una instancia sin árbol de tareas no tenía cómo obtenerlo, y `ops work` le decía que esperara un
+  reclamo que nunca iba a llegar. `ops work` y `ops runs start` ahora nombran este comando.
+- **`{prompt}` en `work.launch` dice dónde va el pedido** (caso 760), como elemento propio de la lista. Sin él,
+  `ops work` lo sigue agregando al final. Con Claude Code 2.1.353, si la lista termina en `--allowedTools` o
+  `--disallowedTools`, que aceptan varios valores, el pedido se lee como uno de ellos y el runner sale con exit 1 sin
+  correr; y pasa lo mismo si `{prompt}` va justo detrás de sus valores. Poné `{prompt}` antes de esas banderas, o cerrá
+  la lista con otra. `check` y `ops work` rechazan un `{prompt}` repetido o puesto en lugar del programa.
+
+### Corregido
+
+- **`automation install` no duplica el texto propio que ya estaba en las instrucciones sin marcas** (caso 761). Una
+  sidecar que copiaba `workspace/CLAUDE.md` a la carpeta del runner con un script propio quedaba, al adoptar
+  `workspace/` (0.125.0), con ese texto dos veces. Ahora, si el mismo texto ya está en líneas enteras —da igual el fin
+  de línea, los espacios finales, las líneas en blanco de los bordes o un BOM—, `install` no lo agrega y lo dice, y `doctor` avisa el
+  duplicado también si la sección ya estaba puesta. Lo de afuera no se toca: borralo de ahí y el próximo `install` lo
+  pone entre marcas.
+
+- **El freno de un push ya no ofrece aprobar una línea que no nombra ningún remoto ni rama** (caso 762). Un
+  `git push` escrito como dato dentro de un `node -e` —por ejemplo, la lista `--disallowedTools` de un lanzador— frena
+  como antes, porque `node -e` puede ejecutarlo; pero proponía pegar en `.ops-approval` algo como `push :*) ]))`, que no
+  aprobaba nada. Ahora, si lo leído no puede ser un remoto y una rama, no hay línea para pegar y el mensaje
+  sugiere escribir ese texto desde un archivo. `echo` y `printf` con el mismo texto pasan, como ya pasaban: lo que
+  citan es dato.
+
+- **`git push origin @` ya no publica la rama viva con sólo `allowPush`** (caso 765). Para git, `@` sola es `HEAD`, y
+  desde `main` publica `main`. El guard resolvía `HEAD` a la rama actual pero no `@`, así que ese push pasaba con
+  `runner.allowPush` aunque `pushToLiveBranches` no estuviera puesto. Ahora frena igual que `git push origin HEAD`. Lo
+  mismo con `git push origin heads/main` y, si el remoto ya tiene `main`, `HEAD:heads/main`: git los completa a
+  `refs/heads/main` y publican `main` desde cualquier rama.
+
+- **Un «sí» que el agente todavía no usó sobrevive al mensaje siguiente de la persona** (caso 763). Si la persona
+  corregía su respuesta a un bloqueo con un segundo mensaje antes de que el agente reintentara, o si el runner mandaba
+  justo después un aviso en texto plano —«Your claude.ai usage limit has reset…»—, ese segundo mensaje borraba la
+  aprobación del primero y el reintento frenaba otra vez. Ahora el sí vale también en el mensaje siguiente, si ese
+  mensaje no lo niega, frena ni pregunta, y sólo mientras ningún guard lo haya dejado pasar todavía: lo que ya pasó
+  no se arrastra, y publicar se sigue confirmando cada vez. El bloqueo lo dice.
+
+- **Un mensaje que entra por la cola de Claude Code vale para el turno que lo contesta** (caso 764). El mensaje que la
+  persona escribe mientras el turno anterior cierra —por ejemplo, mientras corren hooks de `Stop` lentos— llega con el
+  id de ese turno, y las llamadas que lo contestan llevan uno nuevo: el guard lo descartaba como de otro turno, y su
+  sí no valía. Ahora un mensaje humano distinto que llega con el id que ya estaba vale para el primer turno nuevo que lo
+  lee, y para ningún otro.
+- **Los guards de commit juzgan lo que el commit graba, también con rutas** (caso 766). `git commit -- <rutas>` y
+  `git commit <rutas>` graban lo que esas rutas tienen en disco, no lo stageado, y `verify`, `governance`,
+  `dependencies` y `comments` leían el índice del repositorio: un commit así entraba sin que ninguno mirara lo que
+  grababa. Ahora leen un índice aparte, armado como lo arma git, y lo que antes pasaba sin mirar puede frenar como
+  frena el mismo cambio stageado. Un commit con rutas que no se pueden leer sin ejecutar el shell —una variable, una
+  sustitución, `~`, llaves, un glob sin comillas, `-p`, `--interactive`, `--pathspec-from-file`, una opción que el
+  guard no conoce, el commit dentro de un `bash -c`, o más de un commit en el comando cuando uno trae rutas— se frena
+  con la razón y la salida, que es stagear las rutas y commitear sin ellas. Medido sobre 2246 commits reales: 2223 sin rutas se leen
+  igual que antes, y 5 frenan, todos por una expansión del shell.
+- **`verify` ya no corre sobre el árbol cuando el único cambio sin commitear es uno sin stagear** (caso 766). La
+  primera línea de `git status` perdía el espacio que dice «sólo en disco», así que ese cambio se leía como stageado,
+  no había delta, y el gate corría sobre el árbol con el cambio adentro.
+- **Con Gemini, el `/autobuild` que manda `ops work` se expande** (caso 768). Gemini instalaba el recorrido sólo como
+  `/cauce:autobuild`, así que el pedido le llegaba al modelo como texto y dependía de que fuera a buscar el `.toml`.
+  `automation install gemini` lo pone además en `.gemini/commands/autobuild.toml`; se reinstala para tenerlo. Si el
+  proyecto ya tiene un `/autobuild` propio, la instalación frena, lo nombra como del proyecto y pide renombrarlo. Antes,
+  `install` y `doctor` trataban todo archivo ajeno en un destino de Cauce como uno de Cauce editado y ofrecían
+  `--force`, que borra el del proyecto: ahora lo distinguen por el registro de lo que Cauce entregó. El listado de
+  `install` lo nombra, y `ops contract` cuenta como atrás del motor también un destino que falta: `/autobuild` en
+  Claude frena y pide reinstalar si le falta uno de sus archivos, en vez de correr sin él.
+- **El freno de `verify` dice cuántas pruebas quedaron en rojo** (caso 767). Mostraba sólo la primera, y cinco rojas se
+  leían como una sola; ahora agrega «(y N más en rojo)». Cuenta pruebas y no grupos: de node, las que lista como rojas
+  —sin el `test()` padre de un `t.test()`—; de otro runner, su total o, si no imprime ninguno, las rojas distintas.
+
 ## [0.127.0] - 2026-12-15
 
 ### Agregado

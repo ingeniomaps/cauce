@@ -19,7 +19,9 @@ El daño es concreto:
 - `init` o un `planning/` en la raíz duplicarían `template/planning`, que ya es el nuestro, y el
   molde dejaría de ser el que se distribuye.
 
-`.claude/settings.json` activa `git-add` y `verify`, los dos que se ganaron el lugar. Que
+`.claude/settings.json` activa `git-add` y, en lugar de `verify`, `.claude/hooks/tests.js`, que reparte las pruebas
+entre el commit y el push (caso 767): un commit corre `test/repo` y lo que lee su cambio, y el push, la suite entera,
+una vez por árbol. Un commit intermedio puede entrar con un rojo de otra carpeta; lo frena el push. Que
 `automation doctor` reporte faltantes es correcto y no hay que "arreglarlo": mide si la superficie de
 consumo de una empresa está completa, una pregunta que acá no aplica.
 
@@ -155,8 +157,8 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
 - **La puerta local tapa lo que el CI no tiene**: la configuración global de git y lo que no está trackeado.
   Antes de empujar una tanda se corre con los archivos nuevos stageados, con `GIT_CONFIG_GLOBAL=/dev/null
   GIT_CONFIG_NOSYSTEM=1` y con las variables que exporte el job, como `CAUCE_SKIP_READ_TRACE` en
-  `ci (current)`. Y al partir un diff en commits, cada prueba se stagea junto con el código que prueba: `verify`
-  corre la suite sobre el índice, y una prueba stageada antes que su código frena el commit anterior.
+  `ci (current)`. Y al partir un diff en commits, cada prueba se stagea junto con el código que prueba: el gate de
+  commit corre sobre lo que el commit graba, y una prueba stageada antes que su código frena el commit anterior.
 - **La pasada de comentarios que pide R11 no la cubre la puerta.** «Ninguna razón está escrita en dos
   lugares sin decir por qué» compara párrafos de ocho palabras o más y marca desde 0.35 de solapamiento;
   lo que queda arriba sin ser copia se acepta en `ACCEPTED_PAIRS`, con su razón. Hasta el 2026-11-23 el
@@ -187,10 +189,12 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   `package.json` con el encabezado más nuevo del CHANGELOG.
 
 - **GitHub se opera como `ingeniomaps`, y la cuenta la resuelve la máquina.** El push elige la identidad por el
-  remoto, así que va a secas: `git push origin <rama>`. `gh` no: toma la cuenta del `.envrc` de esta carpeta, que
-  direnv carga sólo en una shell interactiva, y en una sesión de agente `gh` a secas cae en la cuenta activa de `gh`,
-  que es otra. Ahí va `direnv exec . gh …`, sin token, y se comprueba con `direnv exec . gh api user`, que tiene que
-  decir `ingeniomaps`. Medido el 2026-12-12 desde una sesión de Claude Code: a secas dijo la otra cuenta. Nunca el navegador, que abre la sesión de quien esté
+  remoto, así que va a secas: `git push origin <rama>`. `gh` depende de si esta carpeta
+  tiene `.envrc`, que no viaja con el repositorio. **Sin `.envrc`, `gh` va a secas**, y que falte `direnv` no frena nada:
+  el 2026-12-22, sin ninguno de los dos, lo resolvió el wrapper de `gh` de la máquina por el dueño del remoto. **Con
+  `.envrc`, va `direnv exec . gh …`**, sin token: direnv lo carga sólo en una shell interactiva, y desde una sesión de
+  agente `gh` a secas cayó en otra cuenta (2026-12-12). En los dos casos se comprueba antes de escribir algo en GitHub:
+  `gh api user`, por la misma vía, tiene que decir `ingeniomaps`. Nunca el navegador, que abre la sesión de quien esté
   logueado ahí. `.claude/hooks/gh-identity.js` frena un `gh auth` que cambie la cuenta o el helper y, donde la carpeta tiene `.envrc`, todo `gh` que no vaya por `direnv exec .`, y el scope
   `workflow` no se pide nunca; `.claude/settings.json` niega los dos navegadores, Claude in Chrome y el integrado de la app. Si algo de esto falla, se para y se dice:
   probar otra vía es lo que pasó varias veces el 2026-10-21, y lo que esta línea evita. Hasta el 2026-12-09 iba por
@@ -217,7 +221,7 @@ procedimiento completo sin enumerarlo—. Tres cosas valen aunque no se abra:
   Corré `set -a; . ./.env; set +a` antes de `npm publish`, o `make release-check`, que lo carga, corre
   la puerta entera y se detiene sin publicar. El `npm publish` no se envuelve en un target a propósito:
   en una instancia el guard de dependencias lo bloquea por su nombre, y un target que lo corriera adentro no
-  matchearía ese patrón. Acá ese guard no corre —`.claude/settings.json` activa sólo `git-add` y `verify`—, así que
+  matchearía ese patrón. Acá ese guard no corre —`.claude/settings.json` activa sólo `git-add` y el gate de pruebas—, así que
   nada frena un `npm publish`: lo sostiene esta línea.
   `git push` y `gh` no lo necesitan —van por la cuenta de la máquina—, y esa asimetría es la que hace
   parecer que ya está cargado. Los nombres de las credenciales están en `.env.example`.

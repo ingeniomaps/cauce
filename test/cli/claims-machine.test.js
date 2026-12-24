@@ -224,7 +224,8 @@ test('el id de máquina se genera una vez, no pisa lo que el archivo local ya de
   assert.match(made.id, ID)
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'ops.config.local.json'), 'utf8')),
     { tasksPath: '../t', machine: made.id })
-  assert.deepEqual(machine(dir, { create: true }), made, 'la segunda vez lee el mismo')
+  assert.equal(made.created, true)
+  assert.deepEqual(machine(dir, { create: true }), { id: made.id }, 'la segunda vez lee el mismo, sin crearlo')
   assert.deepEqual(localConfigWarnings(dir), [])
   for (const [text, said] of [['{mal', /^ops\.config\.local\.json no se puede leer .*: sin él no se sabe qué máquina/],
     [JSON.stringify({ machine: 'Mi Portátil' }), /^ops\.config\.local\.json: machine tiene que ser un id de /]]) {

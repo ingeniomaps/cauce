@@ -15,6 +15,11 @@ catálogo de cargos como skills en `.agents/skills/`, la carpeta que Gemini CLI 
 `.gemini/skills/` y que comparte con Codex: con los dos instalados hay un solo puntero por cargo. Una
 instalación anterior a 0.107.0 los tenía en `.gemini/skills/`; reinstalar quita los que generó Cauce.
 
+`/autobuild` se instala además sin el prefijo, en `.gemini/commands/autobuild.toml`, porque `ops work` le pasa al runner
+`/autobuild --role <rol>`, el mismo pedido para todos. Con sólo `/cauce:autobuild`, Gemini no lo expandía y el modelo
+recibía el texto (caso 768). Si el proyecto ya tiene un `/autobuild` propio, `install` frena, lo nombra como del proyecto y pide
+renombrarlo, en lugar de pisarlo.
+
 Antes vivían bajo `/ops:` y eran tres: el arranque y el recorrido de equipo le llegaban sólo como prosa,
 así que alguien que venía de otro runner los buscaba en la lista y no estaban. Si actualizás una
 instalación vieja, `.gemini/commands/ops/` queda huérfano y se borra a mano.

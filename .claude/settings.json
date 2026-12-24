@@ -12,11 +12,10 @@
     "",
     "`git-add` bloquea `git add -A/--all/.` y no tiene escape: se stagea por nombre.",
     "",
-    "`verify` corre, de `package.json`, los scripts `test`, `lint`, `typecheck` y `build` que existan",
-    "—acá hoy sólo `test`—, y sólo si el stage trae código. Qué cuenta como código es una lista de",
-    "extensiones en `engine/hooks/shell.js` que no incluye `.yml` ni `.md`: un commit de workflows o de",
-    "documentación no se verifica. Antes de esa condición bloquea igual si cambió una fuente OpenAPI o",
-    "SQL sin su regenerado, haya código o no. Para saltarlo con intención: OPS_SKIP_VERIFY=1."
+    "`tests` reparte las pruebas entre el commit y el push (caso 767), en lugar de `verify`, que corría la suite",
+    "entera en cada commit con código y nada en uno de documentación. Un commit corre `test/repo` y después lo que",
+    "lee su cambio; el push, la suite entera, una vez por árbol. Vive en .claude/hooks/ por lo mismo que",
+    "`gh-identity`. Para saltarlo con intención: OPS_SKIP_VERIFY=1."
   ],
   "permissions": {
     "deny": [
@@ -39,7 +38,7 @@
           },
           {
             "type": "command",
-            "command": "$CLAUDE_PROJECT_DIR/automatization/hooks/guard-verify.sh"
+            "command": "node $CLAUDE_PROJECT_DIR/.claude/hooks/tests.js"
           }
         ]
       }

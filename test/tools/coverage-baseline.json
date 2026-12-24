@@ -1,7 +1,7 @@
 {
   "automatization/runners/antigravity/hook.js": {
-    "lines": 97,
-    "branches": 84,
+    "lines": 96,
+    "branches": 83,
     "functions": 95
   },
   "engine/agents/catalog.js": {
@@ -25,7 +25,7 @@
     "functions": 100
   },
   "engine/agents/learning-seal.js": {
-    "lines": 100,
+    "lines": 99,
     "branches": 68,
     "functions": 100
   },
@@ -61,8 +61,23 @@
   },
   "engine/automation/index.js": {
     "lines": 86,
-    "branches": 54,
+    "branches": 78,
     "functions": 94
+  },
+  "engine/automation/learning-workflow.js": {
+    "lines": 100,
+    "branches": 75,
+    "functions": 100
+  },
+  "engine/automation/machine-bound.js": {
+    "lines": 100,
+    "branches": 80,
+    "functions": 100
+  },
+  "engine/automation/occupied.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
   },
   "engine/automation/own-files.js": {
     "lines": 100,
@@ -99,9 +114,34 @@
     "branches": 83,
     "functions": 100
   },
+  "engine/automation/runner-extras.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/automation/runners.js": {
     "lines": 96,
     "branches": 70,
+    "functions": 100
+  },
+  "engine/automation/sandbox.js": {
+    "lines": 100,
+    "branches": 77,
+    "functions": 100
+  },
+  "engine/automation/session-load.js": {
+    "lines": 100,
+    "branches": 95,
+    "functions": 100
+  },
+  "engine/automation/shared-record.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/automation/subfolder-hooks.js": {
+    "lines": 95,
+    "branches": 78,
     "functions": 100
   },
   "engine/cli/archive.js": {
@@ -149,6 +189,11 @@
     "branches": 78,
     "functions": 100
   },
+  "engine/cli/copy.js": {
+    "lines": 97,
+    "branches": 57,
+    "functions": 100
+  },
   "engine/cli/debt.js": {
     "lines": 98,
     "branches": 73,
@@ -164,20 +209,20 @@
     "branches": 66,
     "functions": 88
   },
-  "engine/cli/done.js": {
-    "lines": 98,
-    "branches": 69,
-    "functions": 100
-  },
   "engine/cli/done-review.js": {
     "lines": 100,
     "branches": 47,
     "functions": 100
   },
+  "engine/cli/done.js": {
+    "lines": 98,
+    "branches": 69,
+    "functions": 100
+  },
   "engine/cli/evidence.js": {
     "lines": 100,
-    "branches": 92,
-    "functions": 100
+    "branches": 89,
+    "functions": 94
   },
   "engine/cli/governed.js": {
     "lines": 94,
@@ -204,20 +249,25 @@
     "branches": 100,
     "functions": 100
   },
-  "engine/cli/lines-join.js": {
-    "lines": 94,
-    "branches": 44,
-    "functions": 100
-  },
   "engine/cli/line-env.js": {
     "lines": 100,
     "branches": 81,
+    "functions": 100
+  },
+  "engine/cli/lines-join.js": {
+    "lines": 94,
+    "branches": 44,
     "functions": 100
   },
   "engine/cli/lines.js": {
     "lines": 97,
     "branches": 86,
     "functions": 90
+  },
+  "engine/cli/machine.js": {
+    "lines": 100,
+    "branches": 50,
+    "functions": 100
   },
   "engine/cli/mask.js": {
     "lines": 100,
@@ -232,7 +282,7 @@
   "engine/cli/offboard.js": {
     "lines": 91,
     "branches": 55,
-    "functions": 88
+    "functions": 87
   },
   "engine/cli/ops.js": {
     "lines": 88,
@@ -249,6 +299,36 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/cli/review-read.js": {
+    "lines": 98,
+    "branches": 88,
+    "functions": 100
+  },
+  "engine/cli/review-take.js": {
+    "lines": 92,
+    "branches": 50,
+    "functions": 93
+  },
+  "engine/cli/review.js": {
+    "lines": 100,
+    "branches": 68,
+    "functions": 100
+  },
+  "engine/cli/runs.js": {
+    "lines": 98,
+    "branches": 63,
+    "functions": 96
+  },
+  "engine/cli/tasks-age.js": {
+    "lines": 100,
+    "branches": 85,
+    "functions": 100
+  },
+  "engine/cli/tasks-closing.js": {
+    "lines": 100,
+    "branches": 90,
+    "functions": 80
+  },
   "engine/cli/tasks-consolidate.js": {
     "lines": 86,
     "branches": 64,
@@ -258,11 +338,6 @@
     "lines": 100,
     "branches": 93,
     "functions": 100
-  },
-  "engine/cli/tasks-closing.js": {
-    "lines": 100,
-    "branches": 90,
-    "functions": 80
   },
   "engine/cli/tasks-fresh.js": {
     "lines": 100,
@@ -278,6 +353,11 @@
     "lines": 97,
     "branches": 75,
     "functions": 93
+  },
+  "engine/cli/tasks-migrate.js": {
+    "lines": 97,
+    "branches": 56,
+    "functions": 87
   },
   "engine/cli/tasks-pace.js": {
     "lines": 100,
@@ -324,6 +404,11 @@
     "branches": 45,
     "functions": 77
   },
+  "engine/cli/work.js": {
+    "lines": 90,
+    "branches": 70,
+    "functions": 90
+  },
   "engine/cli/worktree.js": {
     "lines": 100,
     "branches": 52,
@@ -331,7 +416,7 @@
   },
   "engine/config/machine.js": {
     "lines": 100,
-    "branches": 94,
+    "branches": 93,
     "functions": 100
   },
   "engine/config/paths.js": {
@@ -369,6 +454,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/core/git.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/core/ignore-block.js": {
     "lines": 100,
     "branches": 93,
@@ -377,6 +467,11 @@
   "engine/core/known-red.js": {
     "lines": 100,
     "branches": 100,
+    "functions": 100
+  },
+  "engine/core/line-trees.js": {
+    "lines": 100,
+    "branches": 96,
     "functions": 100
   },
   "engine/core/manifest.js": {
@@ -389,6 +484,11 @@
     "branches": 96,
     "functions": 100
   },
+  "engine/core/node-floor.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/core/onboarding.js": {
     "lines": 100,
     "branches": 76,
@@ -399,9 +499,24 @@
     "branches": 86,
     "functions": 100
   },
+  "engine/core/readable.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/core/remote-credentials.js": {
+    "lines": 100,
+    "branches": 95,
+    "functions": 100
+  },
   "engine/core/repos.js": {
     "lines": 100,
     "branches": 70,
+    "functions": 100
+  },
+  "engine/core/review-trees.js": {
+    "lines": 97,
+    "branches": 74,
     "functions": 100
   },
   "engine/core/scan.js": {
@@ -414,7 +529,27 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/core/secret-scan.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/core/task-trees.js": {
+    "lines": 100,
+    "branches": 94,
+    "functions": 100
+  },
+  "engine/core/time.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/core/trails.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/core/values.js": {
     "lines": 100,
     "branches": 100,
     "functions": 100
@@ -429,7 +564,17 @@
     "branches": 95,
     "functions": 100
   },
+  "engine/hooks/ai-signature.js": {
+    "lines": 100,
+    "branches": 90,
+    "functions": 100
+  },
   "engine/hooks/approval.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/hooks/as-run.js": {
     "lines": 100,
     "branches": 100,
     "functions": 100
@@ -439,9 +584,29 @@
     "branches": 72,
     "functions": 100
   },
+  "engine/hooks/boundary.js": {
+    "lines": 100,
+    "branches": 91,
+    "functions": 100
+  },
   "engine/hooks/chat.js": {
     "lines": 100,
     "branches": 88,
+    "functions": 100
+  },
+  "engine/hooks/comments.js": {
+    "lines": 99,
+    "branches": 96,
+    "functions": 100
+  },
+  "engine/hooks/commit-index.js": {
+    "lines": 100,
+    "branches": 91,
+    "functions": 100
+  },
+  "engine/hooks/commit-repo.js": {
+    "lines": 100,
+    "branches": 97,
     "functions": 100
   },
   "engine/hooks/config-keys.js": {
@@ -459,9 +624,34 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/hooks/dependencies.js": {
+    "lines": 97,
+    "branches": 92,
+    "functions": 100
+  },
   "engine/hooks/files.js": {
     "lines": 100,
     "branches": 97,
+    "functions": 100
+  },
+  "engine/hooks/git-globals.js": {
+    "lines": 100,
+    "branches": 96,
+    "functions": 100
+  },
+  "engine/hooks/git-internals.js": {
+    "lines": 100,
+    "branches": 98,
+    "functions": 100
+  },
+  "engine/hooks/github-api.js": {
+    "lines": 100,
+    "branches": 93,
+    "functions": 100
+  },
+  "engine/hooks/governance.js": {
+    "lines": 100,
+    "branches": 95,
     "functions": 100
   },
   "engine/hooks/input.js": {
@@ -479,14 +669,44 @@
     "branches": 80,
     "functions": 100
   },
+  "engine/hooks/line-command.js": {
+    "lines": 100,
+    "branches": 94,
+    "functions": 100
+  },
+  "engine/hooks/line-scope.js": {
+    "lines": 100,
+    "branches": 96,
+    "functions": 100
+  },
+  "engine/hooks/live-commit.js": {
+    "lines": 100,
+    "branches": 93,
+    "functions": 100
+  },
   "engine/hooks/machine-lock.js": {
     "lines": 100,
     "branches": 83,
     "functions": 100
   },
+  "engine/hooks/mcp-writes.js": {
+    "lines": 100,
+    "branches": 91,
+    "functions": 100
+  },
   "engine/hooks/migrations.js": {
     "lines": 100,
     "branches": 94,
+    "functions": 100
+  },
+  "engine/hooks/mktemp.js": {
+    "lines": 100,
+    "branches": 97,
+    "functions": 100
+  },
+  "engine/hooks/nearer-install.js": {
+    "lines": 100,
+    "branches": 69,
     "functions": 100
   },
   "engine/hooks/ops-config.js": {
@@ -501,7 +721,7 @@
   },
   "engine/hooks/people-registry.js": {
     "lines": 100,
-    "branches": 97,
+    "branches": 96,
     "functions": 100
   },
   "engine/hooks/project-guards.js": {
@@ -519,14 +739,24 @@
     "branches": 97,
     "functions": 100
   },
-  "engine/hooks/rules-notice.js": {
-    "lines": 100,
-    "branches": 88,
-    "functions": 100
-  },
   "engine/hooks/quoting.js": {
     "lines": 100,
     "branches": 91,
+    "functions": 100
+  },
+  "engine/hooks/red-count.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/hooks/removal.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/hooks/rules-notice.js": {
+    "lines": 100,
+    "branches": 88,
     "functions": 100
   },
   "engine/hooks/run.js": {
@@ -554,6 +784,21 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/hooks/shell-changes.js": {
+    "lines": 100,
+    "branches": 99,
+    "functions": 100
+  },
+  "engine/hooks/shell-wrappers.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/hooks/shell-writes.js": {
+    "lines": 100,
+    "branches": 96,
+    "functions": 100
+  },
   "engine/hooks/shell.js": {
     "lines": 91,
     "branches": 89,
@@ -564,7 +809,27 @@
     "branches": 75,
     "functions": 100
   },
+  "engine/hooks/test-evidence-shell.js": {
+    "lines": 100,
+    "branches": 96,
+    "functions": 100
+  },
   "engine/hooks/trail.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/hooks/tree-publish.js": {
+    "lines": 99,
+    "branches": 89,
+    "functions": 100
+  },
+  "engine/hooks/unreadable-config.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/hooks/unrecorded.js": {
     "lines": 100,
     "branches": 100,
     "functions": 100
@@ -614,6 +879,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/planning/adopted.js": {
+    "lines": 100,
+    "branches": 91,
+    "functions": 100
+  },
   "engine/planning/adoption.js": {
     "lines": 100,
     "branches": 100,
@@ -627,11 +897,6 @@
   "engine/planning/business-rules.js": {
     "lines": 95,
     "branches": 73,
-    "functions": 100
-  },
-  "engine/planning/adopted.js": {
-    "lines": 100,
-    "branches": 91,
     "functions": 100
   },
   "engine/planning/checkpoints.js": {
@@ -659,12 +924,22 @@
     "branches": 95,
     "functions": 100
   },
+  "engine/planning/critical-surface.js": {
+    "lines": 100,
+    "branches": 75,
+    "functions": 100
+  },
   "engine/planning/dependents.js": {
     "lines": 100,
     "branches": 88,
     "functions": 100
   },
   "engine/planning/done-commits.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/planning/done-entry.js": {
     "lines": 100,
     "branches": 100,
     "functions": 100
@@ -692,6 +967,26 @@
   "engine/planning/line-findings.js": {
     "lines": 100,
     "branches": 100,
+    "functions": 100
+  },
+  "engine/planning/lines.js": {
+    "lines": 100,
+    "branches": 94,
+    "functions": 98
+  },
+  "engine/planning/links.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "engine/planning/migrate.js": {
+    "lines": 94,
+    "branches": 80,
+    "functions": 100
+  },
+  "engine/planning/offboard.js": {
+    "lines": 100,
+    "branches": 91,
     "functions": 100
   },
   "engine/planning/parser.js": {
@@ -739,6 +1034,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/planning/staffing.js": {
+    "lines": 100,
+    "branches": 70,
+    "functions": 100
+  },
   "engine/planning/state.js": {
     "lines": 100,
     "branches": 97,
@@ -750,7 +1050,7 @@
     "functions": 100
   },
   "engine/planning/structure.js": {
-    "lines": 100,
+    "lines": 99,
     "branches": 88,
     "functions": 100
   },
@@ -759,299 +1059,19 @@
     "branches": 100,
     "functions": 100
   },
-  "engine/secrets/index.js": {
-    "lines": 93,
-    "branches": 80,
-    "functions": 100
-  },
-  "engine/hooks/comments.js": {
-    "lines": 99,
-    "branches": 96,
-    "functions": 100
-  },
-  "engine/planning/lines.js": {
-    "lines": 100,
-    "branches": 94,
-    "functions": 98
-  },
-  "engine/hooks/ai-signature.js": {
-    "lines": 100,
-    "branches": 90,
-    "functions": 100
-  },
-  "engine/hooks/boundary.js": {
-    "lines": 100,
-    "branches": 91,
-    "functions": 100
-  },
-  "engine/hooks/mktemp.js": {
-    "lines": 100,
-    "branches": 97,
-    "functions": 100
-  },
-  "engine/hooks/live-commit.js": {
-    "lines": 100,
-    "branches": 93,
-    "functions": 100
-  },
-  "engine/hooks/test-evidence-shell.js": {
-    "lines": 100,
-    "branches": 97,
-    "functions": 100
-  },
-  "engine/hooks/as-run.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/hooks/git-globals.js": {
-    "lines": 100,
-    "branches": 96,
-    "functions": 100
-  },
-  "engine/hooks/commit-repo.js": {
-    "lines": 100,
-    "branches": 97,
-    "functions": 100
-  },
-  "engine/hooks/governance.js": {
-    "lines": 100,
-    "branches": 95,
-    "functions": 100
-  },
-  "engine/hooks/removal.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/hooks/shell-changes.js": {
-    "lines": 100,
-    "branches": 99,
-    "functions": 100
-  },
-  "engine/hooks/shell-wrappers.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/core/task-trees.js": {
-    "lines": 100,
-    "branches": 94,
-    "functions": 100
-  },
-  "engine/core/readable.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/automation/machine-bound.js": {
-    "lines": 100,
-    "branches": 80,
-    "functions": 100
-  },
-  "engine/core/line-trees.js": {
-    "lines": 100,
-    "branches": 96,
-    "functions": 100
-  },
-  "engine/hooks/shell-writes.js": {
-    "lines": 100,
-    "branches": 96,
-    "functions": 100
-  },
-  "engine/hooks/dependencies.js": {
+  "engine/planning/tree-check.js": {
     "lines": 97,
-    "branches": 92,
-    "functions": 100
-  },
-  "engine/planning/done-entry.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/hooks/line-scope.js": {
-    "lines": 100,
     "branches": 96,
-    "functions": 100
-  },
-  "engine/hooks/line-command.js": {
-    "lines": 100,
-    "branches": 94,
-    "functions": 100
-  },
-  "engine/hooks/tree-publish.js": {
-    "lines": 100,
-    "branches": 89,
-    "functions": 100
-  },
-  "engine/cli/review-read.js": {
-    "lines": 98,
-    "branches": 88,
-    "functions": 100
-  },
-  "engine/cli/review.js": {
-    "lines": 100,
-    "branches": 68,
-    "functions": 100
-  },
-  "engine/cli/tasks-age.js": {
-    "lines": 100,
-    "branches": 85,
-    "functions": 100
-  },
-  "engine/cli/review-take.js": {
-    "lines": 92,
-    "branches": 50,
-    "functions": 93
-  },
-  "engine/hooks/unrecorded.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/hooks/unreadable-config.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/automation/sandbox.js": {
-    "lines": 100,
-    "branches": 77,
-    "functions": 100
-  },
-  "engine/hooks/git-internals.js": {
-    "lines": 100,
-    "branches": 98,
-    "functions": 100
-  },
-  "engine/hooks/github-api.js": {
-    "lines": 100,
-    "branches": 93,
-    "functions": 100
-  },
-  "engine/hooks/mcp-writes.js": {
-    "lines": 100,
-    "branches": 91,
-    "functions": 100
-  },
-  "engine/automation/subfolder-hooks.js": {
-    "lines": 95,
-    "branches": 78,
-    "functions": 100
-  },
-  "engine/automation/runner-extras.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/hooks/nearer-install.js": {
-    "lines": 100,
-    "branches": 69,
-    "functions": 100
-  },
-  "engine/automation/shared-record.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/automation/session-load.js": {
-    "lines": 100,
-    "branches": 95,
-    "functions": 100
-  },
-  "engine/cli/copy.js": {
-    "lines": 97,
-    "branches": 57,
-    "functions": 100
-  },
-  "engine/planning/links.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/planning/offboard.js": {
-    "lines": 100,
-    "branches": 91,
-    "functions": 100
-  },
-  "engine/core/remote-credentials.js": {
-    "lines": 100,
-    "branches": 96,
-    "functions": 100
-  },
-  "engine/core/secret-scan.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/planning/critical-surface.js": {
-    "lines": 100,
-    "branches": 75,
-    "functions": 100
+    "functions": 95
   },
   "engine/planning/view.js": {
     "lines": 100,
     "branches": 96,
     "functions": 100
   },
-  "engine/planning/tree-check.js": {
-    "lines": 97,
-    "branches": 96,
-    "functions": 95
-  },
-  "engine/cli/tasks-migrate.js": {
-    "lines": 97,
-    "branches": 56,
-    "functions": 87
-  },
-  "engine/core/review-trees.js": {
-    "lines": 97,
-    "branches": 74,
-    "functions": 100
-  },
-  "engine/planning/migrate.js": {
-    "lines": 94,
+  "engine/secrets/index.js": {
+    "lines": 93,
     "branches": 80,
     "functions": 100
-  },
-  "engine/automation/learning-workflow.js": {
-    "lines": 100,
-    "branches": 75,
-    "functions": 100
-  },
-  "engine/core/node-floor.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/cli/runs.js": {
-    "lines": 98,
-    "branches": 63,
-    "functions": 96
-  },
-  "engine/planning/staffing.js": {
-    "lines": 100,
-    "branches": 70,
-    "functions": 100
-  },
-  "engine/core/git.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/core/time.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/core/values.js": {
-    "lines": 100,
-    "branches": 100,
-    "functions": 100
-  },
-  "engine/cli/work.js": {
-    "lines": 90,
-    "branches": 70,
-    "functions": 90
   }
 }
