@@ -14,6 +14,14 @@ desde este repositorio no va, porque el que lee no puede actuar sobre eso. Cuand
 unas pocas líneas casi siempre es porque cuenta cómo se descubrió el problema o por qué se eligió el
 diseño — eso vive en el commit y en el código.
 
+## [0.128.1] - 2026-12-24
+
+### Corregido
+
+- **El `AGENTS.md` de la instancia dice dónde están los cargos que trae Cauce.** Mandaba a `agents/roles/system/`, una
+  carpeta que las instancias ya no tienen, y decía que Codex y Gemini no instalan los cargos como skills. Los cuatro
+  runners los instalan, y el contrato se lee en `node_modules/@ingeniomaps/cauce/agents/roles/system/<slug>/`.
+
 ## [0.128.0] - 2026-12-21
 
 ### Agregado
