@@ -300,7 +300,7 @@ function automation(action, rootArg, runnerName, cli) {
     const force = cli.has('--force')
     try { runner = A.install(root, runnerName, console, { force }) } catch (error) { fail(error.message, USAGE) }
     if (runnerName === 'codex') {
-      console.log('  Codex deja los hooks nuevos sin correr hasta que los confíes: abrí una sesión')
+      console.log('  Codex deja los hooks nuevos o cambiados sin correr hasta que los confíes: abrí una sesión')
       console.log('  y usá /hooks para revisarlos y marcarlos como confiables.')
     }
     if (!runner.capabilities.nativeHooks) {

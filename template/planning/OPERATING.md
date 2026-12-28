@@ -29,8 +29,10 @@ sobre una copia del índice: lo que mide es lo que se commitea, no tu árbol.
   `pyproject.toml` o `requirements.txt`, `make test` si el `Makefile` lo tiene, y si no, ninguno. Lo stageado que no cuelga de ninguna raíz tocada corre la puerta del
   repositorio entero (desde 0.105.0).
 - **Cuánto puede tardar**: `runner.gateTimeoutMinutes`, 10 por defecto; pasado el tope corta el gate con lo que lanzó
-  (desde 0.100.0). `runner.gateMinFreeMb` frena el commit si la máquina tiene menos memoria libre que eso, y sin
-  declararlo no la mira; sólo en Linux (desde 0.124.0).
+  (desde 0.100.0). Y el commit entero tiene un plazo, de casi dos horas: el runner corta el hook a las dos y deja pasar
+  el commit, así que `verify` frena antes. Cuenta la espera de otro `verify` y los gates de todas las raíces que el
+  commit toca (desde 0.128.1). `runner.gateMinFreeMb` frena el commit si la máquina tiene menos memoria libre que eso,
+  y sin declararlo no la mira; sólo en Linux (desde 0.124.0).
 - **Un rojo que ya estaba** —un lint heredado, una suite rota en otro módulo— se declara en `planning/gate-known-red`,
   una línea por raíz y gate: `<raíz>: <gate> — <motivo> · vence AAAA-MM-DD`. Declarado, ese gate puede fallar y el
   commit pasa; uno sin declarar sigue frenando (desde 0.100.0). Vencida, la línea no cuenta y `verify` la nombra al

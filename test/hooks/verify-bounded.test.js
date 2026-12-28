@@ -180,6 +180,15 @@ test('runner.gateTimeoutMinutes se valida, y check avisa un lint con --fix', () 
   read.workspaceRoots = read.workspaceRoots.map((one) => ({ ...one, verify: 'npm test' }))
   fs.writeFileSync(file, JSON.stringify(read))
   assert.equal(warned(), false, 'con verify declarado no avisa')
+
+  // Un tope de gate que el plazo del hook no deja cumplir se avisa (caso 772).
+  const over = (minutes) => {
+    fs.writeFileSync(file, JSON.stringify({ ...read, runner: { ...read.runner, gateTimeoutMinutes: minutes } }))
+    return JSON.parse(run(['check', path.join(target, 'planning'), '--json']).stdout).warnings
+      .filter((one) => /gateTimeoutMinutes pide/.test(one))
+  }
+  assert.deepEqual(over(119), [])
+  assert.match(over(120)[0], /pide 120 min y verify frena el commit a los 119\.5/)
 })
 
 test('sin CAUCE_VERIFY_LOCK el candado es el de la máquina', () => {

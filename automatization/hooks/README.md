@@ -110,6 +110,9 @@ por shell, ninguna: un comando no dice con qué va a quedar el archivo. Como tod
 
 ## Cómo se ejecutan
 
+El adaptador le pasa a `guard-shell.sh`, como argumento, los segundos que tiene el hook antes de que el runner lo corte:
+el mismo número que declara en `timeout`. Con él `verify` frena antes del corte.
+
 ```text
 Claude / Codex / Antigravity / Gemini
         ↓ evento del runner

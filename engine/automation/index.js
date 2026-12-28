@@ -22,7 +22,7 @@ const {
 } = require('./hooks')
 const {
   blockStart, mergeConfig, withoutDeliveredHooks, deliveredHookCommands, reportRemoved, includesConfig,
-  unmergeConfig, isSharedFile, withoutBlock, mergeInstruction, blockUpToDate,
+  unmergeConfig, withoutCauce, isSharedFile, withoutBlock, mergeInstruction, blockUpToDate,
 } = require('./config')
 const HG = require('./hook-gap')
 
@@ -240,7 +240,8 @@ function uninstall(root, name, output = console) {
   kept.push(...pointers.kept)
 
   if (hasConfig) {
-    const clean = unmergeConfig(unmergeConfig(config, runnerConfig(paths, root)), runner.config.retired || {})
+    const clean = withoutCauce(config, runnerConfig(paths, root), runner.config,
+      recorded[deliveryKey(name, HOOKS_KEY)] || [])
     if (clean && Object.keys(clean).length) F.atomicWriteJson(paths.configTarget, clean)
     else { F.removeFile(paths.configTarget, paths.install); removed += 1 }
     output.log(`✓ ${name}: ${runner.config.target} sin las entradas de Cauce`)

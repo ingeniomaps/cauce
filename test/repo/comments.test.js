@@ -214,8 +214,6 @@ const ACCEPTED_PAIRS = {
     { pairs: 1, reason: 'Los quince shims son una plantilla; lo que cambia es a qué guard delegan.' },
   'automatization/hooks/guard-files.sh::automatization/hooks/guard-mcp.sh':
     { pairs: 1, reason: 'Shims de la misma plantilla, como el par de arriba.' },
-  'automatization/hooks/guard-mcp.sh::automatization/hooks/guard-shell.sh':
-    { pairs: 1, reason: 'Shims de la misma plantilla, como el par de arriba.' },
   'engine/planning/promote.js::engine/planning/renumber.js':
     { pairs: 1, reason: 'Cada encabezado dice qué garantiza su propio `plan`; comparten el patrón, no la razón.' },
   'test/hooks/boundary-approval.test.js::test/hooks/chat-effects.test.js':

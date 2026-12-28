@@ -44,6 +44,10 @@ test('instalar desde un worktree no mueve los guards de la carpeta compartida si
   const forced = run(['automation', 'install', path.join(base, 'ops-b'), 'claude', '--force'])
   assert.equal(forced.status, 0, forced.stderr)
   assert.match(shellHook(base), /\/ops-b\//, 'con --force se mueven, que es la salida declarada')
+  // Retirar la primera no apaga los guards de la que se quedó con la carpeta.
+  const settings = fs.readFileSync(path.join(base, '.claude', 'settings.json'), 'utf8')
+  assert.equal(run(['automation', 'uninstall', target, 'claude']).status, 0)
+  assert.equal(fs.readFileSync(path.join(base, '.claude', 'settings.json'), 'utf8'), settings)
 })
 
 // Revisión de la rama del caso 394: un hook propio con comillas escapadas rompía cualquier instalación, porque la
@@ -146,4 +150,19 @@ test('lo que el runner instala con la ruta escrita no entra a git, y check avisa
   git('rm', '-r', '-q', '--cached', '.claude/workflows/')
   assert.deepEqual(about(), [], 'sacados del índice y con la línea puesta, no queda nada que avisar')
   assert.ok(fs.existsSync(path.join(repo, '.claude', 'workflows', 'autobuild.js')), 'y siguen en disco')
+})
+
+// El árbol de una embebida es la raíz del repositorio, que también es el comienzo de la ruta de cualquier vecina.
+test('retirar una embebida no apaga los guards de la sidecar que se quedó con la carpeta', () => {
+  const { base, target } = instance('cauce-embebida-vecina-')
+  assert.equal(run(['init', base, '--name', 'Embebida', '--mode', 'embedded', '--force', '--no-install']).status, 0)
+  linkEngine(base)
+  const file = path.join(base, '.claude', 'settings.json')
+  assert.equal(run(['automation', 'install', base, 'claude', '--force']).status, 0)
+  assert.doesNotMatch(shellHook(base), /\/ops\//, 'la embebida tomó los guards')
+  assert.equal(run(['automation', 'install', target, 'claude', '--force']).status, 0)
+  const settings = fs.readFileSync(file, 'utf8')
+  assert.match(shellHook(base), /\/ops\//)
+  assert.equal(run(['automation', 'uninstall', base, 'claude']).status, 0)
+  assert.equal(fs.readFileSync(file, 'utf8'), settings)
 })

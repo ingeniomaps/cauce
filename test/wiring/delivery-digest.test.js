@@ -112,3 +112,24 @@ test('el contrato nombra lo instalado que quedó atrás del motor, y nada cuando
   fs.rmSync(file)
   assert.deepEqual(contract().staleAdapter, ['.claude/workflows/autobuild.js'], 'lo que falta')
 })
+
+// El paquete se actualiza antes que el adaptador, y en el medio la configuración tiene la entrada de la versión
+// anterior —acá, la del hook del shell antes del caso 772—. Si `uninstall` sólo saca la que es idéntica a la de hoy,
+// queda llamando a un guard que `destroy` borra.
+test('uninstall saca también la entrada que dejó una versión anterior, en los cuatro runners', () => {
+  const files = { claude: '.claude/settings.json', codex: '.codex/hooks.json', gemini: '.gemini/settings.json',
+    antigravity: '.agents/plugins/cauce/hooks.json' }
+  const { base, target } = instance('cauce-desinstalar-vieja-')
+  for (const [runner, file] of Object.entries(files)) {
+    assert.equal(run(['automation', 'install', target, runner]).status, 0)
+    const full = path.join(base, file)
+    const old = fs.readFileSync(full, 'utf8').replace(/( 7200)(",\s*"timeout": )7200(000)?/, '$1$20')
+      .replace(' 7200"', '"')
+    assert.notEqual(old, fs.readFileSync(full, 'utf8'), runner)
+    fs.writeFileSync(full, old)
+    const said = run(['automation', 'uninstall', target, runner])
+    assert.equal(said.status, 0, said.stderr)
+    const left = fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : ''
+    assert.doesNotMatch(left, /guard-shell|hook\.js/, runner)
+  }
+})

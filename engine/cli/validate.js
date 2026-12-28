@@ -33,6 +33,7 @@ const OB = require('../core/onboarding')
 const C = require('../config/validate')
 const DC = require('../planning/done-commits')
 const VF = require('../hooks/verify')
+const { HOOK_SECONDS, MARGIN_MS } = require('../hooks/deadline')
 const KR = require('../core/known-red')
 const MG = require('../core/migrations')
 const CP = require('../config/paths')
@@ -71,6 +72,15 @@ function orphanReservations(view) {
   if (!view.tree || !view.tree.me) return []
   return ST.orphans(V.claims(view), V.backlog(view)).map(({ claim, milestone }) => `${claim.scope}/${claim.at}: tu `
     + `reserva de ${claim.slug} es de ${milestone}, un hito que ya no tenés: soltala con \`ops release\``)
+}
+
+// El plazo del hook corta primero, así que ese tope no llega a aplicarse (caso 772).
+function gateOverHook(config) {
+  const minutes = Number((config.runner || {}).gateTimeoutMinutes)
+  const most = (HOOK_SECONDS * 1000 - MARGIN_MS) / 60_000
+  if (!(minutes > most)) return []
+  return [`ops.config.json: runner.gateTimeoutMinutes pide ${minutes} min y verify frena el commit a los `
+    + `${most}, antes de que el runner corte el hook: bajalo, o partí esa suite`]
 }
 
 function lintThatWrites(opsDir, workspace) {
@@ -117,6 +127,7 @@ function check(dir, cli) {
       if (!raw.includes('{{')) {
         errors.push(...C.validateOpsConfig(config))
         warnings.push(...C.configWarnings(config))
+        warnings.push(...gateOverHook(config))
         warnings.push(...MG.coverageWarnings(R.reposFor(path.dirname(configPath), '.'), config))
         warnings.push(...R.nestedRootWarnings(path.dirname(configPath)))
         if (Array.isArray(config.workspaceRoots)) {

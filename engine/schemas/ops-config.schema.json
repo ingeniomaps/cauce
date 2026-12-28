@@ -183,7 +183,7 @@
         "gateTimeoutMinutes": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Cuánto puede durar cada gate de verify antes de cortarlo, con todo lo que lanzó. Por defecto 10."
+          "description": "Cuánto puede durar cada gate de verify antes de cortarlo, con todo lo que lanzó. Por defecto 10. Más de 119,5 no llega a aplicarse: verify frena el commit antes de que el runner corte el hook."
         },
         "gateMinFreeMb": {
           "type": "number",

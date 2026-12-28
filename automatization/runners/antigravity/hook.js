@@ -281,6 +281,8 @@ function evaluate(event, input) {
   try {
     const root = findRoot(input)
     process.env.OPS_ROOT = root
+    // El tope que `hooks.json` le declara al hook, para que `verify` frene antes: `engine/hooks/deadline.js`.
+    process.env.CAUCE_HOOK_TIMEOUT = process.argv[3] || ''
     if (event === 'stop') launchSync(root, input)
     const hooks = runtimeAt(root)
     const normalized = normalize(input, root)

@@ -44,9 +44,10 @@ const HOOK_PATH = /automatization\/hooks\/([a-z0-9-]+\.sh)(?:\s|$)/
 // único que reconoce un guard que entregamos en una versión y retiramos en la siguiente, cuyo nombre
 // ya no está en la primera. Un guard del proyecto no está en ninguna de las dos, y sobrevive.
 function isDelivered(command, delivered) {
+  if (delivered.has(String(command))) return true
   const hit = String(command).match(HOOK_PATH)
   if (!hit) return false
-  return expectedHooks().includes(hit[1]) || delivered.has(String(command))
+  return expectedHooks().includes(hit[1])
 }
 
 // Lo que de un conjunto de comandos es wiring de guards nuestro, para anotarlo como entregado.
@@ -56,17 +57,18 @@ function deliveredHookCommands(commands) {
 
 // Saca del archivo del usuario lo que pusimos nosotros, para que el merge deje exactamente las
 // entradas de esta versión y ni una más.
-function withoutDeliveredHooks(config, live, delivered = new Set()) {
+function withoutDeliveredHooks(config, live, delivered = new Set(), prefix = '') {
   const dropped = []
   const walk = (node) => {
     if (Array.isArray(node)) {
       return node
         .filter((item) => {
           const command = item && typeof item === 'object' ? String(item.command || '') : ''
-          if (!isDelivered(command, delivered)) return true
+          if (!command.startsWith(prefix) || !isDelivered(command, delivered)) return true
           // Sólo se anuncia lo que ya no vuelve: una entrada que el merge repone quedó igual, y decir
-          // que se quitó y se puso la misma línea es ruido que esconde el caso que sí importa.
-          if (!live.has(command)) dropped.push(command)
+          // que se quitó y se puso la misma línea es ruido que esconde el caso que sí importa. Con otro argumento
+          // también vuelve.
+          if (![...live].some((one) => one === command || one.startsWith(`${command} `))) dropped.push(command)
           return false
         })
         .map(walk)
@@ -89,7 +91,7 @@ function reportRemoved(name, dropped, live, output) {
   const loose = []
   for (const command of dropped) {
     const hit = supersededGuards().find(
-      (entry) => command.endsWith(entry.file) && [...live].some((v) => v.endsWith(entry.wrapper)),
+      (entry) => command.endsWith(entry.file) && [...live].some((v) => (v.match(HOOK_PATH) || [])[1] === entry.wrapper),
     )
     if (hit) wrappers.set(hit.wrapper, [...(wrappers.get(hit.wrapper) || []), hit.file])
     else loose.push(command)
@@ -140,7 +142,7 @@ function hasHooks(config) {
 
 // Quita de una estructura de configuración exactamente lo que este adaptador habría puesto, y nada más.
 // Es el inverso de `mergeConfig`: una entrada del usuario nunca coincide literalmente con la nuestra, así
-// que sobrevive; una que editó tampoco coincide, y por eso se conserva y se avisa en vez de borrarse.
+// que sobrevive; una que editó tampoco coincide, y por eso se conserva. Los hooks pasan antes por `withoutCauce`.
 function unmergeConfig(current, incoming) {
   if (Array.isArray(incoming)) {
     if (!Array.isArray(current)) return current
@@ -163,6 +165,24 @@ function unmergeConfig(current, incoming) {
     return result
   }
   return JSON.stringify(current) === JSON.stringify(incoming) ? undefined : current
+}
+
+const commandsOf = (value) => (value && typeof value === 'object' ? Object.entries(value)
+  .flatMap(([key, inner]) => (key === 'command' && typeof inner === 'string' ? [inner] : commandsOf(inner))) : [])
+
+// La configuración sin nada de Cauce, para `uninstall`. Las entradas se reconocen primero por su guard y no por ser
+// idénticas a las de hoy: con el paquete actualizado y el adaptador sin reinstalar, la entrada vieja quedaba llamando a
+// un guard que `destroy` ya había borrado (caso 772). Y sólo las que llaman al árbol de esta instancia: otra que
+// comparte la carpeta tiene los mismos guards con otra ruta. El `hooks.json` de Antigravity lo escribe entero Cauce, y
+// ahí lo nuestro es lo que llama al puente.
+function withoutCauce(config, incoming, { owned, retired = {} }, recorded) {
+  const live = commandsOf(incoming)
+  // Hasta `hooks/` inclusive: el árbol de una embebida es la raíz, y sola sería prefijo del de cualquier vecina.
+  const guard = live.map((command) => command.match(/^.*?automatization\/hooks\//)).find(Boolean)
+  const prefix = owned || !guard ? 'node hook.js ' : guard[0]
+  const bridge = owned ? commandsOf(config).filter((command) => command.startsWith(prefix)) : []
+  const clean = withoutDeliveredHooks(config, live, new Set([...recorded, ...bridge]), prefix).config
+  return unmergeConfig(unmergeConfig(clean, incoming), retired)
 }
 
 const blockStart = (name) => `<!-- cauce:${name} inicio — lo reescribe "automation install", no editar -->`
@@ -199,5 +219,5 @@ function blockUpToDate(file, name, content) {
 module.exports = {
   blockStart,
   mergeConfig, withoutDeliveredHooks, deliveredHookCommands, reportRemoved, includesConfig, hasHooks,
-  unmergeConfig, isSharedFile, withoutBlock, mergeInstruction, blockUpToDate,
+  unmergeConfig, withoutCauce, isSharedFile, withoutBlock, mergeInstruction, blockUpToDate,
 }

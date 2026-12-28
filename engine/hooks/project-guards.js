@@ -45,8 +45,8 @@ const { GUARD_EVENTS, validateGuards } = require('../config/validate')
 
 // Cuánto esperan, entre todos, los guards de un evento. Es un plazo del evento y no de cada guard: el tope del hook de
 // Antigravity es de 30 s en `pre-files` y `pre-read` (`automatization/runners/antigravity/hooks.json`) y cubre también
-// a los del motor, así que tres guards de 20 s cada uno lo pasaban, y qué hace `agy` con un hook vencido no está
-// medido. Es un objeto y no una constante para que la prueba mida el corte sin esperar los 20 s.
+// a los del motor, así que tres guards de 20 s cada uno lo pasaban, y `agy` corre la herramienta igual cuando un
+// hook vence (caso 772). Es un objeto y no una constante para que la prueba mida el corte sin esperar los 20 s.
 const limits = { timeoutMs: 20000 }
 // En `stop` un guard que no termina avisa (caso 559), así que uno lento no puede dejar sin plazo a los que vienen
 // detrás: el que iba a frenar con 2 vencería en un milisegundo y la sesión cerraría. Cada uno arranca con este mínimo.

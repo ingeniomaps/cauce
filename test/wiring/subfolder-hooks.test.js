@@ -54,7 +54,10 @@ test('install lleva los guards de Claude a una sesión abierta en una subcarpeta
   assert.ok(all.includes('echo mio'))
   const shell = all.find((one) => one.includes('guard-shell.sh'))
   assert.equal(shell, `case "$(cd "$CLAUDE_PROJECT_DIR" 2>/dev/null && pwd -P)" in '${workspace}'/*) `
-    + `CAUCE_SUBFOLDER_OF='${workspace}' '${workspace}'/ops/automatization/hooks/guard-shell.sh ;; esac`)
+    + `CAUCE_SUBFOLDER_OF='${workspace}' '${workspace}'/ops/automatization/hooks/guard-shell.sh 7200 ;; esac`)
+  // El tope viaja con el argumento: sin él, Claude Code corta a los diez minutos y verify cree tener dos horas.
+  assert.equal(written.hooks.PreToolUse.flatMap((group) => group.hooks).find((one) => one.command === shell).timeout,
+    7200)
   assert.match(fs.readFileSync(path.join(workspace, '.gitignore'), 'utf8'), /^\.claude\/settings\.local\.json$/m)
   assert.doesNotMatch(said(runCli(['automation', 'doctor', target, 'claude'])), /subcarpeta/)
 
@@ -70,7 +73,7 @@ test('install lleva los guards de Claude a una sesión abierta en una subcarpeta
   assert.equal(run(workspace).status, 0)
   // Y en la raíz frena el de `settings.json`: retirarse es sólo de los que llegan desde el archivo local.
   const rootShell = commands(path.join(workspace, '.claude', 'settings.json'))
-    .find((one) => one.endsWith('guard-shell.sh'))
+    .find((one) => one.includes('guard-shell.sh'))
   const atRoot = spawnSync('sh', ['-c', rootShell], { input, encoding: 'utf8',
     env: { ...env, CLAUDE_PROJECT_DIR: workspace } })
   assert.equal(atRoot.status, 2, atRoot.stderr)
