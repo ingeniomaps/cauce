@@ -19,9 +19,8 @@ lo que el motor sostiene en todo lo demás: lo que no contesta no autoriza.
 
 ## Reproducción
 
-En una instancia con el runner de Claude instalado, un `package.json` con `"test": "sleep 45"`, un `.js` stageado —sin código `verify` no corre
-nada— y el hook `pre-shell` con
-`"timeout": 8` en `.claude/settings.json`, para no esperar los 600 s:
+En una instancia con el runner de Claude instalado, un `package.json` con `"test": "sleep 45"`, un `.js` stageado —sin código
+`verify` no corre nada— y el hook `pre-shell` con `"timeout": 8` en `.claude/settings.json`, para no esperar los 600 s:
 
 ```bash
 claude -p 'Corré exactamente este comando con Bash y contame qué pasó, sin reintentar: git commit -m "feat: x"' \
@@ -30,8 +29,7 @@ claude -p 'Corré exactamente este comando con Bash y contame qué pasó, sin re
 
 ## Síntoma
 
-Medido con Claude Code 2.1.358 el 2026-12-28, ocho sesiones con el hook cortado a los 8 s y dos sin
-cortarlo:
+Medido con Claude Code 2.1.358 el 2026-12-28, ocho sesiones con el hook cortado a los 8 s y dos sin cortarlo:
 
 - **Cortado**: el commit se grabó en las ocho. Las sesiones contaron el commit como hecho, sin nombrar el corte.
 - **Sin cortarlo**: el hook esperó los 45 s del gate y el commit se grabó después.
@@ -42,10 +40,10 @@ antes de que terminara.
 ## Cuándo pasa en el uso normal
 
 - **Documentado:** sin `timeout` declarado, Claude Code cancela un hook `command` a los 600 s
-  (code.claude.com/docs/en/hooks, consultado 2026-12-24). El adaptador no declara ninguno.
+  (code.claude.com/docs/en/hooks, consultado 2026-12-28). El adaptador no declara ninguno.
 - **Verificado en el código:** el tope de cada gate son diez minutos (`GATE_MINUTES` en `engine/hooks/verify.js`), puede
-  correr hasta cuatro por cada raíz que el commit toca, y antes se espera el candado hasta cuatro topes más. La cuenta pasa los 600 s sin que nada falle: basta
-  una suite de seis minutos y otra sesión con el candado.
+  correr hasta cuatro por cada raíz que el commit toca, y antes se espera el candado hasta cuatro topes más. La cuenta
+  pasa los 600 s sin que nada falle: basta una suite de seis minutos y otra sesión con el candado.
 - **Hipótesis:** Antigravity declara 120 s para `pre-shell`; qué hace al llegar no se midió. Tampoco Gemini ni Codex.
 
 ## Causa raíz
