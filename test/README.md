@@ -24,7 +24,7 @@ encabezado.
     wiring/       lo que conecta la instancia con el afuera: runners, instalación, integraciones
     repo/         lo que este repositorio se promete a sí mismo, y su automatización en Actions
     support/      arneses y fábricas compartidas; no contiene pruebas
-    tools/        cobertura, imports muertos y humo; no contiene pruebas
+    tools/        cobertura, imports muertos, humo y el barrido de temporales, con sus pruebas
 
 ### Dónde va un caso nuevo
 

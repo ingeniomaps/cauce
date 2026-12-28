@@ -216,12 +216,12 @@ test('el borrado del barrido se niega a todo lo que no sea una copia colgando de
   const tmp = tempRoot('cauce-barrido-defensa-')
   const copyDir = leftover(tmp, 'cauce-copy-api-CCCC', 30)
   assert.equal(S.refusal(copyDir, tmp), '')
-  assert.match(S.refusal(leftover(tmp, 'otra-cosa', 30), tmp), /no es una copia de ops copy colgando de/)
-  assert.match(S.refusal(path.join(copyDir, 'src'), tmp), /no es una copia de ops copy colgando de/)
-  assert.match(S.refusal(tmp, tmp), /no es una copia de ops copy colgando de/)
+  assert.match(S.refusal(leftover(tmp, 'otra-cosa', 30), tmp), /no es una carpeta cauce-copy-\* colgando de/)
+  assert.match(S.refusal(path.join(copyDir, 'src'), tmp), /no es una carpeta cauce-copy-\* colgando de/)
+  assert.match(S.refusal(tmp, tmp), /no es una carpeta cauce-copy-\* colgando de/)
   assert.match(S.refusal(path.join(tmp, 'cauce-copy-no-esta'), tmp), /ya no está/)
   const elsewhere = leftover(tempRoot('cauce-barrido-defensa-otro-'), 'cauce-copy-api-DDDD', 30)
-  assert.match(S.refusal(elsewhere, tmp), /no es una copia de ops copy colgando de/)
+  assert.match(S.refusal(elsewhere, tmp), /no es una carpeta cauce-copy-\* colgando de/)
 })
 
 test('el tope del tmpfs y los directorios de trabajo salen de /proc, y sin /proc no hay ninguno', () => {
