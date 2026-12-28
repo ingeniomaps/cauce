@@ -26,6 +26,9 @@ marca, un manual de operación, un pipeline de contenido— aunque no tenga una 
 Opcional, con forma fija: `secrets.json`, el contrato de secretos que la empresa comparte entre sus
 repositorios. Ver «Secretos compartidos» abajo.
 
+Opcional y experimental: `functions/`, `machines/` y `accounts/`, que declaran qué cargos trabajan solos, en qué máquina
+y con cuánto gasto. Su forma está en `planning/delivery/autonomous.md`.
+
 Principio: cada hecho tiene un dueño. Enlaza en vez de copiar información que ya vive en otro lugar.
 
 ## Secretos compartidos

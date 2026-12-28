@@ -35,7 +35,8 @@ Un PR con la puerta en rojo no se revisa: no es rigor, es que el rojo ya dice qu
 - **Una prueba que se vio fallar.** No alcanza con que la suite quede verde: hay que haber visto el
   rojo con el código puesto, rompiendo exactamente lo que el caso dice cuidar. Una prueba que nunca se
   vio fallar no muestra que su aserción funcione.
-- **Un commit por naturaleza**, con rutas explícitas. Nada de `git add .`, ni amend, ni force.
+- **Un commit por naturaleza**, con rutas explícitas. Nada de `git add .`, ni force, ni
+  amend de un commit ya publicado.
 - **Sin trailers de IA** en el mensaje.
 - **Comentarios con destinatario**: el porqué, la restricción, lo que se probó antes. Si nadie lo
   preguntaría, sobra.
@@ -51,8 +52,8 @@ sola línea de código**.
 ## Cómo sale una versión
 
 El número se lee, no se calcula: sale del encabezado más nuevo del `CHANGELOG.md`, que es donde se
-decide. Un workflow abre solo el PR que sincroniza `package.json`; al mergearlo, el tag dispara la
-publicación. Nadie publica a mano.
+decide. Un workflow abre solo el PR que sincroniza `package.json`; al mergearlo, `release.yml` crea el
+tag y publica. Nadie publica a mano.
 
 ## Contar lo que construiste
 

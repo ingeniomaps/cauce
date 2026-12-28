@@ -578,10 +578,6 @@
       "count": 2,
       "kind": "audiences"
     },
-    "template/planning/adr/system/OPS-006-ceremonia-por-superficie.md::test/planning/done.test.js": {
-      "count": 2,
-      "kind": "audiences"
-    },
     "template/planning/business-rules/system/BR-OPS-001-una-sola-tarea-activa.md::template/planning/business-rules/system/BR-OPS-002-propuestas-no-se-autopromueven.md::template/planning/business-rules/system/BR-OPS-003-conflictos-bloquean-promocion.md::template/planning/business-rules/system/BR-OPS-004-done-requiere-evidencia.md::template/planning/business-rules/system/BR-OPS-005-una-tarea-un-runner.md": {
       "count": 5,
       "kind": "form"

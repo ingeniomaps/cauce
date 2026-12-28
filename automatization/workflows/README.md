@@ -43,7 +43,7 @@ integration-promote jira KEY-123
 cambio y `agent-promote.js` la aplica una vez aprobada. Generan informes y propuestas; ninguno modifica
 un `SKILL.md` por su cuenta. Toda actualización exige evaluación y aprobación humana.
 
-Los tres se instalan sólo en Claude, que es el único con runtime para ejecutarlos, y no figuran entre los
+`flow-eval.js` hace con un recorrido lo que `agent-eval.js` con un cargo. Los cuatro se instalan sólo en Claude, que es el único con runtime para ejecutarlos, y no figuran entre los
 cinco recorridos que todos los runners anuncian.
 
 ## Un workflow colgado no avisa

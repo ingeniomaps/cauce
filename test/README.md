@@ -19,7 +19,9 @@ encabezado.
     flows/        los recorridos: su contrato, su evaluación y su ciclo
     workflows/    los workflows de Cauce, leídos como fuente y ejecutados
     instance/     el ciclo de vida de una instancia y lo que el motor sabe de sí mismo
-    wiring/       lo que conecta la instancia con el afuera: guards, runners, integraciones
+    cli/          comandos del CLI por lo que dejan: reclamos, cierre, revisión, árbol de tareas, corridas
+    hooks/        los guards: qué frena cada uno, qué deja pasar y cómo se aprueba
+    wiring/       lo que conecta la instancia con el afuera: runners, instalación, integraciones
     repo/         lo que este repositorio se promete a sí mismo, y su automatización en Actions
     support/      arneses y fábricas compartidas; no contiene pruebas
     tools/        cobertura, imports muertos y humo; no contiene pruebas

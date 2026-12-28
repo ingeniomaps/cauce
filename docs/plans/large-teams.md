@@ -8,6 +8,9 @@ tasks move`, `repoint` y `leave`, cuando una instancia los pida (fase 4, punto 1
 es donde se mide lo que el banco no puede, como la tasa de `urgent` (sección 2). Cada punto de «Qué construir» cita los
 casos que lo construyeron; el detalle de lo que el modo hace vive en la guía, `template/planning/delivery/tasks.md`.
 
+**Cómo leerlo.** El texto es el del diseño: «hoy» y las anclas `archivo:línea` describen el código del 2026-11-23, antes
+de construir. Lo que el modo hace ahora lo dice la guía.
+
 Está escrito en el modelo de Cauce: hitos (`backlog/<hito>.md`), tareas con slug, `(depende: slug)`, `claims/<hito>.md`,
 `done/<slug>.md`, las secciones de inbox y `human/`. Los nombres nuevos van en inglés porque los lee el código
 (`AGENTS.md`, Convenciones); el vocabulario que ya existe en disco, como las secciones `deuda/` o `propuestas/`, no se
@@ -29,8 +32,8 @@ achica».
 **Es opt-in**, como dice el encabezado de `template/planning/delivery/tasks.md`. Todo
 lo de `template/` baja a cada empresa con su `upgrade`, y esto no se le puede imponer a una de una persona.
 
-**No es un cambio chico.** El motor supone una sola raíz de planning, con la instancia como su padre: `snapshot(root)`
-lee épicas, hitos, `done/`, WIP, inbox y reclamos de un mismo lugar (`state.js:12-22`), la cola se arma con `BACKLOG.md`
+**No es un cambio chico.** Al diseñarlo, el motor suponía una sola raíz de planning, con la instancia como su padre: `snapshot(root)`
+leía épicas, hitos, `done/`, WIP, inbox y reclamos de un mismo lugar (`state.js:12-22`), la cola se arma con `BACKLOG.md`
 y `backlog/*.md` de esa raíz (`engine/planning/backlog.js:21-31`), y el motor sube a la instancia con `root/..` en 43
 lugares (`grep -rnE "path\.(join|resolve)\(root, '\.\.'\)" engine automatization template/tools | wc -l`, el
 2026-11-23), entre ellos la evidencia de `ops done` (`engine/cli/done.js:91`). En modo de tareas los datos salen de dos
@@ -56,7 +59,7 @@ diez, el total diario se pasa (punto 4).
   - un p95 de reclamo de más de 10 segundos fuera de la ráfaga;
   - una ráfaga de cierre que no termina en 10 minutos;
   - una mediana de más de 3 commits por persona, o más de 150 commits diarios con sesenta personas.
-- **Cómo se mide:** `sync` no existe todavía, así que se mide con un script de git que lo imita: commit con índice aparte,
+- **Cómo se mide:** `sync` no existía, así que se midió con un script de git que lo imitaba: commit con índice aparte,
   integración con `merge-tree`, push con reintento, y al final, sobre el remoto, las comprobaciones de integridad, vistas
   en rojo con una mutación cada una.
 
@@ -354,7 +357,7 @@ guards cuidan, `sync` lo comprueba él mismo.
   confirmación de las llaves que aflojan (`engine/hooks/config-keys.js`), no `keysOf`, que sigue mirando sólo
   `runner.*`: cambiar `repo` o `branch` frena. Lo que faltaba lo dicen el caso 586 (prender el modo con `tasks: {}` no se
   confirma) y el 590 (`sync` la lee de `HEAD`, porque una escritura por shell que ningún guard ve la cambiaría en disco).
-- **La decisión de destino es una función pura** que usan el guard de push y `sync`. Hoy no existe: está mezclada con el
+- **La decisión de destino es una función pura** que usan el guard de push y `sync`. Al diseñarlo no existía: estaba mezclada con el
   bloqueo dentro de `publish()` (`push.js:181-222`) y hay que separarla, que es decidir y actuar por separado (R23).
 - **No `.ops-approval`:** es para una operación puntual, se coteja sin consumirse y `check` avisa mientras exista
   (`engine/hooks/approval.js:15-21`).

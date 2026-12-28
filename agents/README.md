@@ -112,7 +112,8 @@ el catálogo tenía el día del fork, no contra lo que escribiste después.
 
 ## Evaluar un cargo
 
-`evaluate <slug>` corre los casos adversariales del cargo contra su contrato. Lo que se evalúa desde una
+`evaluate <slug>` valida la política y los casos adversariales del cargo, sin correrlos: los corre `/agent-eval <slug>`,
+que sólo se instala en Claude Code. Lo que se evalúa desde una
 empresa tiene que ser un cargo suyo —propio o adoptado—, y su instancia ya es el lugar donde trabajar.
 
 ### Un caso en rojo dice algo, y casi nunca que el cargo esté roto

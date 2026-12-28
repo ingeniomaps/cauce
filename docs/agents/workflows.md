@@ -17,7 +17,7 @@ Ese registro **se arma al abrir la sesión**, y sale de `.claude/workflows/`. Es
 no `install`, que además escribiría punteros por cargo y guards que contradicen el trabajo, y que se
 niega en un root `mode: toolkit`.
 
-`make eval-workflows` renderiza `flow`, `flow-eval` y `agent-eval` ahí. **Después hay que abrir una
+`make eval-workflows` renderiza `flow`, `flow-eval`, `agent-eval` y `agent-promote` ahí. **Después hay que abrir una
 sesión nueva** —si no, el registro es el de antes— y desde ella se invocan `/flow-eval` y `/agent-eval`,
 sobre este repositorio y con `mode: toolkit` intacto.
 

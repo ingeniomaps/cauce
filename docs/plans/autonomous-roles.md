@@ -1,8 +1,8 @@
 # Plan: cargos que trabajan solos por tarea, con tope y aprobación humana
 
 Estado: **en construcción**. Sale del pedido del caso 727. Las decisiones de diseño de la sección 2 las tomó quien
-aprueba entre el 2026-12-05 y el 2026-12-15. Las fases 0 y 1 se construyen con el 742 y el 743; cada una de las demás
-tiene su caso, del 744 al 750.
+aprueba entre el 2026-12-05 y el 2026-12-15. Las fases 0, 1 y 2 están construidas y salieron en 0.127.0 (casos
+742, 743 y 744). La 3, el piloto, se mide al menos hasta el 2027-01-07 (745); las demás tienen su caso, del 746 al 750.
 
 ## 1. Para qué
 

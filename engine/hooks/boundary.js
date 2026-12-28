@@ -121,10 +121,11 @@ function inTree(zone, rel, before, removing, folder = false) {
   }
   if (owner && owner !== me.key) return `es de ${owner}`
   return milestoneRefused(rel, { me, before }) || (folder ? FOLDER_REFUSED
-    : 'ninguna fila de la tabla del árbol (plan, §7) la abre')
+    : 'ninguna fila de la tabla de planning/delivery/tasks.md, «Las carpetas y quién escribe qué», la abre')
 }
-const FOLDER_REFUSED = 'es una carpeta que no forma ninguna ruta que la tabla del árbol (plan, §7) abra: se crean '
-  + 'people/<vos>/… y, en teams/<equipo>/ o global/, human/, backlog/ e inbox/<tema>/'
+const FOLDER_REFUSED = 'es una carpeta que no forma ninguna ruta que abra la tabla de '
+  + 'planning/delivery/tasks.md, «Las carpetas y quién escribe qué»: se crean people/<vos>/… '
+  + 'y, en teams/<equipo>/ o global/, human/, backlog/ e inbox/<tema>/'
 
 // El mismo aviso en los dos guards: dónde cae, y por dónde se llegó si no es donde está escrito.
 const reached = ({ file, lands }) => (lands === file ? file : `${lands} (a donde lleva ${file})`)
