@@ -79,4 +79,4 @@ Construido: el vocabulario vive en el motor, `check` rechaza un carril inexisten
 clasificar, y una prueba contrasta las copias del workflow y del protocolo contra el motor.
 
 Pendiente: no hay medición de si el carril elegido fue el correcto. Se sabría comparando hallazgos de review
-por carril, y hoy no se registra esa dimensión en DONE.
+por carril: DONE registra las dos cosas, `lane:` y `review:`, y falta contarlas.

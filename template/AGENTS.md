@@ -82,7 +82,7 @@ excepción (`planning/adr/README.md`).
 
 Del resto de `planning/`, lo que lleva tu contenido es tuyo y no se toca al actualizar: roadmap, backlog,
 WIP, done, inbox, acciones humanas, informes y `delivery/project.md`. Lo que es guía del toolkit se
-reemplaza entero para que las mejoras lleguen, y ahí entran las seis guías de `planning/delivery/`: lo que
+reemplaza entero para que las mejoras lleguen, y ahí entran las guías de `planning/delivery/`: lo que
 tu proyecto decida distinto sobre su entrega va en ese `project.md`, que es donde el toolkit no escribe.
 
 `automatization/hooks/` es runtime del toolkit y se reemplaza entero. No tiene `system/` porque no hace
@@ -96,7 +96,9 @@ siquiera están acá — los lee el motor desde el paquete.
   avisar sin frenar. Para no frenar lo que pediste vos, puede preguntarle al motor si la llamada salió de tu mensaje:
   `said()` de `engine/hooks/chat.js`, que es API para estos guards junto con lo que nombra el encabezado de
   `engine/hooks/project-guards.js`, donde también está cómo cargarlo.
-- **Desactivar un guard**: quitalo de esa configuración, que es del proyecto. El archivo sigue ahí.
+- **Desactivar un guard**: el tuyo, sacándolo de `guards` en `ops.config.json`; el archivo sigue ahí. Los de Cauce se
+  registran por grupo en la configuración del runner, así que quitar una entrada de ahí apaga el grupo entero, no un
+  guard. Para acotar uno solo, `planning/OPERATING.md` tiene su clave o su variable de sesión.
 - **Cambiar un comportamiento**: agregá el tuyo, no edites el del toolkit.
 
 Un guard existente **no se edita**: `upgrade` detecta el cambio y se detiene antes de pisarlo, y con
@@ -105,7 +107,8 @@ Un guard existente **no se edita**: `upgrade` detecta el cambio y se detiene ant
 ### Cuando un guard te frena
 
 En Claude Code, Codex, Gemini y Antigravity, lo que pediste vos en el chat no se frena: nombrá lo que querés que toque
-y pasa. La excepción son los gates de un commit, que preguntan en cada commit. Ese pedido vale para el agente con el que
+y pasa. Hay dos excepciones: los gates de un commit, que preguntan en cada commit, y lo que no se deshace —borrar una
+prueba, una migración destructiva, una credencial, un deploy—, que se confirma aunque lo hayas nombrado. Ese pedido vale para el agente con el que
 hablás y no le llega a un subagente; tu confirmación después de un bloqueo, sí, salvo en Antigravity. Donde nadie está
 en el chat, la salida es `planning/.ops-approval`. Lo que el agente decide solo, o lo que corre dentro de un recorrido, sí se frena,
 y el bloqueo dice qué se frenó, por qué y cuál es su salida: confirmarlo, o la ruta exacta que se aprueba en ese

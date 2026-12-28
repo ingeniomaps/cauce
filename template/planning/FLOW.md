@@ -37,5 +37,6 @@ línea de trabajo.
 
 ## Cerrar
 
-Al terminar la última historia, cambiar la épica a `closed`, archivar su evidencia y ejecutar el check.
+Al cerrar la última historia, `ops done` pasa la épica a `closed`; la evidencia queda en `done/<slug>.md`, un archivo
+por historia. Después se ejecuta el check.
 Cruzar a otro hito crea `checkpoints/<hito>.md` si la configuración exige checkpoint humano.

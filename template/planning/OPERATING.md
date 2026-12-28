@@ -7,6 +7,17 @@ reemplaza `upgrade`, como a `PROTOCOL.md`: lo propio de tu instancia va en `orga
 Cada sección dice la forma concreta, su límite y desde qué versión existe. Qué cambió y cuándo está en el
 `CHANGELOG.md` del paquete.
 
+## Contenido
+
+- [`verify` y los rojos que ya estaban](#verify-y-los-rojos-que-ya-estaban)
+- [Cuando un guard te frena con razón](#cuando-un-guard-te-frena-con-razón)
+- [Guards propios](#guards-propios)
+- [Otras claves de `ops.config.json`](#otras-claves-de-opsconfigjson)
+- [Checkpoints y cierre de un hito](#checkpoints-y-cierre-de-un-hito)
+- [Promover y adoptar](#promover-y-adoptar)
+- [Avisos de `check` que se dejan como deuda](#avisos-de-check-que-se-dejan-como-deuda)
+- [Lo que Cauce no cubre](#lo-que-cauce-no-cubre)
+
 ## `verify` y los rojos que ya estaban
 
 `verify` corre los gates en cada `git commit` que trae código stageado —un `.js`, `.ts`, `.go`, `.py` y parecidos—,
@@ -38,8 +49,14 @@ te frena es el peor para elegir bien.
 
 **Si lo pediste vos en el chat, no hace falta nada.** Los guards contienen al agente cuando decide solo o
 cuando trabaja dentro de un recorrido; lo que vos pedís directo no se frena. Nombrá lo que querés que
-toque —«borrá la prueba de altas», «reescribí la migración 004»— y pasa sin preguntarte de nuevo. Un merge
-se pide con tus palabras, las que sean: no hay una frase que haya que usar, y qué PR deja pasar cada forma de
+toque y pasa sin preguntarte de nuevo.
+
+**Lo que no se deshace es la excepción: se confirma aunque lo hayas nombrado**, porque «la prueba de altas está
+rara» también la nombra. Son borrar o apagar una prueba, una migración que destruye datos o que ya viajó, leer o
+escribir una credencial, un deploy, un commit en la rama viva, escribir fuera de las raíces declaradas y aflojar
+`ops.config.json`. Se aprueba con el diálogo, contestando a su bloqueo o con su línea en `planning/.ops-approval`.
+
+Un merge se pide con tus palabras, las que sean: no hay una frase que haya que usar, y qué PR deja pasar cada forma de
 pedirlo está en «Aprobar por el chat», más abajo. No pasa lo que negás o exceptuás, ni nada si tu mensaje pregunta o
 frena. Si tu
 pedido no lo nombraba y algo se frena, **en Claude Code se abre su diálogo de confirmación** para esa acción,
@@ -142,11 +159,25 @@ El motor los corre en los cuatro runners, después de los suyos (desde 0.114.0).
 - **No hay diálogo**: un guard que contesta `permissionDecision: ask` frena, y un «sí» en el chat no lo destraba,
   porque no queda nada anotado. Para que se apruebe por el chat, el guard pregunta antes al motor si el mensaje en
   curso ya lo confirmó, y si no, frena en 2 con el texto que arma el motor, que deja anotado lo frenado. Cómo se hacen
-  las dos cosas está en el encabezado de `engine/hooks/project-guards.js`. Cuando nadie está en el chat —en
-  Antigravity, en CI, mientras corre un recorrido— ese freno no tiene salida.
+  las dos cosas está en el encabezado de `engine/hooks/project-guards.js`. Donde no hay una persona que
+  conteste —CI, un recorrido en curso, una conversación de Antigravity que no es la principal— no se puede aprobar.
 - **Para no frenarte a vos**, un guard en Node puede preguntarle al motor si la llamada salió de tu mensaje. Qué
   funciones son API para esto y cómo se cargan está en el encabezado de `engine/hooks/project-guards.js` (desde
   0.124.0).
+
+## Otras claves de `ops.config.json`
+
+Todas son opcionales. Las que acotan un guard las declara una persona: cada una saca algo de su mirada.
+
+| clave | qué hace |
+|---|---|
+| `comments` | Prende la pasada de comentarios de R11: antes de un commit, lista los comentarios que agrega y lo frena una vez; entra al repetirlo con el `CAUCE_COMMENTS_REVIEWED=<token>` que imprime el bloqueo. Con `{}` sólo lista. `language` (`es` o `en`) frena un comentario en el otro idioma, e `inlineMax` uno con más líneas que ésas dentro de una unidad. |
+| `reviewExempt` | Patrones de archivos que la revisión de `autobuild` no tiene que abrir aunque el diff los toque: lockfiles, snapshots, código generado. `**` cruza carpetas. |
+| `boundedCommands` | Comandos que corren en un entorno con tope de recursos, como `docker compose exec`, escritos como empiezan. El guard que limita los workers de `jest` y `vitest` no opina sobre lo que lanzan. |
+| `mcpReads` | Herramientas MCP que sólo leen y cuyo nombre no empieza con un verbo de lectura. Con el prefijo `mcp__<servidor>__` valen para ese servidor; sin él, para cualquiera. |
+| `migrations` | Qué cuenta como migración: `extensions` (por defecto `["sql"]`) y `paths`. Sin declararlas, en un proyecto TypeORM, Prisma, Django, Rails o Alembic el guard de migraciones no mira nada. |
+
+El detalle de cada una, y las demás, está en `node_modules/@ingeniomaps/cauce/engine/schemas/ops-config.schema.json`.
 
 ## Checkpoints y cierre de un hito
 

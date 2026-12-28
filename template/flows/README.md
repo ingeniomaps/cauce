@@ -20,7 +20,7 @@ sin que un solo agente decida por todos.
 | `system/technical-design` | 6 etapas | informe | ¿cómo se construye lo ya decidido? Cada disciplina en paralelo. |
 | `system/change-review` | 6 etapas | informe | ¿se puede entregar lo ya construido? Cada disciplina revisa lo suyo y firma quien responde. |
 
-Son seis **formas**, no seis dominios. Un recorrido de seguridad o uno de crecimiento tienen la misma forma
+Son **formas**, no dominios. Un recorrido de seguridad o uno de crecimiento tienen la misma forma
 con otros cargos: eso lo escribe cada empresa, porque cómo decide es suyo.
 
 ## Escribir uno propio

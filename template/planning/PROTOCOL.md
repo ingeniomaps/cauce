@@ -45,7 +45,8 @@ invariantes.
   `[supuesto: ...]`: son los registros de R14 escritos como cita —lo verificado o documentado va como
   `[fuente: ...]`, con lo que se corrió o se citó, y una hipótesis como `[supuesto: ...]`—. `commit:` apunta a `<sha> <asunto>`, o a `n/a — razón` cuando la tarea no
   produce commit.
-- Acción humana: fila `| tarea | estado | origen | acción y condición de desbloqueo |`, con el estado
+- Acción humana: un archivo en `human/`, con la forma de su `README.md`, o una fila
+  `| tarea | estado | origen | acción y condición de desbloqueo |` en `HUMAN_ACTIONS.md`, con el estado
   en el vocabulario cerrado `pendiente | resuelta` —la fecha puede ir detrás—. Mientras la fila no
   esté resuelta, su tarea no se toma; un estado fuera del vocabulario es un error de `check` y no un
   bloqueo silencioso.

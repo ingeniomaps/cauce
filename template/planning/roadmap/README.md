@@ -7,12 +7,13 @@ es su índice derivado; no se mantiene una tabla manual paralela.
 ## Ciclo de vida
 
 ```text
-roadmap (open) → BACKLOG (active) → DONE → done/epic-NNN.md (closed)
+roadmap (open) → backlog (active) → done/<slug>.md por historia → épica closed
 ```
 
 - `open`: candidata editable que aún no fue promovida al backlog.
 - `active`: sus historias están en ejecución o pendientes dentro del backlog.
-- `closed`: todas sus historias tienen evidencia verificable y la épica puede archivarse.
+- `closed`: todas sus historias tienen evidencia verificable. `ops done` la cierra al cerrar la última historia, y el
+  archivo se queda acá.
 
 La prioridad predeterminada es el número ascendente entre las épicas `open`. Cualquier excepción debe quedar
 como una decisión explícita, no como una segunda lista de prioridad escondida en este README.

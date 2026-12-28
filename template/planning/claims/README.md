@@ -8,8 +8,8 @@ node tools/ops.js claim planning dashboard-filtros
 node tools/ops.js release planning dashboard-filtros
 ```
 
-Los dos escriben acá y sólo acá. `BACKLOG.md` no lo toca ningún comando del motor: la cola es de lo
-aprobado y la escribe una persona.
+Los dos escriben acá y sólo acá. La cola es de lo aprobado y la decide una persona: el motor sólo la escribe con
+`ops promote`, que pasa los hitos de una épica, y con `ops done`, que saca la tarea cerrada.
 
 ## Por qué un archivo por tarea y no uno por persona
 

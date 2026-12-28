@@ -157,8 +157,8 @@ Cada commit se lleva todo lo tuyo pendiente, no sólo lo que lo disparó. Sin na
 
 - **`ops done` publica en el momento sólo el cierre que otra persona espera,** también desde un subagente, y antes de
   decidirlo integra; sin red decide sobre lo que tiene tu máquina y lo dice. Quién espera se busca en todo el árbol.
-- **El cierre del día lo dispara un hook, no vos.** `automatization/hooks/tasks-sync.sh` no es un guard: en Claude Code
-  y Gemini corre al fin de sesión y, como mucho cada 30 minutos, al fin de turno; en Codex sólo al fin de sesión. En
+- **El cierre del día lo dispara un hook, no vos.** `automatization/hooks/tasks-sync.sh` no es un guard: en Claude Code,
+  Codex y Gemini corre al fin de sesión y, como mucho cada 30 minutos, al fin de turno. En
   Antigravity lo lanza su propio adaptador, en el `Stop`, como fin de turno. Lanza `ops tasks sync --background` despegado, vuelve siempre con 0 y sin la clave `tasks`
   no hace nada. Su salida va a `<git-dir>/cauce-sync.log`. Con `--background`, el sync espera un rato al azar antes de
   publicar, porque muchas sesiones cierran a la misma hora. En Codex, después de un `upgrade` que cambie sus hooks, se
@@ -257,8 +257,7 @@ Cada persona lee sólo los `human/` de sus equipos y el global: una acción en o
 recibe no la ve. `check` lo avisa cuando nadie a quien va dirigida lee ese `human/`, y dice dónde va.
 
 Sale con el cierre del día. Con `urgent: true` —sólo si de verdad la bloquea— no espera la hora de cierre: el fin de
-turno lanza el sync aunque no hayan pasado 30 minutos (en Codex, que no tiene fin de turno, sale al fin de sesión o con
-un sync a mano), y cualquier `ops tasks sync` la publica sin la espera al azar, junto con todo lo
+turno lanza el sync aunque no hayan pasado 30 minutos, y cualquier `ops tasks sync` la publica sin la espera al azar, junto con todo lo
 tuyo pendiente. Quien la recibe la ve en `ops context` como `HUMAN`, y todos ven la línea `URGENT` de quien las pone:
 es el freno a que un agente las marque por su cuenta. `check` frena una `urgent` en tu carpeta, sin `for` o para vos
 mismo, y avisa de un `for` que el registro no conoce. Quien trabaja sin agente la escribe a mano con la misma forma.

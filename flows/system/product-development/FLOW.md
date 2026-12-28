@@ -57,5 +57,5 @@ Incorporar Security Engineer y Privacy Compliance Specialist temprano cuando hay
 
 ```bash
 make flow-check FLOW=product-development
-node engine/cli/ops.js flow show product-development
+node tools/ops.js flow show product-development
 ```

@@ -16,7 +16,28 @@ diseño — eso vive en el commit y en el código.
 
 ## [0.128.1] - 2026-12-24
 
+### Agregado
+
+- **`planning/delivery/autonomous.md`: cómo se usan los cargos que trabajan solos**, que es experimental. Dice qué se
+  declara en `organization/functions/`, `machines/` y `accounts/`, cómo se escribe `work.launch`, qué hacen `ops work` y
+  `ops runs`, y qué no frena todavía.
+- **`planning/OPERATING.md` explica cinco claves de `ops.config.json` que no tenían guía**: `comments`, `reviewExempt`,
+  `boundedCommands`, `mcpReads` y `migrations`.
+
 ### Corregido
+
+- **La documentación deja de prometer que nombrar algo en el chat siempre alcanza.** Lo que no se deshace —borrar una
+  prueba, una migración destructiva, una credencial, un deploy— se confirma aunque lo hayas nombrado, desde el caso 658.
+  Los guards no cambian.
+- **Desactivar un guard de Cauce no es quitar su entrada de la configuración del runner**: se registran por grupo, y
+  quitarla apaga el grupo entero. El tuyo se declara sólo en `guards` de `ops.config.json`; registrado también en el
+  runner, corre dos veces. Si seguiste la guía anterior, revisá las dos cosas.
+- **El arranque escribe el «Mapa real» en `organization/workspace.md`** en los runners que lo siguen como skill o
+  comando. Les pedía escribirlo en `AGENTS.md`, que `upgrade` reemplaza. Se corrige al reinstalar el runner.
+- **Un freno en el árbol de tareas cita la tabla que la instancia tiene**, `planning/delivery/tasks.md`, y no un plan
+  interno de Cauce.
+- **Varios textos ya no describen lo que Cauce hacía antes**: el cierre de una épica, el sync de Codex al fin de turno, lo
+  que `ops done` y `ops promote` escriben en la cola, dónde va una acción humana y un adaptador propio en `integrations/`.
 
 - **El `AGENTS.md` de la instancia dice dónde están los cargos que trae Cauce.** Mandaba a `agents/roles/system/`, una
   carpeta que las instancias ya no tienen, y decía que Codex y Gemini no instalan los cargos como skills. Los cuatro

@@ -20,7 +20,8 @@ mismo. No corras ningún comando del proyecto: el mapa dice lo que está declara
 verificarlo corriéndolo es una historia de la épica, con dueño y tiempo asignado.
 
 Con eso escribí `{{OPS_DIR}}organization/company.md` y `product.md`, la sección «Mapa real» de
-`{{OPS_DIR}}AGENTS.md` con el resultado que obtuviste por comando, y las raíces reales en
+`{{OPS_DIR}}organization/workspace.md` con el resultado que obtuviste por comando —no la de
+«Excepciones de autonomía», que la decide una persona—, y las raíces reales en
 `workspaceRoots` de `{{OPS_DIR}}ops.config.json`, que es lo que un guard usa para bloquear una escritura
 fuera de lugar. Lo deducido va marcado `(supuesto)` y lo que nada sostiene queda «Por definir»: no
 inventes clientes, ingresos ni objetivos.

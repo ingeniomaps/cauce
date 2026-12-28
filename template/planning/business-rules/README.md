@@ -30,3 +30,4 @@ Los IDs son globalmente únicos y no se reutilizan. `ops check` valida duplicado
 - [BR-OPS-002](system/BR-OPS-002-propuestas-no-se-autopromueven.md): una propuesta no se aprueba sola.
 - [BR-OPS-003](system/BR-OPS-003-conflictos-bloquean-promocion.md): un conflicto impide promover.
 - [BR-OPS-004](system/BR-OPS-004-done-requiere-evidencia.md): DONE exige evidencia verificable.
+- [BR-OPS-005](system/BR-OPS-005-una-tarea-un-runner.md): una tarea reclamada la lleva un solo runner.
