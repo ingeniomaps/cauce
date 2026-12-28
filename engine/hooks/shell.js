@@ -419,6 +419,8 @@ function gateReport({ status, signal, output }) {
 function run(program, args, cwd, extra = {}, { timeoutMs, copy } = {}) {
   const env = { ...process.env, ...extra }
   delete env.NODE_TEST_CONTEXT
+  // El plazo es del hook que corre esto, no de los que lance un gate.
+  delete env.CAUCE_HOOK_TIMEOUT
   const started = Date.now()
   // `detached` para que una señal al grupo de este proceso no se lleve también a quien cuida el gate.
   const bounded = timeoutMs ? { timeout: timeoutMs, detached: true } : {}

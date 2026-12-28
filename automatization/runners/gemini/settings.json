@@ -15,7 +15,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$GEMINI_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-shell.sh"
+            "command": "$GEMINI_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-shell.sh 7200",
+            "timeout": 7200000
           }
         ]
       },

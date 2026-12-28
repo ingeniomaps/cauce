@@ -619,6 +619,11 @@
     "branches": 100,
     "functions": 100
   },
+  "engine/hooks/deadline.js": {
+    "lines": 100,
+    "branches": 95,
+    "functions": 100
+  },
   "engine/hooks/delivery.js": {
     "lines": 100,
     "branches": 100,

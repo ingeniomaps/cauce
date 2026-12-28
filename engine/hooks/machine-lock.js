@@ -56,12 +56,12 @@ function acquire(waitMs, file) {
 
 // Devuelve cómo soltarlo. Espera lo que puede durar la corrida de quien lo tiene: más que eso, ya debería
 // haberla cortado su propio tope, y lo que queda es decirlo en vez de colgar la sesión.
-function holdMachine(waitMs, file = lockFile()) {
+function holdMachine(waitMs, file = lockFile(), why = '') {
   const { release: done, holder } = acquire(waitMs, file)
   if (done) return done
   block(`otro verify corre en esta máquina (pid ${holder}) y no terminó en ${Math.round(waitMs / 1000)} s. `
     + 'Uno por vez es a propósito: dos suites en paralelo son las que tiran la máquina. Esperá a que '
-    + `termine y volvé a commitear; si ese proceso ya no es un verify, borrá ${file}.`)
+    + `termine y volvé a commitear; si ese proceso ya no es un verify, borrá ${file}.${why}`)
 }
 
 // Si la memoria libre no alcanza para arrancar un gate, el motivo; si alcanza, vacío (caso 550). Decide y no frena, así

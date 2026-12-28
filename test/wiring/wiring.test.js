@@ -270,6 +270,14 @@ test('install reemplaza el wiring por guard suelto y conserva lo que no es suyo'
   assert.match(commands, /guard-shell\.sh/)
   assert.match(commands, /guard-files\.sh/)
   assert.match(commands, /mi-hook\.sh/, 'el hook del usuario sobrevive')
+  // La entrada de antes del caso 772, sin argumento ni tope: vuelve con los dos, y no se anuncia como obsoleta.
+  const shell = config.hooks.PreToolUse.flatMap((group) => group.hooks).find((one) => /guard-shell/.test(one.command))
+  assert.equal(shell.timeout, 7200)
+  const old = { ...shell, command: shell.command.replace(/ 7200$/, '') }
+  delete old.timeout
+  fs.writeFileSync(settings, JSON.stringify(config).replace(JSON.stringify(shell), JSON.stringify(old)))
+  assert.doesNotMatch(run(['automation', 'install', target, 'claude']).stdout, /obsoleta|reemplazado/)
+  assert.deepEqual(JSON.parse(fs.readFileSync(settings, 'utf8')), config)
   assert.equal(config.env.MI_VARIABLE, 'no-tocar', 'la configuración ajena no se toca')
   // Reinstalar retira las reglas de lectura que Cauce entregaba y conserva la de la empresa (caso 104).
   assert.deepEqual(config.permissions.deny, ['Read(./privado/**)'], 'se van las nuestras y queda la del usuario')

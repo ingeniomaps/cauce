@@ -4,7 +4,7 @@
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "{{OPS_ROOT}}/automatization/hooks/guard-shell.sh" }
+          { "type": "command", "command": "{{OPS_ROOT}}/automatization/hooks/guard-shell.sh 7200", "timeout": 7200 }
         ]
       },
       {

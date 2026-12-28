@@ -40,6 +40,15 @@ diseño — eso vive en el commit y en el código.
   solas: con ningún commit en curso, las carpetas `ops-verify-*` de tu temporal se pueden borrar.
 - **Un gate que ignora SIGTERM al llegar a `gateTimeoutMinutes` muere a los cinco segundos, en rojo.** Antes retenía el
   commit hasta terminar solo, y podía pasar como verde.
+- **`verify` frena el commit antes de que el runner corte el hook** (caso 772). Un hook que llega a su tope no frena: el
+  runner lo cancela y corre el commit igual, sin gate terminado y sin avisar. Pasaba al minuto en Gemini, a los dos en
+  Antigravity y a los diez en Claude Code; Codex tiene ese mismo tope. Ahora los adaptadores declaran dos horas y
+  `verify` frena medio minuto antes, contando la espera de otro `verify` y los gates de todas las raíces que el commit
+  toca. **Reinstalá el adaptador con `ops automation install`**: hasta entonces corre el tope viejo, y un commit que
+  antes entraba sin verificar ahora se frena —en Gemini, a los treinta segundos—. En Codex, un hook que cambió se
+  vuelve a confiar con `/hooks`. Si le habías puesto un `timeout` propio a esa entrada, `verify` no lo ve hasta que
+  reinstales, e `install` lo reemplaza. `automation uninstall` y `destroy` sacan también la entrada de antes. `check`
+  avisa si `runner.gateTimeoutMinutes` pide más que ese plazo.
 - **Un freno en el árbol de tareas cita la tabla que la instancia tiene**, `planning/delivery/tasks.md`, y no un plan
   interno de Cauce.
 - **Varios textos ya no describen lo que Cauce hacía antes**: el cierre de una épica, el sync de Codex al fin de turno, lo

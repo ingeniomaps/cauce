@@ -19,8 +19,9 @@ const KR = require('../core/known-red')
 const { TODAY, useRoot } = require('../cli/io')
 const SC = require('../core/scope')
 const { run } = require('./shell')
-const { holdMachine, memoryShort } = require('./machine-lock')
+const { memoryShort } = require('./machine-lock')
 const { redCount } = require('./red-count')
+const { holdInTime, hookDeadline, lateFailure, lateNote, runInTime } = require('./deadline')
 
 // Salidas de build y cachés que cualquier gate rehace solo. Se comparan contra el nombre entero de la
 // entrada para que valga también anidado —`packages/app/dist`—, y con el separador de `git status`, que
@@ -286,17 +287,19 @@ function verify(input) {
   const timeoutMs = gateTimeout(input)
   // Quien lo tiene puede correr hasta cuatro gates, cada uno con su tope: esperar uno solo se rendía con
   // una corrida sana a la mitad.
-  const release = holdMachine(timeoutMs * 4)
-  const tree = treeOf(repo, index)
+  const deadline = hookDeadline(input)
+  let release
   try {
+    release = holdInTime(timeoutMs * 4, deadline)
+    const tree = treeOf(repo, index)
     const ops = opsRoot(input)
     const short = memoryShort(ops ? Number((configOf(ops).runner || {}).gateMinFreeMb) : NaN)
     if (short) block(`Verify no arrancó: ${short}\n${AP.HOW('OPS_SKIP_VERIFY', unapproved, input, unapproved)}`)
     for (const place of gatePlaces(input, repo, staged, root, temp)) {
-      verifyGates(place.run, place.dir, unapproved, env, input, { timeoutMs, copy: temp }, tree, hidden)
+      verifyGates(place.run, place.dir, unapproved, env, input, { timeoutMs, copy: temp, deadline }, tree, hidden)
     }
   } finally {
-    release()
+    if (release) release()
     if (temp) fs.rmSync(temp, { recursive: true, force: true })
   }
 }
@@ -343,6 +346,7 @@ const FAILED_TEST = /^(?:✖|not ok\b|--- FAIL:|● |× |\d+\) |FAILED )/
 const PASSED_TEST = /^(?:✔|ok\b|--- PASS:)|::\S+ PASSED\b/
 const MAX_LINE = 160
 function failure(gate, result, timeoutMs) {
+  if (result.late) return lateFailure(gate, result)
   if (result.timedOut) {
     return { gate, status: 'cortado', ms: result.ms,
       line: `pasó el tope de ${timeoutMs / 60_000} min (runner.gateTimeoutMinutes en ops.config.json)` }
@@ -375,12 +379,11 @@ function failure(gate, result, timeoutMs) {
 const TOO_FAST = 2000
 function howItReads(failures) {
   const summary = failures
-    .map((one) => `${one.gate} (${one.status === 'cortado' || /^SIG/.test(one.status) ? one.status
-      : `exit ${one.status}`}, `
+    .map((one) => `${one.gate} (${typeof one.status === 'string' ? one.status : `exit ${one.status}`}, `
       + `${(one.ms / 1000).toFixed(1)} s)`
       + `${one.line ? `: ${one.line}` : ''}`)
     .join('; ')
-  if (!failures.every((one) => one.ms < TOO_FAST)) return summary
+  if (!failures.every((one) => one.ms < TOO_FAST && !one.late)) return summary
   const lead = failures.length === 1 ? 'Volvió' : `Los ${failures.length} volvieron`
   return `${summary}\n${lead} en menos de ${TOO_FAST / 1000} s: eso no alcanza para correr `
     + 'una suite, así que mirá si llegaron a ejecutarse antes de aprobar esto como un rojo conocido.'
@@ -438,9 +441,10 @@ function verifyGates(root, dir, unapproved, env, input, bounds, tree, hidden = [
   const known = declared.entries
   const config = rootOf(input, dir) || {}
   const gate = (label, program, args) => {
-    const result = run(program, args, root, env, bounds)
+    const result = runInTime(program, args, root, env, bounds)
     const extra = { ...(tree ? { tree } : {}), ...(result.signal ? { signal: result.signal } : {}) }
-    EV.record(ops, label, result.status, result.ms, extra)
+    // Un gate que no llegó a correr no deja evidencia: no midió nada.
+    if (!result.late || result.timedOut) EV.record(ops, label, result.status, result.ms, extra)
     if (result.ok || KR.isKnownRed(known, config.name, label)) return
     const mine = (one) => one.root === config.name && one.gate === label
     const lapsed = declared.expired.find(mine)
@@ -487,8 +491,9 @@ function verifyGates(root, dir, unapproved, env, input, bounds, tree, hidden = [
     // Sin nombrarlos, quien mira `git status` no ve nada y lee el bloqueo como un error del guard.
     + (hidden.length ? `\nY git no te lo muestra en \`status\`: ${hidden.map((line) => line.slice(3)).join(', ')} `
       + 'está marcado `assume-unchanged` o `skip-worktree` y difiere de lo que el commit lleva.' : '')
+  const { note, fixable } = lateNote(failures, bounds.deadline)
   block(`Verify falló en ${path.basename(dir)}: ${howItReads(failures)}\nNo se commitea en rojo.${where}\n`
-    + AP.HOW('OPS_SKIP_VERIFY', unapproved, input, unapproved, { fixable: true }))
+    + note + AP.HOW('OPS_SKIP_VERIFY', unapproved, input, unapproved, { fixable }))
 }
 
 module.exports = { commitTree, failure, gateTimeout, verify, writesInTree }
