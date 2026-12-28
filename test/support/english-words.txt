@@ -1516,6 +1516,7 @@ suite
 suites
 summary
 superseded
+supervisor
 support
 sure
 surface

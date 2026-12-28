@@ -79,15 +79,15 @@ function commandOf(targets, root) {
 // `test/support/environment.js` lo lee como un repositorio ajeno y deja pasar (cinco rojos de `stdin.test.js`).
 const UNINHERITED = ['CLAUDE_PROJECT_DIR', 'OPS_ROOT', 'CLAUDE_CONFIG_DIR']
 
-function gate(label, [program, args], where, env, timeoutMs) {
+function gate(label, [program, args], where, env, bounds) {
   const kept = UNINHERITED.map((name) => [name, process.env[name]])
   UNINHERITED.forEach((name) => delete process.env[name])
   let result
-  try { result = run(program, args, where, env, { timeoutMs }) } finally {
+  try { result = run(program, args, where, env, bounds) } finally {
     for (const [name, value] of kept) if (value !== undefined) process.env[name] = value
   }
   if (result.ok) return
-  const { line } = V.failure(label, result, timeoutMs)
+  const { line } = V.failure(label, result, bounds.timeoutMs)
   I.block(`${label} en rojo (exit ${result.status}, ${Math.round(result.ms / 1000)} s)${line ? `: ${line}` : ''}\n`
     + 'No se commitea ni se empuja en rojo. Para saltarlo con intención: OPS_SKIP_VERIFY=1.')
 }
@@ -101,7 +101,7 @@ function onTree(repo, input, index, steps) {
   try {
     for (const [label, targets] of steps) {
       const command = commandOf(targets, root)
-      if (command) gate(label, command, root, env, timeoutMs)
+      if (command) gate(label, command, root, env, { timeoutMs, copy: temp })
     }
   } finally {
     release()

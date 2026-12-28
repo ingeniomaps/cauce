@@ -34,6 +34,12 @@ diseño — eso vive en el commit y en el código.
   runner, corre dos veces. Si seguiste la guía anterior, revisá las dos cosas.
 - **El arranque escribe el «Mapa real» en `organization/workspace.md`** en los runners que lo siguen como skill o
   comando. Les pedía escribirlo en `AGENTS.md`, que `upgrade` reemplaza. Se corrige al reinstalar el runner.
+- **Un `verify` cortado ya no deja su gate corriendo** (caso 771). Si el runner cortaba el hook, el gate seguía sin tope,
+  su copia quedaba en el temporal como `ops-verify-*`, y el commit siguiente corría otra suite a la vez. Ahora el gate
+  muere con quien lo lanzó y la copia se borra. En Windows sigue como estaba. Las copias que ya tenías no se borran
+  solas: con ningún commit en curso, las carpetas `ops-verify-*` de tu temporal se pueden borrar.
+- **Un gate que ignora SIGTERM al llegar a `gateTimeoutMinutes` muere a los cinco segundos, en rojo.** Antes retenía el
+  commit hasta terminar solo, y podía pasar como verde.
 - **Un freno en el árbol de tareas cita la tabla que la instancia tiene**, `planning/delivery/tasks.md`, y no un plan
   interno de Cauce.
 - **Varios textos ya no describen lo que Cauce hacía antes**: el cierre de una épica, el sync de Codex al fin de turno, lo

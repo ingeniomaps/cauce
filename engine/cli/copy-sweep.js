@@ -59,8 +59,8 @@ function undisposable(tmp) {
 }
 
 // Por qué no se borra `target`, o '' si se puede: tiene que ser una carpeta de verdad, hija directa del temporal,
-// con el prefijo de `ops copy`. Se compara por ruta real para que un enlace no lleve el borrado a otro lado.
-function refusal(target, tmp) {
+// con el prefijo de quien la creó. Se compara por ruta real para que un enlace no lleve el borrado a otro lado.
+function refusal(target, tmp, prefix = PREFIX) {
   const base = fs.realpathSync(tmp)
   let stat
   try { stat = fs.lstatSync(target) } catch { return `no se borra ${target}: ya no está.` }
@@ -68,8 +68,8 @@ function refusal(target, tmp) {
   // En un temporal compartido, la copia de otra persona es trabajo suyo.
   if (process.getuid && stat.uid !== process.getuid()) return `no se borra ${target}: es de otro usuario.`
   const real = fs.realpathSync(target)
-  if (path.dirname(real) !== base || !path.basename(real).startsWith(PREFIX)) {
-    return `no se borra ${target}: resuelve a ${real}, que no es una copia de ops copy colgando de ${base}.`
+  if (path.dirname(real) !== base || !path.basename(real).startsWith(prefix)) {
+    return `no se borra ${target}: resuelve a ${real}, que no es una carpeta ${prefix}* colgando de ${base}.`
   }
   return ''
 }

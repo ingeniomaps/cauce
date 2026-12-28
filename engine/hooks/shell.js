@@ -404,26 +404,45 @@ function shellBoundary(input) {
 // Lo cambian sólo las pruebas, que no pueden escribir 256 MB para ver el corte; nada más lo toca.
 const limits = { bufferBytes: 256 * 1024 * 1024 }
 
-function run(program, args, cwd, extra = {}, { timeoutMs } = {}) {
+// Un gate —lo que lleva tope— corre bajo `gate-supervisor.js`, que lo corta si este proceso muere y borra `copy`.
+// Windows no reasigna el padre ni tiene grupos: ahí se lanza directo.
+const WATCHER = path.join(__dirname, 'gate-supervisor.js')
+
+// Lo que el supervisor contó del gate: su pid al arrancar y cómo terminó. Si no llegó a contarlo, vale cómo terminó el
+// propio supervisor, que es al que `spawnSync` corta por tope o por búfer.
+function gateReport({ status, signal, output }) {
+  const facts = String((output || [])[3] || '').split('\n').filter(Boolean).map((line) => JSON.parse(line))
+  const told = Object.assign({}, ...facts)
+  return 'status' in told ? told : { pid: told.pid, status: status || null, signal, unfinished: true }
+}
+
+function run(program, args, cwd, extra = {}, { timeoutMs, copy } = {}) {
   const env = { ...process.env, ...extra }
   delete env.NODE_TEST_CONTEXT
   const started = Date.now()
+  // `detached` para que una señal al grupo de este proceso no se lleve también a quien cuida el gate.
   const bounded = timeoutMs ? { timeout: timeoutMs, detached: true } : {}
+  const supervised = timeoutMs && process.platform !== 'win32'
+  const [command, argv] = supervised
+    ? [process.execPath, [WATCHER, String(process.pid), copy || '', program, ...args]] : [program, args]
   // Con el búfer de siempre, 1 MB, Node mataba con SIGTERM a una suite que pasaba y hablaba de más.
-  const result = spawnSync(program, args, { cwd, encoding: 'utf8', stdio: 'pipe', env, maxBuffer: limits.bufferBytes,
-    ...bounded })
+  const result = spawnSync(command, argv, { cwd, encoding: 'utf8', env, maxBuffer: limits.bufferBytes,
+    stdio: Array(supervised ? 4 : 3).fill('pipe'), ...bounded })
+  const told = supervised ? gateReport(result) : result
   const timedOut = Boolean(result.error && result.error.code === 'ETIMEDOUT')
   // Al cortar, `spawnSync` mata al proceso que lanzó y no a sus hijos: `npm run test` muere y el jest que
-  // arrancó sigue comiendo memoria, huérfano. Lanzado como líder de su grupo (`detached`), se mata el grupo
+  // arrancó sigue comiendo memoria, huérfano. El gate es líder de su grupo, así que se mata el grupo
   // entero —medido: sin esto el `sleep` de un script quedaba vivo después del corte (caso 240)—.
   const overflowed = Boolean(result.error && result.error.code === 'ENOBUFS')
-  if ((timedOut || overflowed) && timeoutMs) {
-    try { process.kill(-result.pid, 'SIGKILL') } catch { /* ya no está, o no hay grupos */ }
+  // Sin el final del informe al supervisor lo mataron, y el gate puede seguir. Lo que no arrancó no tiene pid,
+  // y ahí `kill` lanza sin tocar nada.
+  if (timeoutMs && (timedOut || overflowed || told.unfinished)) {
+    try { process.kill(-told.pid, 'SIGKILL') } catch { /* ya no está, o no hay grupos */ }
   }
   return {
-    ok: result.status === 0,
-    status: result.status,
-    signal: result.signal,
+    ok: told.status === 0,
+    status: told.status,
+    signal: told.signal,
     overflowed,
     ms: Date.now() - started,
     output: `${result.stdout || ''}${result.stderr || ''}`.trim(),

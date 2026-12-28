@@ -293,7 +293,7 @@ function verify(input) {
     const short = memoryShort(ops ? Number((configOf(ops).runner || {}).gateMinFreeMb) : NaN)
     if (short) block(`Verify no arrancó: ${short}\n${AP.HOW('OPS_SKIP_VERIFY', unapproved, input, unapproved)}`)
     for (const place of gatePlaces(input, repo, staged, root, temp)) {
-      verifyGates(place.run, place.dir, unapproved, env, input, timeoutMs, tree, hidden)
+      verifyGates(place.run, place.dir, unapproved, env, input, { timeoutMs, copy: temp }, tree, hidden)
     }
   } finally {
     release()
@@ -427,7 +427,7 @@ function rootOf(input, dir) {
 // Cada gate deja su rastro en `ops`; para qué sirve ese registro lo dice `core/evidence.js`. Lo que se
 // decide acá es que el rojo se anota igual que el verde: un gate que falló y se commiteó con
 // aprobación es exactamente lo que alguien va a querer ver después.
-function verifyGates(root, dir, unapproved, env, input, timeoutMs, tree, hidden = []) {
+function verifyGates(root, dir, unapproved, env, input, bounds, tree, hidden = []) {
   const ops = opsRoot(input)
   const failures = []
   // El rojo que la instancia declaró se anota igual y no frena (caso 241); qué se declara, en `core/known-red.js`.
@@ -438,13 +438,13 @@ function verifyGates(root, dir, unapproved, env, input, timeoutMs, tree, hidden 
   const known = declared.entries
   const config = rootOf(input, dir) || {}
   const gate = (label, program, args) => {
-    const result = run(program, args, root, env, { timeoutMs })
+    const result = run(program, args, root, env, bounds)
     const extra = { ...(tree ? { tree } : {}), ...(result.signal ? { signal: result.signal } : {}) }
     EV.record(ops, label, result.status, result.ms, extra)
     if (result.ok || KR.isKnownRed(known, config.name, label)) return
     const mine = (one) => one.root === config.name && one.gate === label
     const lapsed = declared.expired.find(mine)
-    const failed = failure(label, result, timeoutMs)
+    const failed = failure(label, result, bounds.timeoutMs)
     const said = failed.line ? `; ${failed.line}` : ''
     if (lapsed) failed.line = `${label} estaba declarado en rojo hasta el ${lapsed.expires}${said}`
     else if (declared.undated.some(mine)) {
