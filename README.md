@@ -69,7 +69,7 @@ este proyecto, hasta cubrir lo que haga falta de esto:
 Mientras tanto, esto es lo que hay: apps/api, apps/web
 
 → Abrí claude acá y contestale esa pregunta.
-  Con tus respuestas escribe organization/, el mapa real de AGENTS.md y la primera épica.
+  Con tus respuestas escribe organization/, el mapa real en organization/workspace.md y la primera épica.
 El ciclo empieza en ops/planning/FLOW.md.
 ```
 
@@ -140,10 +140,10 @@ no puede hacer, así que ese recorrido vive en el runner:
 ```text
 /onboard    te pregunta de qué trata el proyecto y, según lo que contestes, hasta tres más
             con las palabras de ese proyecto —no un formulario que da por sentado que vendés
-            algo—. Con tus respuestas escribe organization/, el «Mapa real» de AGENTS.md y
-            las raíces de ops.config.json.
+            algo—. Con tus respuestas escribe organization/ —el «Mapa real» va en
+            workspace.md— y las raíces de ops.config.json.
             Lo deducido queda marcado como supuesto; credenciales, MCP y el permiso de push van
-            a HUMAN_ACTIONS.md. Cierra con la épica 001, sin promoverla. No corre nada del
+            a planning/human/, un archivo por acción. Cierra con la épica 001, sin promoverla. No corre nada del
             proyecto: verificar los comandos es una historia de esa épica.
 /flow       evalúa si una intención posterior es viable y propone su épica.
 /autobuild  ejecuta una tarea ya promovida, fase por fase.
@@ -164,7 +164,7 @@ El nombre del recorrido es el mismo en todos —`onboard`, `flow`, `autobuild`, 
 | Claude | `/onboard` | workflow ejecutable |
 | Gemini | `/cauce:onboard` | comando |
 | Antigravity | `cauce:onboard` | skill |
-| Codex | — | opera el protocolo desde sus instrucciones |
+| Codex | `$onboard` | skill |
 
 `automation install` termina diciendo la lista exacta para el runner que instalaste, que es lo que
 evita buscar en Gemini el nombre que se usó en Claude. Sin runner, la [tabla de comandos](#comandos) y
@@ -210,14 +210,34 @@ Lee [template/planning/PROTOCOL.md](template/planning/PROTOCOL.md) para el contr
 | `ops context <planning>` | Emite el contexto mínimo de la tarea vigente para un runner. |
 | `ops upgrade <ops-root>` | Actualiza `system/` y el runtime sin tocar lo del proyecto. |
 | `ops destroy <ops-root>` | Enumera qué se pierde y, con `--force`, saca wiring e instancia. |
-| `ops archive <planning> <NNN>` | Archiva el DONE de una épica cerrada de forma idempotente. |
+| `ops claim <planning> <tarea>` | Reserva una tarea o un hito para que otro runner no la tome; `ops release` la suelta. |
+| `ops done <planning> <tarea> --fields <archivo>` | Cierra la tarea: escribe su evidencia, la saca de la cola y suelta el reclamo. |
+| `ops review <planning> <tarea> --pr <url>` | Publica una tarea construida para que la revise otra persona, que la toma con `ops review-take`. |
+| `ops evidence <planning>` | Contrasta la evidencia de lo cerrado contra lo que quedó registrado en la máquina. |
+| `ops metrics <planning> <hito>` | En el árbol de tareas, cuánto tardó cada tarea de un hito y dónde esperó. |
+| `ops inbox\|human\|recurring\|lessons <planning>` | Listan el inbox, las acciones humanas, lo recurrente vencido y las lecciones. |
+| `ops debt <ops-root>` | Lista los atajos que el código marca con `shortcut:`. |
+| `ops runners <planning>` | Dice qué runners tienen trabajo abierto. |
+| `ops promote <planning> <epic-NNN-slug>` | Pasa a la cola los hitos que una épica propone. |
+| `ops renumber-epic <planning> <epic-NNN-slug> <NNN>` | Le cambia el número a una épica que chocó con otra. |
+| `ops split-backlog <planning>` | Pasa los hitos de `BACKLOG.md` a un archivo por hito. |
+| `ops archive <planning> human-actions` | Archiva las acciones humanas resueltas. |
+| `ops adopt <planning>` | Registra como línea base la historia que llegó con el proyecto. |
+| `ops worktree <planning> <tarea>` | Prepara un árbol de trabajo para una tarea. |
+| `ops line <ops-root> <nombre>` | Crea una línea de trabajo; `ops lines` las lista, las junta, las migra y les copia el `.env`. |
+| `ops tasks init\|sync\|consolidate\|migrate <ops-root>` | El árbol de tareas de un equipo grande: lo crea, lo publica, lo consolida y le lleva la cola. |
+| `ops offboard <ops-root> <persona> --to <persona>` | Da de baja a una persona del árbol de tareas. |
+| `ops work <ops-root>` | Experimental: lanza los cargos que trabajan solos en esta máquina; `ops runs` cuenta su gasto y `ops machine` da su id. |
+| `ops copy <repo>` | Copia un repositorio para probar un cambio sin tocar el árbol vivo. |
+| `ops bench <suelto\|tarea\|sidecar>` | Arma una instancia desechable para probar Cauce. |
+| `ops mask [archivo]` | Tapa en un texto lo que no tiene que quedar guardado en la evidencia. |
 | `ops agents list [ops-root]` | Lista los cargos visibles resolviendo la precedencia. |
 | `ops agents fork <cargo>` | Copia un cargo del catálogo a la empresa, que pasa a mantenerlo. |
 | `ops learn <agent>` | Prepara el informe de aprendizaje del período. |
 | `ops learn <agent> --proposal` | Consolida los informes en una propuesta, sin aplicar cambios. |
 | `ops learn <agent> --archived --reason "<motivo>"` | Descarta la propuesta sin aplicarla. El motivo lo lee el informe siguiente, para no volver a recomendarla. |
 | `ops learn <agent> --archived --not-applied --case <id> --reason "<motivo>"` | Cierra una propuesta firmada cuyo caso de condición no pasó al re-correrlo: queda «no aplicada», con el caso y el motivo. |
-| `ops evaluate <agent>` | Valida controles, casos y propuestas del cargo. |
+| `ops evaluate <agent>` | Valida controles, casos y propuestas del cargo; los casos los corre `/agent-eval`. |
 | `ops evaluate <agent> --bench [caso]` | Arma el banco desechable donde un cargo trabaja ese caso. |
 | `ops flow list` | Lista equipos disponibles. |
 | `ops flow check <flow>` | Valida manifiesto, agentes, dependencias y gates del recorrido. |
@@ -288,8 +308,8 @@ qué compararlo.
 
 `automatization/hooks/` no tiene `system/`: es runtime que se reemplaza entero. Un guard propio convive
 y sobrevive, y se declara en `guards` de `ops.config.json` para que el motor lo corra en todos los runners;
-desactivar uno del toolkit es quitarlo de la configuración del runner, y editar uno existente detiene el
-`upgrade` antes de pisarlo.
+los del toolkit se registran por grupo en la configuración del runner, y quitar una entrada apaga el grupo entero.
+Editar uno existente detiene el `upgrade` antes de pisarlo.
 
 ### Actualizar
 

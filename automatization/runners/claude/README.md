@@ -24,8 +24,8 @@ home o si el archivo está versionado. `uninstall` saca sólo las entradas de es
 con git propio sigue afuera.
 
 En `.claude/workflows/` deja los cinco recorridos que anuncia —`/onboard`, `/flow`, `/autobuild`,
-`/integration-sync` e `/integration-promote`— y tres del ciclo de cargos que se invocan igual pero no
-figuran en la lista de recorridos: `/agent-eval`, `/agent-propose` y `/agent-promote`. El catálogo de
+`/integration-sync` e `/integration-promote`— y cuatro del ciclo de aprendizaje que se invocan igual pero no
+figuran en la lista de recorridos: `/agent-eval`, `/flow-eval`, `/agent-propose` y `/agent-promote`. El catálogo de
 cargos llega como skills en `.claude/skills/`.
 
 `manifest.json` declara destinos y capacidades. Comprueba todo con

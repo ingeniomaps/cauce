@@ -16,6 +16,7 @@ cambia acá no se copia allá; lo que una instancia tiene que saber se escribe a
 | `workflows/` | Recorridos portables de build e integraciones. | Las fases y gates pertenecen a `../template/planning/PROTOCOL.md`. |
 | `runners/` | Wiring, capacidades e instalación por herramienta. | Cada adaptador declara su contrato en `manifest.json`. |
 | `shared/` | Texto que más de un adaptador enmarca en su formato. | Se incluye con `{{INCLUDE:<ruta>}}`, resuelto al instalar. |
+| `github/` | El workflow de Actions del aprendizaje mensual de una instancia. | Lo instala `engine/automation/learning-workflow.js`, con `runner.learningWorkflow` en `true`. |
 
 Los archivos instalados bajo `.claude/`, `.codex/`, `.gemini/` o `.agents/` son destinos materializados.
 Nunca se convierten en una segunda fuente de verdad: se cambia primero `automatization/` y se reinstala con

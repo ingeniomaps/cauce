@@ -19,8 +19,8 @@ lectura.
 **Y desde 0.89.0 la explicación ya no falta: la tiene el caso 146**, que la midió y la cita. Acá alcanza
 con lo operativo. Lo que dispara la espera es **quién abre el PR** —no el ruleset, ni que la rama sea de
 este repositorio—, así que ningún ajuste del repositorio la apaga y la única salida documentada es que el
-PR lo abra una identidad de confianza en vez del `GITHUB_TOKEN`. Esa decisión está abierta en el 146; no
-se toma sin decidirla.
+PR lo abra una identidad de confianza en vez del `GITHUB_TOKEN`. El 146 la descartó:
+exige guardar la credencial que esta compuerta existe para no necesitar.
 
 La cita de `release-pr.yml` sigue en pie aunque ésta haya envejecido: ahí la afirmación es sobre un
 **tag** empujado con el `GITHUB_TOKEN`, que es otro mecanismo.

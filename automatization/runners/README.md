@@ -13,6 +13,13 @@ Cada adaptador traduce el mismo toolkit al espacio de nombres de su herramienta.
 | `roleSkills` | dónde se instala el catálogo de cargos, cuando la herramienta tiene skills |
 | `addDir` | el flag con el que una sesión abierta en otra carpeta suma la de instalación y carga lo instalado |
 | `strayCopy` | dónde quedaría una copia del plugin fuera del proyecto, que `doctor` señala, y cómo se quita |
+| `sandbox` | en qué archivo se escribe el bloque que le abre el `.git` al sandbox, para poder commitear (Codex) |
+| `hookTrust` | dónde guarda la herramienta la confianza en los hooks y cómo se da, para que `doctor` lo diga (Codex) |
+| `subfolderConfig` | el archivo local donde van también los guards, cuando una sesión abierta en la raíz git no lee el de la instalación (Claude) |
+| `startup` | qué variable delata una sesión ya abierta y qué carpeta lee sólo al arrancar: `install` avisa que hace falta otra (Claude) |
+| `roleSkillsCopy` | que el catálogo se copia entero en vez de dejar punteros (Gemini) |
+| `retiredRoleSkills` | carpetas donde versiones anteriores dejaban los cargos, que `install` limpia (Gemini) |
+| `toolsMeasuredWith` | con qué versión se midieron los nombres de sus herramientas; con otra, `doctor` avisa (Antigravity) |
 | `commands` | los nombres de los recorridos y con qué prefijo se los invoca acá |
 
 Lo que un adaptador **no** declara es qué acciones requieren confirmación humana: eso no varía por

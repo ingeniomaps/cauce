@@ -11,6 +11,7 @@ reglas de negocio.
 | `hooks/` | Gates mecánicos antes/después de herramientas y al cerrar una sesión. |
 | `runners/` | Adaptadores de Claude, Codex, Gemini y Antigravity. |
 | `shared/` | Texto que varios adaptadores enmarcan, incluido con `{{INCLUDE:<ruta>}}`. |
+| `github/` | El workflow de Actions del aprendizaje mensual de los cargos propios, que `install` escribe en la instancia con `runner.learningWorkflow`. |
 
 El dueño del proceso sigue siendo `template/planning/PROTOCOL.md`. Un workflow implementa ese contrato; no
 lo redefine. El motor determinista vive en `engine/`.
