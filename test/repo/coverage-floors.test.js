@@ -262,9 +262,6 @@ test('coverage.sh mide por el contenido del lcov, y sólo al registrar ignora el
   assert.match(script, /-s\s+"\$lcov"|\[ -s /, 'y se exige que el lcov traiga contenido')
   assert.match(script, /-z "\$recording" \] && \[ "\$status" -ne 0/,
     'y fuera de --update una suite en rojo corta la corrida')
-  // El `trap` se lleva los lcov al abortar, así que hoy ni siquiera queda el material para reintentar a
-  // mano desde donde murió. Lo que se conserva es lo que ya se midió.
-  assert.doesNotMatch(script, /trap limpiar EXIT/, 'la limpieza deja de correr en el camino de error')
 })
 
 // Lo que se controla es el exit de la suite, que es la única variable que este arreglo mira. Un `node`
@@ -279,6 +276,8 @@ const withSuite = (repo, output, reader = 'test/repo/repo.test.js') => {
   fs.mkdirSync(bin, { recursive: true })
   fakeCommand(bin, 'node', [
     '#!/usr/bin/env bash',
+    // El barrido no corre acá: borraría de verdad en el temporal de la máquina. Lo prueba `test/tools/sweep.test.js`.
+    '[ "$1" = test/tools/sweep.js ] && exit 0',
     'for a in "$@"; do [ "$a" = "--test" ] && suite=1; done',
     `if [ -z "\${suite:-}" ]; then exec ${JSON.stringify(process.execPath)} "$@"; fi`,
     // Con qué se lanzó la suite, para quien quiera mirarlo: los argumentos y lo que viajó por el entorno.

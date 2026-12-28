@@ -27,6 +27,18 @@ measured+=(--test-coverage-exclude='**/.ops/**')
 # protege de nada.
 floors=(--test-coverage-lines=88 --test-coverage-functions=92 --test-coverage-branches=62)
 
+node test/tools/sweep.js
+# Todo lo temporal de la corrida cuelga de una carpeta con su pid (caso 770). Con SIGKILL Node deja su cobertura cruda
+# —gigas, y donde `/tmp` es un tmpfs es memoria— en un `node-coverage-*` que no dice de quién es; acá adentro se va con
+# la carpeta, ahora o en el barrido de la corrida siguiente.
+suite=$(mktemp -d "${TMPDIR:-/tmp}/cauce-suite-$$-XXXXXX")
+export TMPDIR="$suite"
+# Con `|| true`: lo que una prueba dejó sin permisos no puede cambiar el código con que sale la suite.
+trap 'rm -rf "${suite:?}" || true' 0
+# Sin esto, una señal sólo a este `bash` corre la limpieza con la suite viva, y le saca el temporal de abajo. Con un
+# `trap` propio, `bash` espera a que el comando en curso termine.
+trap 'exit 143' TERM HUP
+
 [ "$mode" = shard ] || bash test/tools/hooks-smoke.sh
 # Al registrar un piso se mide tres veces y se toma el mínimo: una sola corrida deja subir el piso por
 # suerte —hay archivos que se mueven varios puntos según cómo caigan los tests en paralelo— y el gate
@@ -37,16 +49,12 @@ recording=''
 
 lcovs=()
 # Qué pruebas abren lo que el CI deja pasar con un alcance menor que la suite: se anota acá y se juzga al final.
-reads=$(mktemp)
+reads=$(mktemp "$suite/XXXXXX")
 export CAUCE_READ_TRACE="$reads"
 # El rastreo va prendido salvo donde el CI lo apaga: con la versión más nueva de Node suma unos cuatro minutos a la
 # suite, y para saber qué carpeta lee cada zona alcanza con rastrear en una versión.
 preload="--require \"$PWD/test/support/read-trace.js\""
 [ "${CAUCE_SKIP_READ_TRACE:-}" = 1 ] && preload=''
-cleanup() { rm -f "${lcovs[@]}" "$reads"; }
-# Sólo en la salida sana. Al abortar, esto se llevaba los lcov ya medidos, que son el único material con
-# el que se podría reintentar desde donde murió: quien quedaba a mitad tenía que regenerarlos enteros.
-trap cleanup 0
 
 # Las pruebas esperan a `git` y al CLI más de lo que calculan, así que entran más archivos a la vez que núcleos
 # hay: en cuatro núcleos, ocho a la vez bajaron esta corrida de 546 a 426 s. Desde diez núcleos manda el default de
@@ -58,7 +66,7 @@ if [ "$mode" = shard ]; then
   part=$(cd "$part" && pwd)
   # Vacío y presente aunque ninguna prueba lea una zona: en la mezcla, que falte quiere decir que el shard no llegó.
   : > "$part/reads"
-  raw=$(mktemp -d)
+  raw=$(mktemp -d "$suite/XXXXXX")
   # Sin umbrales: una parte de la suite no alcanza la cobertura de la entera. Con `NODE_V8_COVERAGE` puesto, Node
   # deja ahí la cobertura cruda de cada proceso además de su resumen.
   status=0
@@ -80,7 +88,7 @@ if [ "$mode" = shard ]; then
 fi
 
 for _ in $(seq "$runs"); do
-  lcov=$(mktemp)
+  lcov=$(mktemp "$suite/XXXXXX")
   lcovs+=("$lcov")
   # **Al registrar** (`--update`) el veredicto de estas corridas no decide: existen para producir el
   # lcov. Con `set -e` gobernándolas como si fueran una puerta, registrar un piso era imposible mientras
