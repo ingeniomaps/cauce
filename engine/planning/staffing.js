@@ -114,10 +114,28 @@ function errors(instance) {
   return found
 }
 
+// Una reserva declarada que pasa el tope de su cuenta no se lanza nunca (caso 777). La mediana no se mira acá:
+// sale del registro, que no viaja.
+function oversized(declared) {
+  return Object.entries(declared.functions).flatMap(([name, one]) => {
+    const host = isObject(one) && typeof one.machine === 'string' ? declared.machines[one.machine] : null
+    const account = isObject(host) ? declared.accounts[host.account] : null
+    const reserve = isObject(one) && isObject(one.limit) ? one.limit.reserveTokens : 0
+    const budget = isObject(account) ? Math.floor(account.dailyTokens * account.share) : 0
+    return budget > 0 && reserve > budget ? [`organization/functions/${name}.json: reserva ${reserve} tokens y su `
+      + `cuenta ${host.account} le deja ${budget} por día (dailyTokens × share): no se va a lanzar nunca`] : []
+  })
+}
+
+function warnings(instance) {
+  const declared = read(instance)
+  if (!Object.keys(declared.functions).length) return []
+  return [...oversized(declared), ...leaderless(instance)]
+}
+
 // Un equipo sin quien lo lidere, sólo si hay funciones: el reclamo viejo de una máquina que no vuelve lo suelta quien
 // lidera, y sin funciones nadie trabaja solo. Aviso y no error: un `people.json` que hoy pasa sigue pasando (caso 744).
-function warnings(instance) {
-  if (!Object.keys(read(instance).functions).length) return []
+function leaderless(instance) {
   const registry = (PE.read(instance) || {}).registry
   if (!isObject(registry) || !isObject(registry.people)) return []
   const leads = isObject(registry.leads) ? registry.leads : {}

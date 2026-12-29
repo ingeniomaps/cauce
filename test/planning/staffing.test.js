@@ -159,3 +159,25 @@ test('con funciones, un equipo sin quien lo lidere es un aviso de check, y sin f
   assert.equal(bare.status, 0)
   assert.doesNotMatch(bare.stdout + bare.stderr, /no tiene quien lo lidere/)
 })
+
+test('una reserva declarada que pasa el tope de su cuenta es un aviso de check, salvo con share en 0', () => {
+  const root = instance('cauce-staffing-reserve-')
+  const reserve = (value) => edit(root, 'organization/functions/revisor.json',
+    (one) => ({ ...one, limit: { ...one.limit, reserveTokens: value } }))
+  const [file] = fs.readdirSync(path.join(root, 'organization', 'accounts'))
+  const account = (one) => edit(root, `organization/accounts/${file}`, (now) => ({ ...now, ...one }))
+  const warnedMachine = JSON.parse(
+    fs.readFileSync(path.join(root, 'organization/functions/revisor.json'), 'utf8')).machine
+  account({ dailyTokens: 1000, share: 0.5 })
+  reserve(500)
+  assert.doesNotMatch(said(check(root)), /no se va a lanzar nunca/)
+  reserve(501)
+  const warned = check(root)
+  assert.equal(warned.status, 0, said(warned))
+  assert.match(said(warned), /revisor\.json: reserva 501 tokens y su cuenta \S+ le deja 500 por día/)
+  edit(root, 'organization/functions/revisor.json', (one) => ({ ...one, machine: { toString: 1 } }))
+  assert.match(said(check(root)), /machine tiene que ser el id de una sola máquina/)
+  edit(root, 'organization/functions/revisor.json', (one) => ({ ...one, machine: warnedMachine }))
+  account({ share: 0 })
+  assert.doesNotMatch(said(check(root)), /no se va a lanzar nunca/)
+})

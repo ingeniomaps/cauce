@@ -37,7 +37,7 @@ const FLAGS = {
   recurring: ['--json', '--promote'],
   lessons: ['--json'],
   debt: ['--json'],
-  runs: ['--json', '--function', '--task', '--exit', '--phase', '--stop', '--usage'],
+  runs: ['--json', '--function', '--task', '--exit', '--phase', '--stop', '--usage', '--undelivered'],
   work: ['--json'],
   machine: ['--json'],
   inbox: ['--json'],

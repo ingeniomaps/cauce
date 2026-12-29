@@ -36,6 +36,7 @@ const action = plan.shift()
 fs.writeFileSync(path.join(root, 'fake-plan.json'), JSON.stringify(plan))
 const role = process.argv[process.argv.length - 1]
 const before = fs.existsSync(wip) ? (fs.readFileSync(wip, 'utf8').match(/\\[x\\]/g) || []).length : 0
+fs.appendFileSync(path.join(root, 'fake-ceiling.log'), process.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS + '\\n')
 fs.appendFileSync(path.join(root, 'fake-calls.log'), role + ' ' + before + ' ' + runner + ' ' + process.cwd() + '\\n')
 const plan2 = (phase, steps) => '---\\ntask: cobrar\\nphase: ' + phase + '\\nservice: app\\nlane: lite\\n---\\n\\n'
   + '## Plan aprobado\\n'
@@ -43,6 +44,7 @@ const plan2 = (phase, steps) => '---\\ntask: cobrar\\nphase: ' + phase + '\\nser
 fs.mkdirSync(path.dirname(wip), { recursive: true })
 fs.mkdirSync(path.join(planning, 'claims'), { recursive: true })
 const claim = path.join(planning, 'claims', 'cobrar.md')
+if (action === 'crash') process.exit(3)
 if (action === 'die') {
   fs.writeFileSync(claim, CL.content({ task: 'cobrar', owner: 'ana@example.com', runner, started: '2026-12-16',
     service: 'app' }))
@@ -57,6 +59,14 @@ if (action === 'build') {
   const written = fs.existsSync(wip) ? fs.readFileSync(wip, 'utf8') : ''
   const steps = Math.max(2, (written.match(/^\\d+\\. \\[/gm) || []).length)
   fs.writeFileSync(wip, plan2('Review', Array(steps).fill(true)))
+}
+// El corte de Claude a mitad de la construcción: el WIP queda en Build y la salida es la de una corrida entera.
+if (action === 'cut') {
+  if (!fs.existsSync(claim)) {
+    fs.writeFileSync(claim, CL.content({ task: 'cobrar', owner: 'ana@example.com', runner, started: '2026-12-16',
+      service: 'app' }))
+  }
+  fs.writeFileSync(wip, plan2('Build', before ? [true, true, true, false] : [true, false]))
 }
 if (action === 'return') fs.writeFileSync(wip, plan2('Build', [true, true, false]))
 if (action === 'approve') {
@@ -303,7 +313,7 @@ test('un usage que finish rechazaría no deja la corrida abierta, y uno con sól
 
   const counted = instance('cauce-work-modelonly-')
   work(counted, ['model-only'])
-  assert.equal(log(counted).find((one) => one.event === 'finished').tokens, 5001)
+  assert.equal(log(counted).find((one) => one.event === 'interrupted').tokens, 5001)
 })
 
 test('lo que quien revisa devolvió en un encendido anterior despierta a una función con wakeOn returned', () => {
@@ -354,6 +364,59 @@ test('un retrabajo terminado sí consume la devolución: lo que queda ya no desp
   write(root, 'organization/functions/constructor.json', { level: 2, machine: MACHINE, limit: { reserveTokens: 100 },
     role: 'backend-engineer', takes: 'Ready', leaves: ['Review'], wakeOn: ['returned'] })
   assert.equal(JSON.parse(work(root, ['build']).stdout).stop, 'constructor no despierta con task (wakeOn)')
+})
+
+// Caso 776.
+test('una construcción que sale con 0 sin entregar queda interrupted, y la que entrega, finished', () => {
+  const root = instance('cauce-work-cut-')
+  const done = work(root, ['cut', 'build', 'approve'])
+  assert.equal(done.status, 0, done.stderr)
+  const closed = log(root).filter((one) => ['finished', 'interrupted'].includes(one.event))
+  assert.deepEqual(closed.map((one) => [one.function, one.event, one.exit, one.tokens, one.phase]), [
+    ['constructor', 'interrupted', 0, 50, 'Build'], ['constructor', 'finished', 0, 50, 'Review'],
+    ['revisor', 'finished', 0, 50, '']])
+})
+
+test('una construcción cortada antes de escribir el WIP también queda interrupted', () => {
+  const root = instance('cauce-work-cut-early-')
+  assert.equal(work(root, ['noop']).status, 1)
+  assert.deepEqual(log(root).map((one) => one.event), ['started', 'interrupted', 'blocked'])
+})
+
+test('un retrabajo que el runner cortó con exit 0 no consume la devolución', () => {
+  const root = instance('cauce-work-returned-ceiling-')
+  work(root, ['build', 'return', 'cut', 'noop'])
+  const events = log(root).filter((one) => one.event !== 'blocked')
+  // Sin el `blocked` de la vuelta trabada: es lo que queda si la máquina se apaga después del corte.
+  write(root, 'planning/.run-log', events.map((one) => `${JSON.stringify(one)}\n`).join(''))
+  write(root, 'organization/functions/constructor.json', { level: 2, machine: MACHINE, limit: { reserveTokens: 100 },
+    role: 'backend-engineer', takes: 'Ready', leaves: ['Review'], wakeOn: ['returned'] })
+  const out = JSON.parse(work(root, ['build', 'approve']).stdout)
+  assert.deepEqual(out.rounds.map((one) => one.role), ['build', 'review'])
+})
+
+test('un retrabajo que falló sin arrancar no consume la devolución, aunque haya parado trabado', () => {
+  const root = instance('cauce-work-returned-failed-')
+  const first = JSON.parse(work(root, ['build', 'return', 'crash']).stdout)
+  assert.match(first.stop, /no avanzó/)
+  assert.deepEqual(log(root).slice(-2).map((one) => [one.event, one.exit]),
+    [['interrupted', 3], ['blocked', undefined]])
+  write(root, 'organization/functions/constructor.json', { level: 2, machine: MACHINE, limit: { reserveTokens: 100 },
+    role: 'backend-engineer', takes: 'Ready', leaves: ['Review'], wakeOn: ['returned'] })
+  const out = JSON.parse(work(root, ['build', 'approve']).stdout)
+  assert.deepEqual(out.rounds.map((one) => one.role), ['build', 'review'])
+})
+
+test('el lanzador recibe dos horas de espera de fondo, salvo que la persona haya puesto otra', () => {
+  const ceilings = (extra) => {
+    const root = instance('cauce-work-ceiling-')
+    write(root, 'fake-plan.json', ['build', 'approve'])
+    const env = { CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: undefined, ...extra }
+    assert.equal(run(['work', root, '--json'], undefined, env).status, 0)
+    return fs.readFileSync(path.join(root, 'fake-ceiling.log'), 'utf8').trim().split('\n')
+  }
+  assert.deepEqual(ceilings({}), ['7200000', '7200000'])
+  assert.deepEqual(ceilings({ CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0' }), ['0', '0'])
 })
 
 test('una cola que nunca se vacía para a las 20 vueltas', () => {
