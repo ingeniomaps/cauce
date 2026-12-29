@@ -10,6 +10,7 @@
 // para pegar, en `ops-config.js`).
 
 const M = require('../core/migrations')
+const { roundsOf } = require('../config/work')
 const { list } = require('../core/values')
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -62,9 +63,16 @@ const target = (before, after) => {
   return was.repo !== now.repo || was.branch !== now.branch ? to : []
 }
 // El comando con que `ops work` lanza un runner sin nadie mirando: cambiarlo cambia lo que corre (caso 744).
+// Y cuántas vueltas da: subirlas deja gastar más antes de parar (caso 778).
 const launcher = (before, after) => {
-  const now = object(after).launch
-  return Array.isArray(now) && !same(object(before).launch, now) ? [now.join(' ')] : []
+  const [was, now] = [object(before), object(after)]
+  if (!Array.isArray(now.launch)) return []
+  // Sin `launch` no corría nada: unas vueltas que ya estaban escritas empiezan a valer recién ahora.
+  const current = roundsOf(Array.isArray(was.launch) ? was : {})
+  return [
+    ...(same(was.launch, now.launch) ? [] : [now.launch.join(' ')]),
+    ...(roundsOf(now) > current ? [`rounds ${roundsOf(now)}`] : [])
+  ]
 }
 const toolkit = (before, after) => (after === 'toolkit' && before !== 'toolkit' ? ['toolkit'] : [])
 
@@ -88,7 +96,7 @@ const KEYS = {
   migrations: uncovered, // migrations
   mode: toolkit, // en `toolkit` no corre engine-writes
   tasks: target, // el destino del push del árbol de tareas
-  work: launcher, // ops work: el comando que lanza un runner
+  work: launcher, // ops work: el comando que lanza un runner, y cuántas vueltas da
   // Los cuida este mismo guard: el permiso de push (caso 114) y las raíces (caso 373).
   'runner.allowPush': null,
   'runner.pushToLiveBranches': null,

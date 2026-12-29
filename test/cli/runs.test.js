@@ -264,3 +264,53 @@ test('finish con --undelivered cierra la corrida como interrupted, con sus token
   const closed = log(root).at(-1)
   assert.deepEqual([closed.event, closed.exit, closed.tokens, closed.estimated], ['interrupted', 0, 200, undefined])
 })
+
+// Una cuenta sin `dailyTokens` ni `share` (caso 778), y una función con el límite que se le pase.
+function uncapped(name, limit) {
+  const root = instance(name)
+  write(root, 'organization/accounts/ana-plan.json', { runner: 'claude', kind: 'plan', owner: 'ana' })
+  write(root, 'organization/functions/revisor.json', { role: 'software-architect', level: 2, takes: 'Review',
+    leaves: ['QA'], machine: MACHINE, limit })
+  return root
+}
+const finish = (root, id, ...extra) => run(['runs', 'finish', root, id, ...extra])
+
+test('una cuenta sin tope lanza sin reserva, anota lo gastado y lo dice', () => {
+  const root = uncapped('cauce-runs-uncapped-', undefined)
+  const first = start(root, '--json')
+  assert.equal(first.status, 0, first.stderr)
+  const { run: id, ...rest } = JSON.parse(first.stdout)
+  assert.deepEqual(rest, { reserve: null, used: 0, budget: null })
+  assert.equal(finish(root, id, '--exit', '0', '--usage', usage(root, 9000)).status, 0)
+  assert.equal(start(root).status, 0, 'lo gastado no frena la siguiente')
+  const listed = run(['runs', root]).stdout
+  assert.match(listed, /ana-plan {2}18000 tokens, sin tope\n/, 'lo gastado y la reserva de la que sigue abierta')
+  assert.doesNotMatch(listed, /null|NaN|no cabe/)
+  assert.equal(JSON.parse(run(['runs', root, '--json']).stdout).accounts['ana-plan'].budget, null)
+})
+
+test('sin tope, runsPerDay sigue frenando', () => {
+  const root = uncapped('cauce-runs-uncapped-perday-', { runsPerDay: 1 })
+  assert.equal(start(root).status, 0)
+  const second = start(root)
+  assert.equal(second.status, 1)
+  assert.match(second.stderr, /limit-reached: revisor ya corrió 1 de 1 veces hoy/)
+})
+
+test('una corrida que muere sin reserva no baja la mediana: al poner un tope, la función sigue reservando', () => {
+  const root = uncapped('cauce-runs-uncapped-dead-', undefined)
+  assert.equal(finish(root, start(root).stdout.trim(), '--exit', '0', '--usage', usage(root, 400)).status, 0)
+  // Sin reserva, como la primera de una función: se quita la que ya dio la mediana.
+  const dead = log(root).filter((one) => one.event === 'finished')[0]
+  for (const id of ['a', 'b', 'c']) {
+    fs.appendFileSync(path.join(root, 'planning', '.run-log'), `${JSON.stringify({ ...dead, event: 'started', run: id,
+      reserve: null, tokens: undefined })}\n`)
+    assert.equal(finish(root, id, '--exit', '137').status, 0)
+  }
+  const last = log(root).at(-1)
+  assert.deepEqual([last.event, last.tokens, last.estimated], ['interrupted', null, true])
+  write(root, 'organization/accounts/ana-plan.json', { runner: 'claude', dailyTokens: 1000, share: 0.5 })
+  const capped = start(root)
+  assert.equal(capped.status, 1)
+  assert.match(capped.stderr, /gastó 400 de 500 tokens hoy, y revisor reserva 400/)
+})

@@ -70,6 +70,14 @@ test('cada llave afloja en una sola dirección, nombra qué, y lo que angosta no
   assert.deepEqual(loosened({ comments: { language: 'es' } }, { comments: {} }), ['comments -language'])
   assert.deepEqual(loosened({ runner: { maxTaskHours: 4 } }, { runner: { maxTaskHours: '100' } }),
     ['runner.maxTaskHours 100'], 'como número, como lo lee autobuild')
+  // Las vueltas de `ops work` (caso 778): subirlas afloja, también al quitar un número menor que el de siempre.
+  const rounds = (value) => ({ work: { launch: ['claude'], rounds: value } })
+  assert.deepEqual(loosened(rounds(undefined), rounds(40)), ['work rounds 40'])
+  assert.deepEqual(loosened(rounds(5), rounds(undefined)), ['work rounds 20'])
+  assert.deepEqual(loosened(rounds(40), rounds(undefined)), [])
+  assert.deepEqual(loosened(rounds(5), {}), [], 'sin work no se lanza nada')
+  assert.deepEqual(loosened({ work: { rounds: 40 } }, rounds(40)), ['work claude', 'work rounds 40'],
+    'en dos escrituras')
   // Caso 586.
   for (const tasks of [{}, { closing: '18:00' }]) {
     assert.deepEqual(loosened({}, { tasks }), ['tasks on'], JSON.stringify(tasks))

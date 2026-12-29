@@ -22,6 +22,25 @@ const KEY = /^[a-z0-9][a-z0-9-]*$/
 
 const positive = (value) => Number.isFinite(value) && value > 0
 
+// Una cuenta sin `dailyTokens` ni `share` no tiene tope (caso 778). Uno solo no: un nombre mal escrito la dejaría
+// correr sin tope sin que nadie lo haya decidido.
+function limitErrors(account) {
+  const { dailyTokens, share } = account
+  if (dailyTokens === undefined && share === undefined) return []
+  const found = []
+  if (dailyTokens === undefined) found.push('share es una parte de dailyTokens, y falta: van los dos o ninguno')
+  else if (!positive(dailyTokens)) found.push('dailyTokens tiene que ser un número mayor que 0')
+  if (!(Number.isFinite(share) && share >= 0 && share <= 1)) {
+    found.push('share tiene que estar entre 0 y 1: es la parte del tope que pueden usar las funciones; sin tope, no '
+      + 'van ni share ni dailyTokens')
+  }
+  return found
+}
+
+// Los tokens por día que pueden usar las funciones de una cuenta; `null`, sin tope.
+const budgetOf = (account) => (account.dailyTokens === undefined ? null
+  : Math.floor(account.dailyTokens * account.share))
+
 // `{ functions, machines, accounts }`, cada uno `{ <nombre>: valor }`, y los errores de lo que no se pudo leer.
 function read(instance) {
   // Sin prototipo: un archivo `__proto__.json` o `--function constructor` no pueden leer lo que no se declaró.
@@ -59,10 +78,7 @@ function errors(instance) {
     const where = `organization/accounts/${name}.json`
     if (!KEY.test(name)) found.push(`${where}: el nombre va en minúsculas, dígitos y guiones`)
     if (!isObject(account)) { found.push(`${where}: tiene que ser un objeto`); continue }
-    if (!positive(account.dailyTokens)) found.push(`${where}: dailyTokens tiene que ser un número mayor que 0`)
-    if (!(Number.isFinite(account.share) && account.share >= 0 && account.share <= 1)) {
-      found.push(`${where}: share tiene que estar entre 0 y 1: es la parte del tope que pueden usar las funciones`)
-    }
+    found.push(...limitErrors(account).map((one) => `${where}: ${one}`))
     ownerOf(where, account.owner)
   }
   for (const [name, machine] of Object.entries(declared.machines)) {
@@ -121,7 +137,7 @@ function oversized(declared) {
     const host = isObject(one) && typeof one.machine === 'string' ? declared.machines[one.machine] : null
     const account = isObject(host) ? declared.accounts[host.account] : null
     const reserve = isObject(one) && isObject(one.limit) ? one.limit.reserveTokens : 0
-    const budget = isObject(account) ? Math.floor(account.dailyTokens * account.share) : 0
+    const budget = isObject(account) ? budgetOf(account) : 0
     return budget > 0 && reserve > budget ? [`organization/functions/${name}.json: reserva ${reserve} tokens y su `
       + `cuenta ${host.account} le deja ${budget} por día (dailyTokens × share): no se va a lanzar nunca`] : []
   })
@@ -147,4 +163,4 @@ function leaderless(instance) {
     + 'lo lidere en leads, y es quien suelta el reclamo de una máquina que no vuelve')
 }
 
-module.exports = { read, errors, warnings, WAKES }
+module.exports = { budgetOf, read, errors, warnings, WAKES }

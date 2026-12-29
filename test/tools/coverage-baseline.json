@@ -429,6 +429,11 @@
     "branches": 72,
     "functions": 88
   },
+  "engine/config/work.js": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
   "engine/core/changelog.js": {
     "lines": 100,
     "branches": 88,

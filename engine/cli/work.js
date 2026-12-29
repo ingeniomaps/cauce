@@ -14,6 +14,7 @@ const ST = require('../planning/staffing')
 const RC = require('../planning/recurring')
 const P = require('../planning/parser')
 const { machine } = require('../config/machine')
+const { roundsOf, validRounds } = require('../config/work')
 const { isObject, readJson } = require('../core/values')
 const { WORK_LOCK } = require('../core/trails')
 const { alive } = require('../hooks/machine-lock')
@@ -24,9 +25,6 @@ const { record, events, tokensOf, CLOSED } = require('./runs')
 const OPS = path.join(__dirname, 'ops.js')
 // Las fases que tiene un recorrido que las tome por separado (plan §7, fase 2). Las demás piden partir `autobuild`.
 const ROLES = { Ready: 'build', Review: 'review' }
-// Un tope de vueltas por encendido: cada una lanza un runner, y una cola que no se vacía por un defecto no debería
-// gastar el día entero antes de que alguien lo mire.
-const ROUNDS = 20
 // Claude Code corta a los diez minutos lo que `-p` dejó en segundo plano, que es todo `autobuild`, y sale con 0 (caso
 // 776). Un número y no 0, para que un recorrido colgado termine y suelte el candado. Otro runner la ignora.
 const CEILING = { CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: String(2 * 60 * 60 * 1000) }
@@ -71,7 +69,9 @@ function launcher(root) {
   if (launch[0] === PROMPT || launch.filter((one) => one === PROMPT).length > 1) {
     fail('ops work: work.launch lleva {prompt} a lo sumo una vez y nunca como programa.', USAGE)
   }
-  return launch
+  const rounds = roundsOf(config.work)
+  if (!validRounds(rounds)) fail('ops work: work.rounds tiene que ser un entero mayor que 0.', USAGE)
+  return { launch, rounds }
 }
 
 // Una sola por máquina: dos lanzarían sobre el mismo id de runner y se pisarían el WIP. El estado lo dice el contenido
@@ -92,7 +92,7 @@ function lock(root) {
 }
 
 // Las corridas que un encendido anterior dejó abiertas —la máquina se apagó con el runner adentro— se cierran con su
-// reserva, como un runner que murió.
+// reserva, si tenían, como un runner que murió.
 // shortcut: no distingue la corrida viva de otro lanzador de la misma función, lo reabre el piloto (745) si usa ambos.
 function orphans(root, names, here) {
   const log = events(root)
@@ -116,7 +116,7 @@ function work(dir, cli) {
   if (!here.id) fail(`esta máquina todavía no tiene id: lo crea ops machine ${root}.`, USAGE)
   const mine = Object.entries(staffing.functions).filter(([, one]) => one.machine === here.id)
   if (!mine.length) fail(`ninguna función de organization/functions/ corre en ${here.id}.`, USAGE)
-  const launch = launcher(root)
+  const { launch, rounds } = launcher(root)
   const out = { machine: here.id, skipped: [], closed: [], due: [], rounds: [], stop: '', reason: '', trouble: false }
   const base = { machine: here.id, account: staffing.machines[here.id].account }
   const by = {}
@@ -130,19 +130,19 @@ function work(dir, cli) {
   try {
     out.closed = orphans(root, mine.map(([name]) => name), here.id)
     out.due = RC.warnings(RC.status({ ...RC.read(planning), done: P.readDone(planning), today: TODAY() }))
-    loop({ root, planning, runner: `work-${here.id}`, launch, by, out, base })
+    loop({ root, planning, runner: `work-${here.id}`, launch, rounds, by, out, base })
   } finally { unlock() }
   report(out, cli)
 }
 
-function loop({ root, planning, runner, launch, by, out, base }) {
+function loop({ root, planning, runner, launch, rounds, by, out, base }) {
   // `stop` es la parada con nombre del vocabulario de PROTOCOL.md; `end`, el final sin parada: la cola se vació.
   // `trouble`, el final que alguien tiene que mirar: `ops work` sale distinto de 0.
   const stop = (reason, detail) => { out.reason = reason; out.stop = detail; out.trouble = true }
   const end = (detail) => { out.stop = detail }
   const trouble = (detail) => { out.stop = detail; out.trouble = true }
   let returned = false
-  for (let round = 0; round < ROUNDS; round += 1) {
+  for (let round = 0; round < rounds; round += 1) {
     const ctx = context(planning, runner)
     if (!ctx) return trouble('ops context no devolvió JSON')
     if (ctx.blocked) return end(`planning frenado: ${ctx.blocked}`)
@@ -181,7 +181,7 @@ function loop({ root, planning, runner, launch, by, out, base }) {
     if (ran.error) return trouble(`el lanzador no arrancó: ${ran.error}`)
     if (!ran.usage && ran.exit === 0) {
       return trouble('el lanzador salió con 0 sin dejar en su salida el JSON con usage: la corrida se cerró con su '
-        + 'reserva')
+        + 'reserva, si tenía')
     }
     const event = { ...base, function: fn.name, task, run }
     returned = review && Boolean(after && after.wip) && /^build$/i.test(phase)
@@ -191,7 +191,8 @@ function loop({ root, planning, runner, launch, by, out, base }) {
       return trouble(`${task || 'la tarea'} no avanzó en la última vuelta: queda para una persona`)
     }
   }
-  return trouble(`${ROUNDS} vueltas en un encendido: se para para que alguien mire la cola`)
+  const turns = rounds === 1 ? 'vuelta' : 'vueltas'
+  return trouble(`${rounds} ${turns} en un encendido: se para para que alguien mire la cola`)
 }
 
 // El pedido va donde la lista dice `{prompt}`, o al final si no lo dice (caso 760): una bandera que acepta varios
@@ -220,7 +221,7 @@ function report(out, cli) {
   if (out.trouble) process.exitCode = 1
   if (cli.has('--json')) return console.log(JSON.stringify(out))
   console.log(`ops work en ${out.machine}`)
-  for (const one of out.closed) console.log(`  · cerrada con su reserva, de un encendido anterior: ${one}`)
+  for (const one of out.closed) console.log(`  · cerrada con su reserva, si tenía, de un encendido anterior: ${one}`)
   for (const one of out.skipped) console.log(`  · ${one}`)
   for (const one of out.due) console.log(`  · para promover: ${one}`)
   for (const one of out.rounds) {
