@@ -184,6 +184,7 @@ function usage() {
   ops runs <ops-root> [--json]
   ops runs start <ops-root> --function <nombre> [--task <tarea>] [--json]
   ops runs finish <ops-root> <corrida> --exit <n> [--usage <json>] [--phase <fase>] [--stop <parada>]
+    [--undelivered]
   ops work <ops-root> [--json]
   ops machine <ops-root> [--json]
   ops inbox <planning-dir> [--json]

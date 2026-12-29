@@ -27,6 +27,9 @@ const ROLES = { Ready: 'build', Review: 'review' }
 // Un tope de vueltas por encendido: cada una lanza un runner, y una cola que no se vacía por un defecto no debería
 // gastar el día entero antes de que alguien lo mire.
 const ROUNDS = 20
+// Claude Code corta a los diez minutos lo que `-p` dejó en segundo plano, que es todo `autobuild`, y sale con 0 (caso
+// 776). Un número y no 0, para que un recorrido colgado termine y suelte el candado. Otro runner la ignora.
+const CEILING = { CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: String(2 * 60 * 60 * 1000) }
 // Dónde va el pedido en `work.launch`; sin él, al final.
 const PROMPT = '{prompt}'
 
@@ -46,10 +49,14 @@ const mark = (ctx) => {
 }
 
 // Lo devuelto en un encendido anterior también despierta por `returned`: el último evento de la tarea lo dice. Sólo un
-// retrabajo terminado lo consume; uno cortado —la máquina se apagó a mitad— deja la devolución pendiente.
+// retrabajo terminado lo consume, o uno que salió bien y no movió nada: relanzarlo en cada encendido gastaría lo mismo
+// para nada. Uno cortado —la máquina se apagó, el runner falló o lo paró— deja la devolución pendiente.
 function returnedBefore(root, task, maker) {
-  const mine = events(root).filter((one) => one.task === task
-    && (one.event === 'returned' || (one.event === 'finished' && one.function === maker)))
+  const log = events(root)
+  const stuck = (one) => one.event === 'blocked'
+    && log.some((run) => run.run === one.run && run.event === 'interrupted' && run.exit === 0)
+  const mine = log.filter((one) => one.task === task
+    && (one.event === 'returned' || (one.function === maker && (one.event === 'finished' || stuck(one)))))
   return mine.length > 0 && mine.at(-1).event === 'returned'
 }
 
@@ -165,6 +172,8 @@ function loop({ root, planning, runner, launch, by, out, base }) {
     const finish = ['runs', 'finish', root, run, '--exit', String(ran.usage ? ran.exit : ran.exit || 1)]
     if (ran.usage) finish.push('--usage', ran.usage)
     if (phase) finish.push('--phase', phase)
+    // Un exit 0 no dice que entregó (caso 776), y sin WIP tampoco: pudo cortarse antes de escribirlo.
+    if (role === 'build' && !/^review$/i.test(phase)) finish.push('--undelivered')
     const closed = ops(finish)
     fs.rmSync(ran.dir, { recursive: true, force: true })
     out.rounds.push({ function: fn.name, role, task, run, exit: ran.exit, phase })
@@ -198,7 +207,7 @@ function launchOne(root, launch, role, env) {
   const args = launch.includes(PROMPT) ? launch.slice(1).map((one) => (one === PROMPT ? prompt : one))
     : [...launch.slice(1), prompt]
   const done = spawnSync(launch[0], args,
-    { cwd: installRoot(root), env: { ...process.env, ...env }, stdio: ['ignore', fd, 'inherit'] })
+    { cwd: installRoot(root), env: { ...CEILING, ...process.env, ...env }, stdio: ['ignore', fd, 'inherit'] })
   fs.closeSync(fd)
   // Sin arrancar —el programa no existe— no hay exit ni señal: 127, como el shell.
   if (done.error) return { exit: 127, usage: '', dir, error: done.error.message }

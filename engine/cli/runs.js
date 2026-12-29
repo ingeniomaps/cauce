@@ -154,7 +154,8 @@ function finish(root, id, cli) {
   }
   const { run, reserve, ...rest } = begun
   // El día es el de cuando terminó: lo gastado pesa sobre el día en que se gastó.
-  append(root, { ...rest, at: NOW(), day: TODAY(), event: exit === 0 ? 'finished' : 'interrupted', run, tokens, exit,
+  const event = exit === 0 && !cli.has('--undelivered') ? 'finished' : 'interrupted'
+  append(root, { ...rest, at: NOW(), day: TODAY(), event, run, tokens, exit,
     phase: cli.value('--phase') || '', stop, ...(estimated ? { estimated: true } : {}) })
 }
 

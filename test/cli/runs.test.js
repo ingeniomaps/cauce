@@ -256,3 +256,11 @@ test('una reserva igual al tope entero cabe en un día sin gasto, y un tope en 0
   write(root, 'organization/accounts/ana-plan.json', { runner: 'claude', kind: 'plan', dailyTokens: 1000, share: 0 })
   assert.doesNotMatch(run(['runs', root]).stdout + start(root).stderr, /ningún día/)
 })
+
+test('finish con --undelivered cierra la corrida como interrupted, con sus tokens reales', () => {
+  const root = instance('cauce-runs-undelivered-')
+  const id = start(root).stdout.trim()
+  assert.equal(run(['runs', 'finish', root, id, '--exit', '0', '--undelivered', '--usage', usage(root, 200)]).status, 0)
+  const closed = log(root).at(-1)
+  assert.deepEqual([closed.event, closed.exit, closed.tokens, closed.estimated], ['interrupted', 0, 200, undefined])
+})
