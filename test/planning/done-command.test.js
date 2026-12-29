@@ -13,6 +13,7 @@ const CL = require('../../engine/planning/claims')
 const { spawnSync } = require('node:child_process')
 const ST = require('../../engine/planning/state')
 const { dequeue } = require('../../engine/cli/done')
+const { fakeRace } = require('../support/fakes')
 
 const TEMPLATE_PLANNING = path.resolve(__dirname, '..', '..', 'template', 'planning')
 const TASK = '- [ ] **sumar** [lite] — Exportar sum. _Aceptación: sum(2, 3) da 5._ (epic: 001) (service: api)\n'
@@ -299,26 +300,28 @@ process.stdout.write(String(writeEntry(home, task, { cli, home, lane: 'lite', ex
   assert.equal(fs.readFileSync(target, 'utf8'), theirs)
 })
 
-// Dos cierres de verdad a la vez sobre la misma tarea, diez veces: la carrera no se da siempre, y en la que se da,
-// el que pierde no toca la cola, el WIP ni el reclamo.
+// Dos cierres de verdad a la vez sobre la misma tarea. En la primera vuelta llegan juntos a escribir la entrada, y
+// uno pierde siempre; en las otras corren libres, y chocan donde les toque: ahí o en la cola (caso 775).
 test('dos ops done a la vez: uno escribe y el otro no toca nada ni lee la entrada como ajena', async () => {
-  let lost = 0
+  const race = fakeRace(tempRoot('cauce-done-carrera-'))
   for (let round = 0; round < 10; round += 1) {
     const { dir, fields } = instance(`cauce-done-a-la-vez-${round}-`)
-    const both = await Promise.all([1, 2].map(() => runAsync(['done', dir, 'sumar', '--fields', fields])))
+    const extra = round ? {} : { NODE_OPTIONS: `${process.env.NODE_OPTIONS || ''} ${race.options}` }
+    const both = await Promise.all([1, 2].map(() => runAsync(['done', dir, 'sumar', '--fields', fields],
+      undefined, extra)))
     for (const one of both) {
       assert.equal(one.status, 0, one.stderr)
       assert.doesNotMatch(one.stderr, /existe y no cierra/)
     }
     assert.equal(both.filter((one) => /✓ done\/sumar\.md/.test(one.stdout)).length, 1, 'escribió uno solo')
     const loser = both.find((one) => /la escribió otro cierre que corrió a la vez/.test(one.stdout))
+    assert.equal(race.arrived(), 2, 'no llegaron juntos a linkSync: la prueba no midió la carrera')
+    assert.ok(loser || round, 'llegaron juntos y ninguno perdió')
     if (loser) {
-      lost += 1
       assert.doesNotMatch(loser.stdout, /✓/, 'el que pierde no toca lo demás')
       assert.match(loser.stdout, /Si no fue desde esta sesión, volvé a correr ops done/)
     }
   }
-  assert.ok(lost > 0, 'en diez vueltas la carrera no se dio nunca: la prueba no midió nada')
 })
 
 // Caso 758: el segundo cierre que entra porque ya ve la entrada compite con el ganador por la cola, y el ganador pudo
