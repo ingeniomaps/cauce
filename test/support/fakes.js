@@ -66,4 +66,28 @@ if (fixed || shift) {
   return `--require ${file}`
 }
 
-module.exports = { fakeClock, fakeCommand, fakeSecrets }
+// Dos procesos de `ops` que llegan juntos a su `fs.linkSync` (caso 775): ahí se decide cuál de dos cierres escribe la
+// entrada, y sin esto la prueba dependía de que la máquina los hiciera coincidir. Cada uno se anota y espera al otro.
+// Devuelve el `NODE_OPTIONS` que lo carga y cuántos llegaron, para que una carrera que no se dio no pase por medida; un
+// directorio sirve para una sola. El que espera de más sale con 97, que no es ninguna salida de `ops`.
+function fakeRace(dir) {
+  const arrived = path.join(dir, 'arrived')
+  fs.mkdirSync(arrived, { recursive: true })
+  const file = path.join(dir, 'fake-race.js')
+  fs.writeFileSync(file, `'use strict'
+const fs = require('node:fs')
+const link = fs.linkSync
+fs.linkSync = (...args) => {
+  fs.writeFileSync(${JSON.stringify(arrived)} + '/' + process.pid, '')
+  const until = Date.now() + 30000
+  while (fs.readdirSync(${JSON.stringify(arrived)}).length < 2) {
+    if (Date.now() > until) { console.error('el otro proceso no llegó a linkSync'); process.exit(97) }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5)
+  }
+  return link(...args)
+}
+`)
+  return { options: `--require ${JSON.stringify(file)}`, arrived: () => fs.readdirSync(arrived).length }
+}
+
+module.exports = { fakeClock, fakeCommand, fakeRace, fakeSecrets }

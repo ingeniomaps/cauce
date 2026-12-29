@@ -56,7 +56,7 @@ function wanted(config, install) {
   for (const [event, groups] of Object.entries(config.hooks || {})) {
     hooks[event] = groups.map((group) => ({ ...group, hooks: (group.hooks || []).map((hook) => ({ ...hook,
       command: `${opener(install)}CAUCE_SUBFOLDER_OF=${quoted(install)} `
-        + `${hook.command.replace(/^\$CLAUDE_PROJECT_DIR(?=\/)/, () => quoted(install))} ;; esac`,
+        + `${hook.command.replace(/^"\$CLAUDE_PROJECT_DIR(?=\/)/, () => `${quoted(install)}"`)} ;; esac`,
     })) }))
   }
   return hooks

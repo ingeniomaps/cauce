@@ -39,10 +39,10 @@ function hookDeadline(input, program = process.argv[1]) {
   return { seconds, declared, left: () => seconds * 1000 - margin - process.uptime() * 1000 }
 }
 
-// Espera el candado hasta `waitMs` o hasta donde dé el plazo; si lo que faltó fue plazo, el bloqueo lo dice.
-function holdInTime(waitMs, deadline) {
+// Espera el candado hasta `waitMs` o hasta donde dé el plazo; si lo que faltó fue plazo, el bloqueo lo dice con `why`.
+function holdInTime(waitMs, deadline, why = outOfTime(deadline)) {
   const left = Math.max(0, deadline.left())
-  return left < waitMs ? holdMachine(left, undefined, `\n${outOfTime(deadline)}`) : holdMachine(waitMs)
+  return left < waitMs ? holdMachine(left, undefined, `\n${why}`) : holdMachine(waitMs)
 }
 
 // Un gate con su tope o con lo que queda del plazo, lo que sea menos; `late` es que lo que faltó fue plazo.

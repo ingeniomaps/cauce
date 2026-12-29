@@ -14,6 +14,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { shellWord } = require('../../engine/hooks/quoting')
 
 const root = path.resolve(__dirname, '..', '..', 'automatization', 'runners')
 
@@ -110,8 +111,8 @@ test('ningún comando de hook queda relativo al workspace', () => {
     // valor que toma en una instalación concreta.
     const sourceFile = path.resolve(dir, runner.config.source)
     const config = A.render(sourceFile, '{{OPS_DIR}}', automation, '{{OPS_ROOT}}')
-    for (const hit of config.matchAll(/"command":\s*"([^"]+)"/g)) {
-      const command = hit[1]
+    for (const hit of config.matchAll(/"command":\s*("(?:[^"\\]|\\.)+")/g)) {
+      const command = shellWord(JSON.parse(hit[1]))
       const anchored = /^\$[A-Z_]+\//.test(command)          // variable de proyecto del runner
         || /\{\{OPS_ROOT\}\}/.test(command)                  // ruta absoluta escrita al instalar
         || /^\S+ [^/]*$/.test(command)                       // relativo a la carpeta del propio plugin
@@ -167,7 +168,7 @@ test('ninguna ruta de un adaptador da por sentado dónde se instala', () => {
   const REPO = path.resolve(__dirname, '..', '..')
   const A = require('../../engine/automation')
   const root = new RegExp(
-    String.raw`(?<!\{\{OPS_DIR\}\}|\.|\/)\b(planning\/|organization\/|integrations\/`
+    String.raw`(?<!\{\{OPS_DIR\}\}(?:\\")?|\/\\"|\.|\/)\b(planning\/|organization\/|integrations\/`
     + String.raw`|flows\/|automatization\/|tools\/ops\.js|ops\.config\.json)`,
     'g',
   )
@@ -214,7 +215,7 @@ test('lo que el guard de rutas se saltea en los recorridos sigue siendo inofensi
   const A = require('../../engine/automation')
   const automation = path.join(REPO, 'automatization')
   const root = new RegExp(
-    String.raw`(?<!\{\{OPS_DIR\}\}|\.|\/)\b(planning\/|organization\/|integrations\/`
+    String.raw`(?<!\{\{OPS_DIR\}\}(?:\\")?|\/\\"|\.|\/)\b(planning\/|organization\/|integrations\/`
     + String.raw`|flows\/|automatization\/|tools\/ops\.js|ops\.config\.json)`,
     'g',
   )

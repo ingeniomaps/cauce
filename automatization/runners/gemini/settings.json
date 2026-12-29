@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$GEMINI_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-shell.sh 7200",
+            "command": "$GEMINI_PROJECT_DIR\"/{{OPS_DIR}}\"automatization/hooks/guard-shell.sh 7200",
             "timeout": 7200000
           }
         ]
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$GEMINI_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-files.sh"
+            "command": "$GEMINI_PROJECT_DIR\"/{{OPS_DIR}}\"automatization/hooks/guard-files.sh"
           }
         ]
       },
@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$GEMINI_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-secrets-read.sh"
+            "command": "$GEMINI_PROJECT_DIR\"/{{OPS_DIR}}\"automatization/hooks/guard-secrets-read.sh"
           }
         ]
       }
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$GEMINI_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-chat.sh"
+            "command": "$GEMINI_PROJECT_DIR\"/{{OPS_DIR}}\"automatization/hooks/guard-chat.sh"
           }
         ]
       }
@@ -54,11 +54,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$GEMINI_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-planning-drift.sh"
+            "command": "$GEMINI_PROJECT_DIR\"/{{OPS_DIR}}\"automatization/hooks/guard-planning-drift.sh"
           },
           {
             "type": "command",
-            "command": "$GEMINI_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/tasks-sync.sh turn-end"
+            "command": "$GEMINI_PROJECT_DIR\"/{{OPS_DIR}}\"automatization/hooks/tasks-sync.sh turn-end"
           }
         ]
       }
@@ -68,7 +68,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$GEMINI_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/tasks-sync.sh session-end"
+            "command": "$GEMINI_PROJECT_DIR\"/{{OPS_DIR}}\"automatization/hooks/tasks-sync.sh session-end"
           }
         ]
       }

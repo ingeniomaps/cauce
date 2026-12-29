@@ -9,6 +9,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const F = require('../core/files')
 const { supersededGuards, expectedHooks } = require('./hooks')
+const { shellWord } = require('../hooks/quoting')
 
 function mergeConfig(current, incoming) {
   if (Array.isArray(incoming)) {
@@ -45,7 +46,8 @@ const HOOK_PATH = /automatization\/hooks\/([a-z0-9-]+\.sh)(?:\s|$)/
 // ya no está en la primera. Un guard del proyecto no está en ninguna de las dos, y sobrevive.
 function isDelivered(command, delivered) {
   if (delivered.has(String(command))) return true
-  const hit = String(command).match(HOOK_PATH)
+  // Sin comillas: quien ya había arreglado una ruta con espacios la puso entera entre comillas (caso 773).
+  const hit = shellWord(String(command)).match(HOOK_PATH)
   if (!hit) return false
   return expectedHooks().includes(hit[1])
 }
@@ -56,7 +58,8 @@ function deliveredHookCommands(commands) {
 }
 
 // Saca del archivo del usuario lo que pusimos nosotros, para que el merge deje exactamente las
-// entradas de esta versión y ni una más.
+// entradas de esta versión y ni una más. `prefix` va sin comillas, como se comparan los comandos: los de antes del caso
+// 773 no las llevaban.
 function withoutDeliveredHooks(config, live, delivered = new Set(), prefix = '') {
   const dropped = []
   const walk = (node) => {
@@ -64,11 +67,12 @@ function withoutDeliveredHooks(config, live, delivered = new Set(), prefix = '')
       return node
         .filter((item) => {
           const command = item && typeof item === 'object' ? String(item.command || '') : ''
-          if (!command.startsWith(prefix) || !isDelivered(command, delivered)) return true
+          const bare = shellWord(command)
+          if (!bare.startsWith(prefix) || !isDelivered(command, delivered)) return true
           // Sólo se anuncia lo que ya no vuelve: una entrada que el merge repone quedó igual, y decir
           // que se quitó y se puso la misma línea es ruido que esconde el caso que sí importa. Con otro argumento
-          // también vuelve.
-          if (![...live].some((one) => one === command || one.startsWith(`${command} `))) dropped.push(command)
+          // o con otras comillas también vuelve.
+          if (![...live].some((one) => `${shellWord(one)} `.startsWith(`${bare} `))) dropped.push(command)
           return false
         })
         .map(walk)
@@ -178,7 +182,7 @@ const commandsOf = (value) => (value && typeof value === 'object' ? Object.entri
 function withoutCauce(config, incoming, { owned, retired = {} }, recorded) {
   const live = commandsOf(incoming)
   // Hasta `hooks/` inclusive: el árbol de una embebida es la raíz, y sola sería prefijo del de cualquier vecina.
-  const guard = live.map((command) => command.match(/^.*?automatization\/hooks\//)).find(Boolean)
+  const guard = live.map((command) => shellWord(command).match(/^.*?automatization\/hooks\//)).find(Boolean)
   const prefix = owned || !guard ? 'node hook.js ' : guard[0]
   const bridge = owned ? commandsOf(config).filter((command) => command.startsWith(prefix)) : []
   const clean = withoutDeliveredHooks(config, live, new Set([...recorded, ...bridge]), prefix).config
@@ -217,7 +221,7 @@ function blockUpToDate(file, name, content) {
 }
 
 module.exports = {
-  blockStart,
+  blockStart, commandsOf,
   mergeConfig, withoutDeliveredHooks, deliveredHookCommands, reportRemoved, includesConfig, hasHooks,
   unmergeConfig, withoutCauce, isSharedFile, withoutBlock, mergeInstruction, blockUpToDate,
 }

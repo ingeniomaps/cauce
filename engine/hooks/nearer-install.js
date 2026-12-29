@@ -13,6 +13,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const { shellWord } = require('./quoting')
 
 const quoted = (text) => `'${text.replace(/'/g, `'\\''`)}'`
 // El comienzo de cada entrada del `settings.local.json`: compara la carpeta de la sesión por su ruta real.
@@ -23,7 +24,9 @@ const real = (dir) => {
 }
 
 // Con la instancia en una subcarpeta (`ops/`) o embebida en la carpeta misma, sin prefijo.
-const SCRIPT = /^\$CLAUDE_PROJECT_DIR(\/(?:\S*\/)?automatization\/hooks\/guard-[\w-]+\.sh)/
+const SCRIPT = /^\$CLAUDE_PROJECT_DIR(\/(?:.*\/)?automatization\/hooks\/guard-[\w-]+\.sh)/
+// Sin las comillas de Cauce, una ruta con un espacio se parte en el shell y el guard no corre (caso 773).
+const runs = (command, dir) => command.startsWith('"') || !/\s/.test(`${dir}${command.split('automatization/')[0]}`)
 
 // Si los guards de `settings.json` corren en una sesión abierta en `dir`.
 function runsHere(dir) {
@@ -34,8 +37,9 @@ function runsHere(dir) {
   return Object.values(hooks || {}).flatMap((groups) => (Array.isArray(groups) ? groups : []))
     .flatMap((group) => (Array.isArray(group && group.hooks) ? group.hooks : []))
     .some((hook) => {
-      const script = (String(hook && hook.command).match(SCRIPT) || [])[1]
-      return Boolean(script) && fs.existsSync(path.join(dir, script))
+      const command = String(hook && hook.command)
+      const script = (shellWord(command).match(SCRIPT) || [])[1]
+      return Boolean(script) && runs(command, dir) && fs.existsSync(path.join(dir, script))
     })
 }
 

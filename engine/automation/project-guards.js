@@ -7,6 +7,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const { shellWord } = require('../hooks/quoting')
 
 // Los `command` de una configuración de runner, a cualquier profundidad: Claude y Gemini los anidan distinto.
 function commandsOf(config) {
@@ -20,10 +21,14 @@ function commandsOf(config) {
 // una ruta relativa cuelga de ahí. Sin comillas, que la documentación de Claude Code recomienda poner alrededor de la
 // variable, y saltando lo que va adelante del script —`env`, un intérprete, sus banderas—: con cualquiera de esas
 // formas el doble registro pasaba sin aviso.
+const WORD = /(?:"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[^\s\\])+/g
 const LAUNCHER = /^(?:\S*\/)?(?:env|(?:ba|da|z)?sh|node|python\d*(?:\.\d+)?|ruby|perl)$|^-/
 function programOf(command, install) {
-  const words = command.replace(/["']/g, '').trim().split(/\s+/)
-  const first = words.find((word) => !LAUNCHER.test(word)) || ''
+  const words = (command.match(WORD) || []).map(shellWord)
+  const at = words.findIndex((word) => !LAUNCHER.test(word))
+  const first = words[at] || ''
+  // Lo que sigue a `bash -c` es otro comando, con sus propias comillas.
+  if (/^-\w*c$/.test(words[at - 1])) return programOf(first, install)
   const expanded = first.replace(/^\$\{?(?:CLAUDE|GEMINI)_PROJECT_DIR\}?/, install)
   return path.resolve(install, expanded)
 }

@@ -54,7 +54,7 @@ test('install lleva los guards de Claude a una sesión abierta en una subcarpeta
   assert.ok(all.includes('echo mio'))
   const shell = all.find((one) => one.includes('guard-shell.sh'))
   assert.equal(shell, `case "$(cd "$CLAUDE_PROJECT_DIR" 2>/dev/null && pwd -P)" in '${workspace}'/*) `
-    + `CAUCE_SUBFOLDER_OF='${workspace}' '${workspace}'/ops/automatization/hooks/guard-shell.sh 7200 ;; esac`)
+    + `CAUCE_SUBFOLDER_OF='${workspace}' '${workspace}'"/ops/"automatization/hooks/guard-shell.sh 7200 ;; esac`)
   // El tope viaja con el argumento: sin él, Claude Code corta a los diez minutos y verify cree tener dos horas.
   assert.equal(written.hooks.PreToolUse.flatMap((group) => group.hooks).find((one) => one.command === shell).timeout,
     7200)
@@ -234,6 +234,18 @@ test('con una instancia dentro de otra, en la carpeta de la de adentro no juzgan
   fs.writeFileSync(path.join(flat, '.claude', 'settings.json'), JSON.stringify({ hooks: { PreToolUse: [{ hooks: [
     { type: 'command', command: '$CLAUDE_PROJECT_DIR/automatization/hooks/guard-shell.sh' }] }] } }))
   assert.equal(run(flat).status, 0, 'embebida sin prefijo')
+  // Con un espacio en la ruta, sin comillas no corre y no cubre; entrecomillada, sí (caso 773).
+  const spaced = path.join(repo, 'con espacio')
+  fs.cpSync(flat, spaced, { recursive: true })
+  assert.equal(run(spaced).status, 2, 'sin comillas, el guard de adentro no corre')
+  fs.writeFileSync(path.join(spaced, '.claude', 'settings.json'), JSON.stringify({ hooks: { PreToolUse: [{ hooks: [
+    { type: 'command', command: '"$CLAUDE_PROJECT_DIR/"automatization/hooks/guard-shell.sh 7200' }] }] } }))
+  assert.equal(run(spaced).status, 0, 'entrecomillada')
+  fs.mkdirSync(path.join(spaced, 'mi ops'))
+  fs.renameSync(path.join(spaced, 'automatization'), path.join(spaced, 'mi ops', 'automatization'))
+  fs.writeFileSync(path.join(spaced, '.claude', 'settings.json'), JSON.stringify({ hooks: { PreToolUse: [{ hooks: [
+    { type: 'command', command: '"$CLAUDE_PROJECT_DIR/mi ops/"automatization/hooks/guard-shell.sh 7200' }] }] } }))
+  assert.equal(run(spaced).status, 0, 'el espacio en la carpeta de la instancia')
 })
 
 // Un `$` en la ruta es texto: como patrón de reemplazo, `$$` o `$&` armaban otra ruta y el hook salía con 127, que en

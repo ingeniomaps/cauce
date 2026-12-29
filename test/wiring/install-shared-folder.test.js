@@ -13,7 +13,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
 const shellHook = (home) => (fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8')
-  .match(/\$CLAUDE_PROJECT_DIR\/[^"]*guard-shell\.sh/) || [''])[0]
+  .match(/\$CLAUDE_PROJECT_DIR\/.*guard-shell\.sh/) || [''])[0]
 
 // Una instancia sidecar en su repositorio, con Claude instalado y commiteado: el punto de partida del caso.
 function instance(name) {
