@@ -47,6 +47,18 @@ function usedToday(log, account, today) {
   }, 0)
 }
 
+// Lo que se aparta antes de lanzar: la mediana de las últimas corridas o, sin ninguna, lo declarado.
+function reserveOf(log, name, one) {
+  const past = log.filter((entry) => entry.function === name && CLOSED.includes(entry.event)
+    && Number.isFinite(entry.tokens)).slice(-RECENT).map((entry) => entry.tokens)
+  return past.length ? median(past) : (one.limit || {}).reserveTokens
+}
+
+// Una reserva más grande que el tope entero no entra tampoco mañana, y sin corridas nuevas la mediana no se mueve
+// (caso 777). Un tope en 0 es `share` en 0, que las apaga a propósito.
+const never = (reserve, budget) => (budget > 0 && reserve > budget
+  ? `no cabe ningún día: dailyTokens × share de la cuenta tiene que llegar a ${reserve}` : '')
+
 // Una declaración rota frena todas las funciones, también las sanas (plan §5).
 function valid(root) {
   const broken = ST.errors(root)
@@ -77,9 +89,7 @@ function start(root, cli) {
   const base = { at: NOW(), day: today, function: name, machine: here.id, account, task }
   const limit = one.limit || {}
   const ran = log.filter((one) => one.event === 'started' && one.function === name && one.day === today).length
-  const past = log.filter((entry) => entry.function === name && CLOSED.includes(entry.event)
-    && Number.isFinite(entry.tokens)).slice(-RECENT).map((entry) => entry.tokens)
-  const reserve = past.length ? median(past) : limit.reserveTokens
+  const reserve = reserveOf(log, name, one)
   if (!Number.isFinite(reserve)) {
     fail(`${name} no tiene corridas terminadas ni limit.reserveTokens: declaralo para que la primera tenga reserva.`,
       USAGE)
@@ -89,6 +99,7 @@ function start(root, cli) {
   if (limit.runsPerDay && ran >= limit.runsPerDay) reason = `${name} ya corrió ${ran} de ${limit.runsPerDay} veces hoy`
   else if (used + reserve > budget) {
     reason = `la cuenta ${account} gastó ${used} de ${budget} tokens hoy, y ${name} reserva ${reserve}`
+      + (never(reserve, budget) && `; ${never(reserve, budget)}`)
   }
   if (reason) {
     append(root, { ...base, event: 'limit-reached', reserve, reason })
@@ -155,10 +166,13 @@ function list(root, cli) {
     [name, { used: usedToday(log, name, today), budget: Math.floor(one.dailyTokens * one.share) }]))
   const functions = Object.fromEntries(Object.entries(staffing.functions).map(([name, one]) => {
     const mine = log.filter((entry) => entry.function === name && entry.day === today)
+    const reserve = reserveOf(log, name, one)
     return [name, { runs: mine.filter((entry) => entry.event === 'started').length,
       runsPerDay: (one.limit || {}).runsPerDay || null,
       tokens: mine.filter((entry) => CLOSED.includes(entry.event))
-        .reduce((sum, entry) => sum + count(entry.tokens), 0) }]
+        .reduce((sum, entry) => sum + count(entry.tokens), 0),
+      reserve: Number.isFinite(reserve) ? reserve : null,
+      never: never(reserve, accounts[staffing.machines[one.machine].account].budget) }]
   }))
   const stops = log.filter((entry) => entry.day === today && (entry.event === 'limit-reached' || entry.stop))
   if (cli.has('--json')) return console.log(JSON.stringify({ day: today, accounts, functions, stops }))
@@ -166,7 +180,8 @@ function list(root, cli) {
     + 'cada corrida.')
   for (const [name, one] of Object.entries(accounts)) console.log(`${name}  ${one.used} de ${one.budget} tokens`)
   for (const [name, one] of Object.entries(functions)) {
-    console.log(`  ${name}: ${one.runs}${one.runsPerDay ? ` de ${one.runsPerDay}` : ''} corridas, ${one.tokens} tokens`)
+    console.log(`  ${name}: ${one.runs}${one.runsPerDay ? ` de ${one.runsPerDay}` : ''} corridas, ${one.tokens} tokens`
+      + (one.never && `; reserva ${one.reserve} y ${one.never}`))
   }
   for (const one of stops) console.log(`  ${one.event === 'limit-reached' ? 'limit-reached' : one.stop}: ${one.reason
     || `${one.function} ${one.task || ''}`.trim()}`)

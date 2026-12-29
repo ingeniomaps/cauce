@@ -134,7 +134,7 @@ test('el listado muestra lo gastado hoy por cuenta y por función contra su tope
   assert.equal(listed.status, 0, listed.stderr)
   const report = JSON.parse(listed.stdout)
   assert.deepEqual(report.accounts['ana-plan'], { used: 400, budget: 500 })
-  assert.deepEqual(report.functions.revisor, { runs: 1, runsPerDay: 10, tokens: 400 })
+  assert.deepEqual(report.functions.revisor, { runs: 1, runsPerDay: 10, tokens: 400, reserve: 400, never: '' })
   assert.equal(report.stops.at(-1).event, 'limit-reached')
   assert.match(run(['runs', root]).stdout, /ana-plan {2}400 de 500 tokens/)
 })
@@ -220,4 +220,39 @@ test('con modelUsage, lo gastado suma a los subagentes de todos los modelos, no 
   const done = run(['runs', 'finish', root, id, '--exit', '0', '--usage', path.join(root, 'usage-models.json')])
   assert.equal(done.status, 0, done.stderr)
   assert.equal(log(root).at(-1).tokens, 6 + 206 + 43084 + 42060 + 10 + 20)
+})
+
+// Caso 777.
+test('una reserva más grande que el tope entero dice que no cabe ningún día, y cuánto hace falta', () => {
+  const root = instance('cauce-runs-never-', { reserve: 300 })
+  const id = start(root).stdout.trim()
+  assert.equal(run(['runs', 'finish', root, id, '--exit', '0', '--usage', usage(root, 700)]).status, 0)
+  // Con lo gastado ayer: hoy la cuenta está en cero y aun así no entra.
+  write(root, 'planning/.run-log',
+    log(root).map((one) => `${JSON.stringify({ ...one, day: '2026-01-01' })}\n`).join(''))
+  const refused = start(root)
+  assert.equal(refused.status, 1)
+  assert.match(refused.stderr, /gastó 0 de 500 tokens hoy, y revisor reserva 700; no cabe ningún día: dailyTokens/)
+  assert.equal(log(root).at(-1).event, 'limit-reached')
+  assert.match(run(['runs', root]).stdout, /revisor: 0 de 10 corridas, 0 tokens; reserva 700 y no cabe ningún día/)
+  const listed = JSON.parse(run(['runs', root, '--json']).stdout).functions.revisor
+  assert.equal(listed.reserve, 700)
+  assert.match(listed.never, /tiene que llegar a 700/)
+})
+
+test('una reserva que hoy no cabe pero mañana sí no dice que no cabe ningún día', () => {
+  const root = instance('cauce-runs-today-', { reserve: 300 })
+  start(root)
+  const refused = start(root)
+  assert.match(refused.stderr, /reserva 300\. No se lanza/)
+  assert.doesNotMatch(refused.stderr + run(['runs', root]).stdout, /ningún día/)
+  assert.equal(JSON.parse(run(['runs', root, '--json']).stdout).functions.revisor.never, '')
+})
+
+test('una reserva igual al tope entero cabe en un día sin gasto, y un tope en 0 no pide subirlo', () => {
+  const root = instance('cauce-runs-exact-', { reserve: 500 })
+  assert.equal(JSON.parse(run(['runs', root, '--json']).stdout).functions.revisor.never, '')
+  assert.equal(start(root).status, 0)
+  write(root, 'organization/accounts/ana-plan.json', { runner: 'claude', kind: 'plan', dailyTokens: 1000, share: 0 })
+  assert.doesNotMatch(run(['runs', root]).stdout + start(root).stderr, /ningún día/)
 })
