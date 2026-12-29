@@ -73,13 +73,13 @@ muestra, y lo crea si la máquina todavía no tiene (caso 759).
 
 ```json
 // organization/accounts/<cuenta>.json — sin credenciales
-{ "runner": "claude", "kind": "plan", "dailyTokens": 4000000, "share": 0.4, "owner": "ana" }
+{ "runner": "claude", "kind": "plan", "dailyTokens": 40000000, "share": 0.4, "owner": "ana" }
 ```
 
 ```json
 // organization/functions/<función>.json
 { "role": "software-architect", "level": 2, "takes": "Review", "leaves": ["QA", "Build"],
-  "machine": "<id>", "limit": { "runsPerDay": 8, "reserveTokens": 150000 } }
+  "machine": "<id>", "limit": { "runsPerDay": 8, "reserveTokens": 4000000 } }
 ```
 
 `runner` y `kind` de la cuenta quedan libres: los lee el lanzador, no Cauce. `share` es la parte del tope diario que pueden usar las funciones; el resto es de la persona. `reserveTokens` es lo
@@ -124,7 +124,8 @@ frenar todo hace que se corrija en vez de convivir. La función de otra máquina
 `--usage` es el JSON que devolvió el runner; de Claude se suman los cuatro campos de cada modelo de `modelUsage`, que
 incluye a los subagentes, o los de `usage` si no viene (`usage` los deja afuera: en las corridas reales del caso 744
 contó entre la cuarta y la cuadragésima octava parte de lo gastado). Escribe `finished`, o
-`interrupted` si el exit no es 0, con los tokens. El motivo sale del vocabulario de paradas de `PROTOCOL.md`. Un
+`interrupted` si el exit no es 0 o viene `--undelivered` —salió bien y no entregó la tarea (caso 776)—, con los tokens.
+El motivo sale del vocabulario de paradas de `PROTOCOL.md`. Un
 runner que murió sin dejar JSON —matado, sin memoria, la máquina apagada— se cierra con exit distinto de 0 y sin
 `--usage`: queda `interrupted` con la reserva como lo gastado y `estimated: true`. Sin eso su reserva pesaría hasta el
 fin del día. Un JSON sin `input_tokens` ni `output_tokens` se rechaza: valdría 0, y con la mediana en 0 la reserva
@@ -132,7 +133,8 @@ dejaría de frenar.
 
 **La reserva** es la mediana de los tokens de las últimas corridas terminadas de esa función, o `reserveTokens` si
 todavía no hay ninguna. Una corrida que ya empezó termina aunque se pase: cortarla a mitad deja un WIP a medias, que
-es peor que pasarse una vez.
+es peor que pasarse una vez. Una reserva mayor que el tope entero no cabe ningún día: `runs start` y `ops runs` lo dicen
+con el número que hace falta, y el tope lo sube una persona (caso 777).
 
 `ops runs <ops-root> [--json]` muestra lo gastado hoy por cuenta y por función contra su tope, y las últimas paradas.
 

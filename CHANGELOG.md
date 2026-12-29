@@ -55,6 +55,15 @@ diseño — eso vive en el commit y en el código.
   los comandos tenían el mismo defecto. Las rutas van ahora entre comillas. **Reinstalá el adaptador con
   `ops automation install`**: hasta entonces sigue igual, y `doctor` marca la configuración como divergente aunque tu ruta no
   tenga espacios.
+- **`ops work` ya no pierde las construcciones de más de diez minutos** (caso 776). Claude Code cortaba ahí el recorrido,
+  salía sin error, y la corrida quedaba anotada como terminada. Ahora `ops work` le da dos horas, salvo que ya tengas
+  puesta `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`, y una construcción que no deja la tarea en revisión se anota
+  `interrupted`. El retrabajo cortado de una tarea devuelta sigue pendiente si avanzó algo; si no, `ops work` para y queda
+  para una persona. Un lanzador propio lo dice con `ops runs finish --undelivered`, y tiene que poner ese techo él mismo.
+- **Una función que no se va a lanzar nunca lo dice** (caso 777). Si una corrida gastaba más que el tope diario de las
+  funciones, las siguientes quedaban frenadas todos los días con un mensaje que parecía el de hoy. `ops runs start` y
+  `ops runs` dicen ahora a cuánto subir el tope, y `check` avisa si `reserveTokens` ya no cabe. **Si copiaste los números
+  de `planning/delivery/autonomous.md`, revisalos**: no alcanzaban para una construcción, y el ejemplo cambió.
 - **Un freno en el árbol de tareas cita la tabla que la instancia tiene**, `planning/delivery/tasks.md`, y no un plan
   interno de Cauce.
 - **Varios textos ya no describen lo que Cauce hacía antes**: el cierre de una épica, el sync de Codex al fin de turno, lo
