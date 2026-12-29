@@ -27,7 +27,8 @@ function bench(prefix) {
   const probe = (folder, red = false) => put(`test/${folder}/probe.test.js`, "require('node:test')('p', () => {"
     + ` require('node:fs').appendFileSync(${JSON.stringify(log)}, '${folder}\\n')`
     + `${red ? "; throw new Error('rojo')" : ''}`
-    + "; if (process.env.OPS_SKIP_VERIFY || process.env.CLAUDE_PROJECT_DIR) throw new Error('apagada') })\n")
+    + "; if (process.env.OPS_SKIP_VERIFY || process.env.CLAUDE_PROJECT_DIR || process.env.CAUCE_HOOK_TIMEOUT)"
+    + " throw new Error('apagada') })\n")
   for (const folder of ['repo', 'instance', 'hooks', 'cli']) probe(folder)
   put('package.json', JSON.stringify({ name: 'b', scripts: {
     test: `echo suite >> ${log} && node --test "test/**/*.test.js"` } }))
@@ -37,10 +38,11 @@ function bench(prefix) {
   put('CHANGELOG.md', 'c\n')
   git(['add', '.'], root)
   git(['commit', '-qm', 'init'], root)
-  const run = (command, env = {}) => {
+  const run = (command, env = {}, args = []) => {
     fs.writeFileSync(log, '')
-    const input = JSON.stringify({ session_id: 's', cwd: root, tool_name: 'Bash', tool_input: { command } })
-    const done = spawnSync(process.execPath, [GATE], { input, encoding: 'utf8',
+    const input = JSON.stringify({ session_id: 's', cwd: root, tool_name: 'Bash', tool_input: { command },
+      hook_event_name: 'PreToolUse' })
+    const done = spawnSync(process.execPath, [GATE, ...args], { input, encoding: 'utf8',
       env: { ...process.env, CLAUDE_PROJECT_DIR: root, CAUCE_VERIFY_LOCK: path.join(root, '.git', 'lock'), ...env } })
     const ran = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean)
     return { code: done.status, ran: [...new Set(ran)].sort().join(' ') || 'nada', err: done.stderr }
@@ -92,6 +94,55 @@ test('test/repo en rojo frena el commit antes de correr lo demás', () => {
   b.stage('test/repo/probe.test.js')
   b.probe('repo', true)
   assert.equal(b.run('git commit -m x -- test/repo/probe.test.js').code, 2)
+})
+
+// Caso 774.
+test('el gate frena antes de que Claude Code lo corte, y lo que dice sirve acá', () => {
+  const b = bench('cauce-gate-plazo-')
+  b.put('test/repo/slow.test.js', "require('node:test')('p', () => new Promise((done) => setTimeout(done, 20000)))\n")
+  b.stage('test/repo/slow.test.js')
+  const passing = bench('cauce-gate-plazo-ajeno-')
+  passing.put('engine/hooks/a.js', 'module.exports = 2\n')
+  passing.stage('engine/hooks/a.js')
+  assert.deepEqual(passing.run('git commit -m x', {}, ['7200']), { code: 0, ran: 'hooks repo', err: '' })
+  const began = Date.now()
+  const late = b.run('git commit -m x', {}, ['6'])
+  assert.ok(Date.now() - began < 6000, 'frenó después del corte')
+  assert.equal(late.code, 2)
+  assert.match(late.err, /BLOQUEADO: test\/repo no terminó: Claude Code corta este hook a los 0\.1 min/)
+  assert.doesNotMatch(late.err, /automation install|workspaceRoots/, 'manda a lo que acá no existe')
+  // El que espera el candado también: la otra suite puede durar más que el plazo.
+  const lock = path.join(b.root, '.git', 'lock')
+  fs.writeFileSync(lock, String(process.pid))
+  b.put('docs/x.md', 'sin stagear\n')
+  const tmp = tempRoot('cauce-gate-plazo-tmp-')
+  const leftCopies = () => fs.readdirSync(tmp).filter((one) => one.startsWith('ops-verify-'))
+  const waited = b.run('git commit -m x', { TMPDIR: tmp }, ['4'])
+  assert.equal(waited.code, 2)
+  assert.match(waited.err, /otro verify corre en esta máquina[\s\S]*Claude Code corta este hook/)
+  assert.doesNotMatch(waited.err, /automation install/)
+  assert.deepEqual(leftCopies(), [], 'frenar esperando dejaba la copia del árbol en el temporal')
+  fs.rmSync(lock)
+})
+
+// El número va dos veces: como tope, que lee Claude Code, y como argumento, que lee el gate. Y con comillas, porque un
+// clon puede estar en una ruta con espacios (caso 773).
+test('los hooks de este repositorio corren en una ruta con espacios, y el gate recibe su tope', () => {
+  const settings = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', '..', '.claude', 'settings.json'), 'utf8'))
+  const hooks = Object.values(settings.hooks).flat().flatMap((group) => group.hooks)
+  const gate = hooks.find((one) => one.command.includes('/tests.js'))
+  assert.equal(gate.command.split(' ').at(-1), String(gate.timeout))
+  const { HOOK_SECONDS } = require('../../engine/hooks/deadline')
+  assert.equal(gate.timeout, HOOK_SECONDS)
+  const dir = path.join(tempRoot('cauce-hooks-propios-'), 'mi clon')
+  for (const { command } of hooks) {
+    const file = command.match(/\/((?:\.claude|automatization)\/hooks\/[\w-]+\.(?:js|sh))/)[1]
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+    fs.writeFileSync(path.join(dir, file), file.endsWith('.js') ? 'process.exit(7)\n' : '#!/bin/sh\nexit 7\n',
+      { mode: 0o755 })
+    assert.equal(spawnSync('sh', ['-c', command], { env: { ...process.env, CLAUDE_PROJECT_DIR: dir } }).status, 7,
+      command)
+  }
 })
 
 test('una prueba que el commit borra no se pide', () => {

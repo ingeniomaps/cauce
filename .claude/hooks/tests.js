@@ -8,6 +8,8 @@
 // - Un commit de `docs` o de `data` corre las carpetas que `ci-scope.js` nombra para ese alcance.
 // - Un commit de código corre `test/repo` primero, y si pasa, la carpeta de pruebas de cada carpeta que cambió, más
 //   los archivos de prueba stageados. Lo que no tiene una carpeta declarada en `TESTS_OF` corre la suite entera (R27).
+// - Claude Code corta un hook en su tope y corre el comando igual. El gate frena antes: su entrada le pasa ese tope
+//   como argumento (caso 774).
 // - Un push corre la suite entera sobre cada commit que empuja, salvo que ese árbol ya haya pasado. Si el mismo
 //   comando commitea, sobre lo que el commit graba.
 //
@@ -30,9 +32,8 @@ const { spawnSync } = require('node:child_process')
 const ROOT = path.resolve(__dirname, '..', '..')
 const I = require(path.join(ROOT, 'engine/hooks/input'))
 const V = require(path.join(ROOT, 'engine/hooks/verify'))
-const { run } = require(path.join(ROOT, 'engine/hooks/shell'))
 const { masked, shellWord } = require(path.join(ROOT, 'engine/hooks/quoting'))
-const { holdMachine } = require(path.join(ROOT, 'engine/hooks/machine-lock'))
+const { holdInTime, hookDeadline, runInTime } = require(path.join(ROOT, 'engine/hooks/deadline'))
 const { CLASSES } = require(path.join(ROOT, '.github/scripts/ci-scope'))
 
 const FIRST = 'test/repo'
@@ -79,14 +80,20 @@ function commandOf(targets, root) {
 // `test/support/environment.js` lo lee como un repositorio ajeno y deja pasar (cinco rojos de `stdin.test.js`).
 const UNINHERITED = ['CLAUDE_PROJECT_DIR', 'OPS_ROOT', 'CLAUDE_CONFIG_DIR']
 
+// Lo que dice `verify` manda a llaves de una instancia, que acá no hay.
+const outOfTime = ({ seconds }) => `Claude Code corta este hook a los ${Number((seconds / 60).toFixed(1))} min, y un `
+  + 'hook cortado deja pasar el comando sin medir: por eso el gate frenó antes. El plazo cuenta la espera de otra '
+  + 'suite. Si hay una corriendo, esperá a que termine y volvé a intentar.'
+
 function gate(label, [program, args], where, env, bounds) {
   const kept = UNINHERITED.map((name) => [name, process.env[name]])
   UNINHERITED.forEach((name) => delete process.env[name])
   let result
-  try { result = run(program, args, where, env, bounds) } finally {
+  try { result = runInTime(program, args, where, env, bounds) } finally {
     for (const [name, value] of kept) if (value !== undefined) process.env[name] = value
   }
   if (result.ok) return
+  if (result.late) I.block(`${label} no terminó: ${outOfTime(bounds.deadline)}`)
   const { line } = V.failure(label, result, bounds.timeoutMs)
   I.block(`${label} en rojo (exit ${result.status}, ${Math.round(result.ms / 1000)} s)${line ? `: ${line}` : ''}\n`
     + 'No se commitea ni se empuja en rojo. Para saltarlo con intención: OPS_SKIP_VERIFY=1.')
@@ -97,11 +104,13 @@ function gate(label, [program, args], where, env, bounds) {
 function onTree(repo, input, index, steps) {
   const { root, temp, env } = V.commitTree(repo, input, index)
   const timeoutMs = V.gateTimeout(input)
-  const release = holdMachine(timeoutMs * steps.length)
+  const deadline = hookDeadline(input)
+  let release = () => {}
   try {
+    release = holdInTime(timeoutMs * steps.length, deadline, outOfTime(deadline))
     for (const [label, targets] of steps) {
       const command = commandOf(targets, root)
-      if (command) gate(label, command, root, env, { timeoutMs, copy: temp })
+      if (command) gate(label, command, root, env, { timeoutMs, copy: temp, deadline })
     }
   } finally {
     release()
@@ -195,6 +204,7 @@ function judge(input) {
 
 // Un gate que no puede leer su entrada, o que falla por su cuenta, bloquea: nunca permite.
 if (require.main === module) {
+  process.env.CAUCE_HOOK_TIMEOUT = process.argv[2] || ''
   I.readInput().then(judge).catch((error) => {
     console.error(`BLOQUEADO: ${error.blocked ? error.message : `el gate de pruebas falló (${error.message}).`}`)
     process.exitCode = 2
