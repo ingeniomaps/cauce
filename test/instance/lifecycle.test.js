@@ -71,7 +71,7 @@ test('el paquete publicado sostiene el ciclo completo de una empresa', { timeout
   assert.equal(cauce(consumer, ['automation', 'doctor', consumer, 'claude']).status, 0)
   // Y los guards se nombran desde ahí, no desde la raíz ops.
   const wiring = fs.readFileSync(path.join(workspace, '.claude', 'settings.json'), 'utf8')
-  assert.match(wiring, /\$CLAUDE_PROJECT_DIR\/acme-ops\/automatization\/hooks\/guard-shell\.sh/)
+  assert.match(wiring, /\\"\$CLAUDE_PROJECT_DIR\/acme-ops\/\\"automatization\/hooks\/guard-shell\.sh/)
 
   // El guard tiene que morder desde ahí, con la raíz ops al lado del producto: si no la resuelve por
   // su cuenta, no bloquea nada y el silencio se lee como permiso.

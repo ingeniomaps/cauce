@@ -4,26 +4,26 @@
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-shell.sh 7200",
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-shell.sh 7200",
             "timeout": 7200 }
         ]
       },
       {
         "matcher": "Edit|Write",
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-files.sh" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-files.sh" }
         ]
       },
       {
         "matcher": "Read|Grep",
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-secrets-read.sh" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-secrets-read.sh" }
         ]
       },
       {
         "matcher": "mcp__.*",
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-mcp.sh" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-mcp.sh" }
         ]
       }
     ],
@@ -31,7 +31,7 @@
       {
         "matcher": "Bash|Edit|Write",
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-asked-ran.sh" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-asked-ran.sh" }
         ]
       }
     ],
@@ -39,42 +39,42 @@
       {
         "matcher": "Bash|Edit|Write",
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-asked-ran.sh" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-asked-ran.sh" }
         ]
       },
       {
         "matcher": "Read|Grep|Bash",
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-secrets-granted.sh" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-secrets-granted.sh" }
         ]
       },
       {
         "matcher": "mcp__.*",
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-mcp-granted.sh" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-mcp-granted.sh" }
         ]
       }
     ],
     "UserPromptSubmit": [
       {
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-chat.sh" },
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-rules-notice.sh claude" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-chat.sh" },
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-rules-notice.sh claude" }
         ]
       }
     ],
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/guard-planning-drift.sh" },
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/tasks-sync.sh turn-end" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/guard-planning-drift.sh" },
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/tasks-sync.sh turn-end" }
         ]
       }
     ],
     "SessionEnd": [
       {
         "hooks": [
-          { "type": "command", "command": "$CLAUDE_PROJECT_DIR/{{OPS_DIR}}automatization/hooks/tasks-sync.sh session-end" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/{{OPS_DIR}}\"automatization/hooks/tasks-sync.sh session-end" }
         ]
       }
     ]

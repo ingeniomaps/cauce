@@ -21,10 +21,11 @@ const {
   legacyGuardWiring, listHooks,
 } = require('./hooks')
 const {
-  blockStart, mergeConfig, withoutDeliveredHooks, deliveredHookCommands, reportRemoved, includesConfig,
+  blockStart, commandsOf, mergeConfig, withoutDeliveredHooks, deliveredHookCommands, reportRemoved, includesConfig,
   unmergeConfig, withoutCauce, isSharedFile, withoutBlock, mergeInstruction, blockUpToDate,
 } = require('./config')
 const HG = require('./hook-gap')
+const { shellWord } = require('../hooks/quoting')
 
 // Qué le falta a la superficie de automatización, que no comparte ayudantes con los tres verbos que
 // escriben. Se reexporta para que sus consumidores sigan pidiéndoselo a este módulo.
@@ -263,12 +264,10 @@ function uninstall(root, name, output = console) {
 // Devuelve los dos lados si la que ya está apunta a **otro árbol que existe**; una ruta que no lleva a nada
 // es cableado viejo que la instalación vino a reemplazar, y frenarlo impediría la migración.
 function foreignHooks(current, incoming, install) {
-  const commands = (value) => (value && typeof value === 'object' ? Object.entries(value)
-    .flatMap(([key, inner]) => (key === 'command' && typeof inner === 'string' ? [inner] : commands(inner))) : [])
-  const prefixes = (config) => commands(config)
-    .filter((command) => command.includes('automatization/hooks/'))
+  const prefixes = (config) => commandsOf(config)
+    .map(shellWord).filter((command) => command.includes('automatization/hooks/'))
     .map((command) => command.slice(0, command.indexOf('automatization/hooks/')))
-  // Una variable del runner y la ruta relativa a la sesión, o una absoluta: Codex escribe `{{OPS_ROOT}}`.
+  // Sin comillas: una variable del runner y la ruta relativa a la sesión, o una absoluta: Codex escribe `{{OPS_ROOT}}`.
   const hooksOf = (prefix) => {
     const rest = prefix.replace(/^\$[A-Z_]+\/?/, '')
     const dir = path.join(path.isAbsolute(rest) ? rest : path.join(install, rest), 'automatization', 'hooks')
@@ -336,8 +335,7 @@ function install(root, name, output = console, options = {}) {
   // Gemini son del usuario, así que ahí se fusiona; pero fusionar conserva también lo que pusimos en
   // una versión anterior, y una entrada nuestra que quedó viva apuntando a donde ya no hay nada es un
   // guard que el runner intenta ejecutar y falla. Se quitan las nuestras y las vuelve a poner el merge.
-  const live = new Set((JSON.stringify(incoming).match(/"command":"[^"]*"/g) || [])
-    .map((entry) => JSON.parse(`{${entry}}`).command))
+  const live = new Set(commandsOf(incoming))
   const previous = new Set(recorded[deliveryKey(name, HOOKS_KEY)] || [])
   const clean = runner.config.owned
     ? { config: {}, dropped: [] }
@@ -455,8 +453,7 @@ function install(root, name, output = console, options = {}) {
     if (extra.length) output.log(`  ${name}: y también ${extra.join(', ')}`)
   }
   // Lo que había en la configuración, no lo anotado: un `settings.json` recreado vuelve a recibir el hook.
-  const chat = (config) => (JSON.stringify(config).match(/"command":"[^"]*"/g) || [])
-    .some((one) => one.includes('guard-chat.'))
+  const chat = (config) => commandsOf(config).some((one) => one.includes('guard-chat.'))
   const chatIsNew = !chat(current) && chat(incoming)
   const reopen = sessionLine(runner, paths, atStart, chatIsNew)
   if (reopen) output.log(`! ${name}: ${reopen}`)

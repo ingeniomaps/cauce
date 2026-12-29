@@ -49,6 +49,12 @@ diseño — eso vive en el commit y en el código.
   vuelve a confiar con `/hooks`. Si le habías puesto un `timeout` propio a esa entrada, `verify` no lo ve hasta que
   reinstales, e `install` lo reemplaza. `automation uninstall` y `destroy` sacan también la entrada de antes. `check`
   avisa si `runner.gateTimeoutMinutes` pide más que ese plazo.
+- **Con un espacio en la ruta, los guards corren** (caso 773). En Claude Code, un proyecto en una carpeta como
+  `Mis proyectos` no tenía ningún guard: cada hook fallaba, la herramienta corría igual y `doctor` daba el adaptador por
+  operativo. Pasaba lo mismo si el espacio estaba en la carpeta de la instancia, y ahí Gemini no dejaba trabajar. En Codex
+  los comandos tenían el mismo defecto. Las rutas van ahora entre comillas. **Reinstalá el adaptador con
+  `ops automation install`**: hasta entonces sigue igual, y `doctor` marca la configuración como divergente aunque tu ruta no
+  tenga espacios.
 - **Un freno en el árbol de tareas cita la tabla que la instancia tiene**, `planning/delivery/tasks.md`, y no un plan
   interno de Cauce.
 - **Varios textos ya no describen lo que Cauce hacía antes**: el cierre de una épica, el sync de Codex al fin de turno, lo

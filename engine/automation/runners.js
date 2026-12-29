@@ -138,8 +138,13 @@ function render(file, prefix, automationRoot, opsRoot = '') {
     .split(OPS_DIR).join(prefix)
 }
 
+// Las rutas de una configuración van adentro de un comando que el runner le pasa a un shell, entre comillas dobles, y
+// ese comando, adentro de un JSON: se escapan para los dos (caso 773). Las comillas de Gemini dejan afuera la variable,
+// que él reemplaza por la ruta ya entrecomillada.
+const inCommand = (text) => JSON.stringify(text.replace(/[\\"$`]/g, '\\$&')).slice(1, -1)
+
 function runnerConfig(paths, root) {
-  return JSON.parse(render(paths.configSource, opsPrefix(root), paths.automationRoot, root))
+  return JSON.parse(render(paths.configSource, inCommand(opsPrefix(root)), paths.automationRoot, inCommand(root)))
 }
 
 const VERSION_TIMEOUT_MS = 5000
