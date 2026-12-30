@@ -82,7 +82,7 @@ muestra, y lo crea si la máquina todavía no tiene (caso 759).
   "machine": "<id>", "limit": { "runsPerDay": 8, "reserveTokens": 4000000 } }
 ```
 
-`runner` y `kind` de la cuenta quedan libres: los lee el lanzador, no Cauce. `share` es la parte del tope diario que pueden usar las funciones; el resto es de la persona. `reserveTokens` es lo
+`runner` y `kind` de la cuenta quedan libres: los lee el lanzador, no Cauce. `share` es la parte del tope diario que pueden usar las funciones; el resto es de la persona. Una cuenta sin `dailyTokens` ni `share` no tiene tope (caso 778). `reserveTokens` es lo
 que se aparta antes de la primera corrida de una función, cuando todavía no hay mediana.
 
 **Los niveles**, fijos en Cauce:
@@ -117,6 +117,9 @@ cosas:
 2. Si la reserva no cabe, escribe `limit-reached` en el registro y sale con 1: no se lanza.
 3. Si cabe, escribe `started` y devuelve el id de la corrida; con `--json`, `{ run, reserve, used, budget }`.
 
+En una cuenta sin tope no compara ni pide reserva: `budget` es `null`, y el máximo de corridas por día de la función
+sigue frenando (caso 778).
+
 Una declaración que `check` rechaza no lanza ninguna función, aunque el error sea de otra: el tope sale de ella, y
 frenar todo hace que se corrija en vez de convivir. La función de otra máquina, o una máquina sin id, sale con 2.
 
@@ -127,8 +130,8 @@ contó entre la cuarta y la cuadragésima octava parte de lo gastado). Escribe `
 `interrupted` si el exit no es 0 o viene `--undelivered` —salió bien y no entregó la tarea (caso 776)—, con los tokens.
 El motivo sale del vocabulario de paradas de `PROTOCOL.md`. Un
 runner que murió sin dejar JSON —matado, sin memoria, la máquina apagada— se cierra con exit distinto de 0 y sin
-`--usage`: queda `interrupted` con la reserva como lo gastado y `estimated: true`. Sin eso su reserva pesaría hasta el
-fin del día. Un JSON sin `input_tokens` ni `output_tokens` se rechaza: valdría 0, y con la mediana en 0 la reserva
+`--usage`: queda `interrupted` con la reserva como lo gastado —`null` si no la había— y `estimated: true`.
+Sin eso su reserva pesaría hasta el fin del día. Un JSON sin `input_tokens` ni `output_tokens` se rechaza: valdría 0, y con la mediana en 0 la reserva
 dejaría de frenar.
 
 **La reserva** es la mediana de los tokens de las últimas corridas terminadas de esa función, o `reserveTokens` si
@@ -156,7 +159,7 @@ guard frena dentro de la corrida y el worker no lo ve.
 - cada cargo referido existe en el catálogo o en `agents/roles/`;
 - el nivel está entre 1 y 4;
 - la fase que toma y las que deja son fases del ciclo;
-- `share` está entre 0 y 1, y los topes son números positivos;
+- `share` está entre 0 y 1, y los topes son números positivos; `dailyTokens` y `share` van los dos o ninguno (caso 778);
 - el dueño de una máquina o una cuenta está en `people.json`.
 
 Sale cuando una declaración de ejemplo pasa `check` —la de una empresa real llega con el piloto (745)— y `check` rechaza una función en una máquina que no existe, una

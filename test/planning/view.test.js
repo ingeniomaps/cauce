@@ -133,6 +133,12 @@ test('la clave work pide launch, una lista no vacía con el programa y sus argum
     'ops.config.json: work.launch debe ser una lista no vacía con el programa y sus argumentos',
   ])
   assert.equal(errors({ launch: [] }).length, 1)
+  // Las vueltas por encendido (caso 778): un entero, sin forma de decir «sin límite».
+  assert.deepEqual(errors({ launch: ['claude'], rounds: 40 }), [])
+  for (const rounds of [0, -1, 2.5, '40', null]) {
+    assert.deepEqual(errors({ launch: ['claude'], rounds }),
+      ['ops.config.json: work.rounds debe ser un entero mayor que 0'], JSON.stringify(rounds))
+  }
   // El marcador del pedido (caso 760): uno, y no en lugar del programa.
   assert.deepEqual(errors({ launch: ['claude', '-p', '{prompt}', '--allowedTools', 'Read'] }), [])
   const once = ['ops.config.json: work.launch lleva {prompt} a lo sumo una vez y nunca como programa']

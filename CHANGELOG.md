@@ -23,6 +23,14 @@ diseño — eso vive en el commit y en el código.
   `ops runs`, y qué no frena todavía.
 - **`planning/OPERATING.md` explica cinco claves de `ops.config.json` que no tenían guía**: `comments`, `reviewExempt`,
   `boundedCommands`, `mcpReads` y `migrations`.
+- **Una cuenta de los cargos que trabajan solos puede no tener tope** (caso 778). `dailyTokens` era obligatorio, y sin
+  él no corría ninguna función. Ahora, si quitás `dailyTokens` y `share` de `organization/accounts/<cuenta>.json`, las
+  funciones corren sin comparar contra nada, el gasto se sigue anotando, y `ops runs` dice «sin tope». Van los dos o
+  ninguno: con uno solo, `check` falla. Sin tope pueden agotar la cuota de la persona. Las cuentas que ya lo tienen
+  siguen igual. Un lanzador propio recibe `budget: null` en el `--json` de `ops runs start` y de `ops runs`, y
+  `reserve: null` si la función no tiene de dónde sacarla.
+- **`work.rounds` en `ops.config.json` cambia cuántas vueltas da `ops work`** en un encendido, que siguen siendo 20 si
+  no lo ponés (caso 778). Si lo sube un agente, el guard te pide confirmarlo.
 
 ### Corregido
 

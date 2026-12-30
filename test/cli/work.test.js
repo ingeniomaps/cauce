@@ -426,3 +426,36 @@ test('una cola que nunca se vacía para a las 20 vueltas', () => {
   assert.equal(out.stop, '20 vueltas en un encendido: se para para que alguien mire la cola')
   assert.equal(out.trouble, true)
 })
+
+test('work.rounds cambia las vueltas de un encendido, y un valor que no es un entero positivo no lanza', () => {
+  const root = instance('cauce-work-rounds-own-')
+  const config = JSON.parse(fs.readFileSync(path.join(root, 'ops.config.json'), 'utf8'))
+  const rounds = (value) => write(root, 'ops.config.json', { ...config, work: { ...config.work, rounds: value } })
+  rounds(0)
+  const refused = work(root, ['build'])
+  assert.equal(refused.status, 2)
+  assert.match(refused.stderr, /work\.rounds tiene que ser un entero mayor que 0/)
+  assert.deepEqual(calls(root), [])
+  rounds(3)
+  const out = JSON.parse(work(root, ['build', 'return', 'build', 'return', 'build']).stdout)
+  assert.equal(out.rounds.length, 3)
+  assert.equal(out.stop, '3 vueltas en un encendido: se para para que alguien mire la cola')
+  rounds(1)
+  assert.match(JSON.parse(work(root, ['return']).stdout).stop, /^1 vuelta en un encendido/)
+})
+
+test('sin tope en la cuenta, un encendido trabaja hasta vaciar la cola y cierra la corrida que quedó abierta', () => {
+  const root = instance('cauce-work-uncapped-', { reserve: undefined })
+  write(root, 'organization/accounts/ana-plan.json', { runner: 'claude', kind: 'plan', owner: 'ana' })
+  for (const fn of ['constructor', 'revisor']) {
+    const file = path.join(root, `organization/functions/${fn}.json`)
+    write(root, `organization/functions/${fn}.json`, { ...JSON.parse(fs.readFileSync(file, 'utf8')), limit: undefined })
+  }
+  assert.equal(run(['runs', 'start', root, '--function', 'constructor']).status, 0)
+  const done = work(root, ['build', 'approve'])
+  assert.equal(done.status, 0, done.stderr)
+  const out = JSON.parse(done.stdout)
+  assert.equal(out.stop, 'la cola está vacía')
+  assert.equal(out.closed.length, 1)
+  assert.equal(log(root).find((one) => one.run === out.closed[0] && one.event === 'interrupted').tokens, null)
+})

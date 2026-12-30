@@ -70,8 +70,13 @@ for (const [name, file, change, expected] of [
     (one) => ({ ...one, mode: 'a veces' }), /machines\/maq-ana-01\.json: mode tiene que ser intermittent u on/],
   ['una cuenta con share 1,5', 'organization/accounts/ana-plan.json',
     (one) => ({ ...one, share: 1.5 }), /accounts\/ana-plan\.json: share tiene que estar entre 0 y 1/],
-  ['una cuenta sin tope diario', 'organization/accounts/ana-plan.json',
-    (one) => ({ ...one, dailyTokens: undefined }), /accounts\/ana-plan\.json: dailyTokens tiene que ser/],
+  ['una cuenta con share y sin dailyTokens', 'organization/accounts/ana-plan.json',
+    (one) => ({ ...one, dailyTokens: undefined }),
+    /accounts\/ana-plan\.json: share es una parte de dailyTokens, y falta/],
+  ['una cuenta con dailyTokens y sin share', 'organization/accounts/ana-plan.json',
+    (one) => ({ ...one, share: undefined }), /accounts\/ana-plan\.json: share tiene que estar entre 0 y 1/],
+  ['una cuenta con dailyTokens en null', 'organization/accounts/ana-plan.json',
+    (one) => ({ ...one, dailyTokens: null }), /accounts\/ana-plan\.json: dailyTokens tiene que ser/],
   ['una cuenta de alguien que no está en people.json', 'organization/accounts/ana-plan.json',
     (one) => ({ ...one, owner: 'carla' }), /accounts\/ana-plan\.json: owner «carla» no está en people\.json/],
 ]) {
@@ -180,4 +185,12 @@ test('una reserva declarada que pasa el tope de su cuenta es un aviso de check, 
   edit(root, 'organization/functions/revisor.json', (one) => ({ ...one, machine: warnedMachine }))
   account({ share: 0 })
   assert.doesNotMatch(said(check(root)), /no se va a lanzar nunca/)
+})
+
+test('check acepta una cuenta sin dailyTokens ni share, y no avisa de su reserva', () => {
+  const root = instance('cauce-staffing-uncapped-')
+  edit(root, 'organization/accounts/ana-plan.json', (one) => ({ ...one, dailyTokens: undefined, share: undefined }))
+  const checked = check(root)
+  assert.equal(checked.status, 0, said(checked))
+  assert.doesNotMatch(said(checked), /dailyTokens|no se va a lanzar nunca/)
 })

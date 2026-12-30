@@ -2,8 +2,9 @@
 
 // `ops runs` (caso 743, `docs/plans/autonomous-roles.md` §5 y §6): el tope de consumo de los cargos que trabajan
 // solos.
-// `start` reserva antes de lanzar y rechaza lo que no cabe; `finish` anota los tokens que devolvió el runner; sin
-// subcomando, lo gastado hoy. Todo queda en `planning/.run-log`, local a la máquina como `.verify-log`.
+// `start` reserva antes de lanzar y, si la cuenta tiene tope, rechaza lo que no cabe; `finish` anota los tokens que
+// devolvió el runner; sin subcomando, lo gastado hoy. Todo queda en `planning/.run-log`, local a la máquina como
+// `.verify-log`.
 
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -72,7 +73,7 @@ function declared(root, name) {
   const one = staffing.functions[name]
   const host = staffing.machines[one.machine]
   const account = staffing.accounts[host.account]
-  return { one, account: host.account, budget: Math.floor(account.dailyTokens * account.share) }
+  return { one, account: host.account, budget: ST.budgetOf(account) }
 }
 
 function start(root, cli) {
@@ -89,15 +90,15 @@ function start(root, cli) {
   const base = { at: NOW(), day: today, function: name, machine: here.id, account, task }
   const limit = one.limit || {}
   const ran = log.filter((one) => one.event === 'started' && one.function === name && one.day === today).length
-  const reserve = reserveOf(log, name, one)
-  if (!Number.isFinite(reserve)) {
+  const reserve = reserveOf(log, name, one) ?? null
+  if (budget !== null && !Number.isFinite(reserve)) {
     fail(`${name} no tiene corridas terminadas ni limit.reserveTokens: declaralo para que la primera tenga reserva.`,
       USAGE)
   }
   const used = usedToday(log, account, today)
   let reason = ''
   if (limit.runsPerDay && ran >= limit.runsPerDay) reason = `${name} ya corrió ${ran} de ${limit.runsPerDay} veces hoy`
-  else if (used + reserve > budget) {
+  else if (budget !== null && used + reserve > budget) {
     reason = `la cuenta ${account} gastó ${used} de ${budget} tokens hoy, y ${name} reserva ${reserve}`
       + (never(reserve, budget) && `; ${never(reserve, budget)}`)
   }
@@ -146,10 +147,12 @@ function finish(root, id, cli) {
   if (stop && !STOP_REASONS.includes(stop)) fail(`--stop «${stop}» no es una parada de PROTOCOL.md.`, USAGE)
   const file = cli.value('--usage')
   // Un runner que murió —matado, sin memoria, la máquina apagada— no deja JSON. Sin cerrarla, su reserva pesaría hasta
-  // el fin del día; se cierra con la reserva como lo gastado, que es lo que se había estimado.
+  // el fin del día; se cierra con la reserva como lo gastado, que es lo que se había estimado. Sin reserva, que pasa en
+  // una cuenta sin tope, queda `null`: un 0 bajaría la mediana, y al poner un tope la función no reservaría nada.
   const estimated = !file && exit !== 0
-  const tokens = estimated ? count(begun.reserve) : file ? tokensOf(file) : null
-  if (tokens === null) {
+  const kept = Number.isFinite(begun.reserve) ? begun.reserve : null
+  const tokens = estimated ? kept : file ? tokensOf(file) : null
+  if (tokens === null && !estimated) {
     fail(`--usage ${file ? path.resolve(file) : '(falta)'} no es el JSON de una corrida con su usage.`, USAGE)
   }
   const { run, reserve, ...rest } = begun
@@ -164,7 +167,7 @@ function list(root, cli) {
   const today = TODAY()
   const staffing = valid(root)
   const accounts = Object.fromEntries(Object.entries(staffing.accounts).map(([name, one]) =>
-    [name, { used: usedToday(log, name, today), budget: Math.floor(one.dailyTokens * one.share) }]))
+    [name, { used: usedToday(log, name, today), budget: ST.budgetOf(one) }]))
   const functions = Object.fromEntries(Object.entries(staffing.functions).map(([name, one]) => {
     const mine = log.filter((entry) => entry.function === name && entry.day === today)
     const reserve = reserveOf(log, name, one)
@@ -179,7 +182,9 @@ function list(root, cli) {
   if (cli.has('--json')) return console.log(JSON.stringify({ day: today, accounts, functions, stops }))
   console.log(`Hoy, ${today}. Es una estimación: el cupo del plan no se puede leer, y se cuenta lo que devolvió `
     + 'cada corrida.')
-  for (const [name, one] of Object.entries(accounts)) console.log(`${name}  ${one.used} de ${one.budget} tokens`)
+  for (const [name, one] of Object.entries(accounts)) {
+    console.log(`${name}  ${one.used}${one.budget === null ? ' tokens, sin tope' : ` de ${one.budget} tokens`}`)
+  }
   for (const [name, one] of Object.entries(functions)) {
     console.log(`  ${name}: ${one.runs}${one.runsPerDay ? ` de ${one.runsPerDay}` : ''} corridas, ${one.tokens} tokens`
       + (one.never && `; reserva ${one.reserve} y ${one.never}`))

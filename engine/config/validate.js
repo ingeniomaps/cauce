@@ -5,6 +5,7 @@ const path = require('node:path')
 const { PATH_SHAPE, EXTENSION_SHAPE } = require('../core/migrations')
 const { LOCAL_CONFIG } = require('./paths')
 const { SHAPE } = require('./machine')
+const { roundsOf, validRounds } = require('./work')
 const LT = require('../core/line-trees')
 
 const MODES = ['embedded', 'sidecar', 'toolkit']
@@ -410,8 +411,9 @@ function validateWork(work, errors) {
     return
   }
   for (const key of Object.keys(work)) {
-    if (key !== 'launch') errors.push(`ops.config.json: work.${key} no está permitido`)
+    if (!['launch', 'rounds'].includes(key)) errors.push(`ops.config.json: work.${key} no está permitido`)
   }
+  if (!validRounds(roundsOf(work))) errors.push('ops.config.json: work.rounds debe ser un entero mayor que 0')
   const launch = work.launch
   if (!Array.isArray(launch) || !launch.length || launch.some((one) => typeof one !== 'string' || !one.trim())) {
     errors.push('ops.config.json: work.launch debe ser una lista no vacía con el programa y sus argumentos')
