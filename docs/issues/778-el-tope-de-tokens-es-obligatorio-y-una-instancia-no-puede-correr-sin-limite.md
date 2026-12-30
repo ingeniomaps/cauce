@@ -137,7 +137,11 @@ contrario y los dos textos de `ops work`, también. La parte del tope se calcula
 suben y no se apagan, aunque nada impide un número enorme; quien borra los dos campos corre libre, y uno solo se rechaza; que un
 agente edite `organization/accounts/` sigue sin guard, y le toca al 747; y `budget: null` está anunciado para un lanzador propio.
 
-**Sin probar:** una sesión real de un runner en una cuenta sin tope. Lo que se le pasa al runner no cambió.
+**Probado después del cierre, el mismo 2026-12-29**, con sesiones reales de Claude Code en una cuenta sin `dailyTokens` ni
+`share`: cuatro corridas de `ops work` (la tabla está en el 776). Ninguna se frenó por gasto, y `ops runs` mostró
+`5792454 tokens, sin tope`.
+
+**Sin probar:** una sesión real de otro runner en una cuenta sin tope.
 
 ### Lista de cierre
 

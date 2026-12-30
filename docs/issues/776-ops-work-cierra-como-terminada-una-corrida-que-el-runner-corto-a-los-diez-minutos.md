@@ -158,8 +158,20 @@ en la misma versión.
 paso y deja una acción humana conserva el WIP: la vuelta siguiente no avanza, para y consume la devolución, así que resuelta la acción
 `returned` no lo retoma. Lo segundo pasa igual con el motor anterior.
 
-**Sin probar:** en sesión, una construcción que espere más de diez minutos con el turno cerrado, el retrabajo cortado de una tarea devuelta y un corte a las dos horas; los otros runners; Windows y
-macOS.
+**Medido después del cierre, el mismo 2026-12-29**, con el motor de `main` (`26f9313e`), en un banco nuevo con la cuenta sin
+tope de tokens y un producto cuyas pruebas tardan 240 segundos:
+
+| Corrida | Techo | Duró | Cómo quedó |
+|---|---|---|---|
+| construcción larga | el del motor | 12 min 22 s | `finished`, `Review` |
+| revisión, con un error sembrado en la rama | el del motor | 2 min 13 s | `finished`, `returned`: la tarea vuelve a `Build` |
+| el retrabajo, cortado con el arreglo escrito y sin commitear | 4 min, exportado | 4 min 6 s | exit 0, `interrupted`, `Build` |
+| el retrabajo, en otro encendido | el del motor | 10 min 10 s | `finished`, `Review`, con el arreglo commiteado |
+
+La construcción pasó 12,1 minutos seguidos con el turno cerrado y no se cortó. En las dos del retrabajo, la función
+declaraba `"wakeOn": ["returned"]`: la devolución siguió pendiente después del corte. Costaron USD 10,56.
+
+**Sin probar:** en sesión, un corte a las dos horas; los otros runners; Windows y macOS.
 
 ### Lista de cierre
 
