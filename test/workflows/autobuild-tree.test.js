@@ -103,7 +103,7 @@ test('con --task, quien revisa toma la tarea ajena, la revisa en el árbol traí
   }
   const closing = run.prompts.find((one) => one.key === 'Done|done').prompt
   assert.match(closing,
-    /tools\/ops\.js done \S+ T-1 --fields <ruta de \S+> --reviewer(?: --runner-\S+ \S+)?", tal cual/)
+    /tools\/ops\.js done \S+ T-1 --fields <esa ruta> --reviewer(?: --runner-\S+ \S+)?", tal cual/)
   assert.match(closing, /con owner ana y reviewer vos/)
   assert.match(closing, /no toca la reserva de ana/)
   assert.doesNotMatch(closing, /suelta la reserva/)

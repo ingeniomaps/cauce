@@ -53,7 +53,7 @@ const FLAGS = {
   tasks: ['--now', '--resolve', '--background', '--to', '--apply'],
   release: ['--line'],
   offboard: ['--to'],
-  done: ['--fields', '--line', '--skip-roots', '--reviewer'],
+  done: ['--fields', '--draft', '--line', '--skip-roots', '--reviewer'],
   review: ['--pr', '--branch'],
   'review-take': ['--json', '--line'],
   metrics: ['--json'],

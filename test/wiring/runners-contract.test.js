@@ -315,5 +315,8 @@ test('lo que el guard de rutas se saltea en los recorridos sigue siendo inofensi
   //
   // 78 desde el 2026-12-30: quien revisa pide la evidencia de Build con `tools/ops.js evidence --build` desde `${ROOT}`
   // (caso 780), en vez de leer el WIP. Clasificada como la del 180.
-  assert.equal(hits, 78, 'cambió lo que el guard se saltea: clasificá las coincidencias nuevas')
+  //
+  // 79 desde el 2026-12-30: quien cierra pide dónde escribir sus campos con `tools/ops.js done --draft` desde `${ROOT}`
+  // (caso 781). La misma familia y la misma raíz que el `done` que va detrás.
+  assert.equal(hits, 79, 'cambió lo que el guard se saltea: clasificá las coincidencias nuevas')
 })

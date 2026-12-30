@@ -62,7 +62,7 @@ test('cada comando de ops que el recorrido dicta lleva el id de la primera lectu
     assert.ok(seen.has(name), `${name}: ${[...seen]}`)
   }
   assert.match(runs.entera.prompts.find((one) => one.key === 'Done|done').prompt,
-    new RegExp(`node tools/ops\\.js done \\S+ T-1 --fields <ruta de [^>]+> --runner-id ${ID}"`))
+    new RegExp(`node tools/ops\\.js done \\S+ T-1 --fields <esa ruta> --runner-id ${ID}"`))
 })
 
 test('en una línea el id va junto a --line, también al armar el árbol de la tarea', async () => {

@@ -205,6 +205,7 @@ function usage() {
   ops runners <planning-dir> [--json]
   ops claim <planning-dir> <tarea>|<hito>... [--line <nombre>] [--here]
   ops release <planning-dir> <tarea>|<hito> [--line <nombre>]
+  ops done <planning-dir> <tarea> --draft
   ops done <planning-dir> <tarea> --fields <archivo> [--line <nombre>] [--skip-roots] [--reviewer]
   ops review <planning-dir> <tarea> --pr <url> [--branch <rama>]
   ops review-take <planning-dir> <tarea> [--line <nombre>] [--json]

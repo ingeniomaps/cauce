@@ -152,6 +152,8 @@ async function runFlow(changes = {}, options = {}) {
   let reads = 0
 
   const silent = options.silent || []
+  // Lo que contesta, en texto, un agente sin esquema.
+  const replies = options.replies || {}
 
   const agent = async (prompt, callOptions = {}) => {
     const options = { ...callOptions, silent }
@@ -172,7 +174,7 @@ async function runFlow(changes = {}, options = {}) {
     if (!options.schema) {
       written.push(prompt)
       wrote.push(key)
-      return (options.silent || []).includes(options.label) ? null : { ok: true }
+      return (options.silent || []).includes(options.label) ? null : replies[options.label] || { ok: true }
     }
     if (options.label === 'planning-context') {
       const answer = reads < contexts.length ? contexts[reads] : NO_TASK
