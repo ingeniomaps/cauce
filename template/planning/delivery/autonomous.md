@@ -63,7 +63,13 @@ En `ops.config.json`, el programa y sus argumentos:
 - `{prompt}` es donde va el pedido, a lo sumo una vez y nunca como programa. Va antes de una bandera que acepta varios
   valores, como `--allowedTools`: detrás, el pedido se lee como un valor más. Sin `{prompt}`, va al final.
 - La salida tiene que ser un JSON con `usage`: de ahí sale lo gastado.
-- Los permisos del runner los ponés vos en ese comando. Una sesión sin nadie delante no puede contestar un diálogo.
+- Los permisos del runner los ponés vos en ese comando. Una sesión sin nadie delante no puede contestar un diálogo, y
+  lo que le falte lo descubre a mitad del recorrido. Hacen falta `node`, que corre el motor; `git`; las herramientas de
+  archivos, de workflows y de subagentes del runner; y los comandos de tu proyecto para probar y construir, sea cual sea
+  su gestor o su lenguaje: `pnpm`, `bun`, `yarn`, `npm`, `go`, `make`. `node tools/ops.js scan <carpeta del proyecto>`
+  lista cuáles son: la carpeta es `..` si la instancia está en `ops/`, y `.` si está en la raíz.
+  En Claude Code, con un proyecto en pnpm: `--permission-mode acceptEdits --allowedTools "Bash(node:*)" "Bash(git:*)"
+  "Bash(pnpm:*)" Read Write Edit Glob Grep Workflow Agent`, cada uno como un argumento más de `launch`.
 - Claude Code corta a los diez minutos el trabajo en segundo plano de `-p`, y una construcción suele tardar más.
   `ops work` le da dos horas. Para otro número, exportá `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` antes de correrlo, en
   milisegundos; con 0 no hay límite, y un recorrido colgado no termina.

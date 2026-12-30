@@ -25,7 +25,7 @@ Requiere Node.js 24 o superior y no tiene dependencias externas. No hace falta c
 
 ```bash
 cd mi-repo
-npx @ingeniomaps/cauce@latest init
+npx @ingeniomaps/cauce@latest init        # o: pnpm dlx … init, bunx … init
 ```
 
 Eso alcanza. `init` crea `./ops`, pregunta con qué runner vas a trabajar y qué integraciones querés,
@@ -100,7 +100,7 @@ instancia y dice qué falta. Todo se puede decidir por bandera:
 npx @ingeniomaps/cauce@latest init --runner codex --integration jira --install
 ```
 
-`--install` es el que corre `npm install`; sin él la instancia queda creada pero todavía no funciona, y
+`--install` es el que instala, con el gestor de paquetes del proyecto; sin él la instancia queda creada pero todavía no funciona, y
 la salida lo dice. La dependencia no es opcional: el shim `tools/ops.js`, los cargos, los recorridos y los
 adaptadores se resuelven desde `<ops>/node_modules/@ingeniomaps/cauce`, y el lockfile es lo que fija qué
 versión del motor corre.
@@ -128,8 +128,10 @@ ruta puesta, y Antigravity tiene una salida para trabajar desde el repo: `agy --
 El destino debe estar vacío o no existir. `--force` completa archivos faltantes en un directorio que ya
 tiene cosas, y nunca sobrescribe los que ya están.
 
-Declarar npm en el repo ops no le impone un stack a nadie: ese repo coordina, no compila, y Node hace
-falta igual —el motor, los guards y los workflows son JavaScript—.
+Declarar una dependencia en el repo ops no le impone un stack a nadie: ese repo coordina, no compila. Node y git
+sí hacen falta siempre —el motor, los guards y los workflows son JavaScript que corre en Node—; el gestor de paquetes
+es el tuyo. Cauce usa npm, pnpm, yarn o bun según `packageManager` de `package.json`; si no está, según el lockfile, y
+en una carpeta sin ninguno de los dos, el que lanzó `init`. Yarn, con `nodeLinker: node-modules`.
 
 ### El primer ciclo
 
@@ -211,6 +213,7 @@ Lee [template/planning/PROTOCOL.md](template/planning/PROTOCOL.md) para el contr
 | `ops upgrade <ops-root>` | Actualiza `system/` y el runtime sin tocar lo del proyecto. |
 | `ops destroy <ops-root>` | Enumera qué se pierde y, con `--force`, saca wiring e instancia. |
 | `ops claim <planning> <tarea>` | Reserva una tarea o un hito para que otro runner no la tome; `ops release` la suelta. |
+| `ops done <planning> <tarea> --draft` | Crea un directorio temporal e imprime la ruta donde escribir los campos del cierre. |
 | `ops done <planning> <tarea> --fields <archivo>` | Cierra la tarea: escribe su evidencia, la saca de la cola y suelta el reclamo. |
 | `ops review <planning> <tarea> --pr <url>` | Publica una tarea construida para que la revise otra persona, que la toma con `ops review-take`. |
 | `ops evidence <planning>` | Contrasta la evidencia de lo cerrado contra lo que quedó registrado en la máquina; con `--build`, muestra la que dejó quien construyó. |
@@ -313,7 +316,7 @@ Editar uno existente detiene el `upgrade` antes de pisarlo.
 
 ### Actualizar
 
-Son tres pasos y `make upgrade` hace los dos primeros:
+Son tres pasos y `make upgrade` hace los dos primeros, con el gestor de tu proyecto. Con npm:
 
 ```bash
 npm install --save-exact --save-dev @ingeniomaps/cauce@latest   # trae el motor nuevo
@@ -324,7 +327,9 @@ node tools/ops.js automation install . claude      # el wiring del runner
 El primero no se puede saltear: `init` fija la versión exacta, así que `npm update` no la mueve y
 `upgrade` compara contra el motor instalado —lo dice en su salida—. Va con `--save-exact` porque npm
 guarda con caret por defecto, y ese caret es justamente lo que volvería falsa la frase anterior; si
-alguna vez se instaló sin él, `upgrade` repone la versión exacta al terminar. El tercero tampoco: los workflows y
+alguna vez se instaló sin él, `upgrade` repone la versión exacta al terminar. Con otro gestor, el comando es
+`pnpm add --save-exact --save-dev`, `yarn add --exact --dev` o `bun add --exact --dev`, y `upgrade --check` imprime el
+tuyo. El tercero tampoco: los workflows y
 las skills viven en el runner, no en la instancia, y `upgrade` no los toca. `upgrade` lo recuerda al
 terminar.
 
