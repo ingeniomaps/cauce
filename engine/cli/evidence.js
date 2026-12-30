@@ -7,6 +7,9 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const P = require('../planning/parser')
+const CL = require('../planning/claims')
+const LN = require('../planning/lines')
 const V = require('../planning/view')
 const EV = require('../core/evidence')
 const R = require('../core/repos')
@@ -33,8 +36,50 @@ function milestoneCommits(opsDir, entries, milestone) {
     commits: one.commits.map(({ sha }) => ({ sha, repo: found[at++] ? fs.realpathSync(found[at - 1]) : '' })) })) }
 }
 
+// Las secciones «## Evidencia de Build» de un WIP, tal cual y en su orden, o `null` si no hay ninguna. La escribe un
+// agente: no se interpreta el JSON, y el título se reconoce aunque venga con otro nivel, en negrita o numerado, porque
+// una sección que no se ve se lee igual que una que no está. Dentro de un bloque de código un `## ` es salida pegada.
+const TITLE = /^\s{0,3}#{1,6}\s+(?:\d+\.\s+)?[*_]*Evidencia\s+de\s+Build(?![\p{L}\d])/iu
+function buildSections(text) {
+  const sections = []
+  let current = null
+  let fence = ''
+  for (const line of text.split(/\r?\n/)) {
+    if (!fence && TITLE.test(line)) sections.push(current = [])
+    else if (!fence && /^##\s/.test(line)) current = null
+    else if (current) {
+      const [, mark, rest] = /^\s*(`{3,}(?!.*`)|~{3,})(.*)$/.exec(line) || []
+      if (mark && !fence) fence = mark
+      else if (mark && mark.startsWith(fence) && !rest.trim()) fence = ''
+      current.push(line)
+    }
+  }
+  return sections.length ? sections.map((lines) => lines.join('\n').trim()).filter(Boolean).join('\n\n') : null
+}
+
+// Lo que dejó quien construyó, para quien revisa (caso 780). El WIP entero puede no entrar en lo que el runner le
+// muestra a un agente de la salida de un comando, y esta sección está al final. El WIP es el de quien pregunta, y se
+// resuelve igual que en `context`.
+function buildEvidence(root, cli) {
+  if (cli.has('--task') || cli.has('--hito')) {
+    return fail('--build no va con --task ni --hito: lee el WIP en curso, y ésas, lo cerrado', USAGE)
+  }
+  const asked = LN.sessionLine(root, cli.value('--line'))
+  if (asked.error) return fail(asked.error, USAGE)
+  const runner = CL.runner(asked.id, path.join(root, '..'))
+  const wip = P.readWip(root, runner)
+  const file = `wip/${P.wipName(runner)}.md`
+  if (!wip) return fail(`${file} no existe, no se puede leer o no tiene ninguna tarea en curso`, REFUSED)
+  const text = buildSections(fs.readFileSync(path.join(root, file), 'utf8'))
+  if (text === '') return fail(`${file}: «## Evidencia de Build» está vacía, o la corta otro título`, REFUSED)
+  if (cli.has('--json')) return console.log(JSON.stringify({ found: text !== null, task: wip.task, text: text || '' }))
+  return console.log(text === null ? `${file} no tiene la sección «## Evidencia de Build»` : text)
+}
+
 function evidence(dir, cli) {
   const root = planningRoot(dir)
+  if (cli.has('--build')) return buildEvidence(root, cli)
+  if (cli.has('--line')) return fail('--line va sólo con --build: lo cerrado no es de una línea', USAGE)
   const opsDir = path.join(root, '..')
   // Con el árbol de tareas, lo cerrado está en su `done/` (caso 644): la misma vista que leen `context` y `check`.
   const entries = V.done(V.of(root)).entries

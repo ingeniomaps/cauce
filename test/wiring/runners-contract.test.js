@@ -312,5 +312,8 @@ test('lo que el guard de rutas se saltea en los recorridos sigue siendo inofensi
   //
   // 77 desde el 2026-12-16: el cierre del hito lee lo cerrado del hito con `tools/ops.js evidence --hito` desde
   // `${ROOT}` (caso 755). Clasificada como la del 180.
-  assert.equal(hits, 77, 'cambió lo que el guard se saltea: clasificá las coincidencias nuevas')
+  //
+  // 78 desde el 2026-12-30: quien revisa pide la evidencia de Build con `tools/ops.js evidence --build` desde `${ROOT}`
+  // (caso 780), en vez de leer el WIP. Clasificada como la del 180.
+  assert.equal(hits, 78, 'cambió lo que el guard se saltea: clasificá las coincidencias nuevas')
 })

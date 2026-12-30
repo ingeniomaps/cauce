@@ -119,6 +119,21 @@ test('quien revisa una tarea devuelta mira y cita todos sus commits', async () =
     /commit=abc123 \(\S+@task\/T-1\); def456 \(\S+@task\/T-1\), con cada sufijo copiado tal cual/)
 })
 
+// Caso 780: con «leé el WIP» el clerk lo volcaba entero, y pasado el límite de salida de Bash la sección no se veía.
+test('quien revisa lee la evidencia con su comando, y si no pudo leerla no culpa a Build', async () => {
+  const run = await reviewing({}, [inPhase('Review'), NO_TASK])
+  const asked = run.prompts.find((one) => one.key === `${REBUILT}|build-evidence`).prompt
+  assert.match(asked, /Corré "node tools\/ops\.js evidence \S+ --build --json --runner-root \S+"/)
+  assert.match(asked, /Si no salió con código 0, completed=false/)
+  assert.doesNotMatch(asked, /Leé \S*wip\//)
+
+  const unread = await reviewing({ [`${REBUILT}|build-evidence`]: { completed: false, closedTask: false,
+    summary: 'la salida se cortó', redFirst: [], discovered: [] } })
+  assert.equal(unread.result.reason, 'review-not-ready', JSON.stringify(unread.result).slice(0, 200))
+  assert.match(unread.result.detail, /evidencia.*la salida se cortó/)
+  assert.ok(!unread.asked.includes(KEY.review), 'revisó sin la evidencia')
+})
+
 test('la evidencia de quien construyó que no se sostiene vuelve a quien la construyó', async () => {
   const hollow = { [`${REBUILT}|build-evidence`]: { completed: true, closedTask: false, summary: 'otra sesión',
     redFirst: [{ id: 'r1', test: 'TestAltaDuplicada', failure: '' }], discovered: [] } }
