@@ -215,6 +215,7 @@ function usage() {
                   [--session <id>]
   ops worktree <planning-dir> <tarea> [--line <nombre>] [--json]
   ops evidence <planning-dir> [--task <slug> | --hito <hito>] [--json]
+  ops evidence <planning-dir> --build [--line <nombre>] [--json]
   ops upgrade <ops-root> [--check] [--force]
   ops destroy <ops-root> [--force]
   ops archive <planning-dir> human-actions

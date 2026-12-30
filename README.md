@@ -213,7 +213,7 @@ Lee [template/planning/PROTOCOL.md](template/planning/PROTOCOL.md) para el contr
 | `ops claim <planning> <tarea>` | Reserva una tarea o un hito para que otro runner no la tome; `ops release` la suelta. |
 | `ops done <planning> <tarea> --fields <archivo>` | Cierra la tarea: escribe su evidencia, la saca de la cola y suelta el reclamo. |
 | `ops review <planning> <tarea> --pr <url>` | Publica una tarea construida para que la revise otra persona, que la toma con `ops review-take`. |
-| `ops evidence <planning>` | Contrasta la evidencia de lo cerrado contra lo que quedó registrado en la máquina. |
+| `ops evidence <planning>` | Contrasta la evidencia de lo cerrado contra lo que quedó registrado en la máquina; con `--build`, muestra la que dejó quien construyó. |
 | `ops metrics <planning> <hito>` | En el árbol de tareas, cuánto tardó cada tarea de un hito y dónde esperó. |
 | `ops inbox\|human\|recurring\|lessons <planning>` | Listan el inbox, las acciones humanas, lo recurrente vencido y las lecciones. |
 | `ops debt <ops-root>` | Lista los atajos que el código marca con `shortcut:`. |

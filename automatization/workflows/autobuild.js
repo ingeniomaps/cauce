@@ -2132,10 +2132,12 @@ while (rounds++ < MAX_TASKS) {
   // La evidencia de Build de otra máquina no viaja: Verify y QA la rehacen acá, sobre el commit traído (caso 605).
   const build = crossed ? { completed: true, closedTask: false, redFirst: [], discovered: [],
     summary: `construida por ${crossed.owner} en otra máquina; la evidencia se rehace en esta revisión` }
-    : ROLE === 'review' ? await clerk(`Leé ${P}/${planning.wipFile} y copiá de su sección "${EVIDENCE}" `
-    + 'lo que dejó quien construyó, tal cual: redFirst y discovered, con sus campos. Si la sección no está, los dos '
-    + `vacíos. completed=true, closedTask=false y en summary «construida en otra sesión; ${planning.wip.complete} `
-    + 'paso(s) tildado(s)». No abras otro archivo ni corras nada.', { schema: BUILD, label: 'build-evidence' })
+    : ROLE === 'review' ? await clerk(
+      `Corré "node tools/ops.js evidence ${P} --build --json${ON_LINE}${runnerFlag()}" desde ${ROOT} y copiá de su `
+      + 'campo text lo que dejó quien construyó, tal cual: redFirst y discovered, con sus campos. Si found es false, '
+      + `los dos vacíos. completed=true, closedTask=false y en summary «construida en otra sesión; `
+      + `${planning.wip.complete} paso(s) tildado(s)». Si no salió con código 0, completed=false y en summary lo que `
+      + 'devolvió. No abras ningún archivo ni corras nada más.', { schema: BUILD, label: 'build-evidence' })
     : resumed ? reusedBuild(planning.wip) : await run(
     `${asRole(cast.build)}Implementá sólo ${task.id} dentro de ${task.service}. Retomá en el primer paso ` +
     `pendiente del WIP; comprobá en el disco los pasos ya hechos y tildá cada uno que salga bien. Para cada ` +
@@ -2171,6 +2173,9 @@ while (rounds++ < MAX_TASKS) {
     { schema: BUILD, label: 'build' },
   )
   if (!build) return halt('agent-unavailable', 'Build no devolvió resultado')
+  if (ROLE === 'review' && !build.completed) {
+    return halt('review-not-ready', `no pude leer la evidencia que dejó quien construyó ${task.id}: ${build.summary}`)
+  }
   if (!build.completed) return halt('build-blocked', (build.blockers || []).join('; ') || build.summary)
   // Construir no es cerrar. Pasó en una corrida real: el plan traía «VERIFY», «QA» y «Cierre — commit» como
   // pasos, quien construyó los ejecutó, y la tarea salió del BACKLOG y entró a DONE sin que Review, Verify

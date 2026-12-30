@@ -83,6 +83,11 @@ diseño — eso vive en el commit y en el código.
 - **`ops tasks init`, `ops review-take` y `ops worktree` ya no lanzan la limpieza de git que podía borrar el árbol que
   están montando** (caso 779). Pasaba muy de vez en cuando, con git 2.54 o más nuevo, y `ops tasks init` decía `could not open
   '.git/worktrees/…/locked'`. Si te tocó, no se perdió nada: volvé a correr el comando.
+- **La revisión ya no para sin mirar el código cuando el WIP pasa de unos 30.000 caracteres** (caso 780). En Claude Code,
+  `/autobuild --role review` no llegaba a ver la evidencia de quien construyó, que está al final del WIP, y paraba con
+  `build-blocked`. Ahora la pide con `ops evidence <planning> --build`, que muestra sólo esa parte. **Reinstalá el adaptador
+  con `ops automation install`.** La tarea que quedó en `phase: Review` se revisa volviendo a lanzar la revisión. Si esa
+  lectura falla por otra razón, para con `review-not-ready`; `build-blocked` queda para la construcción.
 
 ## [0.128.0] - 2026-12-21
 
