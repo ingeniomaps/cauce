@@ -80,6 +80,9 @@ diseño — eso vive en el commit y en el código.
 - **El `AGENTS.md` de la instancia dice dónde están los cargos que trae Cauce.** Mandaba a `agents/roles/system/`, una
   carpeta que las instancias ya no tienen, y decía que Codex y Gemini no instalan los cargos como skills. Los cuatro
   runners los instalan, y el contrato se lee en `node_modules/@ingeniomaps/cauce/agents/roles/system/<slug>/`.
+- **`ops tasks init`, `ops review-take` y `ops worktree` ya no lanzan la limpieza de git que podía borrar el árbol que
+  están montando** (caso 779). Pasaba muy de vez en cuando, con git 2.54 o más nuevo, y `ops tasks init` decía `could not open
+  '.git/worktrees/…/locked'`. Si te tocó, no se perdió nada: volvé a correr el comando.
 
 ## [0.128.0] - 2026-12-21
 

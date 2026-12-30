@@ -35,21 +35,22 @@ function interval(value) {
 // `{ outcome, at, failure }`: `off` sin clave o sin árbol montado; `recent` si el último intento de esta máquina tiene
 // menos de `every`; si no, el `outcome` de `integrate`. `at` es la última integración que salió y `failure`, por qué la
 // última vuelta no, mientras no se reintente.
-function freshen(instance, { every = 0, now = Date.now() } = {}) {
+function freshen(instance, { every = 0, now = Date.now(), config = [] } = {}) {
   const { tree } = V.of(path.join(instance, 'planning'))
   if (!tree || !tree.mounted) return { outcome: 'off' }
   const last = ST.lastOf(tree.dir)
   if (every && last.tried && now - last.tried < every) {
     return { outcome: 'recent', at: last.integrated, failure: last.failure }
   }
-  const result = S.integrate(instance, { wait: SHORT_WAIT_MS, network: READ_NETWORK_MS })
+  const result = S.integrate(instance, { wait: SHORT_WAIT_MS, network: READ_NETWORK_MS, config })
   const ok = ['current', 'integrated'].includes(result.outcome)
   return { outcome: result.outcome, at: ST.lastOf(tree.dir).integrated, failure: ok ? '' : ST.failureOf(result) }
 }
 
-// Sin poder integrar se decide con lo local, y se dice.
-function current(instance) {
-  const fresh = freshen(instance)
+// Sin poder integrar se decide con lo local, y se dice. `config` son opciones de git para el `fetch`: quien después
+// monta un worktree pasa `QUIET`, de `tasks.js`.
+function current(instance, { config = [] } = {}) {
+  const fresh = freshen(instance, { config })
   if (fresh.failure) {
     console.warn(`⚠ no se pudo integrar (${fresh.failure}): se decide con el árbol de tareas de esta máquina`)
   }

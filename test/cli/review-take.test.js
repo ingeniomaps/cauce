@@ -6,7 +6,7 @@
 
 const { run } = require('../support/environment')
 const { WHO, git, ok } = require('../support/tasks-bench')
-const { ANA, REVIEWER, as, said, built, reviewBench } = require('../support/review-bench')
+const { ANA, REVIEWER, as, said, built, roots, reviewBench } = require('../support/review-bench')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -43,6 +43,47 @@ test('review-take trae la rama de la reserva, arma el árbol en ese commit y esc
     assert.equal(take(at).status, 0, mode)
     assert.equal(git(at.tree, 'rev-parse', 'HEAD').stdout.trim(), fixed, `${mode}: lo nuevo`)
     assert.match(wipOf(at), new RegExp(`^commit: ${fixed}$`, 'm'), mode)
+  }
+})
+
+// Caso 779. El porqué, en `engine/cli/tasks.js`, `QUIET`. Se mira desde el primer `fetch` en el repositorio donde va el
+// árbol: en embebido es la instancia, que se trae antes que la rama; en sidecar lo anterior ocurre en otro.
+const pruning = (trace, first) => {
+  const text = fs.readFileSync(trace, 'utf8')
+  const from = text.search(first)
+  assert.ok(from >= 0, `la traza no vio ${first}`)
+  const rest = text.slice(from)
+  assert.match(rest, /git worktree add/)
+  return /git maintenance run/.test(rest)
+}
+const INSTANCE_FETCH = /git fetch .* origin \+refs\/heads\/main:/
+
+test('review-take trae la rama sin dejar a git podando mientras monta el árbol, en los dos modos', () => {
+  for (const [mode, first] of [['sidecar', /git fetch .*task\/dividir/], ['embedded', INSTANCE_FETCH]]) {
+    const at = reviewBench(`779-take-${mode}`, mode)
+    const trace = path.join(at.root, 'trace')
+    const taken = take(at, 'dividir', { ...REVIEWER, GIT_TRACE: trace })
+    assert.equal(taken.status, 0, `${mode}: ${said(taken)}`)
+    assert.equal(pruning(trace, first), false, mode)
+  }
+})
+
+// En sidecar pasa cuando el repositorio del servicio es el propio ops: el árbol de tareas comparte su `.git`.
+test('ops worktree y review-take no dejan a git podando si montan en la instancia, en los dos modos', () => {
+  for (const mode of ['sidecar', 'embedded']) {
+    const at = reviewBench(`779-instance-${mode}`, mode)
+    if (mode === 'sidecar') {
+      for (const ops of [at.one, at.two]) roots(ops, [{ name: 'api', path: '.' }])
+      ok(at.one, 'push', '-q', 'origin', 'main:refs/heads/task/dividir')
+    }
+    const mount = (who, ops, args) => {
+      const trace = path.join(at.root, `trace-${args[0]}`)
+      const made = as({ ...who, GIT_TRACE: trace }, ops, args)
+      assert.equal(made.status, 0, `${mode}: ${said(made)}`)
+      assert.equal(pruning(trace, /git fetch .* origin \+refs\/heads\//), false, `${mode}: ${args[0]}`)
+    }
+    mount(ANA, at.one, ['worktree', at.p1, 'restar'])
+    mount(REVIEWER, at.two, ['review-take', at.p2, 'dividir'])
   }
 })
 

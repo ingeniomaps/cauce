@@ -25,6 +25,10 @@ const env = () => ({ ...Object.fromEntries(Object.entries(process.env).filter(([
 const git = (dir, args, { network = false } = {}) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8',
   env: env(), ...(network ? { timeout: NETWORK_MS } : {}) })
 const firstLine = (result) => String(result.stderr || result.stdout || result.error || '').trim().split('\n')[0]
+// Para el `fetch` o el `commit` que va antes de un `git worktree add` en el mismo repositorio: sin esto deja un
+// `git maintenance` corriendo, que desde git 2.54 poda worktrees y puede llevarse el que se está creando (caso 779).
+// Los comandos que no montan nada no la llevan: ellos disparan la limpieza.
+const QUIET = ['-c', 'maintenance.auto=false']
 const GITIGNORE = 'people/*/scratch/\n'
 
 function tasks(sub, dir, cli) {
@@ -122,7 +126,7 @@ function init(dir) {
 function firstCommit(dir, undo) {
   fs.writeFileSync(path.join(dir, '.gitignore'), GITIGNORE)
   const added = git(dir, ['add', '.gitignore'])
-  const made = added.status === 0 && git(dir, ['commit', '-q', '-m', 'tasks: init'])
+  const made = added.status === 0 && git(dir, [...QUIET, 'commit', '-q', '-m', 'tasks: init'])
   if (!made || made.status !== 0) {
     undo()
     fail(`no se pudo hacer el commit inicial del árbol: ${firstLine(made || added)}; no quedó nada creado`, REFUSED)
@@ -131,7 +135,8 @@ function firstCommit(dir, undo) {
 
 function sidecar(instance, dir, url, branch, exists) {
   if (exists) {
-    const fetched = git(instance, ['fetch', '-q', url, `refs/heads/${branch}:refs/heads/${branch}`], { network: true })
+    const fetched = git(instance, [...QUIET, 'fetch', '-q', url, `refs/heads/${branch}:refs/heads/${branch}`],
+      { network: true })
     if (fetched.status !== 0) fail(`no se pudo bajar ${branch} de ${url}: ${firstLine(fetched)}`, REFUSED)
     const added = git(instance, ['worktree', 'add', '-q', dir, branch])
     if (added.status !== 0) {
@@ -174,4 +179,4 @@ function embedded(dir, url, branch, exists) {
   return undo
 }
 
-module.exports = { tasks, env, firstLine, GITIGNORE }
+module.exports = { tasks, env, firstLine, GITIGNORE, QUIET }
