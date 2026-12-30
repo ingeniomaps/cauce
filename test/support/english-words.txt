@@ -874,6 +874,7 @@ loading
 local
 located
 lock
+locked
 lockfile
 lockfiles
 locks

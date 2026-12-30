@@ -94,10 +94,10 @@ function opsBranch(instance) {
 
 // Trae `branches` de `origin`. Una rama que el remoto no tiene no es falta de red: se pregunta cuáles tiene sólo cuando
 // el `fetch` falló rápido, así un remoto colgado cuesta un tope (`limit`) y no dos.
-function fetch(dir, branches, limit = networkMs()) {
+function fetch(dir, branches, { limit = networkMs(), config = [] } = {}) {
   const spec = (names) => names.map((name) => `+refs/heads/${name}:refs/remotes/origin/${name}`)
-  const pull = (names) => run(dir, ['fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin', ...spec(names)],
-    { network: limit })
+  const pull = (names) => run(dir, [...config, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin',
+    ...spec(names)], { network: limit })
   const offline = (result) => ({ offline: result.error && result.error.code === 'ETIMEDOUT'
     ? `no respondió en ${Math.round(limit / 1000)} s` : firstLine(result) })
   const first = pull(branches)
@@ -210,10 +210,10 @@ function attempt(ctx, beforeWrite) {
   const { treeDir, branch, sidecar, instance, ops } = ctx
   const old = out(treeDir, ['rev-parse', '--verify', `refs/heads/${branch}`])
   if (!old) return { outcome: 'refused', reason: `${treeDir} no tiene la rama ${branch} con commits` }
-  const fetched = fetch(treeDir, sidecar && ops.branch ? [branch, ops.branch] : [branch], ctx.network)
+  const fetched = fetch(treeDir, sidecar && ops.branch ? [branch, ops.branch] : [branch], ctx.remote)
   if (fetched.offline) return { outcome: 'offline', reason: `no se pudo traer ${branch} de origin: ${fetched.offline}` }
   if (!sidecar && ops.branch) {
-    const own = fetch(instance, [ops.branch], ctx.network)
+    const own = fetch(instance, [ops.branch], ctx.remote)
     if (own.offline) ops.error = own.offline
     else if (own.missing.includes(ops.branch)) ops.error = `origin no tiene ${ops.branch}`
   }
@@ -300,7 +300,7 @@ const lockOf = (treeDir) => out(treeDir, ['rev-parse', '--path-format=absolute',
 // `beforeWrite` corre antes de mover la rama: existe para que una prueba pueda moverla en ese instante. `then` corre
 // con el resultado y el candado todavía tomado, si no se negó: el cierre del día lee ahí qué publicaría (caso 610).
 function integrate(instance, { beforeWrite = () => {}, held = false, announce = true, wait = waitMs(),
-  network = networkMs(), then = () => {} } = {}) {
+  network = networkMs(), config = [], then = () => {} } = {}) {
   const set = settings(instance)
   if (set.refuse) return { outcome: 'refused', reason: set.refuse, usage: Boolean(set.usage) }
   const { tree } = V.of(path.join(instance, 'planning'))
@@ -314,14 +314,14 @@ function integrate(instance, { beforeWrite = () => {}, held = false, announce = 
       + `${lock}` }
   }
   try {
-    const result = locked({ instance, set, tree, treeDir, beforeWrite, announce, network })
+    const result = locked({ instance, set, tree, treeDir, beforeWrite, announce, network, config })
     ST.stamp(treeDir, result)
     if (['current', 'integrated', 'offline'].includes(result.outcome)) then(result)
     return result
   } finally { taken.release() }
 }
 
-function locked({ instance, set, tree, treeDir, beforeWrite, announce, network }) {
+function locked({ instance, set, tree, treeDir, beforeWrite, announce, network, config }) {
   const { branch } = set.tasks
   // `--all`: con dos `pushurl`, `git push origin` empuja a los dos, y cada uno tiene que ser el de la clave.
   const urls = [out(treeDir, ['remote', 'get-url', 'origin']),
@@ -340,7 +340,7 @@ function locked({ instance, set, tree, treeDir, beforeWrite, announce, network }
   // Lo retenido en vueltas anteriores (caso 621), leído antes de mover nada: si no se puede leer, no se integra.
   const state = K.read(treeDir)
   if (state.error) return { outcome: 'refused', reason: K.unreadable(state) }
-  const ctx = { treeDir, branch, instance, network, sidecar: set.mode === 'sidecar',
+  const ctx = { treeDir, branch, instance, remote: { limit: network, config }, sidecar: set.mode === 'sidecar',
     ops: { branch: opsBranch(instance) },
     indexFile: out(treeDir, ['rev-parse', '--path-format=absolute', '--git-path', 'cauce-sync.index']) }
   for (let i = 1; i <= ATTEMPTS; i += 1) {

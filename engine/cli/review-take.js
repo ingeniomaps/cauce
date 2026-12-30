@@ -20,6 +20,7 @@ const R = require('../core/repos')
 const { treeOf } = require('../core/task-trees')
 const { BRANCH: LINE } = require('../core/line-trees')
 const S = require('./tasks-sync')
+const { QUIET } = require('./tasks')
 const F = require('./tasks-fresh')
 const { branchProblem } = require('./review')
 const { fail, planningRoot, TODAY, USAGE, REFUSED } = require('./io')
@@ -72,7 +73,7 @@ function fetched(repo, branch, closing) {
     return { why: `${repo} no tiene remoto origin: la rama de la reserva se trae de origin del repositorio del `
       + 'servicio.' }
   }
-  const got = S.fetch(repo, [branch])
+  const got = S.fetch(repo, [branch], { config: QUIET })
   if (got.present) {
     return { why: `${branch} está en origin y no se pudo traer a ${repo}: ${got.offline}. Reintentar no lo cambia: `
       + 'suele ser un ref local que choca con ése.' }
@@ -159,7 +160,7 @@ function reviewTake(dir, slug, cli) {
   if (!RV.SLUG.test(slug)) return fail(`${slug} no es el slug de una tarea.`, USAGE)
   const ops = path.resolve(root, '..')
   // La reserva en Review la publicó otra persona, quizá hace un minuto (caso 641).
-  F.current(ops)
+  F.current(ops, { config: QUIET })
   // Dentro de una línea, el WIP es el de su runner (caso 634), igual que en `claim` y `context`.
   const asked = LN.sessionLine(root, cli.value('--line'))
   if (asked.error) return fail(asked.error, USAGE)

@@ -20,6 +20,7 @@ const LT = require('../core/line-trees')
 const LN = require('../planning/lines')
 const LN_CLI = require('./lines')
 const F = require('./tasks-fresh')
+const { QUIET } = require('./tasks')
 const { fail, planningRoot, shellWord, USAGE, REFUSED } = require('./io')
 const { gitIn: git } = require('../core/git')
 
@@ -39,7 +40,7 @@ function existing(repo, branch) {
 function worktree(dir, slug, cli) {
   const root = planningRoot(dir)
   if (!slug) return fail('Falta el slug. `ops worktree <planning-dir> <tarea>`', USAGE)
-  F.current(path.resolve(root, '..'))
+  F.current(path.resolve(root, '..'), { config: QUIET })
   const state = ST.snapshot(root)
   const task = state.milestones.flatMap((milestone) => milestone.tasks).find((one) => one.slug === slug)
   if (!task) return fail(`${slug} no está en BACKLOG: sólo se prepara trabajo ya promovido.`, USAGE)

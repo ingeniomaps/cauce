@@ -86,6 +86,20 @@ test('en otra máquina monta la rama que ya existe, sin commit nuevo', () => {
   assert.equal(git(path.join(machine, 'acme-ops-tasks'), 'rev-parse', 'HEAD').stdout.trim(), head)
 })
 
+// Caso 779. Se mira que el proceso no se lance, y no el cruce, que pide frenar a git en el medio.
+test('montar la rama que ya existe no deja a git podando mientras crea el worktree', () => {
+  const first = instance('779-init', 'sidecar')
+  assert.equal(first.init().status, 0)
+  const ops = path.join(first.root, 'maquina-2')
+  ok(first.root, 'clone', '-q', path.join(first.root, 'ops.git'), ops)
+  const trace = path.join(first.root, 'trace')
+  const mounted = run(['tasks', 'init', ops], ops, { ...WHO, GIT_TRACE: trace })
+  assert.equal(mounted.status, 0, mounted.stderr)
+  const text = fs.readFileSync(trace, 'utf8')
+  assert.match(text, /git .*fetch .*refs\/heads\/tasks/, 'la traza vio el fetch')
+  assert.doesNotMatch(text, /git maintenance run/)
+})
+
 test('en embebido crea un repositorio propio al lado, con su commit inicial', () => {
   const { root, tree, init } = instance('tasks-init-embedded', 'embedded', (base) => path.join(base, 'tareas.git'))
   ok(root, 'init', '-q', '--bare', '-b', 'tasks', path.join(root, 'tareas.git'))
@@ -225,8 +239,12 @@ test('si el commit inicial no se puede publicar no queda nada creado, y si otra 
   const main = git(lost.ops, 'rev-parse', 'main').stdout.trim()
   fs.writeFileSync(hook, '#!/bin/sh\nenv -u GIT_QUARANTINE_PATH -u GIT_OBJECT_DIRECTORY '
     + `-u GIT_ALTERNATE_OBJECT_DIRECTORIES git update-ref refs/heads/tasks ${main}\nexit 1\n`, { mode: 0o755 })
-  const raced = lost.init()
+  // El remoto también lanza su limpieza al recibir, y su traza se mezcla con la del motor.
+  ok(path.join(lost.root, 'ops.git'), 'config', 'receive.autogc', 'false')
+  const trace = path.join(lost.root, 'trace')
+  const raced = run(['tasks', 'init', lost.ops], lost.ops, { ...WHO, GIT_TRACE: trace })
   assert.equal(raced.status, 0, raced.stderr)
+  assert.doesNotMatch(fs.readFileSync(trace, 'utf8'), /git maintenance run/, 'vuelve a montar enseguida (caso 779)')
   assert.match(raced.stdout, /árbol de tareas montado en .*\n {2}la rama ya estaba en el remoto al publicar el commit /)
   assert.equal(git(lost.tree, 'rev-parse', 'HEAD').stdout.trim(), main, 'el árbol es el del remoto')
   // En embebido lo que se deshace es el repositorio entero del árbol.
