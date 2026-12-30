@@ -10,6 +10,7 @@ const path = require('node:path')
 const O = require('../core/ownership')
 const M = require('../core/manifest')
 const CL = require('../core/changelog')
+const { addEngine, installCommand } = require('../core/package-manager')
 const V = require('../planning/view')
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..')
@@ -141,7 +142,7 @@ function reportUpgrade({
   // decide una persona.
   if (fs.existsSync(path.join(root, '.ops', 'engine'))) {
     console.log('\n⚠ esta instancia tiene el motor vendorizado en .ops/, que Cauce ya no distribuye.')
-    console.log('  Corré "npm install" para tenerlo como dependencia y después borrá .ops/ a mano.')
+    console.log(`  Corré "${installCommand(root)}" para tenerlo como dependencia y después borrá .ops/ a mano.`)
   }
   // El wiring del runner no se actualiza solo: vive fuera de la instancia y lo escribe otro comando.
   // Sin este recordatorio, una mejora en un workflow o en el catálogo se queda en el paquete.
@@ -192,17 +193,16 @@ function printChangelog(from, to) {
 // Lo editado localmente va antes de mirar versiones, porque son dos preguntas distintas —«¿hay algo más
 // nuevo?» y «¿qué tengo editado que se perdería?»— y la segunda tiene respuesta útil aunque la primera
 // sea que no. Adentro del `if` de abajo, el único modo que no toca nada era el único que no podía avisar.
-function previewUpgrade({ from, to, changed }) {
+function previewUpgrade({ root, from, to, changed }) {
   for (const file of changed) console.log(`  editado localmente: ${file}`)
   if (from === to) {
     // Contra el motor instalado, no contra lo publicado: la comparación es local y sin red. Decirlo
     // importa porque `init` fija la versión exacta, así que el motor no se mueve solo y esta línea,
     // a secas, se leía como «no hay nada nuevo» durante todas las versiones siguientes.
     console.log(`= ${to}: la instancia está al día con el motor instalado`)
-    // Con `--save-exact`, sin el cual el caret de npm vuelve falsa la línea de arriba. Por qué, y por
+    // Con la versión exacta, sin la cual el caret del gestor vuelve falsa la línea de arriba. Por qué, y por
     // qué no alcanza con documentarlo, en `pinEngine`.
-    console.log('  para traer una versión más nueva:'
-      + ' npm install --save-exact --save-dev @ingeniomaps/cauce@latest')
+    console.log(`  para traer una versión más nueva: ${addEngine(root)}`)
     return changed.length ? 1 : 0
   }
   // Hacia atrás también es legítimo —una versión rompió algo y se vuelve—, pero anunciarlo como «hay

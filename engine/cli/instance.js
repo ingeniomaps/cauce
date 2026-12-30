@@ -251,7 +251,7 @@ function upgrade(dir, cli) {
       if (kind === 'renewed') console.log(`  se renovaría ${relative}: es una entrega anterior, sin editar`)
       if (kind === 'differing') console.log(`  ${relative}: tiene cambios tuyos y no recibiría lo nuevo`)
     }
-    const code = previewUpgrade({ from, to, changed }) || (colliding.length ? 1 : 0)
+    const code = previewUpgrade({ root, from, to, changed }) || (colliding.length ? 1 : 0)
     // Al final, porque desde una versión vieja la salida pasa de mil líneas; y sin cambio de versión no hay qué avisar.
     const held = from !== to && inFlight(root, false)
     if (held) console.log(`\n${held}`)

@@ -28,6 +28,7 @@ const WT = require('./worktree')
 const CAT = require('./catalog')
 const W = require('./wiring')
 const BOOT = require('./bootstrap')
+const PM = require('../core/package-manager')
 
 // Dónde aterriza una instancia cuando nadie eligió: una carpeta propia junto al código.
 const DEFAULT_TARGET = 'ops'
@@ -53,7 +54,7 @@ function defaultName(root) {
   return base === DEFAULT_TARGET ? path.basename(path.dirname(root)) : base.replace(/-ops$/, '')
 }
 
-// El motor no se instala solo: `npm install` baja el paquete que `init` acaba de declarar, y sin él el
+// El motor no se instala solo: el gestor de paquetes baja el paquete que `init` acaba de declarar, y sin él el
 // shim, los cargos, los equipos y los adaptadores no se resuelven. Correrlo desde acá es lo que hace que
 // una instalación sea un comando y no una lista.
 //
@@ -63,23 +64,31 @@ function defaultName(root) {
 // junto a la opción `shell` está deprecado en runtime (DEP0190, nodejs.org/api/deprecations).
 //
 // Documentado y no comprobado: acá no hay Windows, y ninguna prueba llega a esta línea porque el
-// arranque recibe `npm` inyectado.
-function npmInstall(root) {
+// arranque recibe `install` inyectado.
+function installWith(root, command) {
+  const [manager, ...args] = command.split(' ')
   const result = process.platform === 'win32'
-    ? spawnSync('cmd.exe', ['/c', 'npm', 'install'], { cwd: root, stdio: 'inherit' })
-    : spawnSync('npm', ['install'], { cwd: root, stdio: 'inherit' })
+    ? spawnSync('cmd.exe', ['/c', manager, ...args], { cwd: root, stdio: 'inherit' })
+    : spawnSync(manager, args, { cwd: root, stdio: 'inherit' })
   if (result.error) {
-    console.error(`  no pude ejecutar npm (${result.error.code || result.error.message}).`)
+    console.error(`  no pude ejecutar ${manager} (${result.error.code || result.error.message}).`)
     return 1
   }
-  return result.status === null ? 1 : result.status
+  if (result.status !== 0) return result.status || 1
+  try { require.resolve('@ingeniomaps/cauce/package.json', { paths: [root] }) } catch {
+    console.error('  la instalación terminó bien y el motor no quedó en node_modules, que es de donde se carga.'
+      + (manager === 'yarn' ? ' Con Plug\'n\'Play no hay node_modules: poné "nodeLinker: node-modules" en .yarnrc.yml.'
+        : ''))
+    return 1
+  }
+  return 0
 }
 
 // Lo que quedó pendiente, y sólo eso: cuando la instalación corrió, `check` ya se ejecutó y repetirlo
 // como sugerencia hace dudar de que haya pasado.
 function initSteps(enter, result) {
   if (result.installed) return []
-  const steps = ['npm install']
+  const steps = [result.pending]
   if (result.runner !== BOOT.NO_RUNNER) {
     steps.push(`node tools/ops.js automation install . ${result.runner}`)
   }
@@ -112,12 +121,14 @@ async function init(target, cli) {
   // pasan cuando hay alguien mirando. Una corrida automatizada —CI, un contenedor, estas pruebas—
   // recibe la instancia materializada y decide por bandera, sin descargas ni preguntas implícitas.
   const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
+  const installer = PM.installerOf(root)
   const options = {
     runner: cli.value('--runner'),
     integration: cli.value('--integration'),
     runners: A.RUNNER_NAMES,
     providers: IN.providerNames(),
     interactive,
+    command: PM.installCommand(root, installer),
     install: cli.has('--install') || (interactive && !cli.has('--no-install')),
   }
   // Se valida antes de escribir: un runner o una integración que no existen no pueden dejar una
@@ -125,6 +136,9 @@ async function init(target, cli) {
   try { BOOT.validate(options) } catch (error) { fail(error.message, USAGE) }
   IN.scaffold(root, { name, mode, force })
   IN.ignoreInstance(root)
+  // Sin un lockfile propio, yarn 2 en adelante toma la carpeta por parte del proyecto de arriba y se niega a instalar.
+  const lock = path.join(root, 'yarn.lock')
+  if (installer === 'yarn' && !fs.existsSync(lock)) fs.writeFileSync(lock, '')
   const relative = path.relative(process.cwd(), root)
   const enter = relative && relative !== '.' ? `cd ${relative} && ` : ''
   console.log(`\n✓ ${name}: sistema ops creado en ${root} (modo ${mode})`)
@@ -144,7 +158,7 @@ async function init(target, cli) {
   try {
     result = await BOOT.run(root, options, {
       log: console.log,
-      npm: npmInstall,
+      install: installWith,
       installRunner: (runner) => W.automation('install', root, runner, NO_FLAGS),
       enableProvider: (provider) => W.enableProvider(root, provider),
     })

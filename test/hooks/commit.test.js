@@ -364,7 +364,7 @@ test('guard-dependencies exige consistencia y bloquea publicación', () => {
 })
 
 // Un cambio que el lockfile no registra no tiene lock que actualizar (caso 181). Lo que sí lo mueve se
-// midió con npm 11.16.0 y sigue frenando, y con otro gestor, sin medir, no se afloja nada.
+// midió con npm 11.16.0 y sigue frenando; lo de cada gestor, abajo.
 test('guard-dependencies deja pasar lo que no llega al lockfile de npm, y sólo eso', () => {
   const commit = (root) => ({ cwd: root, tool_input: { command: 'git commit -m x' } })
   const base = { name: 'app', version: '1.0.0', scripts: { test: 'node --test' }, dependencies: { a: '1.0.0' } }

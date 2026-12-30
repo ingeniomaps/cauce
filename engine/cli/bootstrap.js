@@ -2,9 +2,9 @@
 
 // Lo que `init` hace después de copiar el molde: dejar la instancia usable en la misma corrida, en vez
 // de devolver una lista de pasos que el usuario tiene que ejecutar a mano. Vive fuera de `cli/ops.js`
-// porque depende de tres cosas que una prueba no puede ejecutar —npm, un runner que escribe en el repo
-// del usuario y una terminal que responde—, y recibirlas como argumento es lo que permite probar el
-// recorrido completo sin ninguna de las tres.
+// porque depende de tres cosas que una prueba no puede ejecutar —el gestor de paquetes, un runner que
+// escribe en el repo del usuario y una terminal que responde—, y recibirlas como argumento es lo que
+// permite probar el recorrido completo sin ninguna de las tres.
 
 const readline = require('node:readline/promises')
 
@@ -88,10 +88,11 @@ async function run(root, options, deps) {
   validate(options)
   const { runner, provider } = await askMissing(options, deps)
   if (provider !== NO_PROVIDER) deps.enableProvider(provider)
-  if (!options.install) return { runner, provider, installed: false, pending: 'npm install' }
-  deps.log('\n· npm install (el motor viene de la dependencia)')
-  if (deps.npm(root) !== 0) {
-    return { runner, provider, installed: false, error: 'npm install falló', pending: 'npm install' }
+  const pending = options.command || 'npm install'
+  if (!options.install) return { runner, provider, installed: false, pending }
+  deps.log(`\n· ${pending} (el motor viene de la dependencia)`)
+  if (deps.install(root, pending) !== 0) {
+    return { runner, provider, installed: false, error: `${pending} falló`, pending }
   }
   if (runner !== NO_RUNNER) deps.installRunner(runner)
   return { runner, provider, installed: true }

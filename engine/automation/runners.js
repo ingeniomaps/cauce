@@ -10,6 +10,7 @@ const { spawnSync } = require('node:child_process')
 const path = require('node:path')
 const F = require('../core/files')
 const O = require('../core/ownership')
+const { installCommand } = require('../core/package-manager')
 const { fill } = require('./rules')
 
 const RUNNER_NAMES = ['claude', 'codex', 'gemini', 'antigravity']
@@ -32,7 +33,7 @@ function runnerManifest(root, name) {
   }
   const packaged = packagedAutomation(root)
   if (!packaged) {
-    throw new Error('no encuentro automatization/: corré "npm install" en la raíz del repo ops')
+    throw new Error(`no encuentro automatization/: corré "${installCommand(root)}" en la raíz del repo ops`)
   }
   const file = path.join(packaged, 'runners', name, 'manifest.json')
   try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch (error) {

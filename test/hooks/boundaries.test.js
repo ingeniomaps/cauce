@@ -233,9 +233,32 @@ test('guard-engine indica un camino de actualización que funciona', () => {
   let message = ''
   try { execute('engine', input) } catch (error) { message = error.message }
   assert.ok(message, 'el guard tiene que haber bloqueado')
-  assert.match(message, /npm install --save-dev --save-exact @ingeniomaps\/cauce@latest/)
+  assert.match(message, /npm install --save-exact --save-dev @ingeniomaps\/cauce@latest/)
   assert.match(message, /ops\.js upgrade/, 'y el segundo paso, o la instancia queda a medias')
   assert.ok(!message.includes('npm update'), 'npm update no mueve un pin exacto')
+})
+
+// Caso 782. pnpm y bun guardan el paquete en otra carpeta de `node_modules` y dejan un enlace donde npm pone los
+// archivos: por la ruta real se editaba el motor sin que el guard lo viera.
+test('guard-engine cubre el motor donde lo guarda pnpm, y no el de un clon enlazado', () => {
+  const root = outsideTempRoot('ops-hook-engine-store-')
+  const scope = path.join(root, 'node_modules', '@ingeniomaps')
+  const stored = path.join('node_modules', '.pnpm', '@ingeniomaps+cauce@1.0.0', 'node_modules', '@ingeniomaps', 'cauce')
+  fs.mkdirSync(scope, { recursive: true })
+  fs.mkdirSync(path.join(root, 'planning'))
+  fs.mkdirSync(path.join(root, stored), { recursive: true })
+  fs.symlinkSync(path.join(root, stored), path.join(scope, 'cauce'))
+  fs.writeFileSync(path.join(root, 'ops.config.json'), JSON.stringify({ mode: 'sidecar' }))
+  fs.writeFileSync(path.join(root, 'pnpm-lock.yaml'), '')
+  const edit = (file) => execute('engine', { cwd: root, tool_input: { file_path: file } })
+  assert.throws(() => edit(path.join(stored, 'x.js')), /pnpm add --save-exact --save-dev @ingeniomaps\/cauce@latest/)
+  assert.throws(() => edit('node_modules/@ingeniomaps/cauce/x.js'), /pertenece al motor/)
+
+  const clone = path.join(root, 'clon')
+  fs.mkdirSync(clone)
+  fs.rmSync(path.join(scope, 'cauce'))
+  fs.symlinkSync(clone, path.join(scope, 'cauce'))
+  assert.doesNotThrow(() => edit('clon/x.js'))
 })
 
 // Caso 269. El plan del modo plan de Claude Code vive en `~/.claude/plans/`, fuera de toda raíz, y es del

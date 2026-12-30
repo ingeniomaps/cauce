@@ -504,6 +504,11 @@
     "branches": 86,
     "functions": 100
   },
+  "engine/core/package-manager.js": {
+    "lines": 100,
+    "branches": 97,
+    "functions": 100
+  },
   "engine/core/readable.js": {
     "lines": 100,
     "branches": 100,

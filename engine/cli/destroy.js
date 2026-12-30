@@ -11,6 +11,7 @@ const O = require('../core/ownership')
 const M = require('../core/manifest')
 const OB = require('../core/onboarding')
 const R = require('../core/repos')
+const { LOCKFILES } = require('../core/package-manager')
 const IB = require('../core/ignore-block')
 const P = require('../planning/parser')
 const BK = require('../planning/backlog')
@@ -135,11 +136,10 @@ function destroy(dir, cli) {
     for (const relative of ownPath) fs.rmSync(path.join(root, relative), { recursive: true, force: true })
     console.log(`✓ ${ownPath.length} ruta(s) de Cauce quitadas de ${root}`)
     for (const line of undeclareEngine(path.join(root, 'package.json'))) console.log(`✓ ${line}`)
-    const npm = ['node_modules', 'package-lock.json']
-      .filter((one) => fs.existsSync(path.join(root, one)))
-    if (npm.length) {
-      console.log(`  queda ${npm.join(' y ')}: lo escribe npm y puede tener lo tuyo. Borralo vos si el`)
-      console.log('  repositorio no usaba npm antes de instalar Cauce.')
+    const installed = ['node_modules', ...LOCKFILES].filter((one) => fs.existsSync(path.join(root, one)))
+    if (installed.length) {
+      console.log(`  queda ${installed.join(' y ')}: lo escribe el gestor de paquetes y puede tener lo tuyo. Borralo`)
+      console.log('  vos si el repositorio no usaba uno antes de instalar Cauce.')
     }
     return console.log('  tu repositorio queda donde está: en modo embedded la instancia era él mismo.')
   }

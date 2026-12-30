@@ -56,6 +56,11 @@ function runInTime(program, args, root, env, { timeoutMs, copy, deadline }) {
 const lateFailure = (gate, { timedOut, ms }) => ({ gate, ms, late: true,
   status: timedOut ? 'cortado' : 'sin correr', line: 'se acabó el plazo de verify' })
 
+// Sin código ni señal, el programa no arrancó: `exit null` se leía como una prueba en rojo.
+const notStarted = (gate, program, { status, signal, timedOut, overflowed, late, ms }) => (
+  status !== null || signal || timedOut || overflowed || late ? null : { gate, ms, status: 'sin correr',
+    line: `no se pudo lanzar \`${program}\`: fijate que esté instalado en esta máquina y en el PATH` })
+
 // Qué pasó y qué se hace, para el bloqueo. Con el tope del adaptador no hay llave que subir: lo que sobra es trabajo.
 function outOfTime({ seconds, declared }) {
   return `${declared ? 'El' : 'Con el adaptador sin actualizar, verify supone que el'} runner corta este hook a los `
@@ -75,4 +80,4 @@ function lateNote(failures, deadline) {
   return { note: `${outOfTime(deadline)}\n`, fixable: !deadline.declared || failures.some((one) => !one.late) }
 }
 
-module.exports = { HOOK_SECONDS, MARGIN_MS, holdInTime, hookDeadline, lateFailure, lateNote, runInTime }
+module.exports = { HOOK_SECONDS, MARGIN_MS, holdInTime, hookDeadline, lateFailure, lateNote, notStarted, runInTime }

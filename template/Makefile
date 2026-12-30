@@ -32,7 +32,9 @@ destroy: ## Muestra qué se pierde al borrar esta instancia (borrar exige --forc
 	@node tools/ops.js destroy .
 
 upgrade: ## Trae la última versión de Cauce y la aplica, sin tocar lo del proyecto
-	@npm install --save-exact --save-dev @ingeniomaps/cauce@latest
+	@add=$$(node -p "require('@ingeniomaps/cauce/engine/core/package-manager').addEngine('.')" 2>/dev/null) \
+		|| { echo "Falta el motor que declara package.json: instalá las dependencias y repetí." >&2; exit 2; }; \
+		echo "$$add" && $$add
 	@node tools/ops.js upgrade .
 
 automation-check: ## Comprueba hooks, workflows y adaptadores

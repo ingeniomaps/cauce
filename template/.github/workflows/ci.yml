@@ -24,9 +24,31 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: npm
 
-      - run: npm ci
+      # Con el gestor del proyecto: lo dice `packageManager` y, si no, el lockfile. Va escrito acá porque el motor, que
+      # sabe lo mismo, todavía no está instalado. Si ya sabés cuál es el tuyo, podés dejar sólo su línea.
+      - name: Dependencias
+        run: |
+          set -eu
+          name=$(node -p "(require('./package.json').packageManager || '').split('+')[0]")
+          if [ -z "$name" ]; then
+            if [ -f package-lock.json ]; then name=npm
+            elif [ -f pnpm-lock.yaml ]; then name=pnpm
+            elif [ -f yarn.lock ]; then name=yarn
+            elif [ -f bun.lock ] || [ -f bun.lockb ]; then name=bun
+            else name=npm; fi
+          fi
+          # El lockfile de yarn 2 en adelante trae esta marca; el paquete `yarn` de npm es el 1. Con yarn 2 o 3,
+          # declará la versión en `packageManager`.
+          if [ "$name" = yarn ] && grep -q '^__metadata:' yarn.lock; then name=yarn@4; fi
+          case "$name" in
+            npm*) npm ci ;;
+            pnpm*) npm install -g "$name" && pnpm install --frozen-lockfile ;;
+            bun*) npm install -g "$name" && bun install --frozen-lockfile ;;
+            yarn|yarn@1*) npm install -g "$name" && yarn install --frozen-lockfile ;;
+            yarn@*) npm install -g "@yarnpkg/cli-dist@${name#yarn@}" && yarn install --immutable ;;
+            *) echo "Cauce no sabe instalar con $name" >&2; exit 1 ;;
+          esac
 
       # El CI clona esta instancia sola, sin los repositorios de producto que declara `ops.config.json`.
       # `--skip-roots` saltea esas raíces y dice cuáles; también compila los workflows de `workflows/`.

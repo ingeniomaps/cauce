@@ -65,7 +65,7 @@ process.on("uncaughtException", (error) => {
   const stops = process.env.CAUCE_HOOK_STOPS !== "0"
   process.stderr.write(`${stops ? "BLOQUEADO" : "Aviso"} [${names.join(" ")}]: el motor de hooks falló sin decidir `
     + `(${said})${stops ? ", y lo que no contesta no autoriza" : ""}. Revisá que el paquete de Cauce esté instalado `
-    + "entero (npm install en la raíz ops).\n")
+    + "entero: reinstalá las dependencias en la raíz ops.\n")
   process.exit(stops ? 2 : 1)
 })
 require("node:module").runMain()' "$runner" "$@"
