@@ -108,6 +108,8 @@ diseño — eso vive en el commit y en el código.
 - **El CI que siembra `init` y el ciclo mensual de tus cargos instalan con tu gestor** (caso 782). Corrían `npm ci`, que falla
   sin `package-lock.json`. El ciclo mensual se corrige al reinstalar el adaptador. `.github/workflows/ci.yml` es tuyo y
   `upgrade` no lo toca: si no usás npm, cambiá ahí `cache: npm` y `npm ci` por lo de tu gestor.
+  Con yarn 2 en adelante, declará tu versión exacta en `packageManager`: sin ella se elige una por el lockfile, y yarn
+  se niega a instalar si no es compatible.
 - **El guard que cuida el motor lo cubre también en la carpeta donde pnpm y bun lo guardan** (caso 782).
 
 ## [0.128.0] - 2026-12-21

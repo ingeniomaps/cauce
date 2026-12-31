@@ -38,15 +38,30 @@ jobs:
             elif [ -f bun.lock ] || [ -f bun.lockb ]; then name=bun
             else name=npm; fi
           fi
-          # El lockfile de yarn 2 en adelante trae esta marca; el paquete `yarn` de npm es el 1. Con yarn 2 o 3,
-          # declará la versión en `packageManager`.
-          if [ "$name" = yarn ] && grep -q '^__metadata:' yarn.lock; then name=yarn@4; fi
+          # El paquete `yarn` de npm es el 1. El lockfile de yarn 2 en adelante trae `__metadata`, con el formato de
+          # quien lo escribió: yarn 4 lo cambió en 4.14 y en 4.15, y con otro formato la instalación congelada se niega.
+          guessed=
+          if [ "$name" = yarn ] && grep -q '^__metadata:' yarn.lock; then
+            guessed=1
+            case "$(tr -d '\r' < yarn.lock | sed -n '/^__metadata:/,/^$/s/^  version: //p')" in
+              6) name=yarn@3 ;;
+              8) name=yarn@4.13 ;;
+              9) name=yarn@4.14 ;;
+              *) name=yarn@4 ;;
+            esac
+          fi
           case "$name" in
             npm*) npm ci ;;
             pnpm*) npm install -g "$name" && pnpm install --frozen-lockfile ;;
             bun*) npm install -g "$name" && bun install --frozen-lockfile ;;
             yarn|yarn@1*) npm install -g "$name" && yarn install --frozen-lockfile ;;
-            yarn@*) npm install -g "@yarnpkg/cli-dist@${name#yarn@}" && yarn install --immutable ;;
+            yarn@*)
+              npm install -g "@yarnpkg/cli-dist@${name#yarn@}"
+              yarn install --immutable || {
+                [ -z "$guessed" ] || echo "Se intentó con $name, elegido por el lockfile. Si tu proyecto usa otra" \
+                  "versión, declarala en packageManager de package.json, como yarn@4.0.2." >&2
+                exit 1
+              } ;;
             *) echo "Cauce no sabe instalar con $name" >&2; exit 1 ;;
           esac
 

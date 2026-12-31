@@ -118,13 +118,12 @@ Lo pidió quien mantiene el toolkit al construir el 781.
 
 **Lo que se deja así:**
 - `engine/hooks/line-scope.js` reconoce `npm run ops --` y no la forma de los otros gestores.
-- El CI, con un lockfile de yarn 2 o 3, necesita que el proyecto declare la versión en `packageManager`.
+- El CI, con yarn 2 en adelante, puede necesitar la versión en `packageManager`: ver «Reabierto».
 - `init --install` con yarn 4 y `CI=true` falla: yarn no escribe el lockfile ahí. Se instala sin esa variable.
 - Dentro de un repositorio de pnpm, `npx … init --no-install` dice `npm install`, y los mensajes de después dicen pnpm
   mientras la instancia no tenga lockfile.
 
-**Sin probar:** los dos workflows dentro de GitHub —el guion corrió acá, en un entorno limpio—; Windows; y `yarn dlx`, que se
-simuló con la variable que usa para anunciarse.
+**Sin probar:** Windows; y `yarn dlx`, que se simuló con la variable que usa para anunciarse.
 
 ### Lista de cierre
 
@@ -135,7 +134,7 @@ simuló con la variable que usa para anunciarse.
    no vaciar un `yarn.lock` que ya está— y las cubrieron pruebas nuevas.
 5. hecho: una prueba falla si un workflow vuelve a `cache: npm` o `run: npm ci`; el antes y el después, arriba.
 6. hecho: lo de arriba, con gestores reales.
-7. hecho: pnpm, bun, yarn 1 y yarn 4. GitHub no lo pedía el caso, y está en «Sin probar».
+7. hecho: pnpm, bun, yarn 1 y yarn 4. GitHub se corrió al reabrirlo.
 8. hecho: `init`, `make upgrade` y el guard de Verify se repitieron con los cinco después del último cambio al código.
 9. hecho: dos lockfiles a la vez, un proyecto dentro de otro y un enlace.
 10. hecho: se buscó cada `npm` en lo que viaja a una instancia.
@@ -145,5 +144,70 @@ simuló con la variable que usa para anunciarse.
 13. hecho: `check`, `automation:check`, `integration:check`, `dead-code` y `coverage` en verde, con todo stageado y sin la
     configuración global de git: 3.078 pruebas.
 14. hecho: fix y tradeoffs, arriba.
+15. hecho: arriba, con su línea «Sin probar».
+16. hecho: estado en sus dos lugares, `resuelto-en: 0.128.1` y la entrada del CHANGELOG.
+
+## Reabierto el 2026-12-31: yarn 4 fallaba en GitHub
+
+Se corrieron los dos workflows dentro de GitHub, en un repositorio de prueba, con una rama por gestor. npm, pnpm, bun y yarn 1
+pasaron. **Yarn 4 sin `packageManager` falló en los dos**, con un lockfile que había escrito la 4.9.2:
+
+```
+➤ YN0028: │ -  version: 8
+➤ YN0028: │ +  version: 10
+➤ YN0028: │ The lockfile would have been modified by this install, which is explicitly forbidden.
+```
+
+**Causa:** el guion instalaba el último yarn 4, y yarn cambió el formato del lockfile en 4.14 y en 4.15. Acá no se había visto
+porque el lockfile y el guion usaban la misma versión. Medido con la última de cada minor, de la 2.4.2 a la 4.19.0; la 3.0.2
+no llegó a instalar:
+
+| Formato | Lo escribe |
+|---|---|
+| 4 y 5 | yarn 2.4 y 3.1 |
+| 6 | yarn 3.2 a 3.8 |
+| 8 | yarn 4.0 a 4.13 |
+| 9 | yarn 4.14 |
+| 10 | yarn 4.15 a 4.19 |
+
+**Fix:** el guion elige yarn por el formato del lockfile. Si igual no puede instalar, dice que se declare la versión.
+
+### Cierre del reabierto
+
+**Qué se corrió**, el 2026-12-31:
+
+- **En GitHub, con el guion final**, trece ramas y los dos workflows en cada una. Pasaron doce: npm, pnpm, bun y yarn 1 y 4, con
+  y sin `packageManager`, y yarn 3 también de las dos formas. npm sin declarar pasó antes, en `main`, con el guion anterior, que
+  para npm es el mismo. La trece tiene un lockfile de yarn 4.0.2: falla, como se esperaba, y el aviso dice qué declarar.
+- **Del ciclo mensual** corrió el job `discover`, que instala y busca cargos propios. No había ninguno, así que no se llamó a un
+  modelo. Los otros tres jobs instalan con la misma variable.
+- **Acá, con yarn reales**, el guion de antes y el nuevo sobre los mismos proyectos: con 3.2.4, 3.8.7, 4.1.0, 4.6.0, 4.13.0 y
+  4.14.1 antes fallaba y ahora pasa; con 4.15.0 y 4.19.0 pasa igual que antes. Con CRLF, los formatos 6, 8 y 10 pasan.
+
+**Lo que se deja así.** Las dos primeras están en `OPERATING.md`:
+- Con yarn 2, 3.1 y 4.0 hay que declarar la versión, salvo que el proyecto traiga su yarn con `yarnPath`. En 4.0.2 el lockfile guarda los `checksum` de otra forma.
+- Acertar el formato no alcanza siempre. Yarn guarda el hash de sus parches para `typescript`, `resolve` y `fsevents`, y cambia
+  entre versiones: con esos paquetes, un lockfile de 4.1.0 falló con 4.13.0, y uno de 4.6.0 pasó.
+- El aviso sale ante cualquier fallo de yarn, también con un lockfile desactualizado. El error de yarn queda arriba.
+
+**Sin probar:** los jobs `research`, `propose` y `publish` dentro de GitHub.
+
+Lista de cierre del reabierto:
+
+1. hecho: las corridas en rojo de yarn 4 en GitHub, arriba.
+2. hecho: rama `fix/782-yarn-lockfile-format`.
+3. hecho: `ci-install.test.js`, en rojo contra el guion anterior y en verde con el nuevo.
+4. hecho: nueve mutaciones en una copia, todas en rojo, y el control en verde.
+5. hecho: el antes y el después del mismo lockfile, en GitHub y acá.
+6. hecho: lo de arriba, sin dobles.
+7. hecho: en GitHub, los dos workflows.
+8. hecho: las trece ramas se repitieron después del último cambio al guion.
+9. hecho: seis formatos de lockfile, y cada gestor con y sin `packageManager`.
+10. hecho: el guion vive en dos archivos y una prueba los compara; se buscó `yarn@4` y `packageManager` en lo que viaja.
+11. hecho: un revisor independiente en dos pasadas, la segunda sobre el guion final y este cierre, sin nada en el código que
+    impida entregar. De la primera salieron el CRLF, el texto del aviso y la prueba de npm que falla.
+12. hecho: los comentarios del diff, uno por uno.
+13. hecho: `npm run ci` en verde, con todo stageado y sin la configuración global de git: 3.078 pruebas.
+14. hecho: arriba.
 15. hecho: arriba, con su línea «Sin probar».
 16. hecho: estado en sus dos lugares, `resuelto-en: 0.128.1` y la entrada del CHANGELOG.

@@ -28,7 +28,7 @@ test('los dos workflows llevan el mismo guion y ninguno supone npm', () => {
 })
 
 test('el guion corre la instalación congelada del gestor del proyecto', () => {
-  const at = (files, manifest = {}) => {
+  const at = (files, manifest = {}, broken = '') => {
     const root = tempRoot('cauce-ci-install-')
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify(manifest))
     for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(root, file), text)
@@ -36,7 +36,8 @@ test('el guion corre la instalación congelada del gestor del proyecto', () => {
     fs.mkdirSync(bin)
     // Gestores falsos que sólo anotan: los verdaderos bajarían paquetes de la red.
     for (const name of ['npm', 'pnpm', 'yarn', 'bun']) {
-      fakeCommand(bin, name, `#!/usr/bin/env bash\necho "${name} $*" >> '${path.join(root, 'calls')}'\n`)
+      fakeCommand(bin, name, `#!/usr/bin/env bash\necho "${name} $*" >> '${path.join(root, 'calls')}'\n`
+        + (name === broken ? 'exit 7\n' : ''))
     }
     const done = spawnSync('bash', ['-e', '-c', script], { cwd: root, encoding: 'utf8',
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } })
@@ -53,8 +54,12 @@ test('el guion corre la instalación congelada del gestor del proyecto', () => {
     [{ 'bun.lock': '' }, {}, ['npm install -g bun', 'bun install --frozen-lockfile']],
     [{ 'bun.lockb': '' }, {}, ['npm install -g bun', 'bun install --frozen-lockfile']],
     [{ 'yarn.lock': '# yarn lockfile v1\n' }, {}, ['npm install -g yarn', 'yarn install --frozen-lockfile']],
-    [{ 'yarn.lock': '__metadata:\n  version: 8\n' }, {},
-      ['npm install -g @yarnpkg/cli-dist@4', 'yarn install --immutable']],
+    // Qué yarn escribe cada formato se midió de la 2.4.2 a la 4.19.0. Uno que no se conoce va con la última.
+    ...[['6', '3'], ['8', '4.13'], ['9', '4.14'], ['10', '4'], ['11', '4']].map(([format, version]) => [
+      { 'yarn.lock': `__metadata:\n  version: ${format}\n  cacheKey: 10c0\n\n"a@npm:1":\n  version: 7\n` }, {},
+      [`npm install -g @yarnpkg/cli-dist@${version}`, 'yarn install --immutable']]),
+    [{ 'yarn.lock': '__metadata:\r\n  version: 8\r\n\r\n"a@npm:1":\r\n  version: 7\r\n' }, {},
+      ['npm install -g @yarnpkg/cli-dist@4.13', 'yarn install --immutable']],
     [{ 'yarn.lock': '' }, { packageManager: 'yarn@4.19.0' },
       ['npm install -g @yarnpkg/cli-dist@4.19.0', 'yarn install --immutable']],
   ]) {
@@ -63,5 +68,16 @@ test('el guion corre la instalación congelada del gestor del proyecto', () => {
     assert.deepEqual(done.calls, expected)
     assert.equal(expected.at(-1).split(' ')[0], PM.managerOf(done.root), 'el mismo que elige el motor')
   }
+  // Lo eligió el guion y no alcanzó: tiene que decir qué hacer. Con la versión declarada, el error es de yarn.
+  const rejected = at({ 'yarn.lock': '__metadata:\n  version: 8\n' }, {}, 'yarn')
+  assert.equal(rejected.status, 1)
+  assert.match(rejected.stderr, /con yarn@4\.13, .*declarala en packageManager/)
+  const declared = at({ 'yarn.lock': '' }, { packageManager: 'yarn@4.19.0' }, 'yarn')
+  assert.equal(declared.status, 1)
+  assert.doesNotMatch(declared.stderr, /packageManager/)
+  // Sin el yarn elegido seguiría con el que traiga la máquina, que en GitHub es el 1.
+  const missing = at({ 'yarn.lock': '__metadata:\n  version: 8\n' }, {}, 'npm')
+  assert.equal(missing.status, 7)
+  assert.deepEqual(missing.calls, ['npm install -g @yarnpkg/cli-dist@4.13'])
   assert.match(at({}, { packageManager: 'otro@1.0.0' }).stderr, /no sabe instalar con otro/)
 })
