@@ -2,7 +2,7 @@
 'use strict'
 
 // Punto de entrada estable del proyecto: nadie —ni una persona ni un agente— necesita saber de
-// dónde sale el motor. Viene de la dependencia npm, que el lockfile versiona.
+// dónde sale el motor. Viene de la dependencia declarada, que el lockfile versiona.
 //
 // Nada de `require`, `__dirname` ni un `import` estático: el shim se instala en el proyecto y hereda el
 // `type` de su `package.json`, así que el mismo archivo se carga como CommonJS en un repo y como
@@ -24,6 +24,6 @@ process.env.OPS_ROOT = process.env.OPS_ROOT || root
 import('@ingeniomaps/cauce/engine/cli/ops.js').catch((error) => {
   if (!error || error.code !== 'ERR_MODULE_NOT_FOUND') throw error
   console.error('No se encontró el motor de Cauce.')
-  console.error('  Instalá la dependencia con "npm install" desde la raíz del repo ops.')
+  console.error('  Instalá la dependencia con tu gestor de paquetes —"npm install", "pnpm install"— en la raíz.')
   process.exit(2)
 })

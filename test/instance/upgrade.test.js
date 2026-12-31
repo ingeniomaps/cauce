@@ -25,7 +25,7 @@ test('upgrade --check dice contra qué compara y cómo traer lo nuevo', () => {
   // Y el atajo de la instancia hace los dos pasos, porque `npm update` no mueve una versión exacta.
   const makefile = fs.readFileSync(path.join(target, 'Makefile'), 'utf8')
   const upgrade = makefile.split('\nupgrade:')[1].split('\n\n')[0]
-  assert.match(upgrade, /npm install --save-exact --save-dev @ingeniomaps\/cauce@latest/)
+  assert.match(upgrade, /package-manager'\)\.addEngine\('\.'\)/)
   assert.match(upgrade, /tools\/ops\.js upgrade \./)
 })
 

@@ -1199,6 +1199,8 @@ governing = planning.rules || []
 
 let currentMilestone = planning.wipActive ? planning.hito : ''
 const completed = []
+// Lo que contestó quien cerró cada tarea, por si su entrada no aparece.
+const closers = new Map()
 const commitsOf = []
 const unlisted = []
 // Las ramas donde esta corrida ya commiteó una tarea: la siguiente no se apila ahí (caso 307).
@@ -2940,22 +2942,17 @@ while (rounds++ < MAX_TASKS) {
   // El agente escribe lo que juzga y `ops done` hace el resto: la cola, el hito, la épica, el WIP en IDLE, la reserva
   // y `check --closed`, validando la entrada entera antes de escribir nada. Esa mecánica estaba acá en prosa,
   // implementada otra vez, y ya había divergido del comando (caso 538).
-  // Con el nombre de la sesión: el temporal del sistema es de todas, y en una corrida real el agente encontró el
-  // archivo que otra instancia había dejado para la misma tarea, y lo leyó antes de pisarlo (caso 538). Y con el
-  // commit: la misma sesión en otra corrida no lo pisó, y el cierre citó el commit de un banco ya borrado (caso 756).
-  // Sin commit por tarea el nombre se repite, y el script no tiene reloj: lo separa el directorio nuevo (caso 757).
-  const sealed = String((commit && commit.hash) || '').split(/[;,\s]+/).filter((one) => /^[0-9a-f]{4,40}$/i.test(one))
-    .pop()
-  const fieldsFile = `done-${String(planning.wipFile || '').replace(/^wip\/|\.md$/g, '') || 'sesion'}-${task.id}`
-    + `${sealed ? `-${sealed.slice(0, 12)}` : ''}.md`
-  await scribe(settled(
-    `Cerrá ${task.id} de forma atómica con ops done. Primero creá un directorio nuevo con "mktemp -d" y escribí en ` +
-    `él, con la herramienta de archivos, un archivo ${fieldsFile} con lo que juzgás del cierre: cada campo en ` +
+  //
+  // El archivo de los campos lo ubica `--draft`, siempre en un directorio nuevo.
+  const closer = await scribe(settled(
+    `Cerrá ${task.id} de forma atómica con ops done. Primero corré "cd ${ROOT} && node tools/ops.js done ${P} ` +
+    `${task.id} --draft${runnerFlag()}", que imprime la ruta de un archivo que todavía no existe, y escribilo con la ` +
+    'herramienta de archivos, en esa ruta exacta, con lo que juzgás del cierre: cada campo en ' +
     'una sola línea «campo: valor», con las trazas de tests y las entradas de decisions separadas por «; ». Los ' +
     'campos son ' +
     'done, qa, tests, commit, review y critique, más decisions si corresponde; acept, fecha y lane no van, porque ' +
-    `ops done los saca del disco. Después corré "cd ${ROOT} && node tools/ops.js done ${P} ${task.id} --fields <ruta ` +
-    `de ${fieldsFile}>${ON_LINE}${crossed ? ' --reviewer' : ''}${runnerFlag()}", tal cual y en un solo comando: ` +
+    `ops done los saca del disco. Después corré "cd ${ROOT} && node tools/ops.js done ${P} ${task.id} --fields <esa ` +
+    `ruta>${ON_LINE}${crossed ? ' --reviewer' : ''}${runnerFlag()}", tal cual y en un solo comando: ` +
     `escribe ${doneFile(task.id)}${crossed ? ` con owner ${crossed.owner} y reviewer vos` : ''}, ` +
     `${planning.base ? 'deja la tarea en su hito del árbol de tareas sin tocar la épica' : 'saca la tarea de la cola, '
       + 'cierra el hito y la épica si corresponde'}, deja ${P}/${planning.wipFile} en status IDLE, ` +
@@ -3018,6 +3015,7 @@ while (rounds++ < MAX_TASKS) {
     'tarea, no la toques: es evidencia que no escribiste, y la mira el cierre de la corrida.'),
     { label: 'done' },
   )
+  closers.set(task.id, (typeof closer === 'string' ? closer : '').replace(/\s+/g, ' ').trim().slice(0, 400))
   // El cierre deja la cola, `done/`, las acciones humanas y el INBOX escritos, y nadie los commiteaba: cada
   // corrida terminaba con la instancia sucia y preguntándole a la persona dónde iba eso (caso 266). Va con
   // el mismo interruptor que el commit del producto y con la regla de ramas de planning: una sola rama de
@@ -3107,6 +3105,10 @@ const readCheck = () => clerk(
 )
 let closing = await readCheck()
 if (!closing) return halt('agent-unavailable', 'Closing no devolvió resultado')
+// Sin su entrada en `done/`, el error supone un nombre cambiado; lo que pasó lo sabe quien cerraba (caso 781).
+const closersOf = (verdict) => [...closers].filter(([id, said]) => said
+  && (verdict.errors || []).some((one) => one.startsWith(`${id}: se dio por cerrada`)))
+  .map(([id, said]) => ` · quien cerraba ${id} contestó: ${said}`).join('')
 const failures = (verdict) => (verdict.errors || []).join(' | ') || 'check salió en rojo sin decir por qué'
 // Reparar sí es juzgar —qué es estado derivado y qué no se toca—, y eso lo hace quien carga las reglas. Entra
 // sólo cuando hay algo que reparar, que en esos treinta y un cierres fue una vez.
@@ -3131,7 +3133,7 @@ if (!closing.ok) {
   // Lo que no se pudo reparar necesita a una persona, y sin una fila la parada no dejaba rastro en disco: la
   // corrida terminaba, la sesión se cerraba y el planning seguía en rojo sin que nada dijera por qué.
   if (!closing.ok) {
-    const left = failures(closing)
+    const left = failures(closing) + closersOf(closing)
     // El task es fijo: con el nombre del hito, `check` la rechaza cuando ese nombre contiene el
     // de una tarea en cola, y esta fila no frena ninguna.
     const noted = await registerHuman(

@@ -31,6 +31,16 @@ diseño — eso vive en el commit y en el código.
   `reserve: null` si la función no tiene de dónde sacarla.
 - **`work.rounds` en `ops.config.json` cambia cuántas vueltas da `ops work`** en un encendido, que siguen siendo 20 si
   no lo ponés (caso 778). Si lo sube un agente, el guard te pide confirmarlo.
+- **Cauce trabaja con el gestor de paquetes de tu proyecto: npm, pnpm, yarn o bun** (caso 782). Sale de `packageManager`
+  en `package.json` y, si no está, del lockfile. `init --install` instala con ése, y en una carpeta sin ninguno, con el que
+  lo lanzó: `pnpm dlx … init` o `bunx … init`. `scan`, los mensajes y `make upgrade` nombran el mismo. Node y git siguen
+  haciendo falta. Yarn necesita `nodeLinker: node-modules`.
+  **Qué cambia si no usás npm**: el guard de Verify corría las pruebas de un proyecto de yarn o bun con npm, y ahora usa su
+  gestor; si no está en la máquina, el commit se frena y lo dice. Con yarn 4 también frena un lockfile sin commitear. Si
+  `init --install` te había dejado un `package-lock.json` al lado de tu lockfile, borralo: mientras esté manda npm, salvo
+  que declares `packageManager`. Si vas a actualizar con `make upgrade` a esta versión, el `Makefile` que tenés todavía llama a npm: esta vez corré a mano `pnpm add --save-exact --save-dev
+  @ingeniomaps/cauce@latest` —o `yarn add --exact --dev`, o `bun add --exact --dev`— y después `node tools/ops.js upgrade .`.
+  Desde esta versión, `make upgrade` en un clon sin `node_modules` pide instalar primero.
 
 ### Corregido
 
@@ -88,6 +98,17 @@ diseño — eso vive en el commit y en el código.
   `build-blocked`. Ahora la pide con `ops evidence <planning> --build`, que muestra sólo esa parte. **Reinstalá el adaptador
   con `ops automation install`.** La tarea que quedó en `phase: Review` se revisa volviendo a lanzar la revisión. Si esa
   lectura falla por otra razón, para con `review-not-ready`; `build-blocked` queda para la construcción.
+- **Una revisión aprobada cierra la tarea aunque el runner no permita `mktemp`** (caso 781). `/autobuild` lo pedía para
+  guardar los campos del cierre: sin ese permiso, Review, Verify y QA aprobaban y la tarea quedaba abierta con
+  `planning-check-failed`. Ahora el archivo lo ubica `ops done <planning> <tarea> --draft`. **Reinstalá el adaptador con
+  `ops automation install`.** Si un cierre falla por otra razón, la parada dice qué contestó quien cerraba, y
+  `planning/delivery/autonomous.md` lista los permisos que `work.launch` necesita.
+- **El guard de dependencias deja pasar en yarn y bun los cambios de `package.json` que no tocan su lockfile**, como un
+  script (caso 782). Y pide confirmar `bun add -g` y `yarn global add`, como ya hacía con npm y pnpm.
+- **El CI que siembra `init` y el ciclo mensual de tus cargos instalan con tu gestor** (caso 782). Corrían `npm ci`, que falla
+  sin `package-lock.json`. El ciclo mensual se corrige al reinstalar el adaptador. `.github/workflows/ci.yml` es tuyo y
+  `upgrade` no lo toca: si no usás npm, cambiá ahí `cache: npm` y `npm ci` por lo de tu gestor.
+- **El guard que cuida el motor lo cubre también en la carpeta donde pnpm y bun lo guardan** (caso 782).
 
 ## [0.128.0] - 2026-12-21
 

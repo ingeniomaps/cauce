@@ -252,8 +252,11 @@ decidió, en `docs/issues/` del repositorio de Cauce, que no viaja en el paquete
 - **Migraciones**: `dropSchema`, `dropDatabase` y `clearTable` (TypeORM) y `remove_reference` (Rails) no se frenan. Con
   dos herramientas de migración en carpetas distintas, la segunda se declara en `migrations.paths`: si no, queda sin
   guard y nada lo avisa (casos 193 y 196).
-- **Dependencias**: el manifest se afloja con npm y pnpm; con yarn y bun no se midió, y se aprueba como siempre (casos
-  181 y 403).
+- **Dependencias**: un manifest que no toca dependencias pasa sin su lockfile con npm, pnpm, yarn y bun. Qué claves
+  cuentan depende del gestor: subir `version` frena sólo con npm (casos 181, 403 y 782).
+- **Gestor de paquetes**: Verify y `scan` usan el que diga `packageManager` en `package.json` y, si no, el del lockfile.
+  Yarn con Plug'n'Play, sin `node_modules`, no funciona: declará `nodeLinker: node-modules`. Para otra cosa, la clave
+  `verify` de la raíz (caso 782).
 - **`test-workers`** no cubre `npm test` ni nx: se acotan en el script o en la configuración del proyecto (caso 232).
 - **Pruebas**: bajo una carpeta de pruebas, todo archivo cuenta como prueba, se llame como se llame. Borrar por shell una
   prueba ya commiteada frena aunque sea legítimo, y se aprueba con la salida del bloqueo. La que el agente escribió en

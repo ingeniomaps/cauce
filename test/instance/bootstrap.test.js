@@ -1,6 +1,6 @@
 'use strict'
 
-// El recorrido interactivo posterior a `init`, probado sin npm, sin terminal y sin red: las dependencias
+// El recorrido interactivo posterior a `init`, probado sin gestor de paquetes, sin terminal y sin red: las dependencias
 // entran por parámetro, así que se puede preguntar, cancelar y fallar sin tocar nada.
 //
 // Es la única parte del CLI que conversa, y por eso no está en `instance.test.js`: ahí se mide qué queda
@@ -10,17 +10,20 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const BOOT = require('../../engine/cli/bootstrap')
 
-// El recorrido posterior a `init` se prueba entero sin npm, sin terminal y sin escribir en el repo del
+// El recorrido posterior a `init` se prueba entero sin gestor de paquetes, sin terminal y sin escribir en el repo del
 // usuario: las tres cosas entran como dependencias, que es para lo que se separaron del CLI.
 function bootDeps(answers = []) {
-  const facts = { npm: 0, runners: [], providers: [], questions: [], said: [] }
+  const facts = { installs: [], runners: [], providers: [], questions: [], said: [] }
   const queue = [...answers]
   return {
     facts,
     deps: {
       ask: (question) => { facts.questions.push(question); return Promise.resolve(queue.shift() ?? '') },
       log: (message) => facts.said.push(message),
-      npm: () => { facts.npm += 1; return facts.npmStatus ?? 0 },
+      install: (_, command) => {
+        facts.installs.push(command)
+        return facts.installStatus ?? 0
+      },
       installRunner: (name) => facts.runners.push(name),
       enableProvider: (name) => facts.providers.push(name),
     },
@@ -36,7 +39,7 @@ test('sin terminal ni banderas, init no pregunta ni toca nada', async () => {
   const { facts, deps } = bootDeps()
   const result = await BOOT.run('/tmp/x', bootOptions(), deps)
   assert.deepEqual(facts.questions, [], 'nadie a quién preguntar')
-  assert.equal(facts.npm, 0)
+  assert.deepEqual(facts.installs, [])
   assert.deepEqual(result, {
     runner: BOOT.NO_RUNNER, provider: BOOT.NO_PROVIDER, installed: false, pending: 'npm install',
   })
@@ -46,18 +49,20 @@ test('con banderas, init habilita, instala y deja el runner puesto', async () =>
   const { facts, deps } = bootDeps()
   const result = await BOOT.run('/tmp/x', bootOptions({ runner: 'codex', integration: 'jira', install: true }), deps)
   assert.deepEqual(facts.providers, ['jira'])
-  assert.equal(facts.npm, 1)
-  assert.deepEqual(facts.runners, ['codex'], 'y el runner va después de npm, que es lo que lo resuelve')
+  assert.deepEqual(facts.installs, ['npm install'], 'sin otro declarado, npm')
+  assert.deepEqual(facts.runners, ['codex'], 'y el runner va después de instalar, que es lo que lo resuelve')
   assert.equal(result.installed, true)
 })
 
-test('si npm falla, el runner no se instala y el error se dice', async () => {
+test('si el gestor falla, el runner no se instala y el error lo nombra', async () => {
   const { facts, deps } = bootDeps()
-  facts.npmStatus = 1
-  const result = await BOOT.run('/tmp/x', bootOptions({ runner: 'claude', install: true }), deps)
+  facts.installStatus = 1
+  const options = bootOptions({ runner: 'claude', install: true, command: 'bun install' })
+  const result = await BOOT.run('/tmp/x', options, deps)
   assert.deepEqual(facts.runners, [], 'instalarlo sin la dependencia sólo produce un error peor')
   assert.equal(result.installed, false)
-  assert.match(result.error, /npm install/)
+  assert.match(result.error, /bun install falló/)
+  assert.equal(result.pending, 'bun install')
 })
 
 test('una bandera con un valor que no existe se rechaza antes de tocar el disco', async () => {
@@ -70,7 +75,7 @@ test('una bandera con un valor que no existe se rechaza antes de tocar el disco'
     () => BOOT.run('/tmp/x', bootOptions({ integration: 'trello' }), deps),
     /--integration debe ser jira, ninguna/,
   )
-  assert.equal(facts.npm, 0)
+  assert.deepEqual(facts.installs, [])
 })
 
 test('en una terminal, init pregunta runner e integración y entiende número o nombre', async () => {

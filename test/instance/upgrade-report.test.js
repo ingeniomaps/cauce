@@ -81,21 +81,21 @@ test('el preview de upgrade distingue sus tres respuestas', () => {
   console.log = (line) => said.push(String(line))
   try {
     // Al día y sin nada editado: no hay nada que resolver.
-    assert.equal(previewUpgrade({ from: '1.0.0', to: '1.0.0', changed: [] }), 0)
+    assert.equal(previewUpgrade({ root: __dirname, from: '1.0.0', to: '1.0.0', changed: [] }), 0)
     assert.ok(said.some((line) => /al día con el motor instalado/.test(line)))
 
     // Al día con algo editado: sale 1, porque hay algo que resolver antes de la próxima.
     said.length = 0
-    assert.equal(previewUpgrade({ from: '1.0.0', to: '1.0.0', changed: ['AGENTS.md'] }), 1)
+    assert.equal(previewUpgrade({ root: __dirname, from: '1.0.0', to: '1.0.0', changed: ['AGENTS.md'] }), 1)
     assert.ok(said.some((line) => /editado localmente: AGENTS\.md/.test(line)))
 
     // Hacia adelante y hacia atrás dicen cosas distintas: volver no es «hay algo más nuevo».
     said.length = 0
-    assert.equal(previewUpgrade({ from: '1.0.0', to: '2.0.0', changed: [] }), 1)
+    assert.equal(previewUpgrade({ root: __dirname, from: '1.0.0', to: '2.0.0', changed: [] }), 1)
     assert.ok(said.some((line) => /hay una versión más nueva/.test(line)))
 
     said.length = 0
-    assert.equal(previewUpgrade({ from: '2.0.0', to: '1.0.0', changed: [] }), 1)
+    assert.equal(previewUpgrade({ root: __dirname, from: '2.0.0', to: '1.0.0', changed: [] }), 1)
     assert.ok(said.some((line) => /volvés a 1\.0\.0/.test(line)), 'y dice lo que se deja, no lo que se gana')
     assert.equal(said.some((line) => /hay una versión más nueva/.test(line)), false)
   } finally { console.log = log }

@@ -183,6 +183,7 @@ builtin
 bullet
 bullets
 bump
+bun
 business
 busy
 but
@@ -899,6 +900,7 @@ major
 make
 makefile
 managed
+manager
 manifest
 manifests
 manual
@@ -1766,6 +1768,7 @@ writing
 wrong
 xargs
 yaml
+yarn
 yes
 yet
 yml

@@ -35,6 +35,29 @@ concurrency:
 env:
   # La misma versión que usa el ciclo del toolkit; una prueba de Cauce las compara.
   CLAUDE_CODE_VERSION: 2.1.233
+  # Con qué gestor se instala: lo dice `packageManager` y, si no, el lockfile. Va escrito acá porque el motor, que sabe
+  # lo mismo, todavía no está instalado. Es el mismo guion que el del CI de la instancia, y una prueba los compara.
+  INSTALL: |
+    set -eu
+    name=$(node -p "(require('./package.json').packageManager || '').split('+')[0]")
+    if [ -z "$name" ]; then
+      if [ -f package-lock.json ]; then name=npm
+      elif [ -f pnpm-lock.yaml ]; then name=pnpm
+      elif [ -f yarn.lock ]; then name=yarn
+      elif [ -f bun.lock ] || [ -f bun.lockb ]; then name=bun
+      else name=npm; fi
+    fi
+    # El lockfile de yarn 2 en adelante trae esta marca; el paquete `yarn` de npm es el 1. Con yarn 2 o 3,
+    # declará la versión en `packageManager`.
+    if [ "$name" = yarn ] && grep -q '^__metadata:' yarn.lock; then name=yarn@4; fi
+    case "$name" in
+      npm*) npm ci ;;
+      pnpm*) npm install -g "$name" && pnpm install --frozen-lockfile ;;
+      bun*) npm install -g "$name" && bun install --frozen-lockfile ;;
+      yarn|yarn@1*) npm install -g "$name" && yarn install --frozen-lockfile ;;
+      yarn@*) npm install -g "@yarnpkg/cli-dist@${name#yarn@}" && yarn install --immutable ;;
+      *) echo "Cauce no sabe instalar con $name" >&2; exit 1 ;;
+    esac
 
 jobs:
   discover:
@@ -49,8 +72,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
+      - run: bash -c "$INSTALL"
       # Cada cargo viaja con su carpeta, que es lo que los jobs siguientes necesitan para encontrar su informe.
       - name: List own roles
         id: list
@@ -99,8 +121,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
+      - run: bash -c "$INSTALL"
       - name: Install Claude Code
         run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
 
@@ -201,9 +222,8 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: npm
       - if: steps.fetch.outcome == 'success'
-        run: npm ci
+        run: bash -c "$INSTALL"
 
       # El contrato del cargo tiene que estar en pie antes de proponerle un cambio.
       - name: Validate role
@@ -309,7 +329,7 @@ jobs:
         with:
           node-version: 24
       - if: steps.fetch.outcome == 'success'
-        run: npm ci
+        run: bash -c "$INSTALL"
 
       - name: Open pull request
         if: steps.fetch.outcome == 'success'

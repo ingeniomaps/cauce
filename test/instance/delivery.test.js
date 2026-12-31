@@ -20,8 +20,8 @@ const { inRepo } = require('../support/environment')
 test('todo lo que documenta el upgrade preserva la versión exacta',
   { skip: !inRepo() && 'sin `.git` no hay índice del que leer lo trackeado' }, () => {
   const root = path.resolve(__dirname, '..', '..')
-  // La propiedad es que el flag esté, no en qué orden: `guard-engine` ya lo dictaba bien con las
-  // banderas al revés, y buscar la forma literal lo habría dado por roto —o, peor, por ausente—.
+  // La propiedad es que el flag esté, no en qué orden: buscar la forma literal daría por roto —o, peor, por
+  // ausente— uno que lo dicta bien con las banderas al revés.
   const invocation = /npm install[^\n'"`]*@ingeniomaps\/cauce@latest/g
   // Los archivos se buscan, no se listan: una lista se rompe al mover código de lugar —pasó— y lo que
   // se cuida es que ninguno dicte el comando sin el flag, esté donde esté. El CHANGELOG queda afuera
@@ -38,7 +38,9 @@ test('todo lo que documenta el upgrade preserva la versión exacta',
       if (!/--save-exact/.test(hit)) unpinned.push(`${file}: ${hit}`)
     }
   }
-  assert.ok(found >= 4, 'el comando se dicta en varios lugares y hay que verlos todos')
+  // El motor y el Makefile lo arman en `addEngine` desde el caso 782: escrito a mano queda sólo el del README, y las
+  // formas de los cuatro gestores las cubre `package-manager.test.js`.
+  assert.ok(found >= 1, 'el recorrido tiene que ver al menos el del README')
   assert.deepEqual(unpinned, [], `dictan el comando sin el pin:\n  ${unpinned.join('\n  ')}`)
 })
 

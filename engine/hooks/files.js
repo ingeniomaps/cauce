@@ -15,6 +15,7 @@ const {
 const { claudeHome } = require('../core/claude-home')
 const { landing, under } = require('../core/files')
 const { patchMoves } = require('../core/migrations')
+const { addEngine } = require('../core/package-manager')
 const { beyond, reached, real, refusal, inTemp } = require('./boundary')
 const AP = require('./approval')
 const CHAT = require('./chat')
@@ -394,15 +395,19 @@ function engineWrites(input) {
   const config = configOf(root)
   if (config.mode === 'toolkit') return
   const pkg = path.join(root, 'node_modules', '@ingeniomaps', 'cauce')
+  // Con pnpm y bun los archivos están en otra carpeta de `node_modules` y acá hay un enlace: el mismo archivo tiene dos
+  // rutas. Un motor enlazado a un clon del toolkit cae fuera, y ahí editarlo es el trabajo.
+  const stored = real(pkg)
+  const places = stored.split(path.sep).includes('node_modules') ? [pkg, stored] : [pkg]
   for (const raw of filesOf(input)) {
     const file = path.resolve(cwdOf(input), raw)
-    if (file !== pkg && !file.startsWith(`${pkg}${path.sep}`)) continue
+    if (!places.some((place) => under(place, file))) continue
     if (approved(input, raw)) continue
-    block(`${raw} pertenece al motor de Cauce, que llega por npm.\n` +
+    block(`${raw} pertenece al motor de Cauce, que llega como dependencia.\n` +
       'Un cambio acá lo borra el próximo install y mientras tanto corrés un motor que no coincide ' +
       'con la versión que declarás. Para traer una versión nueva son dos pasos —el motor y después ' +
       'las rutas del sistema de tu instancia—:\n' +
-      '  npm install --save-dev --save-exact @ingeniomaps/cauce@latest\n' +
+      `  ${addEngine(root)}\n` +
       '  node tools/ops.js upgrade\n' +
       'Y reportá el problema arriba. Lo que sí es tuyo son tus cargos, equipos e integraciones.')
   }

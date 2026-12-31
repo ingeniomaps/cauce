@@ -18,10 +18,11 @@ const EV = require('../core/evidence')
 const KR = require('../core/known-red')
 const { TODAY, useRoot } = require('../cli/io')
 const SC = require('../core/scope')
+const { MANAGER_NOISE, managerOf } = require('../core/package-manager')
 const { run } = require('./shell')
 const { memoryShort } = require('./machine-lock')
 const { redCount } = require('./red-count')
-const { holdInTime, hookDeadline, lateFailure, lateNote, runInTime } = require('./deadline')
+const { holdInTime, hookDeadline, lateFailure, lateNote, notStarted, runInTime } = require('./deadline')
 
 // Salidas de build y cachés que cualquier gate rehace solo. Se comparan contra el nombre entero de la
 // entrada para que valga también anidado —`packages/app/dist`—, y con el separador de `git status`, que
@@ -351,12 +352,12 @@ function failure(gate, result, timeoutMs) {
     return { gate, status: 'cortado', ms: result.ms,
       line: `pasó el tope de ${timeoutMs / 60_000} min (runner.gateTimeoutMinutes en ops.config.json)` }
   }
-  // La línea que empieza con `>` es el eco del script que npm y pnpm imprimen antes de correrlo, así
+  // La línea que empieza con `>`, o con `$` en yarn y bun, es el eco del script antes de correrlo, así
   // que lleva el comando entero y no dice nada de qué falló. Descartarla es lo que hace que la primera
   // coincidencia sea el error y no el comando — con el eco adentro, un script que **menciona** una
-  // palabra de error gana siempre. npm 12 lo escribe `npm notice run …`, y sus otros avisos tampoco son el error.
+  // palabra de error gana siempre. El remate con que el gestor repite que el script falló tampoco es el error.
   const lines = (result.output || '').split('\n').map((one) => one.trim())
-    .filter((one) => one && !one.startsWith('>') && !one.startsWith('npm notice'))
+    .filter((one) => one && !MANAGER_NOISE.test(one))
   const line = lines.find((one) => FAILED_TEST.test(one))
     || lines.find((one) => !PASSED_TEST.test(one) && ERROR_LINE.test(one)) || lines[0] || ''
   const more = redCount(lines, lines.filter((one) => FAILED_TEST.test(one))) - 1
@@ -448,7 +449,7 @@ function verifyGates(root, dir, unapproved, env, input, bounds, tree, hidden = [
     if (result.ok || KR.isKnownRed(known, config.name, label)) return
     const mine = (one) => one.root === config.name && one.gate === label
     const lapsed = declared.expired.find(mine)
-    const failed = failure(label, result, bounds.timeoutMs)
+    const failed = notStarted(label, program, result) || failure(label, result, bounds.timeoutMs)
     const said = failed.line ? `; ${failed.line}` : ''
     if (lapsed) failed.line = `${label} estaba declarado en rojo hasta el ${lapsed.expires}${said}`
     else if (declared.undated.some(mine)) {
@@ -462,9 +463,8 @@ function verifyGates(root, dir, unapproved, env, input, bounds, tree, hidden = [
     gate('verify', 'sh', ['-c', config.verify])
   } else if (fs.existsSync(path.join(root, 'package.json'))) {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-    const usesPnpm = fs.existsSync(path.join(root, 'pnpm-lock.yaml'))
-      && !fs.existsSync(path.join(root, 'package-lock.json'))
-    const pm = usesPnpm ? 'pnpm' : 'npm'
+    // De la carpeta real: en la copia del índice falta el lockfile sin stagear y no hay `.git` hasta donde subir.
+    const pm = managerOf(dir)
     for (const script of ['test', 'lint', 'typecheck', 'build']) {
       if (!pkg.scripts || !pkg.scripts[script]) continue
       if (root === dir && writesInTree(script, pkg.scripts[script])) continue

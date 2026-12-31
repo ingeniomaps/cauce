@@ -23,13 +23,21 @@ const { SAME_COMMAND } = require('./quoting')
 // medición: todas éstas son inertes también —incluidos los scripts de instalación y las claves que npm sí
 // registra—, y lo que mueve su lock es `pnpm.overrides`, `resolutions` y `pnpm.patchedDependencies`, que no
 // están en la lista y por eso no aflojan (caso 375). Los scripts de instalación se siguen tratando como en
-// npm: es más estricto que lo medido y cuesta un rechazo raro, no un lock viejo. yarn y bun siguen sin medir.
+// npm: es más estricto que lo medido y cuesta un rechazo raro, no un lock viejo.
+//
+// Con bun 1.3.14 (`bun install --lockfile-only`) y yarn 1.22.22 y 4.19.0 (`--mode=update-lockfile` en la 4), en la raíz
+// y en un paquete de un workspace, lo que se afloja además de lo de npm no movió el lock, y el install congelado lo
+// aceptó. El nombre de un paquete del workspace sí mueve el de bun, y `name` y `bin` el de yarn 4, que comparte archivo
+// con la 1: por eso no están (caso 782). `workspaces` tampoco: agregar un paquete puede traer dependencias.
 //
 // Por gestor: con una sola lista, lo que npm registra frenaba también con pnpm, como cada bump de versión (caso 403).
 const NPM_INERT = ['scripts', 'description', 'keywords', 'author', 'repository', 'homepage', 'bugs', 'private',
   'type', 'main', 'files', 'exports', 'config', 'jest', 'eslintConfig', 'prettier']
-const INERT_KEYS = { 'package-lock.json': new Set(NPM_INERT), 'pnpm-lock.yaml': new Set([...NPM_INERT, 'name',
-  'version', 'license', 'engines', 'bin', 'funding', 'workspaces', 'os', 'cpu']) }
+const YARN_INERT = [...NPM_INERT, 'version', 'license', 'engines', 'funding', 'os', 'cpu']
+const BUN_INERT = new Set([...YARN_INERT, 'bin'])
+const INERT_KEYS = { 'package-lock.json': new Set(NPM_INERT), 'yarn.lock': new Set(YARN_INERT),
+  'bun.lock': BUN_INERT, 'bun.lockb': BUN_INERT,
+  'pnpm-lock.yaml': new Set([...BUN_INERT, 'name', 'workspaces']) }
 const INSTALL_SCRIPTS = ['preinstall', 'install', 'postinstall']
 
 // Un solo lockfile, de un gestor medido. Dos a la vez no aflojan: cuál manda lo decide el gestor que corra.
@@ -55,8 +63,8 @@ function dependencies(input) {
   if (process.env.OPS_DEPENDENCIES_OVERRIDE === '1') return
   const command = commandOf(input)
   const unsafePackageCommand = /\b(?:npm|pnpm|yarn|bun)\s+publish\b/.test(command)
-    || new RegExp(String.raw`\b(?:npm|pnpm|yarn)\s+(?:install|add)\b${SAME_COMMAND}*(?:\s-g\b|\s--global\b)`)
-      .test(command)
+    || new RegExp(String.raw`\b(?:npm|pnpm|yarn|bun)\s+(?:install|add)\b${SAME_COMMAND}*(?:\s-g\b|\s--global\b)`)
+      .test(command) || /\byarn\s+global\s+add\b/.test(command)
   if (unsafePackageCommand) {
     block('Publicar paquetes o instalar dependencias globales requiere una acción humana explícita.')
   }

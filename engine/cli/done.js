@@ -6,6 +6,7 @@
 // quien revisa la tarea de otra persona, con `--reviewer`, vive en `done-review.js` (caso 601).
 
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const P = require('../planning/parser')
 const BK = require('../planning/backlog')
@@ -194,9 +195,17 @@ function publishClosed(root, slug, done, touched) {
   return console.warn(`⚠ ${who} y no se publicó: ${result.reason}${local ? `; ${local}` : ''}`)
 }
 
+// Dónde escribir los campos del cierre. El directorio es nuevo en cada llamada, para que ninguna corrida encuentre el
+// archivo de otra (casos 538, 756 y 757), y lo crea el motor para no pedirle al runner otro permiso que `node` (781).
+const draft = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cauce-done-')), 'fields.md')
+
 function done(dir, slug, cli) {
   const root = planningRoot(dir)
   if (!slug) return fail('Falta la tarea. `ops done <planning-dir> <tarea> --fields <archivo>`', USAGE)
+  if (cli.has('--draft')) {
+    if (cli.has('--fields')) return fail('--draft da el archivo que después lee --fields: van en dos llamadas.', USAGE)
+    return console.log(draft())
+  }
   F.current(path.resolve(root, '..'))
   if (cli.has('--reviewer')) return DR.closeReviewed(dir, slug, cli, { writeEntry, laneOf })
   const asked = LN.sessionLine(root, cli.value('--line'))

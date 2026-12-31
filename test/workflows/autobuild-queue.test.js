@@ -114,16 +114,12 @@ test('Ready escribe lo que no se puede probar como un tramo fuera de verify, no 
   assert.match(ready.prompt, /tramo propio, separado por «;», con la marca \(fuera de verify: <razón>\)/)
 })
 
-// Casos 756 y 757: el nombre y el directorio del temporal de `fieldsFile`, con y sin commit por tarea.
-test('el archivo de campos del cierre se nombra con el commit de la tarea y va en un directorio nuevo', async () => {
-  assert.match(doneOf(await runFlow({})), /un archivo done-[^ ]*-T-1-abc123\.md con lo que juzgás/)
-  const several = await runFlow({ [KEY.commit]: { committed: true, hash: 'abc123; fed987' } })
-  assert.match(doneOf(several), /un archivo done-[^ ]*-T-1-fed987\.md con lo que juzgás/)
-  // Lo que no es un hash no entra al nombre, que va dentro de un comando de shell.
-  const odd = await runFlow({ [KEY.commit]: { committed: true, hash: 'abc123 (api@main)' } })
-  assert.match(doneOf(odd), /un archivo done-[^ ]*-T-1-abc123\.md con lo que juzgás/)
-  const none = await runFlow({ [KEY.contract]: { ...baseScript()[KEY.contract], commitPerTask: false } })
-  assert.match(doneOf(none), /un archivo done-[^ ]*-T-1\.md con lo que juzgás/)
-  assert.match(doneOf(none), /creá un directorio nuevo con "mktemp -d" y escribí en él/)
-  assert.doesNotMatch(doneOf(none), /reemplazalo entero|si no el del sistema/)
+// Casos 756, 757 y 781: el archivo de campos lo ubica el motor, en un directorio nuevo, y el cierre no pide otro
+// comando que `node`.
+test('el archivo de campos del cierre lo ubica ops done --draft, y nada pide mktemp', async () => {
+  const text = doneOf(await runFlow({}))
+  assert.match(text, /Primero corré "cd \S+ && node tools\/ops\.js done \.\/planning T-1 --draft/)
+  assert.match(text, /escribilo con la herramienta de archivos, en esa ruta exacta/)
+  assert.match(text, /done \.\/planning T-1 --fields <esa ruta>/)
+  assert.doesNotMatch(text, /mktemp|reemplazalo entero|si no el del sistema/)
 })

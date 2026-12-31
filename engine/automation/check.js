@@ -14,6 +14,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const O = require('../core/ownership')
+const { installCommand } = require('../core/package-manager')
 const {
   RUNNER_NAMES, packagedAutomation, runnerManifest, runnerPaths, resolveItem, runnerConfig,
 } = require('./runners')
@@ -42,7 +43,7 @@ function check(root) {
   // El motor puede venir de la dependencia npm o del propio repositorio, y la cascada la resuelve
   // `packagePath`. Eran tres: la copia vendorizada se retiró en 0.10.0 y esta línea la sobrevivió.
   if (!O.engineAt(root, path.join('hooks', 'run.js'))) {
-    errors.push('falta engine/hooks/run.js: corré "npm install" en la raíz del repo ops')
+    errors.push(`falta engine/hooks/run.js: corré "${installCommand(root)}" en la raíz del repo ops`)
   }
   const workflows = [
     'autobuild.js',
@@ -53,7 +54,7 @@ function check(root) {
   const packaged = packagedAutomation(root)
   for (const name of workflows) {
     if (!packaged || !fs.existsSync(path.join(packaged, 'workflows', name))) {
-      errors.push(`falta automatization/workflows/${name}: corré "npm install" en la raíz del repo ops`)
+      errors.push(`falta automatization/workflows/${name}: corré "${installCommand(root)}" en la raíz del repo ops`)
     }
   }
   // Un choque que `upgrade` conservó (caso 110) también queda distinto del paquete, y mandarlo a correr

@@ -266,10 +266,6 @@
       "count": 2,
       "kind": "summary"
     },
-    "README.md::template/planning/adr/system/OPS-002-runtime-autocontenido-y-neutral-al-runner.md": {
-      "count": 2,
-      "kind": "decision"
-    },
     "automatization/hooks/README.md::engine/hooks/chat.js": {
       "count": 2,
       "kind": "audiences"

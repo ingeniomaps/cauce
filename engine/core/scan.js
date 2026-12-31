@@ -10,6 +10,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 // Rutas reales: una raíz declarada por un enlace y la misma vista desde la de arriba tienen que coincidir.
 const { realOf: real } = require('./files')
+const { managerOf } = require('./package-manager')
 
 // Lo que nunca es un servicio del proyecto. `node_modules` es el que hace la diferencia entre
 // milisegundos y minutos: adentro hay un manifiesto por dependencia. Los directorios ocultos se saltean
@@ -65,11 +66,12 @@ const MANIFESTS = [
 
 // Sólo lo declarado, con su archivo: un comando inventado se lee igual que uno real, y el primer Verify
 // de una tarea es donde se descubre que no existe.
-function npmScripts(file) {
+function packageScripts(file) {
   try {
     const scripts = JSON.parse(fs.readFileSync(file, 'utf8')).scripts || {}
+    const manager = managerOf(path.dirname(file))
     return ['test', 'lint', 'build'].reduce((found, key) => (
-      scripts[key] ? { ...found, [key]: { command: `npm run ${key}`, source: 'package.json' } } : found
+      scripts[key] ? { ...found, [key]: { command: `${manager} run ${key}`, source: 'package.json' } } : found
     ), {})
   } catch { return {} }
 }
@@ -91,7 +93,7 @@ function commandsOf(dir) {
   return {
     // El Makefile gana sobre los scripts cuando los dos existen: el que envuelve al otro es el que el
     // proyecto quiere que se corra.
-    ...(fs.existsSync(packageJson) ? npmScripts(packageJson) : {}),
+    ...(fs.existsSync(packageJson) ? packageScripts(packageJson) : {}),
     ...(fs.existsSync(makefile) ? makeTargets(makefile) : {}),
   }
 }

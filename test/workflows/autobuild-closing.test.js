@@ -92,6 +92,17 @@ test('las lecciones son las de después de reparar', async () => {
   assert.ok(run.written.some((one) => one.includes('reforzar-commits-r8')), 'la lección llega a anotarse')
 })
 
+// Caso 781: el motivo suponía un slug cambiado cuando quien cerraba había contestado que no pudo correr el comando.
+test('una tarea que quedó sin su entrada frena con lo que contestó quien la cerraba', async () => {
+  const missing = { ...STUCK, errors: ['T-1: se dio por cerrada y no tiene entrada en done/ con ese slug'] }
+  const replies = { done: 'No la cerré:\n  el comando requiere una aprobación.' }
+  const stuck = await closed(missing, {}, { replies })
+  const said = /quien cerraba T-1 contestó: No la cerré: el comando requiere una aprobación\./
+  assert.match(stuck.result.detail, said)
+  assert.match(stuck.prompts.find((one) => one.key === ROW).prompt, said, 'y queda en la fila')
+  assert.doesNotMatch((await closed(STUCK, {}, { replies })).result.detail, /contestó/, 'sólo si falta la entrada')
+})
+
 test('lo que la reparación no deja en verde frena la corrida con lo que check dice, y deja una fila', async () => {
   const stuck = await closed(STUCK)
   assert.equal(stuck.result.reason, 'planning-check-failed')
