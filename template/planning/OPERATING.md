@@ -257,6 +257,10 @@ decidió, en `docs/issues/` del repositorio de Cauce, que no viaja en el paquete
 - **Gestor de paquetes**: Verify y `scan` usan el que diga `packageManager` en `package.json` y, si no, el del lockfile.
   Yarn con Plug'n'Play, sin `node_modules`, no funciona: declará `nodeLinker: node-modules`. Para otra cosa, la clave
   `verify` de la raíz (caso 782).
+- **Yarn 2 en adelante en GitHub**: declará la versión exacta en `packageManager`. Sin ella, el CI y el ciclo mensual
+  eligen una por el formato de tu lockfile, y no siempre alcanza: con TypeScript, por ejemplo, el lockfile cambia entre
+  versiones del mismo formato. Con yarn 2, 3.1 o 4.0 hace falta, salvo que el proyecto traiga su yarn con `yarnPath`
+  (caso 782).
 - **`test-workers`** no cubre `npm test` ni nx: se acotan en el script o en la configuración del proyecto (caso 232).
 - **Pruebas**: bajo una carpeta de pruebas, todo archivo cuenta como prueba, se llame como se llame. Borrar por shell una
   prueba ya commiteada frena aunque sea legítimo, y se aprueba con la salida del bloqueo. La que el agente escribió en
